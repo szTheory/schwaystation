@@ -1,14 +1,16 @@
 ---
 phase: 17-a-measured-and-trustworthy-playability-baseline
-reviewed: 2026-11-28T05:17:10Z
+reviewed: 2026-11-28T18:34:59Z
 depth: standard
-files_reviewed: 5
+files_reviewed: 7
 files_reviewed_list:
-  - tests/compat/tests.cmake
-  - tests/compat/ledger.csv
-  - tests/hygiene/tests.cmake
   - docs/compatibility.md
   - docs/testing.md
+  - tests/cmake/quality.cmake
+  - tests/cmake/quality_controls.cmake
+  - tests/compat/ledger.csv
+  - tests/compat/tests.cmake
+  - tests/hygiene/tests.cmake
 findings:
   critical: 0
   warning: 0
@@ -20,14 +22,16 @@ status: clean
 
 # Phase 17: Code Review Report
 
-**Reviewed:** 2026-11-28T05:17:10Z
+**Reviewed:** 2026-11-28T18:34:59Z
 **Depth:** standard
-**Files Reviewed:** 5
+**Files Reviewed:** 7
 **Status:** clean
 
 ## Summary
 
-The five resolved scope files were reviewed, including the new frame-120 ledger row, its live compatibility comparison and protected-base controls, and the generated compatibility summary. No issues were found in the reviewed scope. The evaluation-scope resolver reported these five paths as complete, but two phase summaries were unparsed; they supplied no additional source paths, so their contents could not independently confirm that scope.
+Reviewed the changed quality comparator and its exact-output control, the compatibility frame-120 ledger row and its live/protected comparison paths, the hygiene budget comment, and the updated testing and compatibility guidance. The comparator reports the integer it checks; the new compatibility result is tied to the existing pinned fixture predicate; the docs preserve the limits on hosted and device claims. No correctness, security, or maintainability findings were found.
+
+Follow-up review of the `checked_pr_baseline` timing control confirmed it mutates a copy of the checked-in registry to use a fixed all-zero workload fingerprint, runs the full-route fixture without an input override, and restores the synthetic registry before later cases. Refreshing the live baseline to its actual fingerprint therefore cannot make this assertion comparable. No issue remains.
 
 ## Narrative Findings (AI reviewer)
 
@@ -35,6 +39,6 @@ All reviewed files meet quality standards. No issues found.
 
 ---
 
-_Reviewed: 2026-11-28T05:17:10Z_
+_Reviewed: 2026-11-28T18:34:59Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

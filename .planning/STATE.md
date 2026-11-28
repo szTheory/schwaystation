@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: executing
-stopped_at: Phase 17 gap plans passed independent review; executing TUNE-10 measurement before re-verification
-last_updated: "2026-11-28T16:09:05Z"
+status: Phase 17 verification found 19/20 truths; TUNE-10 remains open. Stop before ship pending owner direction on the scoped follow-up.
+stopped_at: Phase 17 re-verification complete; TUNE-10 remains open. Await owner direction on scoped timing follow-up; do not ship or start later phases.
+last_updated: "2026-11-28T20:47:36.133Z"
 last_activity: 2026-11-28
-last_activity_desc: Owner authorized focused TUNE-10 gap closure and an early draft-PR measurement; plans 17-10 and 17-11 passed independent review.
-state_head: 1623f931
+last_activity_desc: Phase 17 Plans 17-10/11 completed; Codex/OpenGSD 1.23.0 with GPT-6 Luna xhigh executors. Final gsd-verifier GPT-6 Luna xhigh found 19/20 truths; TUNE-10 remains open because Run 3 timing was 5,787s on a mismatched fingerprint and above the retained ceiling.
+state_head: 4e261f7c345253a21900730f6a07f742f8225e6a
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 11
-  completed_plans: 9
-  percent: 82
+  completed_plans: 11
+  percent: 0
 ---
 
 # Project State
@@ -25,16 +25,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Execute the owner's targeted TUNE-10 gap authorization; obtain exact hosted evidence and re-verify Phase 17, then stop before ship.
+**Current focus:** Phase 17 — A measured and trustworthy playability baseline
 
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 17-01/02/03/04/05/06/07/08/09 complete; plans 17-10/11 passed review and are pending execution; TUNE-10 remains open
-Status: Executing
-Last activity: 2026-11-28 — Targeted TUNE-10 plans passed independent review; next is local producer-output controls and the authorized draft-PR run
+Plan: 11 of 11
+Status: Phase 17 verification found 19/20 truths; TUNE-10 remains open. Stop before ship pending owner direction on the scoped follow-up.
+Last activity: 2026-11-28 — Phase 17 execution started
 
-Progress: [████████░░] 82%
+Progress: [░░░░░░░░░░] 0%
 
 ### Phase 17 execution authorization (2026-11-27)
 
@@ -2087,6 +2087,8 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 15 P08 | 29m 26s | 2 tasks | 4 files |
 | Phase 15 P09 | 38m | 2 tasks | 9 files |
 | Phase 15 P10 | 60m | 2 tasks | 11 files |
+| Phase 17 P10 | 26min | 2 tasks | 4 files |
+| Phase 17 P11 | 216min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2850,7 +2852,7 @@ come from `AGENTS.md`.
 ## Session Continuity
 
 Last session: 2026-11-27T23:10:09.363Z
-Stopped at: Phase 17 context gathered
+Stopped at: Phase 17 re-verification complete; TUNE-10 remains open. Await owner direction on scoped timing follow-up; do not ship or start later phases.
 Resume file: .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-CONTEXT.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.

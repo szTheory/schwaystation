@@ -1,14 +1,16 @@
 ---
 phase: 17-a-measured-and-trustworthy-playability-baseline
-verified: 2026-11-28T07:59:32Z
+verified: 2026-11-28T20:41:47Z
 status: gaps_found
 score: 19/20 truths verified
 re_verification:
   previous_status: gaps_found
   previous_score: 19/20
-  gaps_closed: []
+  gaps_closed:
+    - "The exact hosted WASI byte count is exposed and repeated in three exact-head producer jobs; the point bound now matches 1,014,665 bytes."
+    - "Run 2 now has an exact successful PR timing output that matches its stored workload fingerprint and the retained interval."
   gaps_remaining:
-    - "TUNE-10 current hosted WASI byte count and comparable ci.critical_path_s evidence remain unavailable."
+    - "The latest exact-head PR timing output is 5,787 seconds on a different workload fingerprint and exceeds the retained ceiling; a supported current timing baseline remains unresolved."
   regressions: []
 covered_files:
   - .github/workflows/ci.yml
@@ -30,57 +32,48 @@ covered_files:
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-08-SUMMARY.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-09-PLAN.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-09-SUMMARY.md
+  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-10-PLAN.md
+  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-10-SUMMARY.md
+  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-11-PLAN.md
+  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-11-SUMMARY.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-BASELINES.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-BE32-REVIEW.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-CI-EFFICIENCY.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-DELIVERY-EVIDENCE.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-DOC-AUDIT.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-IMPROVEMENT-CONTRACT.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-IMPROVEMENT-EVIDENCE.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-LESSONS-EXPORT.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-QUALITY-REVIEW.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-RELIABILITY.md
+  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-MEASUREMENT.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-REVIEW.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-SKELETON.md
-  - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-UPGRADE-AUDIT.md
-  - .planning/preparation/DECISIONS.md
-  - .planning/preparation/PROMPT-COVERAGE.md
-  - .planning/todos/completed/049-review-runner-checkpoint-repeats.md
-  - .planning/todos/pending/022-windows-dll-crt-consumer-flake.md
-  - .planning/todos/pending/052-be32-movie-test-shard.md
-  - docs/compatibility.md
-  - docs/testing.md
   - quality.json
   - scripts/ci-critical-path.sh
   - tests/cmake/quality.cmake
-  - tests/compat/ledger.csv
-  - tests/compat/tests.cmake
-  - tests/hygiene/tests.cmake
-covered_digest: "v4:sha256:cf0d355ad7d4cc4701f6308281b97d9e462644fd5156e5b60af7a6b009979d13"
+  - tests/cmake/quality_controls.cmake
+covered_digest: "v4:sha256:9302f619bfd82b26fbfbbdc147448b1bbf2df18226d1df1179d3f83ffc84761b"
 behavior_unverified: 0
 overrides_applied: 0
+decision_coverage:
+  honored: 13
+  total: 13
+  not_honored: []
 gaps:
   - truth: "Published quality bounds match remeasured existing producers, and a maintainer can trace each current quality metric to its exact producer, configuration, and measured output."
     status: partial
-    reason: "Exact Cachegrind and state results are present, but the final report explicitly leaves the current hosted WASI integer unobservable and ci.critical_path_s pending. Hosted run 46112240653 passed the WASI bound check and required jobs, but its workflow_dispatch event/workload fingerprint does not match the stored push/main bound and it did not produce a current comparable CI metric."
+    reason: "Three exact hosted WASI outputs support the 1,014,665-byte point bound, and Run 2 measured 2,761 seconds with the stored 453c9901… fingerprint inside the retained interval. The later exact-head PR Run 3 measured 5,787 seconds with fingerprint 2d055afd…; its producer reported a mismatch against the stored fingerprint, and the unchanged 3,293-second ceiling rejects the value."
     artifacts:
       - path: ".planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-BASELINES.md"
-        issue: "Records the current hosted WASI byte count and current ci.critical_path_s as pending."
+        issue: "Records three exact hosted WASI results and both timing observations, but the latest exact-head timing is not supported by the retained workload fingerprint or interval."
       - path: ".planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-DELIVERY-EVIDENCE.md"
-        issue: "Confirms hosted run 46112240653 is a workflow_dispatch event, not comparable to the stored push/main fingerprint, and does not expose the exact hosted WASI byte count."
+        issue: "Correctly leaves TUNE-10 open because the latest PR timing output is mismatched and outside the unchanged bound."
+      - path: ".planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-MEASUREMENT.md"
+        issue: "The current Run 3 producer result is exact but out of range; run-to-run host CPU load is not available to explain the observed BE32 slowdown."
       - path: "quality.json"
-        issue: "The existing quality check passes, but its retained CI interval is historical for a different fingerprint; the final dispatch did not evaluate it as a comparable current measurement."
+        issue: "The stored CI fingerprint and 2,249–3,293-second interval correctly remain bound to supported Run 2 evidence; the latest Run 3 result is unbaselined and above the ceiling."
     missing:
-      - "An exact output from the current hosted WASI producer, or an equivalent exact current producer result whose configuration is documented."
-      - "A current ci.critical_path_s result tied to a supported matching workload fingerprint before describing the stored interval as current."
+      - "A scoped disposition for the current PR workload timing that preserves the existing bound and is supported by comparable exact producer evidence; do not refresh the fingerprint or widen the interval to force Run 3 to pass."
 ---
 
 # Phase 17: A measured and trustworthy playability baseline — Verification Report
 
 **Phase Goal:** Players and maintainers can rely on current installation guidance, scoped compatibility claims and measured performance and CI limits before playability work begins.
-**Verified:** 2026-11-28T07:59:32Z
+**Verified:** 2026-11-28T20:41:47Z
 **Status:** gaps_found
-**Re-verification:** Yes — after the final delivery-evidence update.
+**Re-verification:** Yes — after exact hosted WASI and PR timing measurements.
 
 ## Goal Achievement
 
@@ -94,9 +87,9 @@ gaps:
 | 4 | Plan 17-01 T1: maintainers can identify exact current test registrations and inventories. | ✓ VERIFIED | `17-SKELETON.md` records 24 hygiene and 12 policy rows, sorted names/labels, and the CMake inventory registration path. `tests/tests.cmake` includes `tests/policy/tests.cmake`; the existing deferred inventory check enforces the set. |
 | 5 | Plan 17-01 T2: a user can follow the current README installer into an isolated home and obtain the released core and metadata. | ✓ VERIFIED | The recorded `install_line.cmake` run installed the v0.16.0 dylib and `.info` under an isolated HOME. The flipped-byte control rejected the modified archive and installed nothing. The README command is the exact line exercised by that CMake script. |
 | 6 | Roadmap SC5 / Plan 17-01 T3, 17-04 T1–T3, and 17-08 T1/T3: installation, compatibility and maintenance claims have source-backed dispositions; current docs, repository policy, pins, unknown combinations, and update behavior remain scoped. | ✓ VERIFIED | `17-DOC-AUDIT.md` has dispositions for each inspected claim, corrects four archived links, and preserves 13,407 unknown title entries, 27 unknown required-profile rows, and experimental metadata. `17-UPGRADE-AUDIT.md` maps active runners and consumed pins; the read-only settings check exited 0, and no unrelated pins/caches changed. `DECISIONS.md` and the source confirm Dependabot auto-merge stays off. |
-| 7 | Roadmap SC4 / Plan 17-03 T1: published bounds match remeasured existing producers, and each current quality metric has exact producer/configuration/output evidence. | ✗ FAILED | Exact Cachegrind outputs (1,620,381 and 138,406,446 Ir/frame) and stable state bytes (3,757,754) are traceable. The local exact linked-Wasm result is 1,014,617 bytes; final hosted run 46112240653 passed the WASI bound check but does not expose its exact module bytes. Its `workflow_dispatch` event is not a matching current producer for `ci.critical_path_s`, whose current output/fingerprint remains pending. See the remaining gap. |
+| 7 | Roadmap SC4 / Plan 17-03 T1: published bounds match remeasured existing producers, and each current quality metric has exact producer/configuration/output evidence. | ✗ FAILED | The three hosted WASI jobs now expose the exact repeated 1,014,665-byte output and `quality.json` matches it. Run 2 measured 2,761 seconds on the stored `453c9901…` fingerprint inside the 2,249–3,293-second interval. The newer exact-head Run 3 measured 5,787 seconds on `2d055afd…`; its producer reported a mismatch against the stored fingerprint, and the unchanged comparator rejects it 2,494 seconds above ceiling. The current timing bound is therefore not established for the latest workload. |
 | 8 | Plan 17-03 T2 / Plan 17-08 T2: users can distinguish measured producer values from device/browser assumptions. | ✓ VERIFIED | `17-BASELINES.md`, `docs/testing.md`, `.planning/PRODUCT-ROADMAP.md`, and `PROMPT-COVERAGE.md` label low-power throughput as assumed, browser speed as unmeasured, and Wasmtime as determinism coverage only. |
-| 9 | Plan 17-03 T3: no quality limit changes merely to hide a failure or compensate for unavailable evidence. | ✓ VERIFIED | `quality.json` is unchanged; the existing integer/bound comparator passes. The WASI interval and CI fingerprint remain unchanged rather than being widened or relabeled from the final dispatch. |
+| 9 | Plan 17-03 T3: no quality limit changes merely to hide a failure or compensate for unavailable evidence. | ✓ VERIFIED | `quality.json` tightens only `size.wasm` to the exact repeated hosted value. The `ci.critical_path_s` interval and Run 2 fingerprint remain unchanged after the exact Run 3 result is rejected above the ceiling; no speedup or comparable-run claim is made. |
 | 10 | Plan 17-04 T1: maintainers can inspect read-only repository-policy drift and upstream evidence for active runners and tools. | ✓ VERIFIED | `17-UPGRADE-AUDIT.md` records the `--check` result, active runner labels, actual tool consumers, pin identities, official evidence, and keep/change-needed/unavailable dispositions. `scripts/apply-repo-settings.sh --check` exited 0. |
 | 11 | Plan 17-04 T2: update PRs remain reviewable and Dependabot auto-merge remains disabled. | ✓ VERIFIED | `.github/dependabot.yml` is absent, no Dependabot auto-merge workflow was added, and the later settled policy is explicitly reconciled in `DECISIONS.md`. |
 | 12 | Plan 17-05 T1: the exact portable-test partition includes both long libretro tests. | ✓ VERIFIED | `17-BE32-REVIEW.md` records a disjoint 692 + 1 + 1 partition equal to the current 694-name inventory, with `libretro.host` and `libretro.input.movies` present once each. |
@@ -107,7 +100,7 @@ gaps:
 | 17 | Plan 17-07 T2: every changed source file belongs to the selected contract and its focused proof. | ✓ VERIFIED | The source diff changes the compatibility test producer and ledger only for the selected frame-120 predicate; the other candidate routes (cheats, timeout, workflow, install, updater) were not implemented. |
 | 18 | Plan 17-07 T3: the phase remains blocked if the selected improvement cannot be proven within scope. | ✓ VERIFIED | The change has the pinned expected hash, before/after gap reproduction, wrong/missing-result controls, and exact row scope. The improvement is proven; the separate TUNE-10 gap remains visible. |
 | 19 | Plan 17-09 T1–T2: rolling roadmap and prompt coverage reflect current outcomes, and only new reproduced lessons are exported. | ✓ VERIFIED | `.planning/PRODUCT-ROADMAP.md` and `PROMPT-COVERAGE.md` preserve Phase 18/19 scope and state unmeasured limits. `17-LESSONS-EXPORT.md` records evidence-backed none; `.planning/LESSONS.md` is unchanged. |
-| 20 | Plan 17-09 T3: phase handoff identifies every proven result and concrete remaining blocker without treating pending hosted checks as passes. | ✓ VERIFIED | `17-DELIVERY-EVIDENCE.md` lists TUNE-07–11, command/status/run evidence, the exact WASI/CI limitations, seven unresolved source-audit items, and no phase-18/19 implementation. Final local and hosted checks are recorded below. |
+| 20 | Plan 17-09 T3: phase handoff identifies every proven result and concrete remaining blocker without treating pending hosted checks as passes. | ✓ VERIFIED | `17-DELIVERY-EVIDENCE.md` lists TUNE-07–11, three exact WASI outputs, the supported Run 2 result, the Run 3 mismatch/out-of-range discrepancy, seven unresolved source-audit items, and no phase-18/19 implementation. |
 
 **Score:** 19/20 truths verified (one failed).
 
@@ -123,8 +116,10 @@ None. Roadmap Phases 18 and 19 cover game playability and a retail title, not th
 | `17-DOC-AUDIT.md` | Source-to-claim drift and correction record | ✓ VERIFIED | Dispositions cover installation, compatibility, hardware, metrics, and maintainer claims; later updated with final output identities. |
 | `17-CI-EFFICIENCY.md` | Run membership, exact attempts, comparisons, timing, and occupancy | ✓ VERIFIED | 40 runs, 556 jobs, fingerprints, critical path and explicit measurement limits. |
 | `17-RELIABILITY.md` | Timeout/flakiness dispositions and DLL evidence | ✓ VERIFIED | Exact matching sample, formulas, failure classes, ten Windows jobs, and pending shortfall. |
-| `17-BASELINES.md` | Five metric producer/config/output records and bounds | ✓ VERIFIED | All five keys are documented; unavailable values remain explicitly pending. Completeness truth is separately failed. |
-| `quality.json` | Producer-supported metric registry | ✓ VERIFIED | The corrected 17-03 must-have path exists and passes the artifact query. `tests/cmake/quality.cmake` reads the registry through `-DQUALITY=quality.json`; the local comparator exits 0 and CI uses the same registry. |
+| `17-BASELINES.md` | Five metric producer/config/output records and bounds | ✓ VERIFIED | All five keys have producer evidence. The report distinguishes the exact current WASI point bound from the latest unmatched/out-of-range timing result; completeness is separately failed. |
+| `quality.json` | Producer-supported metric registry | ✓ VERIFIED | The corrected 17-03 must-have path exists. The WASI point bound matches three exact hosted outputs; the retained CI interval matches Run 2, while Run 3 is recorded as an unmatched result and rejected by the comparator. |
+| `17-MEASUREMENT.md` | Exact hosted PR producers and discrepancy comparison | ✓ VERIFIED | Direct hosted logs confirm run 2 at 2,761 seconds and run 3 at 5,787 seconds with their respective fingerprints, exact WASI output, route and BE32 timing comparison. |
+| `17-11-SUMMARY.md` | Plan 17-11 outcome and evidence handoff | ✓ VERIFIED | Summary metadata and coverage preserve the open TUNE-10 result; no timing bound or fingerprint refresh is claimed. |
 | `17-UPGRADE-AUDIT.md` | Settings, runner, pin, consumer and update-policy audit | ✓ VERIFIED | Read-only status, consumers, sources, and bounded dispositions are present. |
 | `.planning/preparation/DECISIONS.md` | Reconcile older Dependabot wording | ✓ VERIFIED | DEC.94 history is retained and superseding no-auto-merge policy is linked. |
 | `17-BE32-REVIEW.md` | Selector, JUnit, fixture, hash, and hosted disposition | ✓ VERIFIED | Exact set proof and preservation conditions are recorded; no unsupported hosted speedup claim. |
@@ -173,9 +168,9 @@ None. Roadmap Phases 18 and 19 cover game playability and a retail title, not th
 |---|---|---|---|---|
 | `quality.json` | `ir_per_frame.testcard` | Cachegrind frames 60/360 from the runner | Yes; exact `1,620,381` Ir/frame | ✓ FLOWING |
 | `quality.json` | `ir_per_frame.gpu_motion` | Cachegrind frames 10/60 on the pinned generated fixture | Yes; exact `138,406,446` Ir/frame | ✓ FLOWING |
-| `quality.json` | `size.wasm` | Linked `build/wasm32/schwaystation-run` passed to `quality.cmake` | Local exact `1,014,617` exists; final hosted job passed its range check but does not expose the exact integer | ⚠️ STATIC (hosted value unavailable) |
+| `quality.json` | `size.wasm` | Linked `build/wasm32/schwaystation-run` passed to `quality.cmake` | Yes; three exact hosted jobs report `1,014,665` bytes, matching the point bound | ✓ FLOWING |
 | `quality.json` | `state.bytes` | Stable save/load/save producer on Linux x64 | Yes; exact `3,757,754` bytes | ✓ FLOWING |
-| `quality.json` | `ci.critical_path_s` | Exact Actions attempt job payload → `scripts/ci-critical-path.sh` | Historical exact interval exists; no current comparable PR fingerprint. Final workflow_dispatch raw timing is a separate route. | ⚠️ STATIC (current comparable value pending) |
+| `quality.json` | `ci.critical_path_s` | Exact Actions attempt job payload → `scripts/ci-critical-path.sh` | Yes; exact PR Run 2 is `2,761s` on stored fingerprint; Run 3 is `5,787s` on a different fingerprint and above ceiling | ⚠️ FLOWING / DISCREPANT (latest timing not baselined) |
 | `docs/compatibility.md` | fixture evidence rows | Runner output → `compat.ratchet.rows` → `tests/compat/ledger.csv` → `scripts/compat-doc.sh` | Yes; fresh frame-120 row uses the pinned fixture predicate and generator check passes | ✓ FLOWING |
 
 ### Behavioral Spot-Checks
@@ -186,8 +181,12 @@ None. Roadmap Phases 18 and 19 cover game playability and a retail title, not th
 | Live ledger rows, transitions, protected wrong/missing controls, and doc freshness | `ctest --test-dir build/ci --no-tests=error --output-on-failure -R '^compat[.]ratchet[.](rows|transitions|protected_controls)$|^policy[.]compat_doc_fresh$'` | Exit 0; 9/9 passed, per `17-IMPROVEMENT-EVIDENCE.md`. | ✓ PASS |
 | Final local configured CI build, packaging and registered test set | `cmake --workflow --preset ci` | Exit 0; 273 build targets and 742/742 CI tests passed, per final orchestrator evidence. | ✓ PASS |
 | Final hosted required CI workflow | [Run 46112240653](https://github.com/szTheory/schwaystation/actions/runs/46112240653) | GitHub API confirms `workflow_dispatch`, head `a61d25944125fe42a0f6f59065812c399379fd18`, 18 success jobs, 4 event-inapplicable skips, and successful `CI required`. BE32 passed 694/694 in 5,033s. | ✓ PASS (event-scoped) |
+| Exact PR Run 2 timing producer | [Job 141069205674](https://github.com/szTheory/schwaystation/actions/runs/46170139230/job/141069205674) | Direct job log prints `measured=2761 s`, fingerprint `453c9901…`, and the stored fingerprint. The exact value passes the retained comparator. | ✓ PASS (matching stored observation) |
+| Exact PR Run 3 timing producer | [Job 141103021591](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141103021591) | GitHub API confirms completed successful attempt 1 on PR head `e3079fab…`; direct log prints `measured=5787 s`, fingerprint `2d055afd…`, and unbaselined against stored `453c9901…`. Local comparator exits 1 because 5,787 exceeds 3,293. | ✗ FAILED (current workload timing) |
+| Exact PR Run 3 WASI producer | [Job 141076918857](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141076918857) | Direct job log prints `quality: size.wasm: measured 1014665; within configured bounds`; the same output appears in the two earlier exact-head WASI jobs. | ✓ PASS |
+| Registered quality measurement controls | `ctest --test-dir build/ci --no-tests=error --output-on-failure -R '^policy[.]quality_metrics$'` | `build/ci/Testing/Temporary/LastTest.log` records `Test Passed` in 63.86 seconds; the command wrapper's final exit status was not captured after the 30-second tool yield. Supporting evidence only. | PASS (CTest log) |
 
-The hosted dispatch confirms required checks for that event. It is not a comparable PR/full-Main timing sample and does not expose the exact WASI module bytes; it is not used to claim a speedup or validate a current `ci.critical_path_s` interval.
+The earlier workflow-dispatch result remains event-scoped and is not used for current metric claims. The exact PR attempts below provide the new WASI and timing observations; only Run 2 matches the stored timing fingerprint.
 
 ### Probe Execution
 
@@ -201,10 +200,10 @@ The hosted dispatch confirms required checks for that event. It is not a compara
 |---|---|---:|---:|---|---|---|
 | `tests/compat/tests.cmake` | TUNE-09 | Yes | 0 | No | Behavioral and value | PASS; fresh runner values are compared with the ledger and protected controls reject wrong/missing frame-120 values. |
 | `tests/fixtures/tests.cmake` | TUNE-09 | Yes | 0 | No | Value | PASS; frame-120 expectation is pinned independently in the fixture test. |
-| `tests/cmake/quality.cmake` and `quality_controls.cmake` | TUNE-10 | Yes | 0 | No | Bound/value and malformed-input | PARTIAL; comparator and control tests pass, but the exact current hosted WASI value and comparable CI path value remain unavailable. |
+| `tests/cmake/quality.cmake` and `quality_controls.cmake` | TUNE-10 | Yes | 0 | No | Bound/value and malformed-input | PARTIAL; the controls assert exact measurement output and synthetic mismatch behavior. Three exact WASI outputs are now exposed. The current PR timing producer is exact but unbaselined and outside the retained bound, so TUNE-10 remains open. |
 | `tests/cmake/check_junit.cmake` | TUNE-07, TUNE-08 | Yes | 0 | No | Exact set/status | PASS; existing checker is wired to the inventory; BE32's one-off cross-report control rejected missing, duplicate, extra, wrong-shard, failure, and skipped cases. |
 
-**Disabled tests on requirement-linked files:** 0. **Circular expected-value patterns:** 0. **Insufficient assertions:** 0 for verified fixture/compatibility claims; TUNE-10 remains partial because producer values are missing, not because an assertion is weak.
+**Disabled tests on requirement-linked files:** 0. **Circular expected-value patterns:** 0. **Insufficient assertions:** 0 for verified fixture/compatibility claims; TUNE-10 remains partial because the latest exact timing is mismatched and outside the retained bound, not because the comparator assertion is weak.
 
 ### Decision Coverage
 
@@ -227,7 +226,7 @@ The seven probe items serialized in `17-DELIVERY-EVIDENCE.md` remain unresolved 
 | TUNE-07 | 17-02, 17-05, 17-09 | ✓ SATISFIED | Bounded 40-run matching/exclusion analysis, exact critical-path/job evidence, no unmatched speedup claim; BE32 selector and preservation review. |
 | TUNE-08 | 17-02, 17-05, 17-07, 17-09 | ✓ SATISFIED | Timeout derivation uses the slowest exact matching job; no timeout or test was weakened. Failure review and TODO-022's three-sample shortfall are explicit; no flaky product-test removal/change is claimed. |
 | TUNE-09 | 17-01, 17-06, 17-07, 17-09 | ✓ SATISFIED | Seven linked scores selected compatibility breadth from the minimum tie; the existing fixture's frame-120 result is freshly produced, tested and documented. |
-| TUNE-10 | 17-03, 17-08, 17-09 | ✗ BLOCKED | Exact results and assumptions are documented, but the current hosted WASI integer is hidden and no comparable current `ci.critical_path_s` producer result exists. `quality.json` remains unchanged; passing checks do not establish the missing measurements. |
+| TUNE-10 | 17-03, 17-08, 17-09, 17-10, 17-11 | ✗ BLOCKED | Three exact hosted WASI measurements support the point bound, and Run 2 supplies a successful exact PR timing for its stored fingerprint. The latest exact-head Run 3 is 5,787 seconds on a different fingerprint and above the unchanged 3,293-second ceiling; the current timing baseline is unresolved. |
 | TUNE-11 | 17-01, 17-04, 17-06, 17-07, 17-08, 17-09 | ✓ SATISFIED | Read-only settings/pin audit, update-policy reconciliation, scoped guidance, roadmap/prompt coverage, compatibility freshness and evidence-backed lesson disposition. |
 
 All five Phase 17 requirement IDs appear in at least one plan; no Phase 17 requirement is orphaned. No later milestone phase addresses the TUNE-10 metric evidence gap.
@@ -242,9 +241,9 @@ N/A — no owner-machine, BIOS/disc, visual, audio, or interactive playability c
 
 ## Gaps Summary
 
-Plan 17-03's corrected repository-root `quality.json` artifact path remains verified. The remaining TUNE-10 gap is current evidence: the latest hosted `workflow_dispatch` run confirms only that the hidden WASI module size falls within the retained interval, while its event/workload fingerprint cannot establish a current comparable `ci.critical_path_s` result. No speedup or current-bound claim is inferred from that run. The delivery handoff says owner direction is needed before adding gap-closure scope or crossing the ship boundary; no gap plan is started here.
+The exact WASI artifact now has three repeated hosted measurements and its bound matches. The remaining TUNE-10 gap is the latest PR timing: Run 2's 2,761-second output is supported by the stored fingerprint, while the later exact-head Run 3 produced 5,787 seconds under a different fingerprint and the producer explicitly marked it unbaselined. The unchanged comparator rejects that result 2,494 seconds above the 3,293-second ceiling. The BE32 suite still passed 694/694 in both attempts; CTest time rose from 2,613.50 to 5,584.85 seconds on the same image/compiler, but host CPU load is unavailable and no cause is attributed. Keep the interval and stored fingerprint unchanged. The next useful action is a scoped follow-up to diagnose the runner-time variance and decide whether comparable timing evidence is needed; this verification does not authorize another full hosted run, shipping, or a later phase.
 
 ---
 
-_Verified: 2026-11-28T07:59:32Z_
+_Verified: 2026-11-28T20:41:47Z_
 _Verifier: the agent (gsd-verifier)_
