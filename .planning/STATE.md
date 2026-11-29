@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Phase 17 Plan 17-12 passed independent review and is ready to execute. TUNE-10 remains open; authorization covers one full PR rerun and re-verification, then stop before ship.
+status: Plan 17-12 complete; fresh Phase 17 verification remains 19/20 with TUNE-10 open.
 stopped_at: After Phase 17 re-verification, before ship; no merge, release, or Phases 18–19.
-last_updated: "2026-11-29T16:18:39.068Z"
-last_activity: 2026-11-28
-last_activity_desc: Phase 17 Plans 17-10/11 completed; Codex/OpenGSD 1.23.0 with GPT-6 Luna xhigh executors. Final gsd-verifier GPT-6 Luna xhigh found 19/20 truths; TUNE-10 remains open because Run 3 timing was 5,787s on a mismatched fingerprint and above the retained ceiling.
-state_head: 2244debf7f2f2bd6ae554f2e0e6d8456c16a7254
+last_updated: "2026-11-29T18:57:36.000Z"
+last_activity: 2026-11-29
+last_activity_desc: Plan 17-12 completed; fresh Phase 17 verification found 19/20 truths, with TUNE-10 still open.
+state_head: f3a57d5edeb841f70ff4247e95ba4808b335b1de
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 12
-  completed_plans: 11
+  completed_plans: 12
   percent: 0
 ---
 
@@ -29,12 +29,16 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 17 (A measured and trustworthy playability baseline) — READY TO EXECUTE
+Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
 Plan: 12 of 12
-Status: Phase 17 Plan 17-12 passed independent review and is ready to execute. TUNE-10 remains open; authorization covers one full PR rerun and re-verification, then stop before ship.
-Last activity: 2026-11-29 — Phase 17 timing follow-up planning completed
+Status: Phase 17 verification is 19/20; TUNE-10 remains open. Stop before ship.
+Last activity: 2026-11-29 — Plan 17-12 completed and Phase 17 re-verified
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plan 17-12 execution and re-verification (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; GPT-6 Luna xhigh typed executor and verifier. Orchestrator model ID unavailable. The one authorized PR attempt 2 completed with a macOS x64 pinned-archive download timeout before the CI-required timing producer emitted an integer. The workflow had 17 successful jobs, two failures and three skips; its 64m42 elapsed time and the 3,687.85-second BE32 test duration are not substitutes for the missing critical-path measurement. The timing interval remains 2,249–3,293 seconds, the stored fingerprint remains `453c9901…`, and `quality.json` is unchanged. Plan 17-12 Task 1 and Task 2 acceptance commands passed. Fresh Phase 17 verification is `gaps_found`, 19/20 truths verified, with TUNE-10 the sole gap. See `17-12-SUMMARY.md`, `17-MEASUREMENT.md`, and `17-VERIFICATION.md`. Stop before ship; no second attempt, push, merge, release, or Phases 18–19 is authorized.
 
 ### Phase 17 execution authorization (2026-11-27)
 
