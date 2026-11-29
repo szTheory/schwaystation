@@ -121,3 +121,23 @@ The current registry preserves the run-2 fingerprint and 2,249–3,293 interval 
 The first read-only preflight for the one authorized rerun stopped before the local registry validator or CI request. Command: `gh api repos/szTheory/schwaystation/pulls/50 | jq -e '.state == "open" and .draft == true and .head.ref == "phase/17-a-measured-and-trustworthy-playability-baseline" and .head.sha == "e3079fab84d9b6712e93e0745d67f231b229148b" and .base.sha == "7185b7ad9e6078070b8bbcecd9763fc0a497b894"' && gh api repos/szTheory/schwaystation/actions/runs/46176626003 | jq -e '.event == "pull_request" and .path == ".github/workflows/ci.yml" and .head_sha == "e3079fab84d9b6712e93e0745d67f231b229148b" and .run_attempt == 1 and .status == "completed" and .conclusion == "success"' && git diff --quiet && git diff --cached --quiet && git diff --exit-code e3079fab84d9b6712e93e0745d67f231b229148b -- . ':!.planning' && cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` — exit 1. Its PR/run identity assertions returned true and the worktree/index checks passed; the final path diff stopped the chain because `quality.json` had new Run 3/third-WASI provenance text locally. The registry validator was not reached and no rerun was requested. This refers to draft [PR #50](https://github.com/szTheory/schwaystation/pull/50) and existing [Run 3](https://github.com/szTheory/schwaystation/actions/runs/46176626003).
 
 Diagnostic command: `task_tmp=$(mktemp -d /tmp/schwaystation-phase17-preflight.XXXXXX) && trap 'rm -rf "$task_tmp"' EXIT HUP INT TERM && git show e3079fab84d9b6712e93e0745d67f231b229148b:quality.json > "$task_tmp/original.json" && jq -S 'del(.reasons)' "$task_tmp/original.json" > "$task_tmp/original-effective.json" && jq -S 'del(.reasons)' quality.json > "$task_tmp/current-effective.json" && jq -S '.ci.critical_path_s' "$task_tmp/original.json" && jq -S '.ci.critical_path_s' quality.json && cmp "$task_tmp/original-effective.json" "$task_tmp/current-effective.json" && printf 'only quality.json.reasons differs outside .planning\n' && git diff --name-only e3079fab84d9b6712e93e0745d67f231b229148b -- . ':!.planning' && git diff --quiet && git diff --cached --quiet` — exit 0. It confirmed `quality.json` was the only non-planning path changed, canonical JSON matched after removing only `reasons`, and `ci.critical_path_s` was identical at floor 2249, ceiling 3293 and fingerprint `453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de`. The failure was a stale preflight exclusion, not a workload or timing-registry change. The task-owned temporary directory was removed by its exit trap; no CI run was started.
+
+Corrected preflight command (exit 0):
+
+```sh
+set -eu
+task_tmp=$(mktemp -d /tmp/schwaystation-phase17-preflight.XXXXXX)
+trap 'rm -rf "$task_tmp"' EXIT HUP INT TERM
+gh api repos/szTheory/schwaystation/pulls/50 | jq -e '.state == "open" and .draft == true and .head.ref == "phase/17-a-measured-and-trustworthy-playability-baseline" and .head.sha == "e3079fab84d9b6712e93e0745d67f231b229148b" and .base.sha == "7185b7ad9e6078070b8bbcecd9763fc0a497b894"'
+gh api repos/szTheory/schwaystation/actions/runs/46176626003 | jq -e '.event == "pull_request" and .path == ".github/workflows/ci.yml" and .head_sha == "e3079fab84d9b6712e93e0745d67f231b229148b" and .run_attempt == 1 and .status == "completed" and .conclusion == "success"'
+git diff --quiet
+git diff --cached --quiet
+git diff --exit-code e3079fab84d9b6712e93e0745d67f231b229148b -- . ':!.planning' ':!quality.json'
+git show e3079fab84d9b6712e93e0745d67f231b229148b:quality.json > "$task_tmp/pr-quality.json"
+git show 11c432d5ca16bd93d68fe1f0970232a873fa3688:quality.json > "$task_tmp/plan-entry-quality.json"
+jq -e --slurpfile pr "$task_tmp/pr-quality.json" 'del(.reasons) == ($pr[0] | del(.reasons)) and .ci.critical_path_s == $pr[0].ci.critical_path_s' quality.json
+jq -e --slurpfile plan_entry "$task_tmp/plan-entry-quality.json" '.reasons == $plan_entry[0].reasons' quality.json
+cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake
+```
+
+The current draft PR and its completed Run 3 still match the immutable identities above. No hosted run URL was created by this preflight; the single rerun has not yet been requested.
