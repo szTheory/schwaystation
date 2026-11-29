@@ -5,7 +5,7 @@
 - ✅ **v1.0 — PlayStation games play with sound in RetroArch** — Phases 1–6; shipped 2026-11-18. [Archived roadmap](milestones/v1.0-ROADMAP.md) · [requirements](milestones/v1.0-REQUIREMENTS.md) · [audit](milestones/v1.0-MILESTONE-AUDIT.md)
 - ✅ **v2.0 — The whole library** — Phases 7–16; shipped 2026-11-26 as package v0.16.0. [Archived roadmap](milestones/v2.0-ROADMAP.md) · [requirements](milestones/v2.0-REQUIREMENTS.md) · [audit](milestones/v2.0-MILESTONE-AUDIT.md)
 
-- 🚧 **v3.0 — Prove a game plays** — Phases 17–19; requirements approved, execution roadmap ready for review.
+- 🚧 **v3.0 — Prove a game plays** — Phases 17–19; execution is authorized through milestone closeout.
 
 ## v3.0 — Prove a game plays
 
@@ -15,9 +15,10 @@ sound path in hosted RetroArch with deterministic runner parity. Finally, one ow
 the same playable threshold in a local RetroArch session. Each requirement belongs to exactly one phase.
 
 This roadmap originally authorized no phase execution: milestone planning ended at roadmap review. On
-2026-11-27, the owner separately authorized Phase 17 execution after its plans passed independent review. That
-phase-specific authorization covers its nine plans, their required local checks, code review and verification; it
-does not authorize shipping or Phases 18–19. The rolling
+2026-11-27, the owner separately authorized Phase 17 execution after its plans passed independent review. On
+2026-11-29, after Phase 17 verification left only TUNE-10 open, the owner authorized an evidence-led timing-gap
+follow-up, then Phase 17 ship and release, Phases 18–19 through their releases, and v3.0 audit, completion and
+cleanup. This supersedes the prior stop-before-ship boundary. The rolling
 [product roadmap](PRODUCT-ROADMAP.md) and later milestones remain separate. No physical-console capture is
 available or required. A one-title pass does not establish broad compatibility or remove experimental status.
 
@@ -40,7 +41,7 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 12 plans across 10 waves (11 executed; Plan 17-12 ready to execute)
+**Plans**: 13 plans across 11 waves (12 executed; Plan 17-13 ready to execute)
 Plans:
 **Wave 1**
 - [x] 17-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
@@ -72,7 +73,10 @@ Plans:
 - [x] 17-11-PLAN.md — Reconcile exact measurements and apply only supported tightening ratchets
 
 **Wave 10** *(gap closure after Wave 9 and fresh verification)*
-- [ ] 17-12-PLAN.md — Repeat the existing PR timing measurement once on the current fingerprint
+- [x] 17-12-PLAN.md — Repeat the existing PR timing measurement on the current fingerprint
+
+**Wave 11** *(gap closure after Plan 17-12 and fresh verification)*
+- [ ] 17-13-PLAN.md — Reconcile the next complete PR timing attempt and preserve the exact outcome
 
 ### Phase 18: An owned game plays in RetroArch CI
 

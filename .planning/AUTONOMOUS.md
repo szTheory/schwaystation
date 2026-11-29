@@ -65,6 +65,21 @@ the gap plan, its local checks and review, the measurement run, and re-verificat
 authorize merging, release, `$gsd-ship`, or execution of Phases 18–19. Stop after Phase 17 re-verification and
 await the owner's next instruction.
 
+On 2026-11-29, after Plan 17-12's single rerun failed before the timing producer and Phase 17 re-verification
+remained 19/20, the owner explicitly authorized continuing through milestone v3.0. This supersedes the preceding
+stop-before-ship and one-rerun boundary. Authorization covers a new evidence-based TUNE-10 gap plan and its
+necessary local work, reviews, measurements and re-verification; Phase 17 ship and release; Phases 18 and 19
+discuss, plan, execute, review, verify, ship and release; then the v3.0 milestone audit, completion and cleanup.
+Ship each phase before starting the next. No routine confirmation is needed within this scope. Keep all existing
+acceptance criteria, resource limits, asset rules, branch/release rules and the owner-hardware boundary: do not
+invent the retail title or assume access to the owner's BIOS, disc or machine. Continue independent automation
+until an actual owner-machine action or title-specific owner input is required, then explain that concrete need.
+This extension does not authorize starting v4.0 or bypassing a real blocker.
+
+Do not impose a fixed retry or gap-round count. Before each further measurement or re-plan, inspect the latest
+exact outcome and require a concrete evidence-backed reason; do not repeat an unchanged request without that
+preflight. Continue toward the milestone criteria unless a genuine external blocker or owner-only action remains.
+
 On 2026-11-15, the owner renewed autonomous authorization to finish milestone v1.0, starting with Phase 6.
 The discussion, verification and CI guidance above is standing policy: use focused role fan-out, primary
 sources, an adversarial pass and a synthesized best-supported recommendation; automate useful verification,

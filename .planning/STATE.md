@@ -4,16 +4,16 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-12 complete; fresh Phase 17 verification remains 19/20 with TUNE-10 open.
-stopped_at: After Phase 17 re-verification, before ship; no merge, release, or Phases 18–19.
-last_updated: "2026-11-29T18:57:36.000Z"
+status: Plan 17-13 passed independent review and is ready to execute; TUNE-10 remains open.
+stopped_at: Before Plan 17-13's hosted timing rerun; no new request has been sent.
+last_updated: "2026-11-29T21:27:09.000Z"
 last_activity: 2026-11-29
-last_activity_desc: Plan 17-12 completed; fresh Phase 17 verification found 19/20 truths, with TUNE-10 still open.
-state_head: f3a57d5edeb841f70ff4247e95ba4808b335b1de
+last_activity_desc: Plan 17-13 passed focused independent review; next action is its identity preflight and timing rerun.
+state_head: d3ad4f3789fd0b0c9bb54d63ed88a1a1722c4cd3
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 12
+  total_plans: 13
   completed_plans: 12
   percent: 0
 ---
@@ -30,15 +30,19 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 12 of 12
-Status: Phase 17 verification is 19/20; TUNE-10 remains open. Stop before ship.
-Last activity: 2026-11-29 — Plan 17-12 completed and Phase 17 re-verified
+Plan: 13 of 13
+Status: Plan 17-13 passed independent review; its measurement has not started. TUNE-10 remains open.
+Last activity: 2026-11-29 — Plan 17-13 completed focused plan review; awaiting execution preflight
 
 Progress: [░░░░░░░░░░] 0%
 
 ### Plan 17-12 execution and re-verification (2026-11-29)
 
 Runtime/model: Codex / OpenGSD 1.23.0; GPT-6 Luna xhigh typed executor and verifier. Orchestrator model ID unavailable. The one authorized PR attempt 2 completed with a macOS x64 pinned-archive download timeout before the CI-required timing producer emitted an integer. The workflow had 17 successful jobs, two failures and three skips; its 64m42 elapsed time and the 3,687.85-second BE32 test duration are not substitutes for the missing critical-path measurement. The timing interval remains 2,249–3,293 seconds, the stored fingerprint remains `453c9901…`, and `quality.json` is unchanged. Plan 17-12 Task 1 and Task 2 acceptance commands passed. Fresh Phase 17 verification is `gaps_found`, 19/20 truths verified, with TUNE-10 the sole gap. See `17-12-SUMMARY.md`, `17-MEASUREMENT.md`, and `17-VERIFICATION.md`. Stop before ship; no second attempt, push, merge, release, or Phases 18–19 is authorized.
+
+### Phase 17 continuation authorization and Plan 17-13 planning (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; GSD planner gpt-6.1-sol high and independent plan checker gpt-6-luna xhigh. The owner authorized continued evidence-led work through the Phase 17 release, Phases 18–19 and v3.0 closeout, superseding the prior stop-before-ship and one-rerun boundary. Plan 17-13 narrows the next action to a full rerun of the existing PR workflow on the unchanged head/base. Two focused review rounds closed the untracked-file, partial-run, route-metadata, blocking-job and log-retrieval gaps. Structure, shell syntax, jq parsing and synthetic failure branches passed. No hosted request has been triggered. The original timing interval and registry remain unchanged. Next actor: the Plan 17-13 executor, after its read-only identity/workload preflight; no fixed retry quota applies.
 
 ### Phase 17 execution authorization (2026-11-27)
 
