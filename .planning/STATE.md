@@ -4,16 +4,16 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Phase 17 verification found 19/20 truths; TUNE-10 remains open. Stop before ship pending owner direction on the scoped follow-up.
-stopped_at: Phase 17 re-verification complete; TUNE-10 remains open. Await owner direction on scoped timing follow-up; do not ship or start later phases.
-last_updated: "2026-11-28T20:47:36.133Z"
+status: Phase 17 Plan 17-12 passed independent review and is ready to execute. TUNE-10 remains open; authorization covers one full PR rerun and re-verification, then stop before ship.
+stopped_at: After Phase 17 re-verification, before ship; no merge, release, or Phases 18–19.
+last_updated: "2026-11-29T16:18:39.068Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 17 Plans 17-10/11 completed; Codex/OpenGSD 1.23.0 with GPT-6 Luna xhigh executors. Final gsd-verifier GPT-6 Luna xhigh found 19/20 truths; TUNE-10 remains open because Run 3 timing was 5,787s on a mismatched fingerprint and above the retained ceiling.
-state_head: 4e261f7c345253a21900730f6a07f742f8225e6a
+state_head: 2244debf7f2f2bd6ae554f2e0e6d8456c16a7254
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 11
+  total_plans: 12
   completed_plans: 11
   percent: 0
 ---
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 11 of 11
-Status: Phase 17 verification found 19/20 truths; TUNE-10 remains open. Stop before ship pending owner direction on the scoped follow-up.
-Last activity: 2026-11-28 — Phase 17 execution started
+Phase: 17 (A measured and trustworthy playability baseline) — READY TO EXECUTE
+Plan: 12 of 12
+Status: Phase 17 Plan 17-12 passed independent review and is ready to execute. TUNE-10 remains open; authorization covers one full PR rerun and re-verification, then stop before ship.
+Last activity: 2026-11-29 — Phase 17 timing follow-up planning completed
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -165,6 +165,15 @@ authorized pull-request measurement after focused preflights and review, then re
 widening bounds. The checker reviewed all 11 plans and passed after two focused revision rounds; shell syntax,
 plan schema, failure-direction and command-path checks passed. No implementation tests or hosted measurements
 started during planning. Execution proceeds with Plan 17-10; ship, release and Phases 18–19 remain unauthorized.
+
+### Phase 17 timing follow-up planning (2026-11-29)
+
+Runtime/model: Codex/OpenGSD 1.23.0; planner gpt-6.1-sol high; independent plan checker gpt-6-luna xhigh.
+Plan 17-12 adds one full rerun of the existing PR workflow to compare the current timing fingerprint, with an
+explicit no-retry boundary. The checker passed after one targeted revision round; plan structure, command paths,
+failure directions, shell syntax and jq filter parsing passed. Existing CI job logs were read without rerunning
+tests or hosted work. No CI started during planning. Execution remains limited to the authorized measurement and
+fresh Phase 17 re-verification; stop before merge, ship, release or Phases 18–19.
 
 ### Phase 17 planning and plan review (2026-11-27)
 

@@ -40,7 +40,7 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 11/11 plans executed across 9 waves (including the TUNE-10 measurement gap closure)
+**Plans**: 12 plans across 10 waves (11 executed; Plan 17-12 ready to execute)
 Plans:
 **Wave 1**
 - [x] 17-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
@@ -70,6 +70,9 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8's supported producer)*
 - [x] 17-11-PLAN.md — Reconcile exact measurements and apply only supported tightening ratchets
+
+**Wave 10** *(gap closure after Wave 9 and fresh verification)*
+- [ ] 17-12-PLAN.md — Repeat the existing PR timing measurement once on the current fingerprint
 
 ### Phase 18: An owned game plays in RetroArch CI
 
