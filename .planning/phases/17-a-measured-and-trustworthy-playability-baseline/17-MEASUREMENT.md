@@ -140,4 +140,71 @@ jq -e --slurpfile plan_entry "$task_tmp/plan-entry-quality.json" '.reasons == $p
 cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake
 ```
 
-The current draft PR and its completed Run 3 still match the immutable identities above. No hosted run URL was created by this preflight; the single rerun has not yet been requested.
+The current draft PR and its completed Run 3 still match the immutable identities above. The corrected preflight above exited 0: the draft/open PR #50 and attempt-1 run identities matched; the tracked worktree/index were clean; no path outside `.planning` and `quality.json` differed from the PR head; the current registry matched the PR-head registry after deleting only `reasons`, including the exact timing object; local reasons matched the reviewed Plan 17-11 entry; and `quality.cmake` passed. Its command was the corrected preflight block above, from the repository root. The task-owned comparison directory was removed by its trap.
+
+The one authorized request, `gh run rerun 46176626003 --repo szTheory/schwaystation`, exited 0 with no CLI text. Immediate read-only inspection, `gh api repos/szTheory/schwaystation/actions/runs/46176626003 --jq '{id, run_attempt, event, head_sha, status, conclusion, html_url, created_at, run_started_at, updated_at}'`, exited 0 and confirmed existing run 46176626003 attempt 2 on the expected `pull_request` head `e3079fab84d9b6712e93e0745d67f231b229148b`, initially in progress and started `2026-11-29T16:52:18Z`. The request was not repeated. Attempt 2 ended in failure at `2026-11-29T17:57:00Z`; exact result and job evidence follow.
+
+## Plan 17-12 terminal evidence
+
+Attempt 2 is workflow run [#243](https://github.com/szTheory/schwaystation/actions/runs/46176626003), on the unchanged draft PR #50, head `e3079fab84d9b6712e93e0745d67f231b229148b`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, event `pull_request`, workflow `.github/workflows/ci.yml`. GitHub reports the attempt started at `2026-11-29T16:52:18Z` and completed at `2026-11-29T17:57:00Z` (64m42s workflow elapsed time; this is not a `ci.critical_path_s` producer result). The completed attempt/job API audit exited 0: all 22 job IDs and names were unique, all jobs were from attempt 2 on the expected PR head, and all job-label pairs matched attempt 1.
+
+The route completed with 17 successful jobs, two failures, and three skips. `build (macos-x64)` failed while CMake attempted to download the pinned `libchdman-rs` archive. The exact log reports `file DOWNLOAD cannot compute hash on failed download`, URL `https://github.com/danifunker/libchdman-rs/archive/7f71bdf3d4099dc38bded49c6745e453005d6e41.tar.gz`, and curl status 28, `Timeout was reached`; the job exited 1. This records the observed download failure and does not establish whether it was transient or attribute any timing cause. The dependent [CI required job](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141438781508) exited 1 at “Every job succeeded or was skipped as allowed”; its “Checkout exact CI revision” and “Compare current-attempt critical path” steps were skipped. The exact log contained no `ci timing: measured=...` output, so attempt 2 produced no timing integer, fingerprint, comparator result, or authoritative merge checkout SHA. The [failed macOS x64 job](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143897) and full [run URL](https://github.com/szTheory/schwaystation/actions/runs/46176626003) are retained below. Hash-equality was also skipped after the build failure; `cleanup` and `rehearsal` were event-inapplicable skips.
+
+The summary object records that no timing producer ran. Null fields are unavailable data, not zeroes; no metric is fabricated to resemble a completed timing observation:
+
+Timing attempt 2 evidence: {"run_id":46176626003,"attempt":2,"pr_head":"e3079fab84d9b6712e93e0745d67f231b229148b","base_sha":"7185b7ad9e6078070b8bbcecd9763fc0a497b894","merge_sha":null,"event":"pull_request","heavy":true,"called":false,"release_inputs":false,"seconds":null,"fingerprint":null,"timing_job_id":null,"timing_job_url":null,"producer_exit":null,"producer_disposition":"unavailable-no-timing-job","producer_status":"unavailable-no-timing-job","comparator_exit":null,"comparator_disposition":"not-run-no-measurement","blocking_job_url":"https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143897","run_url":"https://github.com/szTheory/schwaystation/actions/runs/46176626003","registry_disposition":"retain-original-fingerprint","tune10_disposition":"open"}
+
+The attempt-2 job identity table includes immutable job links and runner labels:
+
+| Job | Outcome | Requested runner label | Exact job |
+| --- | --- | --- | --- |
+| `CI required` | failure | `ubuntu-26.04` | [141438781508](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141438781508) |
+| `asan` | success | `ubuntu-26.04` | [141420143796](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143796) |
+| `be32` | success | `ubuntu-26.04` | [141420143741](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143741) |
+| `build (linux-arm64)` | success | `ubuntu-26.04-arm` | [141420143878](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143878) |
+| `build (linux-x64)` | success | `ubuntu-26.04` | [141420143883](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143883) |
+| `build (macos-arm64)` | success | `macos-15` | [141420143906](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143906) |
+| `build (macos-x64)` | failure | `macos-15-intel` | [141420143897](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143897) |
+| `build (windows-arm64)` | success | `windows-11-arm` | [141420143934](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143934) |
+| `build (windows-x64)` | success | `windows-2025` | [141420143885](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420143885) |
+| `changes` | success | `ubuntu-26.04` | [141419945469](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419945469) |
+| `cleanup` | skipped | `ubuntu-26.04` | [141423313976](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141423313976) |
+| `gpu-reference` | success | `ubuntu-26.04` | [141419995750](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419995750) |
+| `hash-equality` | skipped | `ubuntu-26.04` | [141438782530](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141438782530) |
+| `hygiene` | success | `ubuntu-26.04` | [141419945734](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419945734) |
+| `nofp (ubuntu-26.04)` | success | `ubuntu-26.04` | [141419995759](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419995759) |
+| `nofp (ubuntu-26.04-arm)` | success | `ubuntu-26.04-arm` | [141419995747](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419995747) |
+| `openbios` | success | `ubuntu-26.04` | [141419995732](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419995732) |
+| `perf` | success | `ubuntu-26.04` | [141419995771](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419995771) |
+| `rehearsal` | skipped | `ubuntu-26.04` | [141423313767](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141423313767) |
+| `retroarch` | success | `macos-15` | [141423312396](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141423312396) |
+| `title` | success | `ubuntu-26.04` | [141419945707](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141419945707) |
+| `wasm32` | success | `ubuntu-26.04` | [141420144036](https://github.com/szTheory/schwaystation/actions/runs/46176626003/job/141420144036) |
+
+Skipped jobs list the requested label recorded by GitHub; no runner was allocated for them. The successful and failed jobs list the allocated runner names separately in the API.
+
+The BE32 job used runner `GitHub Actions 1000257892` with label `ubuntu-26.04`; CMake identified GNU C/C++ 15.2.0. It passed 694/694 CTest cases and reported `Total Test time (real) = 3687.85 sec`. Its longest recorded cases were `libretro.host` (1,299.96s) and `libretro.input.movies` (938.97s). This is a BE32 test observation only; it is not the missing end-to-end critical-path value and is not compared with Runs 2 or 3 because the full route did not complete. The ASan job also passed on `ubuntu-26.04`, runner `GitHub Actions 1000257893`. GitHub job records expose the runner names and labels; the reviewed logs did not expose CPU model/load telemetry.
+
+The successful jobs occupied 8,597 aggregate runner-seconds (2h23m17s), an unweighted duration sum rather than a billing-cost estimate. The 19 allocated jobs' API timestamps show created-to-started waits of 1–17 seconds (median 2 seconds). BE32 and ASan each built a native CHD fixture generator; both consumed the run-local OpenBIOS artifact. This is recorded as current setup behavior only; no workflow was changed. Workflow elapsed time of 64m42s is not the critical-path producer value.
+
+Executed commands and statuses:
+
+| Command | Exit | Evidence |
+| --- | ---: | --- |
+| Corrected read-only PR/run/path/registry preflight block above | 0 | Exact identities, clean index/worktree, reviewed provenance-only difference and existing registry validation passed. |
+| `gh run rerun 46176626003 --repo szTheory/schwaystation` | 0 | One request; existing run advanced to attempt 2. |
+| `gh api repos/szTheory/schwaystation/actions/runs/46176626003/attempts/2` and paginated attempt-2/attempt-1 jobs audit with identity, unique-name/ID, route-count and label-pair assertions | 0 | Attempt 2 is terminal failure; all 22 job identities and job-label pairs validated. |
+| `gh run view 46176626003 --attempt 2 --job 141438781508 --log --repo szTheory/schwaystation` | 0 | Roll-up failed; critical-path checkout and comparison steps skipped; no timing producer output. |
+| `gh run view 46176626003 --attempt 2 --job 141420143897 --log --repo szTheory/schwaystation` | 0 | Pinned archive download timed out; exact error and failed-job URL above. |
+| `gh run view 46176626003 --attempt 2 --job 141420143741 --log --repo szTheory/schwaystation` | 0 | BE32 passed 694/694 and reported 3,687.85 CTest seconds. |
+| Exact no-measurement JSON contract assertion from the single `Timing attempt 2 evidence:` line | 0 | Run identity, no-producer status, null unavailable fields, run/failure links, retained registry disposition and open TUNE-10 disposition match the terminal APIs. |
+| PR-head and immutable plan-entry `quality.json` comparisons using `jq` | 0 | Non-reasons registry content and the complete timing object match PR head; the full current registry, including all reasons, matches commit `11c432d5ca16bd93d68fe1f0970232a873fa3688`. |
+| `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` | 0 | Existing registry schema and all metric definitions pass without a measurement update. |
+| `cmake -DROOT="$PWD" -DBIN=<task-temp>/quality -P tests/cmake/quality_controls.cmake` | 0 | Existing boundary, malformed-input, integer and producer-wiring controls pass. |
+| `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake` | 0 | Repository checks remain at the 4,694-line limit. |
+| `cmake -DROOT=. '-DPATTERNS=tests/retroarch/*' -DLIMIT=300 -P tests/cmake/line_budget.cmake` | 0 | RetroArch test code remains at the 300-line limit. |
+| `git diff --check origin/main` | 0 | Updated evidence has no whitespace errors. |
+
+No producer/comparator CMake invocation was made for attempt 2 because no timing integer was emitted. Do not interpret the roll-up failure or download timeout as an out-of-range timing result, a stable cause, or a speedup. The exact full route was incomplete, so the entire timing registry remains at Plan 17-11 entry: floor 2,249, ceiling 3,293, fingerprint `453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de`, and existing reasons unchanged. TUNE-10 remains open for a complete comparable PR timing observation; no second attempt is authorized.
+
+The single task-owned temporary directory used for API payloads, logs and control output was removed and verified absent. No local build, broad product suite, additional hosted run, source edit, workflow edit, selector change, or quality-registry change was made.
