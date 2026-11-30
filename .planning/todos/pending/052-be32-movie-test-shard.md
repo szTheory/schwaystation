@@ -84,3 +84,13 @@ passed the numeric quality bound and the full JUnit/artifact/hash route, but use
 and an additive frame-120 compatibility test than the historical monolith. This does not prove that sharding
 caused a critical-path reduction. Keep this todo pending until a controlled same-source, same-image monolithic
 comparison includes duplicate setup, the complete required DAG, report/hash consumers, rehearsal and cleanup.
+
+## Phase 17 controlled comparison (2026-11-30)
+
+The fresh monolithic control [run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731)
+measured 4,170 seconds. The exact matched split candidate [run 46406715785](https://github.com/szTheory/schwaystation/actions/runs/46406715785)
+preserved the same product/test/media inputs, hosted image and tools, all 694 tests, and the complete 24-job
+release route. Its authoritative complete DAG was 2,128 seconds, but the unchanged numeric comparator exited 1:
+the candidate is 121 seconds below the 2,249-second floor. The shorter DAG does not satisfy the required
+in-range criterion. The monolithic topology is restored; quality bounds and fingerprint stay unchanged, and this
+todo remains pending. Plan 17-20 permits no repeat candidate attempt.

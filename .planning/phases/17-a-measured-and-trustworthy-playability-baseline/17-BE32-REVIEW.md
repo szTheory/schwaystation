@@ -165,4 +165,4 @@ Independent focused review of the frozen four-file candidate was clean. Exact PR
 
 The exact critical-path producer measured 2,128 seconds, 2,042 seconds shorter than the control's 4,170-second complete DAG. The unchanged numeric comparator exited 1 because 2,128 is 121 seconds below its 2,249-second floor. The full route's raw runner occupancy was 9,752 seconds versus 10,045 on the control; the three shard jobs used 4,762 runner-seconds versus 4,124 for the monolith, including duplicated setup. These observations are not a cost or CPU claim.
 
-The split therefore fails its required in-range producer criterion despite its shorter complete DAG. Restore the four topology files to the reviewed monolithic control, leave TODO-052 pending, and keep the quality bounds and fingerprint unchanged. No repeat candidate run is permitted by this plan.
+The split therefore fails its required in-range producer criterion despite its shorter complete DAG. Task 3 restored the four topology files byte-for-byte to the reviewed monolithic control. TODO-052 remains pending, and the quality bounds and fingerprint are unchanged. No repeat candidate run is permitted by this plan.
