@@ -63,6 +63,37 @@ None.
 
 The existing BE32 workflow assertion now locks the broad `-E '^libretro[.](host|input[.]movies)$'` and media `-R '^libretro[.](host|input[.]movies)$'` values while retaining all other route, matrix, JUnit artifact, CTest, and hash checks. The current workflow control exited 0. A disposable overlay changed each selector separately to a partial expression; both mutations were rejected with exit 1. The independent re-review at commit `a6c5042672d79ad5fef5ee8d587613702db1cc8b` passed and confirmed only the selector assertion changed.
 
+## Measurement Boundary and Inherited Evidence
+
+- Frozen monolithic control: commit `b0acf015ab14dce612af0dbed8ff90167c6b22bf`, PR CI [run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731), complete-DAG result 4,170 seconds, workload fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`.
+- Rejected three-lane candidate: PR CI [run 46406715785](https://github.com/szTheory/schwaystation/actions/runs/46406715785), complete-DAG result 2,128 seconds, workload fingerprint `cfcca04a3094b68b71fd3f5485608ec91f02b3a30257df39f396dfdf3af0be4c`; it preserved the matched inputs and 694 cases but fell below the unchanged 2,249-second floor.
+- Plan 17-21 prepares a new two-lane hypothesis only. It makes no producer measurement and does not infer a speedup or eligibility from either prior run. Current PR: [#50](https://github.com/szTheory/schwaystation/pull/50). No push or hosted CI request was made.
+- The only planned source/document changes are the four topology/control files and `docs/testing.md`. Product code, test inventories, tools, pins, presets, media fixtures, `quality.json`, and TODO-052 were not changed. This plan makes no cross-run source, raw-input, host/tool, artifact, or timing equality claim; Plan 17-22 must verify those on its exact run. The shared monolithic control handoff remains present with its original ten files.
+
+## Plan 17-21 Local Evidence
+
+| Check | Result |
+| --- | --- |
+| `sh -n scripts/ci-critical-path.sh` plus the Plan 17-21 `quality_controls.cmake`, `workflows.cmake` (`disc_registration`), 4,694-line budget, and `git diff --check origin/main` command | Exit 0. The timing controls accepted both broad and media as possible critical paths; the workflow binding and complete route passed. |
+| `ctest --preset ci --show-only=json-v1 -L '^portable$'` with the task-owned exact-selector/JUnit identity validator | Exit 0; broad=692, media=2, union=694, intersection=0. The retained monolithic JUnit identities matched the selected name/classname/status rows. |
+| Task-owned synthetic broad/media report wrapper through the workflow's actual merge body and unchanged `tests/cmake/check_junit.cmake` | Exit 0 for a complete merged report; missing-lane report rejected with exit 1. The one-off validator also rejected missing, duplicate, unexpected, cross-owned, failed, and skipped cases. |
+| `cmake -DROOT=$PWD -DCASE=disc_registration -P tests/cmake/workflows.cmake` after WR-01 fix; disposable broad-selector and media-selector drift mutations | Workflow control exit 0; each partial-selector mutation rejected with exit 1. |
+| `cmake -DROOT=$PWD -P tests/cmake/budgets.cmake && cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake && git diff --exit-code b0acf015ab14dce612af0dbed8ff90167c6b22bf -- quality.json && git diff --check origin/main` | Exit 0; `docs/testing.md` is 61,429/61,440 bytes, quality registry and bounds pass, and `quality.json` matches the frozen control. |
+| Actual PR identity `act --dryrun` on sanitized event #50, head `c536bdfef69d3bb1930c889b36a933d4c0bc1314`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894` | Exit 0; act parsed the current PR identity and workflow. Dryrun did not execute `changes`, so output-gated jobs were not selected in this pass. |
+| Forced-output `act --dryrun` over a disposable workflow copy; only `changes.outputs.heavy` and `release_inputs` were fixed to `true`, and every runner label mapped to the same Linux act image | Exit 0; all 23 required job instances parsed, including broad/media, both nofp legs, six build legs, RetroArch, rehearsal, cleanup, and `CI required`. Routing only; no Docker execution. |
+
+The dryruns cannot establish GitHub's Ubuntu image/tool versions, PowerPC/QEMU tests, real artifact transport, platform-host behavior, RetroArch, permissions, release rehearsal/cleanup, or an authoritative critical-path measurement. Those remain hosted checks for Plan 17-22; no run URL is claimed for this preparation.
+
+Exact `act` invocations (each command exited 0; output was redirected to its plan-owned log):
+
+```sh
+act --dryrun --container-architecture linux/arm64 --action-cache-path /private/tmp/schwaystation-phase17-plan21.7CDo12/actrun/cache --platform ubuntu-26.04=catthehacker/ubuntu:act-latest --eventpath /private/tmp/schwaystation-phase17-plan21.7CDo12/actrun/pull_request.json --workflows .github/workflows/ci.yml --json pull_request
+```
+
+```sh
+act --dryrun --container-architecture linux/arm64 --action-offline-mode --action-cache-path /private/tmp/schwaystation-phase17-plan21.7CDo12/actrun/cache-forced --platform ubuntu-26.04=catthehacker/ubuntu:act-latest --platform ubuntu-26.04-arm=catthehacker/ubuntu:act-latest --platform macos-15=catthehacker/ubuntu:act-latest --platform macos-15-intel=catthehacker/ubuntu:act-latest --platform windows-2025=catthehacker/ubuntu:act-latest --platform windows-11-arm=catthehacker/ubuntu:act-latest --eventpath /private/tmp/schwaystation-phase17-plan21.7CDo12/actrun/pull_request.json --workflows /private/tmp/schwaystation-phase17-plan21.7CDo12/actrun/ci-heavy-release.yml --json pull_request
+```
+
 ## Info
 
 None.
