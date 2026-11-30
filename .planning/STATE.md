@@ -4,11 +4,11 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Three-shard Plans 17-14 through 17-16 revised for independent re-review; TUNE-10 remains open.
-stopped_at: After Plan 17-13 execution and fresh 19/20 verification; before local BE32 candidate implementation.
+status: Plan 17-14 partial patch measured 171 lines over cap; smaller per-owner chain awaits independent review before re-execution.
+stopped_at: Partial Plan 17-14 retained read-only at 4865/4694; no selector enumeration, product tests or CI ran.
 last_updated: "2026-11-30T00:24:53.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Revised the three-shard gap chain, exact code-headroom handoff and true release-input route; focused independent re-review is next.
+last_activity_desc: Replanned the measured +171-line patch as a scratch-prototyped single-report owner check plus disposable selector proof; independent review is next.
 state_head: 31053229c8dbe106f1a15544f2a2e899f544241d
 progress:
   total_phases: 3
@@ -31,14 +31,18 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
 Plan: 14 of 16
-Status: Revised Plans 17-14–17-16 await independent re-review; TUNE-10 remains open
-Last activity: 2026-11-30 — Three-shard correction and exact code-headroom precondition recorded
+Status: Smaller Plans 17-14–17-16 await independent review after the measured 171-line budget miss; TUNE-10 remains open
+Last activity: 2026-11-30 — Partial implementation evidence recorded and per-owner scratch experiment planned
 
 Progress: [░░░░░░░░░░] 0%
 
 ### Plans 17-14–17-16 gap planning (2026-11-29)
 
 Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Plan 17-13's exact successful PR attempt measured 5,048 seconds, above the unchanged 3,293-second ceiling; fresh verification remains 19/20 with TUNE-10 open. The only projected input change from the earlier accepted workload was a synthetic quality-control fixture, which explains the fingerprint change but not BE32 runtime variation. Independent review blocked the combined-long draft because attempt 1's two long cases already total 3,257.16 seconds before setup and downstream work. The revised local chain proves strict broad/audio/movie ownership and the exact remaining headroom under the 4,694-line cap, then requires the complete workflow/producer/control patch to fit that headroom before integration, then measures the reviewed three-shard head through the draft PR's single automatic run. The case-only maximum becomes 1,961.02 seconds on the slower recorded attempt, while the third shard repeats additional setup; actual total gain and isolated broad timing remain unproven. A final route check found that the ci.yml change sets release_inputs=true: rehearsal and cleanup must succeed, and their branch remains inside the measured full-DAG maximum. The plan retains their existing artifact/input policy and introduces no owner identity action. Focused independent re-review is the next gate. Source review follows local implementation and precedes any hosted request. No implementation, CI or bound change occurred during planning or revision.
+
+### Plan 17-14 measured budget miss and narrower replan (2026-11-30)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The retained partial implementation changed only check_junit.cmake and quality_controls.cmake. MODE=junit and full quality_controls passed; after real compare-helper consolidation the existing producer measured 4,865 lines against 4,694, exactly +171 (checker 53→123, +70; controls 398→499, +101). No selector enumeration, Task 2, product tests or CI ran. The partial worktree is preserved read-only. The smaller plan drops shipping CTEST_JSON, multi-report inputs and the fixture-only inventory override; it keeps one strict JUnit owner report per required shard with a compact table-driven mutation matrix. A disposable selector/inventory proof establishes the disjoint complete 692/1/1 partition; three required exact-owner report equalities imply the 694-name union and reject cross-shard duplicates as wrong-owner extras. The complete candidate must first pass controls and the exact count in scratch before source integration, then yield actual tested N/H headroom for Plan 17-15's separately counted full patch. Fit is unproven. Independent review precedes re-execution; all old assertions, the 4,694 cap, 24-job true-release-input route and 2,249–3,293 bounds remain binding.
 
 ### Plan 17-12 execution and re-verification (2026-11-29)
 
