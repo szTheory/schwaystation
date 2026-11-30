@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-14 is complete and integrated; Plan 17-15 is next, with the full candidate required to fit the measured four-line headroom.
-stopped_at: No stop; Plan 17-15 scratch preflight must pass the complete 4694-line gate before any workflow/source integration.
-last_updated: "2026-11-30T03:04:39.000Z"
+status: Plan 17-15 is complete and integrated; Plan 17-16 is next to measure the reviewed candidate through the full release-input pull-request route.
+stopped_at: No stop; run the bounded Plan 17-16 preflight and automatic pull-request measurement, then reconcile the exact hosted result.
+last_updated: "2026-11-30T03:50:08.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Completed Plan 17-14: proved the current ci graph's 694-name 692/1/1 partition, valid lossless XML transport and unchanged-checker behavior; full controls pass at 4690/4694 with H=4.
-state_head: 42db052334aa1b2793ed285eb82ce682b4cd0e50
+last_activity_desc: Completed Plan 17-15: integrated the reviewed 24-job three-shard candidate at 4690/4694 lines (H=4); all local controls pass, while hosted timing and TUNE-10 remain open.
+state_head: 87921ece4587df783ce6d2a8799c2c8faf57b676
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 16
-  completed_plans: 14
+  completed_plans: 15
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 15 of 16
-Status: Plan 17-14 complete and integrated; Plan 17-15 must preflight its entire candidate against H=4 before integration; TUNE-10 remains open
-Last activity: 2026-11-30 — Proved current CI graph names/labels and lossless XML transport; retained tested four-line comparator fold, leaving H=4
+Plan: 16 of 16
+Status: Plan 17-15 complete and integrated at 4,690/4,694 lines (H=4); Plan 17-16 must measure the reviewed candidate through the complete release-input pull-request route; TUNE-10 remains open
+Last activity: 2026-11-30 — Integrated and reviewed the BE32 three-shard route; all bounded local controls passed, with the hosted measurement still pending
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -51,6 +51,10 @@ Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The com
 ### Plan 17-14 corrected candidate rejection and unchanged-checker transport replan (2026-11-30)
 
 Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The corrected candidate passed focused/full controls but measured 4,806/4,694 (+112), with no source integration. The compare fold saved four lines; a generic runner/verdict helper added 24 and was reverted. Independent audit found no plausible 112-line saving, so the new architecture preserves all rejected scratch read-only and stops extending the checker. A one-off generated 694-name 692/1/1 report probe passed the unchanged checker and rejected duplicate host/missing movie (probe exit 0). Plan 14 must now prove a newly valid testsuites wrapper around three intact testsuite documents, distinct from inherited Plan 05 enumeration/union evidence, and record actual be32-chd graph origin or source-proved equivalent ci names/labels with hosted-only PPC facts explicit. Unknown arbitrary extras remain allowed by the legacy checker; exact registrations, portable selectors and static report/output/same-run artifact bindings justify only this trusted route. A compare fold is retained only for actual measured savings; actual N/H then gates Plan 15's complete tested/count-passing provisional producer/wiring patch before integration. Three shards, all 24 true-release-input jobs including rehearsal/cleanup, one reviewed automatic measurement, 4,694 cap and 2,249–3,293 timing bounds remain. Independent review precedes re-execution; this step changed planning files only.
+
+### Plan 17-15 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated GSD executor used gpt-6-luna, orchestrator model ID unavailable. Plan 17-15 took 36 minutes. The complete candidate preserved every portable test across broad/audio/movie shards, their required reports, the unchanged inventory checker, broad-only hashes, and the existing 24-job full release-input route. Full quality and timing controls, workflow mutations, recursive XML equality/corruption checks, selector/hash controls, documentation and line budgets all passed. The unchanged repository-check producer measures 4,690/4,694 lines (H=4); docs/testing.md is 61,439/61,440 bytes. The frozen source commit received a clean standard-depth review with no findings. Act pull_request dry-run exited 0 for routing only; hosted PPC execution, artifact transport, rehearsal/cleanup and timing remain unproven. No push or hosted run occurred in this plan. TUNE-10 and TODO-052 remain open pending Plan 17-16. Evidence: `17-15-SUMMARY.md`, `17-BE32-REVIEW.md`, and `17-REVIEW.md`.
 
 ### Plan 17-14 execution (2026-11-30)
 
