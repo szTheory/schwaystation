@@ -41,9 +41,9 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 16 plans across 14 waves (13 executed; Plan 17-14's compact scratch still exceeds the cap by 89 lines; measured-refactor replan awaits independent review)
+**Plans**: 16 plans across 14 waves (13 executed; corrected strict-checker candidate exceeds the cap by 112 lines; unchanged-checker transport replan awaits independent review)
 Plans:
-- [ ] 17-14-PLAN.md — Wave 12: measure coherent control-helper refactors and literal report controls in scratch, then prove the actual cap and selector evidence
+- [ ] 17-14-PLAN.md — Wave 12: prove current graph equivalence and valid three-suite merge through the unchanged checker; measure only actual headroom
 - [ ] 17-15-PLAN.md — Wave 13: integrate the complete broad/audio/movie BE32 candidate and timing DAG within recorded headroom
 - [ ] 17-16-PLAN.md — Wave 14: measure the reviewed candidate through its full release-input PR route and reconcile the exact result
 

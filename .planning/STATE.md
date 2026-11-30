@@ -4,11 +4,11 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-14 compact scratch measured 89 lines over cap; concrete measured-refactor replan awaits independent review.
-stopped_at: Compact scratch retained read-only at 4783/4694; earlier 4865/4694 patch also preserved; no source integration, selector proof, product tests or CI.
-last_updated: "2026-11-30T01:41:18.000Z"
+status: Corrected Plan 17-14 strict candidate measured 112 lines over cap; unchanged-checker report-transport replan awaits independent review.
+stopped_at: Rejected strict candidates preserved read-only including 4806/4694; no source integrated; valid-wrapper/current graph proof remains pending.
+last_updated: "2026-11-30T02:27:01.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Recorded compact scratch +89 result and literal zero-byte/unchanged-owner gaps; planned measured helper/input refactors before integration; independent review is next.
+last_activity_desc: Recorded corrected +112 result and unsuccessful helper refactors; planned valid three-suite transport through unchanged checker, explicit provenance/equivalence limits and actual H gate.
 state_head: 31053229c8dbe106f1a15544f2a2e899f544241d
 progress:
   total_phases: 3
@@ -31,8 +31,8 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
 Plan: 14 of 16
-Status: Measured-refactor Plans 17-14–17-16 await independent review after the compact scratch remains 89 lines over cap; TUNE-10 remains open
-Last activity: 2026-11-30 — New 4,783-line result and literal control corrections recorded; no source integration occurred
+Status: Unchanged-checker transport Plans 17-14–17-16 await independent review after the strict candidate remains 112 lines over cap; TUNE-10 remains open
+Last activity: 2026-11-30 — New architecture uses current graph/static provenance plus valid XML data merge; no source integration occurred
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -47,6 +47,10 @@ Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The ret
 ### Plan 17-14 compact scratch result and concrete refactor replan (2026-11-30)
 
 Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The compact single-owner prototype passed MODE=junit and full quality_controls, but the exact producer rejected 4,783/4,694 (+89): checker 68 versus 53 (+15), controls 472 versus 398 (+74). Both that scratch and the earlier +171 patch remain read-only; source integration, selector proof, Task 2, product tests and CI did not run. Read-only review identified unimplemented consolidation candidates: compare/compare_measured, shared run_block/timing_case/gate_case subprocess/verdict/common-CI-environment work, and workflow/pin/lessons mutation records with exact restore guards. Their savings remain unmeasured. The revised plan measures full controls and the whole patch after each coherent refactor, preserves every assertion/output predicate, adds a literal zero-byte report separately from an empty XML suite, and validates the unchanged third owner in every pair swap. Actual passing N/H is required before Plan 15's complete tested provisional patch; neither rejected count grants headroom. Independent review is next. No source, code cap, quality bound, three-shard topology or full true-release-input route is changed by this planning step.
+
+### Plan 17-14 corrected candidate rejection and unchanged-checker transport replan (2026-11-30)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The corrected candidate passed focused/full controls but measured 4,806/4,694 (+112), with no source integration. The compare fold saved four lines; a generic runner/verdict helper added 24 and was reverted. Independent audit found no plausible 112-line saving, so the new architecture preserves all rejected scratch read-only and stops extending the checker. A one-off generated 694-name 692/1/1 report probe passed the unchanged checker and rejected duplicate host/missing movie (probe exit 0). Plan 14 must now prove a newly valid testsuites wrapper around three intact testsuite documents, distinct from inherited Plan 05 enumeration/union evidence, and record actual be32-chd graph origin or source-proved equivalent ci names/labels with hosted-only PPC facts explicit. Unknown arbitrary extras remain allowed by the legacy checker; exact registrations, portable selectors and static report/output/same-run artifact bindings justify only this trusted route. A compare fold is retained only for actual measured savings; actual N/H then gates Plan 15's complete tested/count-passing provisional producer/wiring patch before integration. Three shards, all 24 true-release-input jobs including rehearsal/cleanup, one reviewed automatic measurement, 4,694 cap and 2,249–3,293 timing bounds remain. Independent review precedes re-execution; this step changed planning files only.
 
 ### Plan 17-12 execution and re-verification (2026-11-29)
 
