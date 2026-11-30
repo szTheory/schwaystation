@@ -4,11 +4,11 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-14 partial patch measured 171 lines over cap; smaller per-owner chain awaits independent review before re-execution.
-stopped_at: Partial Plan 17-14 retained read-only at 4865/4694; no selector enumeration, product tests or CI ran.
-last_updated: "2026-11-30T00:24:53.000Z"
+status: Plan 17-14 compact scratch measured 89 lines over cap; concrete measured-refactor replan awaits independent review.
+stopped_at: Compact scratch retained read-only at 4783/4694; earlier 4865/4694 patch also preserved; no source integration, selector proof, product tests or CI.
+last_updated: "2026-11-30T01:41:18.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Replanned the measured +171-line patch as a scratch-prototyped single-report owner check plus disposable selector proof; independent review is next.
+last_activity_desc: Recorded compact scratch +89 result and literal zero-byte/unchanged-owner gaps; planned measured helper/input refactors before integration; independent review is next.
 state_head: 31053229c8dbe106f1a15544f2a2e899f544241d
 progress:
   total_phases: 3
@@ -31,8 +31,8 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
 Plan: 14 of 16
-Status: Smaller Plans 17-14–17-16 await independent review after the measured 171-line budget miss; TUNE-10 remains open
-Last activity: 2026-11-30 — Partial implementation evidence recorded and per-owner scratch experiment planned
+Status: Measured-refactor Plans 17-14–17-16 await independent review after the compact scratch remains 89 lines over cap; TUNE-10 remains open
+Last activity: 2026-11-30 — New 4,783-line result and literal control corrections recorded; no source integration occurred
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -43,6 +43,10 @@ Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Plan 17-1
 ### Plan 17-14 measured budget miss and narrower replan (2026-11-30)
 
 Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The retained partial implementation changed only check_junit.cmake and quality_controls.cmake. MODE=junit and full quality_controls passed; after real compare-helper consolidation the existing producer measured 4,865 lines against 4,694, exactly +171 (checker 53→123, +70; controls 398→499, +101). No selector enumeration, Task 2, product tests or CI ran. The partial worktree is preserved read-only. The smaller plan drops shipping CTEST_JSON, multi-report inputs and the fixture-only inventory override; it keeps one strict JUnit owner report per required shard with a compact table-driven mutation matrix. A disposable selector/inventory proof establishes the disjoint complete 692/1/1 partition; three required exact-owner report equalities imply the 694-name union and reject cross-shard duplicates as wrong-owner extras. The complete candidate must first pass controls and the exact count in scratch before source integration, then yield actual tested N/H headroom for Plan 17-15's separately counted full patch. Fit is unproven. Independent review precedes re-execution; all old assertions, the 4,694 cap, 24-job true-release-input route and 2,249–3,293 bounds remain binding.
+
+### Plan 17-14 compact scratch result and concrete refactor replan (2026-11-30)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The compact single-owner prototype passed MODE=junit and full quality_controls, but the exact producer rejected 4,783/4,694 (+89): checker 68 versus 53 (+15), controls 472 versus 398 (+74). Both that scratch and the earlier +171 patch remain read-only; source integration, selector proof, Task 2, product tests and CI did not run. Read-only review identified unimplemented consolidation candidates: compare/compare_measured, shared run_block/timing_case/gate_case subprocess/verdict/common-CI-environment work, and workflow/pin/lessons mutation records with exact restore guards. Their savings remain unmeasured. The revised plan measures full controls and the whole patch after each coherent refactor, preserves every assertion/output predicate, adds a literal zero-byte report separately from an empty XML suite, and validates the unchanged third owner in every pair swap. Actual passing N/H is required before Plan 15's complete tested provisional patch; neither rejected count grants headroom. Independent review is next. No source, code cap, quality bound, three-shard topology or full true-release-input route is changed by this planning step.
 
 ### Plan 17-12 execution and re-verification (2026-11-29)
 
