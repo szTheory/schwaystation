@@ -6,7 +6,7 @@ current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
 status: Plans 17-18 through 17-20 are independently reviewed; TUNE-10 remains open pending deterministic XA output and a fresh matched topology comparison.
 stopped_at: No stop; execute Plan 17-18's deterministic XA padding/EDC fix, then the exact monolithic/split measurement pair.
-last_updated: "2026-11-30T08:10:38.000Z"
+last_updated: "2026-11-30T08:16:47.000Z"
 last_activity: 2026-11-30
 last_activity_desc: The independent checker passed Plans 17-18 through 17-20 with no blockers or warnings; no source, bound, or topology claim changed.
 state_head: d8af5a807433a0c43033f65868002bea7b5d854f
@@ -38,7 +38,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Plans 17-18–17-20 planning and independent check (2026-11-30)
 
-Runtime/model: Codex/OpenGSD 1.23.0; typed GSD planner gpt-6.1-sol high and independent plan checker gpt-6-luna xhigh; orchestrator model ID unavailable. Planning took approximately 24 minutes, with no hosted wait. Three sequential plans keep each active estimate under 30 minutes: deterministically normalize XA padding/EDC and extend the existing regression; measure the fresh monolithic control; then measure the reviewed split and reconcile the evidence. The independent checker passed all three plans with zero blockers and warnings after the planner added validate-only dispositions and clarified conditional file scope. No implementation, product tests, CI request, quality-bound change, or TODO-052 disposition occurred. TUNE-10 remains open. Evidence: `17-18-PLAN.md`, `17-19-PLAN.md`, `17-20-PLAN.md`, and `17-18-20-PLAN-CHECK.md`.
+Runtime/model: Codex/OpenGSD 1.23.0; typed GSD planner gpt-6.1-sol high and independent plan checker gpt-6-luna xhigh; orchestrator model ID unavailable. Planning took approximately 24 minutes, with no hosted wait. Three sequential plans keep each active estimate under 30 minutes: deterministically normalize XA padding/EDC and extend the existing regression; measure the fresh monolithic control; then measure the reviewed split and reconcile the evidence. The independent checker passed all three plans with zero blockers and warnings after the planner added validate-only dispositions and clarified conditional file scope. No implementation, product tests, CI request, quality-bound change, or TODO-052 disposition occurred. TUNE-10 remains open. Evidence: `17-18-PLAN.md`, `17-19-PLAN.md`, `17-20-PLAN.md`, and `17-18-20-CHECK.md`.
 
 ### Plan 17-17 execution and next evidence plan (2026-11-30)
 
@@ -46,7 +46,7 @@ Runtime/model: Codex/OpenGSD 1.23.0; orchestrator model ID unavailable. Plan 17-
 
 ### Plan 17-16 execution and Plan 17-17 planning (2026-11-30)
 
-Runtime/model: Codex/OpenGSD 1.23.0; Plan 17-16 measurement was reconciled in about 22 minutes of active work with a 49-minute CI wait and a separate 15-minute Nightly wait. Independent measurement/policy reviewers used GPT-6 Luna xhigh. The plan-17 planner used gpt-6.1-sol high; the independent plan checker used gpt-6-luna xhigh. Run 46349887193 attempt 1 passed all 24 release-input jobs and measured 2,921 seconds. The 692/1/1 reports, unchanged JUnit checker, OpenBIOS/media inputs, hash equality, rehearsal and cleanup passed. The numeric interval passes, but the candidate image release 20261122.9 and added frame-120 compatibility check differ from historical monolith 20261116.202/frame 60; therefore no topology improvement is inferred. quality.json remains unchanged and TODO-052 remains pending. Fresh scheduled run 46353424936 job 141631945058 later logged exact image version 20261122.9.1. Plan 17-17 has no blockers or warnings after ROADMAP.md was updated to 17 plans/15 waves and 16/17 completed. Evidence is in 17-16-SUMMARY.md, 17-MEASUREMENT.md, 17-BE32-REVIEW.md, and 17-17-PLAN-CHECK.md. Next: guarded commit of the evidence/plan step, then run the reviewed monolithic-control preflight; no owner action is needed.
+Runtime/model: Codex/OpenGSD 1.23.0; Plan 17-16 measurement was reconciled in about 22 minutes of active work with a 49-minute CI wait and a separate 15-minute Nightly wait. Independent measurement/policy reviewers used GPT-6 Luna xhigh. The plan-17 planner used gpt-6.1-sol high; the independent plan checker used gpt-6-luna xhigh. Run 46349887193 attempt 1 passed all 24 release-input jobs and measured 2,921 seconds. The 692/1/1 reports, unchanged JUnit checker, OpenBIOS/media inputs, hash equality, rehearsal and cleanup passed. The numeric interval passes, but the candidate image release 20261122.9 and added frame-120 compatibility check differ from historical monolith 20261116.202/frame 60; therefore no topology improvement is inferred. quality.json remains unchanged and TODO-052 remains pending. Fresh scheduled run 46353424936 job 141631945058 later logged exact image version 20261122.9.1. Plan 17-17 has no blockers or warnings after ROADMAP.md was updated to 17 plans/15 waves and 16/17 completed. Evidence is in 17-16-SUMMARY.md, 17-MEASUREMENT.md, 17-BE32-REVIEW.md, and 17-17-CHECK.md. Next: guarded commit of the evidence/plan step, then run the reviewed monolithic-control preflight; no owner action is needed.
 
 ### Plans 17-14–17-16 gap planning (2026-11-29)
 
