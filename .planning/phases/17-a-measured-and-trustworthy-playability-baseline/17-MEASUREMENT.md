@@ -656,7 +656,7 @@ Actual candidate setup logs were read from OpenBIOS [job 141936832542](https://g
 
 The exact candidate producer was reproduced locally from the completed exact-attempt Jobs API snapshot, with only its own row reset to in-progress at the observed start time. The local replay, merged JUnit check, and unchanged comparator all exited 0. The stored workflow fingerprint projection excludes `quality.json` and planning evidence; later registry/TODO edits therefore cannot change this producer fingerprint. Tooling establishes this hosted-runner result and preserved fixtures only; it does not establish owner-hardware performance or billing savings.
 
-**Selection evidence:** all Plan 17-22 preconditions and completeness checks pass, the exact integer is strictly below 4,170 and inside the unchanged interval, and the preserved bytes/JUnit identity match. The two-lane candidate remains selected pending fresh Phase 17 verification. No phase requirement is closed by this selection alone.
+**Selection evidence:** all Plan 17-22 preconditions and completeness checks pass, the exact integer is strictly below 4,170 and inside the unchanged interval, and the preserved bytes/JUnit identity match. The two-lane candidate remains selected pending fresh Phase 17 verification. No phase requirement is closed by this selection alone. The current requirement disposition and phase handoff are summarized in [`17-DELIVERY-EVIDENCE.md`](17-DELIVERY-EVIDENCE.md), which links back to this exact measurement record.
 
 ### Independent final review and cleanup (2026-11-30)
 

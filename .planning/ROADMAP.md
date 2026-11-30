@@ -24,7 +24,7 @@ available or required. A one-title pass does not establish broad compatibility o
 
 ## Phases
 
-- [ ] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence.
+- [ ] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence; goal-backward verification passed 22/22, and the authorized ship/release step is next.
 - [ ] **Phase 18: An owned game plays in RetroArch CI** - One generated homebrew disc boots, responds to input, moves and sounds, with deterministic runner parity.
 - [ ] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
 
@@ -41,7 +41,7 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 22/22 plans executed summarized across 20 waves. The earlier fresh verification left TUNE-10 open after the monolithic control exceeded the unchanged ceiling and the three-lane result fell below its floor. Plan 17-22 measured the exact matched broad/media route at 2,485 seconds, inside the unchanged interval and 1,685 seconds below control; all 23 required jobs and preserved-input checks passed. Fresh Phase 17 verification remains outstanding and decides whether TUNE-10 is closed.
+**Plans**: 22/22 plans executed and summarized across 20 waves. The earlier verification left TUNE-10 open after the monolithic control exceeded the unchanged ceiling and the three-lane result fell below its floor. Plan 17-22 measured the exact matched broad/media route at 2,485 seconds, inside the unchanged 2,249–3,293 interval and 1,685 seconds below control; all 23 required jobs and preserved-input checks passed. Fresh goal-backward verification now passes 22/22 truths, closes TUNE-10, and leaves Phase 17 ready for its authorized ship/release step. Do not mark the phase complete or begin Phase 18 before that release.
 Plans:
 - [x] 17-21-PLAN.md — Wave 19: prepare and independently review broad/media ownership and full-route controls within existing budgets
 - [x] 17-22-PLAN.md — Wave 20: measure the exact two-lane PR route; select only an eligible result or restore the monolith without changing bounds

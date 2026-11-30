@@ -1,43 +1,53 @@
 ---
 phase: 17-a-measured-and-trustworthy-playability-baseline
-reviewed: 2026-11-30T03:37:11Z
+reviewed: 2026-11-30T16:52:39Z
 depth: standard
-files_reviewed: 4
+files_reviewed: 14
 files_reviewed_list:
   - .github/workflows/ci.yml
+  - docs/compatibility.md
+  - docs/testing.md
+  - quality.json
   - scripts/ci-critical-path.sh
+  - tests/cmake/quality.cmake
   - tests/cmake/quality_controls.cmake
   - tests/cmake/workflows.cmake
+  - tests/compat/ledger.csv
+  - tests/compat/tests.cmake
+  - tests/fixtures/media_generator.py
+  - tests/fixtures/tests.cmake
+  - tests/hygiene/tests.cmake
+  - tools/gen_disc.py
 findings:
   critical: 0
-  warning: 0
+  warning: 1
   info: 0
-  total: 0
+  total: 1
   necessity: 0
-status: clean
+status: issues_found
 ---
 
 # Phase 17: Code Review Report
 
-**Reviewed:** 2026-11-30T03:37:11Z
+**Reviewed:** 2026-11-30T16:52:39Z
 **Depth:** standard
-**Files Reviewed:** 4
-**Status:** clean
+**Files Reviewed:** 14
+**Status:** issues_found
 
 ## Summary
 
-Reviewed commit `a91e94e4101264e8b5895bcf9ab11ba5a2124ab1` against base `04f92ad71a392ab7f81ebe375c8032fdb9dce4fd`. The BE32 matrix has three separately named shards and per-shard report artifacts. Their selectors partition the portable suite into broad, audio, and movie outputs; `hash-equality` downloads those same-run reports, checks the merged report with the unchanged inventory checker, and keeps the eight-file hash comparison. The timing producer requires the exact three job names and folds their durations by maximum before downstream jobs. The release-input route still requires successful rehearsal and cleanup and includes both in the measured path. Existing timing and workflow controls were updated for the 24-job route without removing their previous invalid-input and boundary cases.
+Reviewed the phase's workflow, measurement, compatibility, media-generation and test changes. One warning affects the XA media coverage preflight: it can accept truncated audio as complete. The other reviewed changes showed no confirmed defects.
 
-Review was read-only; no tests were run.
+## Warnings
 
-All reviewed files meet quality standards. No issues found.
+### WR-01: XA coverage counts raw bytes as decoded audio frames
 
-## Narrative Findings (AI reviewer)
-
-No findings.
+**File:** `tools/gen_disc.py:17,77-80`
+**Issue:** `XA_OUTPUT_FRAMES_PER_SECTOR` is set to 2,352, the raw CD sector byte count, and `validate_media_coverage()` uses it as the number of decoded 37.8 kHz stereo frames per XA sector. A 4-bit stereo XA sector carries 18 portions with four 28-sample blocks each, or 2,016 sample frames. This project records the matching 1/8 interleave at double speed in `.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md:137,165`. With the generator's 7,000-frame source, three XA sectors are reported as 7,056 frames and accepted, although they cover only 6,048 decoded frames. A truncated generator result can therefore pass the new coverage gate.
+**Fix:** Set the per-sector frame count to 2,016, document its derivation, and add a failing coverage control showing that three sectors do not cover the 7,000-frame source while four do.
 
 ---
 
-_Reviewed: 2026-11-30T03:37:11Z_
+_Reviewed: 2026-11-30T16:52:39Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

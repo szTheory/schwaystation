@@ -4,12 +4,12 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-22 is complete. The matched two-lane producer measured 2,485 seconds inside unchanged bounds and 1,685 seconds below the monolithic control; fresh Phase 17 verification is next. Do not ship or mark Phase 17 complete before that verification.
-stopped_at: Completed 17-22-PLAN.md; fresh Phase 17 verification next
-last_updated: "2026-11-30T16:13:49.456Z"
+status: Fresh Phase 17 verification passed 22/22 truths; code review is dispositioned and the authorized Phase 17 ship step is next. Do not start Phase 18 before Phase 17 is shipped and released.
+stopped_at: Fresh Phase 17 verification passed after code-review gate; Phase 17 ship next
+last_updated: "2026-11-30T17:08:35Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-22 measured the exact matched broad/media release-input route, preserved all 694 cases and original fixture/tool identities, passed the unchanged timing comparator, completed TODO-052, and passed independent final review. The selected workload fingerprint is current; fresh Phase 17 verification is next.
-state_head: d11cd0414ea224e9b48ac90a630e0e194d5bfc71
+last_activity_desc: Execute-phase completed the required review and regenerated the stale covered-file fingerprint. Verification passed 22/22 with digest f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68; WR-01 is recorded as a deferred tooling seed. No full-suite or hosted rerun was repeated; Phase 17 ship is next.
+state_head: 75b664ec
 progress:
   total_phases: 3
   completed_phases: 0
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
+Phase: 17 (A measured and trustworthy playability baseline) — VERIFIED; pre-ship
 Plan: 22 of 22 — Plan 17-22 completed the exact matched broad/media PR measurement and conditional reconciliation.
-Status: The prior fresh verification was `gaps_found` at 21/22. The exact matched [monolithic control](https://github.com/szTheory/schwaystation/actions/runs/46387041731) measured 4,170 seconds; the selected [two-lane PR route](https://github.com/szTheory/schwaystation/actions/runs/46444103198) passed all 23 jobs and measured 2,485 seconds with the same 694-case JUnit identity, media/OpenBIOS bytes, eight hash outputs, hosted image and observed tool versions. The unchanged numeric comparison passed within 2,249–3,293 seconds and the producer is 1,685 seconds below control. Only the workload fingerprint changed; TODO-052 is completed after independent review. Fresh Phase 17 verification remains the next step to decide TUNE-10 closure. Do not ship or mark Phase 17 complete before verification. No owner hardware action is required.
-Last activity: 2026-11-30 — Plan 17-22 completed with exact producer, artifact/input/tool checks and an independent review with no blocking findings. Runtime/model and task details are recorded in `17-22-SUMMARY.md`; the orchestrator owns fresh verification next.
+Status: Fresh goal-backward verification passed 22/22 truths and satisfied TUNE-07 through TUNE-11. Exact PR run 46444103198 attempt 1 passed all 23 jobs; its 2,485-second producer and `316ea0b4…` fingerprint match the current registry, and the unchanged timing comparator passes. Current workflow/control files match the tested head; targeted registry, timing, selector, compatibility-doc and budget checks passed. TODO-052 is completed. Phase 17 is ready for the authorized ship/release step; do not mark it complete or start Phase 18 until shipping succeeds. No owner hardware action is required. Code review found one XA coverage-check warning, recorded as a deferred seed because it affects test/tooling rather than a Phase 17 product requirement.
+Last activity: 2026-11-30 — Execute-phase reran goal-backward verification with typed `gsd-verifier` model gpt-6-luna xhigh after covered evidence changed. The full status query passed with current digest `f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68`; no full-suite or hosted rerun occurred. The root orchestrator owns the next ship step.
 
 ### Plans 17-21–17-22 gap planning (2026-11-30)
 
@@ -42,11 +42,29 @@ Runtime/model: Codex/OpenGSD 1.23.0; configured planner gpt-6.1-sol, exact runti
 
 Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh phase verifier. Elapsed time was about 1 hour 33 minutes: approximately 40 minutes active and 53 minutes waiting, including the exact 41m43s hosted CI run; active/wait split is reconstructed from timestamps because no dedicated timer was used. Automatic [PR run 46444103198, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46444103198) used head `18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and merge `72cb17e3eb43caf7f1157a1a9798e9b429296ac1`; all 23 required jobs succeeded. The exact producer was 2,485 seconds at fingerprint `316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e`. Its numeric comparator passed the unchanged 2,249–3,293 interval and it was 1,685 seconds below matched monolithic control `46387041731`. JUnit cases, raw fixture/hash bytes, observed image and tool versions matched. Independent final review had no blockers. The registry fingerprint and TODO-052 were reconciled; no bounds changed. CI used 10,050 raw runner-seconds (+5 versus control) and 55 seconds queue wait; timing API reported zero billable milliseconds, not a dollar estimate. No product source changed and no hosted rerun occurred. The shared ten-file control handoff is preserved, task scratch is removed, and no owner hardware action is required. Fresh Phase 17 verification is next; no phase completion or ship claim is made.
 
-### Phase 17 verification (2026-11-30)
+### Phase 17 prior verification (2026-11-30, before Plans 17-21/22)
 
 Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
 Progress: [░░░░░░░░░░] 0%
+
+### Phase 17 fresh verification (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; typed `gsd-verifier` model gpt-6-luna xhigh. Re-verification confirmed the
+previous 21/22 score and its sole TUNE-10 gap, then independently checked current Phase 17 evidence. GitHub APIs
+confirmed automatic PR run 46444103198 attempt 1 on head `18b6ba0e`, base `7185b7ad`, and tested merge `72cb17e3`;
+all 23/23 required jobs succeeded. The direct `CI required` log emitted 2,485 seconds and fingerprint
+`316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e`. The exact integer passed the unchanged
+2,249–3,293-second comparator, and the current workflow/control source matches the tested head. The exact
+matched result is 1,685 seconds below the 4,170-second control. JUnit, raw media/OpenBIOS, eight hash, image and
+tool evidence is retained in `17-MEASUREMENT.md`; TODO-052 is completed. Targeted registry, bound, selector,
+compatibility-document, budget and decision-coverage checks exited 0; Plan 17-21/22 artifact checks passed 7/7.
+No full suite, measurement, or hosted run was repeated. Verification passed 22/22 truths with no gaps or human
+checks. Phase 17 ship is next; Phase 18 remains blocked until release.
+
+### Phase 17 final review gate and fresh verification (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; required code-review gate completed, then typed `gsd-verifier` gpt-6-luna xhigh. The review found one warning: the XA coverage preflight uses raw sector bytes as decoded audio frames. Per the repository rule for test/tooling findings, WR-01 is recorded as deferred seed `SEED-261130-xaf`, with its reason in `17-REVIEW-DISPOSITION.md`; it is not a new Phase 17 requirement. The prior verification digest was stale because covered delivery and measurement evidence changed during the first verification pass. Execute-phase regenerated verification after review disposition; the full `verification.status` query now returns `passed`, score 22/22, current digest `f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68`. No full suite or hosted run was repeated. Phase 17 remains verified and pre-ship; ship/release is next.
 
 ### Plan 17-21 execution (2026-11-30)
 
