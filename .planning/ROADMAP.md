@@ -41,10 +41,10 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 21/22 plans executed summarized across 20 waves. Fresh verification leaves TUNE-10 as the sole gap: the three-lane result is below the unchanged floor and the monolithic control exceeds its ceiling. Plans 17-21–17-22 prepare and measure a workload-preserving broad/media topology, selecting it only on exact in-range evidence.
+**Plans**: 22/22 plans executed summarized across 20 waves. The earlier fresh verification left TUNE-10 open after the monolithic control exceeded the unchanged ceiling and the three-lane result fell below its floor. Plan 17-22 measured the exact matched broad/media route at 2,485 seconds, inside the unchanged interval and 1,685 seconds below control; all 23 required jobs and preserved-input checks passed. Fresh Phase 17 verification remains outstanding and decides whether TUNE-10 is closed.
 Plans:
 - [x] 17-21-PLAN.md — Wave 19: prepare and independently review broad/media ownership and full-route controls within existing budgets
-- [ ] 17-22-PLAN.md — Wave 20: measure the exact two-lane PR route; select only an eligible result or restore the monolith without changing bounds
+- [x] 17-22-PLAN.md — Wave 20: measure the exact two-lane PR route; select only an eligible result or restore the monolith without changing bounds
 - [x] 17-14-PLAN.md — Wave 12: prove current graph equivalence and valid three-suite merge through the unchanged checker; measure only actual headroom
 - [x] 17-15-PLAN.md — Wave 13: integrate the complete broad/audio/movie BE32 candidate and timing DAG within recorded headroom
 - [x] 17-16-PLAN.md — Wave 14: measure the reviewed candidate through its full release-input PR route and reconcile the exact result
@@ -139,7 +139,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 17. A measured and trustworthy playability baseline | 21/22 | Executing; reviewed timing-gap plans next | - |
+| 17. A measured and trustworthy playability baseline | 22/22 | Executing; reviewed timing-gap plans next | - |
 | 18. An owned game plays in RetroArch CI | 0/TBD | Not started | - |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 

@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-21 is complete; TUNE-10 remains the sole gap. Plan 17-22 owns the exact hosted measurement and conditional candidate selection under unchanged bounds. Do not ship or mark Phase 17 complete.
-stopped_at: Completed 17-21-PLAN.md
-last_updated: "2026-11-30T14:34:55.326Z"
+status: Plan 17-22 is complete. The matched two-lane producer measured 2,485 seconds inside unchanged bounds and 1,685 seconds below the monolithic control; fresh Phase 17 verification is next. Do not ship or mark Phase 17 complete before that verification.
+stopped_at: Completed 17-22-PLAN.md; fresh Phase 17 verification next
+last_updated: "2026-11-30T16:13:49.456Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-21 prepared and independently reviewed the broad/media BE32 candidate, with local route and selector controls passing. No push or hosted measurement occurred; TUNE-10 remains open. Plan 17-22 is next.
-state_head: e09afad2159144c38b2fec9a1fce57b499584f4a
+last_activity_desc: Plan 17-22 measured the exact matched broad/media release-input route, preserved all 694 cases and original fixture/tool identities, passed the unchanged timing comparator, completed TODO-052, and passed independent final review. The selected workload fingerprint is current; fresh Phase 17 verification is next.
+state_head: d11cd0414ea224e9b48ac90a630e0e194d5bfc71
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 22
-  completed_plans: 21
+  completed_plans: 22
   percent: 0
 ---
 
@@ -30,13 +30,17 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 21 of 22 — Plan 17-21 is complete; Plan 17-22 remains for hosted measurement.
-Status: Fresh Phase 17 verification is `gaps_found` at 21/22; TUNE-10 is the sole gap. The matched control passed 22/22 jobs and all 694 portable cases once at 4,170 seconds, above the unchanged 3,293-second ceiling. The prior three-lane split passed its 24-job route but measured 2,128 seconds, below the 2,249-second floor. Plan 17-21 prepares a reviewed two-lane candidate with 692/2 ownership, exact selectors, merged JUnit, broad-only hashes, and full critical-path controls; it did not run hosted CI or measure a candidate. `quality.json` and TODO-052 remain unchanged. Do not close TUNE-10, ship, or mark Phase 17 complete until Plan 17-22's exact hosted measurement is eligible. No owner hardware action is required.
-Last activity: 2026-11-30 — Plan 17-21 completed with local controls and clean independent re-review; no push or hosted request. Runtime/model and details are recorded in the plan summary.
+Plan: 22 of 22 — Plan 17-22 completed the exact matched broad/media PR measurement and conditional reconciliation.
+Status: The prior fresh verification was `gaps_found` at 21/22. The exact matched [monolithic control](https://github.com/szTheory/schwaystation/actions/runs/46387041731) measured 4,170 seconds; the selected [two-lane PR route](https://github.com/szTheory/schwaystation/actions/runs/46444103198) passed all 23 jobs and measured 2,485 seconds with the same 694-case JUnit identity, media/OpenBIOS bytes, eight hash outputs, hosted image and observed tool versions. The unchanged numeric comparison passed within 2,249–3,293 seconds and the producer is 1,685 seconds below control. Only the workload fingerprint changed; TODO-052 is completed after independent review. Fresh Phase 17 verification remains the next step to decide TUNE-10 closure. Do not ship or mark Phase 17 complete before verification. No owner hardware action is required.
+Last activity: 2026-11-30 — Plan 17-22 completed with exact producer, artifact/input/tool checks and an independent review with no blocking findings. Runtime/model and task details are recorded in `17-22-SUMMARY.md`; the orchestrator owns fresh verification next.
 
 ### Plans 17-21–17-22 gap planning (2026-11-30)
 
 Runtime/model: Codex/OpenGSD 1.23.0; configured planner gpt-6.1-sol, exact runtime model ID unavailable. Exact matched timings newly justify combining the two one-test lanes into a media lane while retaining the 692-case broad lane. Two sequential plans (27 and 29 minutes estimated active work; hosted waiting separate) prepare and independently review the candidate, then require exact base/head/image/tool preflight, one automatic full release-input PR route, all 694 portable cases once with 692/2 ownership, raw media/OpenBIOS/eight-hash equality and an authoritative producer inside unchanged 2,249–3,293 bounds and below the 4,170-second control. Only full success may refresh the exact workload fingerprint and close TODO-052. Otherwise restore the exact monolith and preserve the registry, fingerprint and pending TODO. Final selected source/reports/conditional metadata receive independent review before fresh phase verification. Keep the shared control scratch through the evidence/cleanup handoff. Planning changed no source, quality value, TODO or hosted run. Schema and structure validation passed for both plans without warnings; independent plan check is next.
+
+### Plan 17-22 execution (2026-11-30)
+
+Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh phase verifier. Elapsed time was about 1 hour 33 minutes: approximately 40 minutes active and 53 minutes waiting, including the exact 41m43s hosted CI run; active/wait split is reconstructed from timestamps because no dedicated timer was used. Automatic [PR run 46444103198, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46444103198) used head `18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and merge `72cb17e3eb43caf7f1157a1a9798e9b429296ac1`; all 23 required jobs succeeded. The exact producer was 2,485 seconds at fingerprint `316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e`. Its numeric comparator passed the unchanged 2,249–3,293 interval and it was 1,685 seconds below matched monolithic control `46387041731`. JUnit cases, raw fixture/hash bytes, observed image and tool versions matched. Independent final review had no blockers. The registry fingerprint and TODO-052 were reconciled; no bounds changed. CI used 10,050 raw runner-seconds (+5 versus control) and 55 seconds queue wait; timing API reported zero billable milliseconds, not a dollar estimate. No product source changed and no hosted rerun occurred. The shared ten-file control handoff is preserved, task scratch is removed, and no owner hardware action is required. Fresh Phase 17 verification is next; no phase completion or ship claim is made.
 
 ### Phase 17 verification (2026-11-30)
 
@@ -2171,6 +2175,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 17 P18 | 27m | 2 tasks | 5 files |
 | Phase 17 P19 | 33min | 2 tasks | 2 files |
 | Phase 17 P21 | 52min | 2 tasks | 9 files |
+| Phase 17 P22 | 93min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2681,6 +2686,8 @@ Recent decisions affecting current work:
 - [Phase 17]: Use the complete out-of-range control only as Plan 17-20 comparison input; require exact source/raw-input/image/tool equality and a passing candidate metric.
 - [Phase 17]: Prepare the two-lane hypothesis only; leave TUNE-10 open until Plan 17-22 measures the complete hosted route against unchanged bounds.
 - [Phase 17]: Require exact broad/media selectors, merge both JUnit reports through the unchanged inventory checker, and publish BE32 hashes from broad only.
+- [Phase 17]: Retained the reviewed broad/media topology after exact PR run 46444103198 measured 2,485 seconds, inside the unchanged interval and 1,685 seconds below matched control.
+- [Phase 17]: Refreshed only the measured workload fingerprint and completed TODO-052 after artifact, input, tool, JUnit, route, comparator, and independent review checks; Phase 17 closure remains for fresh verification.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2939,9 +2946,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-11-30T14:34:55.111Z
-Stopped at: Completed 17-21-PLAN.md
-Resume file: None
+Last session: 2026-11-30T16:13:49.285Z
+Stopped at: Completed 17-22-PLAN.md; fresh Phase 17 verification next
+Resume file: 17-VERIFICATION.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 
