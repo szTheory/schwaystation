@@ -28,11 +28,11 @@ later phase that needs a repository-check change declares its absolute per-phase
 
 ### Milestone tune-up (SEED-007)
 
-- [ ] **TUNE-07**: The tune-up compares up to the latest 40 CI runs with matching workflow, matrix and workload fingerprints, reports the critical path, duplicate work, flaky checks and core use, and makes no speedup claim when runs are not comparable.
-- [ ] **TUNE-08**: The tune-up reports the slowest matching job and run, reviews flaky checks, and derives any changed timeout from twice the slowest comparable run; it fixes the cause or names the stronger signal replacing a flaky check.
-- [ ] **TUNE-09**: A linked 1–5 review covers performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth; it makes and verifies one evidence-backed improvement to the weakest dimension.
-- [ ] **TUNE-10**: The tune-up remeasures the existing `quality.json` producers and ratchets their bounds to measured results, rechecks low-power device assumptions, and makes no guessed budget or quality-bound change.
-- [ ] **TUNE-11**: The tune-up checks repository settings, Dependabot, runner images and existing tool pins; refreshes affected maintainer, hardware and install documentation; updates the rolling roadmap and prompt coverage; and exports lessons without changing unrelated pins or caches absent evidence.
+- [x] **TUNE-07**: The tune-up compares up to the latest 40 CI runs with matching workflow, matrix and workload fingerprints, reports the critical path, duplicate work, flaky checks and core use, and makes no speedup claim when runs are not comparable.
+- [x] **TUNE-08**: The tune-up reports the slowest matching job and run, reviews flaky checks, and derives any changed timeout from twice the slowest comparable run; it fixes the cause or names the stronger signal replacing a flaky check.
+- [x] **TUNE-09**: A linked 1–5 review covers performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth; it makes and verifies one evidence-backed improvement to the weakest dimension.
+- [x] **TUNE-10**: The tune-up remeasures the existing `quality.json` producers and ratchets their bounds to measured results, rechecks low-power device assumptions, and makes no guessed budget or quality-bound change.
+- [x] **TUNE-11**: The tune-up checks repository settings, Dependabot, runner images and existing tool pins; refreshes affected maintainer, hardware and install documentation; updates the rolling roadmap and prompt coverage; and exports lessons without changing unrelated pins or caches absent evidence.
 
 ### Automated playability
 
@@ -64,11 +64,11 @@ later phase that needs a repository-check change declares its absolute per-phase
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TUNE-07 | Phase 17 | Pending |
-| TUNE-08 | Phase 17 | Pending |
-| TUNE-09 | Phase 17 | Pending |
-| TUNE-10 | Phase 17 | Pending |
-| TUNE-11 | Phase 17 | Pending |
+| TUNE-07 | Phase 17 | Complete |
+| TUNE-08 | Phase 17 | Complete |
+| TUNE-09 | Phase 17 | Complete |
+| TUNE-10 | Phase 17 | Complete |
+| TUNE-11 | Phase 17 | Complete |
 | PLAY-01 | Phase 18 | Pending |
 | PLAY-02 | Phase 18 | Pending |
 | RETAIL-01 | Phase 19 | Pending |

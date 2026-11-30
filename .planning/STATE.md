@@ -2,37 +2,41 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Prove a game plays
-current_phase: 17
-current_phase_name: A measured and trustworthy playability baseline
-status: Fresh Phase 17 verification passed 22/22 truths; code review is dispositioned and the authorized Phase 17 ship step is next. Do not start Phase 18 before Phase 17 is shipped and released.
-stopped_at: Fresh Phase 17 verification passed after code-review gate; Phase 17 ship next
-last_updated: "2026-11-30T17:08:35Z"
+current_phase: 18
+current_phase_name: An owned game plays in RetroArch CI
+status: planning
+stopped_at: Phase 17 complete, ready to plan Phase 18
+last_updated: "2026-11-30T17:17:38.497Z"
 last_activity: 2026-11-30
-last_activity_desc: Execute-phase completed the required review and regenerated the stale covered-file fingerprint. Verification passed 22/22 with digest f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68; WR-01 is recorded as a deferred tooling seed. No full-suite or hosted rerun was repeated; Phase 17 ship is next.
-state_head: 75b664ec
+last_activity_desc: Phase 17 complete, transitioned to Phase 18
+state_head: 41378f354faea34ad44e3f65d308da5b7d3f9fa6
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 22
   completed_plans: 22
-  percent: 0
+  percent: 33
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27)
+See: .planning/PROJECT.md (updated 2026-11-30)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 17 — A measured and trustworthy playability baseline
+**Current focus:** Release the verified Phase 17 baseline, then plan Phase 18.
 
 ## Current Position
 
-Phase: 17 (A measured and trustworthy playability baseline) — VERIFIED; pre-ship
-Plan: 22 of 22 — Plan 17-22 completed the exact matched broad/media PR measurement and conditional reconciliation.
-Status: Fresh goal-backward verification passed 22/22 truths and satisfied TUNE-07 through TUNE-11. Exact PR run 46444103198 attempt 1 passed all 23 jobs; its 2,485-second producer and `316ea0b4…` fingerprint match the current registry, and the unchanged timing comparator passes. Current workflow/control files match the tested head; targeted registry, timing, selector, compatibility-doc and budget checks passed. TODO-052 is completed. Phase 17 is ready for the authorized ship/release step; do not mark it complete or start Phase 18 until shipping succeeds. No owner hardware action is required. Code review found one XA coverage-check warning, recorded as a deferred seed because it affects test/tooling rather than a Phase 17 product requirement.
-Last activity: 2026-11-30 — Execute-phase reran goal-backward verification with typed `gsd-verifier` model gpt-6-luna xhigh after covered evidence changed. The full status query passed with current digest `f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68`; no full-suite or hosted rerun occurred. The root orchestrator owns the next ship step.
+Phase: 18 — An owned game plays in RetroArch CI
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-30 — Phase 17 complete, transitioned to Phase 18
+
+### Phase 17 completion transition (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable in this session. `phase complete 17` exited 0 after the fresh verification passed and all 22 plans had summaries. Phase 17 is complete in the roadmap; its release is still required before Phase 18 planning or execution.
 
 ### Plans 17-21–17-22 gap planning (2026-11-30)
 
@@ -46,7 +50,7 @@ Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh p
 
 Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 33%
 
 ### Phase 17 fresh verification (2026-11-30)
 
@@ -1893,7 +1897,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 320
+- Total plans completed: 342
 - Average duration: Not measured
 - Total execution time: Not measured (active time is not tracked consistently)
 
@@ -1917,6 +1921,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | 14 | 16 | - | - |
 | 15 | 12 | - | - |
 | 16 | 18 | - | - |
+| 17 | 22 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -2965,7 +2970,7 @@ come from `AGENTS.md`.
 ## Session Continuity
 
 Last session: 2026-11-30T16:13:49.285Z
-Stopped at: Completed 17-22-PLAN.md; fresh Phase 17 verification next
+Stopped at: Phase 17 complete, ready to plan Phase 18
 Resume file: 17-VERIFICATION.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
