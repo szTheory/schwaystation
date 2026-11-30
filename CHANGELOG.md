@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/szTheory/schwaystation/compare/v0.16.0...v0.17.0) (2026-11-30)
+
+
+### Features
+
+* **phase17:** expose exact linked WASI module size ([#50](https://github.com/szTheory/schwaystation/issues/50)) ([e288aff](https://github.com/szTheory/schwaystation/commit/e288aff5e9ea431ac713f742107b19f58e936291))
+
 ## [0.16.0](https://github.com/szTheory/schwaystation/compare/v0.15.0...v0.16.0) (2026-11-27)
 
 
