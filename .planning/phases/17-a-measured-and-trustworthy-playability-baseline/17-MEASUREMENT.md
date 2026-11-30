@@ -440,3 +440,67 @@ ma,mb=rows(a),rows(b); assert ma==mb; assert all((a/name).read_bytes()==(b/name)
 The task-owned media directory was `/private/tmp/schwaystation-phase17-18-59941`; its generated media and command
 outputs are temporary and are removed after recording this evidence. The ignored TDD RED report is also temporary
 and is removed at plan closeout. No generated media or raw logs are committed.
+
+## Plan 17-19 exact full monolithic run (2026-11-30)
+
+The reviewed deterministic source was sent through the existing draft [PR #50](https://github.com/szTheory/schwaystation/pull/50), and its automatic `pull_request` CI run completed successfully. The source head was `b0acf015ab14dce612af0dbed8ff90167c6b22bf`, the base was `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and the run checked out the exact merge ref `35db0713604ea41e01d21a0618c796c4d82438b3`. The reviewed producer source remained at `c5f56e06aaaf00aed5bfd112f9958a446d062f03`; `git diff --name-only c5f56e06aaaf00aed5bfd112f9958a446d062f03..HEAD -- src tests tools` exited 0 with no source paths. The existing complete-diff classifier saw 83 PR files and returned `heavy=true`, `release_inputs=true`, `nightly_full=true`, `pbp_only=false`. At push time there were no staged paths; `.planning/config.json` was modified and `.claude/gsd-executor-prompt-wave-17-14-rv55re.txt` was untracked. Both owner paths were preserved, not staged, and not changed.
+
+The exact automatic [CI run 46387041731, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46387041731) used the required 22-job monolithic route. All 22 expected unique job names and runner labels completed successfully on this head and attempt. The full six-platform matrix, monolithic BE32, hash equality, RetroArch, rehearsal, cleanup, and final `CI required` gate all passed.
+
+| Job | Runner label | Duration | Exact job |
+| --- | --- | ---: | --- |
+| `title` | `ubuntu-26.04` | 12 s | [141739874657](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739874657) |
+| `hygiene` | `ubuntu-26.04` | 66 s | [141739874981](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739874981) |
+| `changes` | `ubuntu-26.04` | 9 s | [141739875088](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739875088) |
+| `perf` | `ubuntu-26.04` | 105 s | [141739966337](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739966337) |
+| `gpu-reference` | `ubuntu-26.04` | 39 s | [141739966479](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739966479) |
+| `openbios` | `ubuntu-26.04` | 30 s | [141739966509](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739966509) |
+| `nofp (ubuntu-26.04)` | `ubuntu-26.04` | 20 s | [141739966512](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739966512) |
+| `nofp (ubuntu-26.04-arm)` | `ubuntu-26.04-arm` | 14 s | [141739966520](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141739966520) |
+| `wasm32` | `ubuntu-26.04` | 308 s | [141740226963](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740226963) |
+| `asan` | `ubuntu-26.04` | 1,297 s | [141740226988](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740226988) |
+| `be32` | `ubuntu-26.04` | 4,124 s | [141740227001](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227001) |
+| `build (macos-x64)` | `macos-15-intel` | 1,167 s | [141740227022](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227022) |
+| `build (linux-arm64)` | `ubuntu-26.04-arm` | 316 s | [141740227056](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227056) |
+| `build (windows-arm64)` | `windows-11-arm` | 532 s | [141740227063](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227063) |
+| `build (macos-arm64)` | `macos-15` | 424 s | [141740227142](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227142) |
+| `build (linux-x64)` | `ubuntu-26.04` | 489 s | [141740227264](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227264) |
+| `build (windows-x64)` | `windows-2025` | 616 s | [141740227433](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141740227433) |
+| `rehearsal` | `ubuntu-26.04` | 323 s | [141750199423](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141750199423) |
+| `retroarch` | `macos-15` | 120 s | [141750199578](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141750199578) |
+| `cleanup` | `ubuntu-26.04` | 19 s | [141753056798](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141753056798) |
+| `hash-equality` | `ubuntu-26.04` | 7 s | [141776566585](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141776566585) |
+| `CI required` | `ubuntu-26.04` | 8 s | [141776649115](https://github.com/szTheory/schwaystation/actions/runs/46387041731/job/141776649115) |
+
+The exact `CI required` producer recorded **4,170 seconds** and fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`, with route inputs `CI_HEAVY=true`, `CI_CALLED=false`, and `CI_RELEASE_INPUTS=true`. The existing fingerprint was `453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de`, so the producer reported this workload unbaselined and did not apply a bound. The exact local comparator `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=4170 -P tests/cmake/quality.cmake` exited 1 because 4,170 is above the unchanged 3,293-second ceiling. The value is retained as a control result; `quality.json` is unchanged and TODO-052 remains pending.
+
+The producer's complete DAG arithmetic from this run's exact Jobs API data is: changes 9 s + OpenBIOS 30 s + monolithic BE32 4,124 s = 4,163 s; hash equality adds 7 s, yielding the 4,170-second critical path. For the release branch, the slowest of six platform builds was macOS x64 at 1,167 s: changes + OpenBIOS + max platform build + rehearsal 323 s + cleanup 19 s = 1,548 s. Other producer branches were shorter: ASan 1,336 s, RetroArch 1,326 s, WASI 347 s, no-float 29 s, perf 114 s, GPU-reference 48 s, hygiene 66 s, and title 12 s. The BE32 job included artifact/setup, native CHD generator, PowerPC toolchain, configure/build, test and report upload; CTest itself reported 4,011.60 s real time over 694 portable tests. Its `10,814.80 sec*proc` statistic is aggregate process time, not wall time.
+
+The run started at `2026-11-30T09:03:43Z` and completed at `2026-11-30T10:13:31Z` (4,188 s workflow elapsed). Across 22 jobs, raw runner occupancy summed to 10,045 s (167.4 runner-minutes); API queue waits summed to 45 s, with a 5 s maximum and 2 s median. These are observed wall durations, not billed cost or CPU usage; runner CPU/load and billing data are unavailable. The exact producer integer, not workflow elapsed, is the measurement.
+
+### Plan 17-19 exact run and preflight commands
+
+| Command/check | Exit | Result |
+| --- | ---: | --- |
+| PR #50 file-list API plus exact changed-source classifier | 0 | 83 paths; `heavy=true`, `release_inputs=true`, `nightly_full=true`, `pbp_only=false`. |
+| `ctest --preset ci --show-only=json-v1` and sorted portable inventory comparison | 0 | 694 unique expected portable names; the run report was independently checked against this set. |
+| `cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake` | 0 | Workflow pin checks passed. |
+| `cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake` | 0 | Workflow timeout checks passed. |
+| `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake` | 0 | 4,692 lines under the 4,694-line cap. |
+| `cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake` | 0 | Disc workflow registration control passed. |
+| `cmake -DROOT=. -P tests/cmake/budgets.cmake` | 0 | Documentation/testing byte budget passed at 61,439 / 61,440. |
+| `python3 tests/fixtures/media_generator.py tools/gen_disc.py` | 0 | Deterministic media normalization tests passed. |
+| `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` | 0 | Registry schema and existing bounds passed. |
+| `git diff --check origin/main` | 0 | No whitespace errors. |
+| `sh -n scripts/classify-changes.sh && sh -n scripts/ci-critical-path.sh` | 0 | Both shell scripts parsed. |
+| `act --dryrun --container-architecture linux/arm64 --action-cache-path /private/tmp/schwaystation-phase17-plan15-act-cache-20261129 --platform ubuntu-26.04=catthehacker/ubuntu:act-latest --eventpath /private/tmp/schwaystation-phase17-plan15-preflight-20261129-0320/pull_request.json --workflows .github/workflows/ci.yml --json pull_request` | 0 | Pull-request route parsed with the established sanitized payload; this proves routing only. |
+| `git push origin phase/17-a-measured-and-trustworthy-playability-baseline` | 0 | One existing-PR source push; it generated the automatic run above. No workflow dispatch or retry was sent. |
+| `gh api repos/szTheory/schwaystation/actions/runs/46387041731` | 0 | Exact run/head/base/attempt status and URL. |
+| `gh api repos/szTheory/schwaystation/actions/runs/46387041731/jobs?per_page=100` | 0 | Exact 22 jobs, names, labels, timestamps and conclusions. |
+| `gh api repos/szTheory/schwaystation/actions/runs/46387041731/artifacts?per_page=100` | 0 | Exact artifact IDs and API digests; detailed preserved outputs follow in the input contract below. |
+| `cmake -DJUNIT=<exact-run>/be32-junit-monolithic/junit.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -P tests/cmake/check_junit.cmake` | 0 | Unchanged checker reported all 694 portable tests exactly once. |
+| `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=4170 -P tests/cmake/quality.cmake` | 1 (expected) | Exact observed integer is 877 s above the unchanged ceiling. |
+
+`act --dryrun` cannot establish hosted PowerPC/QEMU behavior, actual runner image, GitHub permissions, exact artifact transport, RetroArch, release rehearsal or hosted timing; those hosted checks all passed in this run. The automatic [Nightly run 46387042004](https://github.com/szTheory/schwaystation/actions/runs/46387042004) also completed successfully (seven workload jobs; report skipped by route), with 1,190 raw runner-seconds and 16 s summed queue waits. It is separate from the CI metric and is not included in the 4,170-second DAG.
+
+This is the complete monolithic input control for Plan 17-20. The historic 4,170/2,921-second pair remains unmatched, and this new 4,170-second result has a different exact fingerprint from Plan 17-17. No topology comparison or quality-bound change is inferred. Plan 17-20 may proceed with its reviewed candidate only after matching its raw inputs and observed image/tool versions against the contract recorded next.
