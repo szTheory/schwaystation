@@ -26,8 +26,8 @@ coverage:
 
 # Phase 17 Plan 16: exact release-input measurement
 
-**Runtime/model:** Codex with OpenGSD 1.23.0; orchestrator model ID unavailable. Independent reviewers used GPT-6 Luna xhigh.  
-**Active work:** approximately 22 minutes.  
+**Runtime/model:** Codex with OpenGSD 1.23.0; orchestrator model ID unavailable. Independent reviewers used GPT-6 Luna xhigh.
+**Active work:** approximately 22 minutes.
 **Hosted wait:** 49 minutes for CI; Nightly completed separately in about 15 minutes.
 
 ## Outcome

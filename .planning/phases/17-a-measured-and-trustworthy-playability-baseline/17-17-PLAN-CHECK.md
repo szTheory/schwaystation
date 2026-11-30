@@ -1,7 +1,7 @@
 # Phase 17 Plan 17 check
 
-**Status:** PASS — no blockers or warnings.  
-**Plan:** 17-17, wave 15  
+**Status:** PASS — no blockers or warnings.
+**Plan:** 17-17, wave 15
 **Check date:** 2026-11-30
 
 The plan closes the D-03 gap recorded after Plan 17-16 without treating the in-range 2,921-second result as evidence of topology improvement. It requires one monolithic control with the same 694 tests, frame-120 compatibility check, source, fixtures, preset and pins as the split candidate, and makes the actual hosted image/tool versions authoritative. The latest read-only Ubuntu 26.04 log observed image 20261122.9.1, matching the candidate. The plan still refuses to push a stale control if the preflight image changed.
