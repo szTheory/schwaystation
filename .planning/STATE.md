@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 status: planning
 stopped_at: Phase 17 complete, ready to plan Phase 18
-last_updated: "2026-11-30T17:17:38.497Z"
+last_updated: "2026-11-30T17:28:14.713Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 17 complete, transitioned to Phase 18
-state_head: 41378f354faea34ad44e3f65d308da5b7d3f9fa6
+last_activity_desc: "Phase 17 shipped as PR #50"
+state_head: 40ef8cb8268a7039c43ea5e5dd6e7f24976c4964
 progress:
   total_phases: 3
   completed_phases: 1
@@ -32,11 +32,15 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 Phase: 18 — An owned game plays in RetroArch CI
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-11-30 — Phase 17 complete, transitioned to Phase 18
+Last activity: 2026-11-30 -- Phase 17 shipped as PR #50
 
 ### Phase 17 completion transition (2026-11-30)
 
 Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable in this session. `phase complete 17` exited 0 after the fresh verification passed and all 22 plans had summaries. Phase 17 is complete in the roadmap; its release is still required before Phase 18 planning or execution.
+
+### Phase 17 ship (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable in this session. The verified branch is pushed and its existing Conventional Commit PR #50 is being prepared for merge. The required code review and current-head hosted checks are part of this ship step.
 
 ### Plans 17-21–17-22 gap planning (2026-11-30)
 
