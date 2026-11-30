@@ -139,6 +139,27 @@ Precision outcome: no additional bespoke prohibition is retained. The meaningful
 - Code review/fixes precede final phase verification. Required builds/tests/hosted checks remain required; no build/test ran during this planning step.
 - No manual approval checkpoint is introduced for a settled reversible choice. Real unresolved selected-change scope or identity-bound authority remains a concrete blocker for the orchestrator, not a ritual acknowledgment.
 
+## Plans 17-14–17-16 gap extension (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Discovery level 0 uses the existing CMake inventory/JUnit checker, registered quality controls, CI matrix/roll-up and exact-attempt producer; no new dependency, external integration or research campaign is introduced. Graphify and security enforcement remain disabled and configured agent skills are empty. Estimate calibration is factor 1 with zero samples and low confidence. Each sequential slice budgets 25 minutes of active local work; hosted waiting is asynchronous. The independent checker reviews the whole chain before execution; source review of the completed local candidate precedes the automatic PR measurement.
+
+New evidence is the complete current-fingerprint 5,048-second route, alongside the prior 5,787-second route, both above the retained ceiling. The changed synthetic-control fixture explains the fingerprint difference but no product/preset/inventory/workflow change explains BE32 runtime variance. The smaller broad/long candidate preserves both long cases and repeats setup once. Its estimated long path from attempt 3 is 3,075.39 seconds including observed non-CTest and remaining-DAG time; attempt 1's case durations demonstrate that this estimate is not a guaranteed pass. Isolated broad time remains unknown. Full hosted preservation and observed DAG reduction remain required before retaining or shipping the candidate.
+
+| SOURCE | ID / item | Existing coverage | Gap-chain coverage | Status |
+| --- | --- | --- | --- | --- |
+| GOAL | Current guidance, scoped claims and measured limits | Plans 01–13 and 19/20 verification | 14 exact report/selector proof; 15 local complete candidate; 16 authoritative measurement and conditional registry reconciliation | COVERED |
+| REQ | TUNE-07, TUNE-08, TUNE-09, TUNE-11 | Existing implementing plans and verified outcomes retained | No unrelated implementation or replacement of the selected TUNE-09 improvement | COVERED |
+| REQ | TUNE-10 | Existing exact non-timing producer evidence and unchanged limits | 14–16 address the current timing gap without a guessed bound | COVERED |
+| RESEARCH | Exact producer responsibility, source/route/runner/workload identity, conservative comparisons | Existing research and reports | 15 actual replacement DAG; 16 complete exact automatic PR route and explicit topology differences | COVERED |
+| RESEARCH | Portable inventory, complete reports, artifact/fixture/hash consumers and check-code budget | Existing CMake/BE32 review | 14 strict per-owner/union/enumeration controls; 15 all required consumers; exact 4,694-line cap or concrete deficit | COVERED |
+| CONTEXT | D-01, D-02 | Matching-only claims, unchanged timeout limits | 15 preserved timeouts; 16 queue/occupancy/duplicate setup and no unlike-fingerprint speedup cohort | COVERED |
+| CONTEXT | D-03 | Both long tests and complete preservation contract | 14 proves 692/2 partition and exact controls; 15 unshipped candidate; 16 full hosted proof before retain/ship | COVERED |
+| CONTEXT | D-07, D-08 | Exact producer ratchets and honest device/browser limits | 16 exact comparator inside 2,249–3,293 before fingerprint-only refresh; failure preserves the registry | COVERED |
+| CONTEXT | D-04–D-06, D-09–D-12 | Existing plans and verified outcomes | Deferred work, selected improvement, compatibility claims, pins/settings and unrelated docs remain outside this gap | COVERED |
+| CONTEXT | D-13 | Existing tools and flat dependencies | Existing checker/control/CI producer reused; no new package | COVERED |
+
+The code budget is already full. The plans require measured shared-logic reuse while preserving every control; they do not assert that the extension fits before implementation. An actual deficit is returned to the orchestrator as a concrete constraint before workflow push. Local structural proof cannot complete TUNE-10, and no phase/ship claim precedes fresh verification. Existing seven unresolved edge probes and the empty bespoke prohibition probe remain unchanged.
+
 ## Serialized probe input
 
 ```json

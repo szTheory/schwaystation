@@ -41,8 +41,12 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 13 plans across 11 waves (12 executed; Plan 17-13 ready to execute)
+**Plans**: 16 plans across 14 waves (13 executed; Plans 17-14–17-16 awaiting independent plan review)
 Plans:
+- [ ] 17-14-PLAN.md — Wave 12: prove strict report/selector ownership within the existing code cap
+- [ ] 17-15-PLAN.md — Wave 13: integrate the complete broad/long BE32 candidate and timing DAG locally
+- [ ] 17-16-PLAN.md — Wave 14: measure the reviewed candidate through its automatic PR run and reconcile the exact result
+
 **Wave 1**
 - [x] 17-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
 
@@ -76,7 +80,7 @@ Plans:
 - [x] 17-12-PLAN.md — Repeat the existing PR timing measurement on the current fingerprint
 
 **Wave 11** *(gap closure after Plan 17-12 and fresh verification)*
-- [ ] 17-13-PLAN.md — Reconcile the next complete PR timing attempt and preserve the exact outcome
+- [x] 17-13-PLAN.md — Reconcile the next complete PR timing attempt and preserve the exact outcome
 
 ### Phase 18: An owned game plays in RetroArch CI
 
@@ -129,7 +133,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 17. A measured and trustworthy playability baseline | 11/11 | Verifying | - |
+| 17. A measured and trustworthy playability baseline | 13/16 | Verifying | - |
 | 18. An owned game plays in RetroArch CI | 0/TBD | Not started | - |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 

@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-13 passed independent review and is ready to execute; TUNE-10 remains open.
-stopped_at: Before Plan 17-13's hosted timing rerun; no new request has been sent.
-last_updated: "2026-11-29T21:27:09.000Z"
+status: Plans 17-14 through 17-16 drafted for independent review; TUNE-10 remains open.
+stopped_at: After Plan 17-13 execution and fresh 19/20 verification; before local BE32 candidate implementation.
+last_updated: "2026-11-29T21:35:40.215Z"
 last_activity: 2026-11-29
-last_activity_desc: Plan 17-13 passed focused independent review; next action is its identity preflight and timing rerun.
-state_head: d3ad4f3789fd0b0c9bb54d63ed88a1a1722c4cd3
+last_activity_desc: Completed Plan 17-13 and drafted the sequential report, workflow and hosted-measurement gap plans.
+state_head: 31053229c8dbe106f1a15544f2a2e899f544241d
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 13
-  completed_plans: 12
+  total_plans: 16
+  completed_plans: 13
   percent: 0
 ---
 
@@ -30,11 +30,15 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 13 of 13
-Status: Plan 17-13 passed independent review; its measurement has not started. TUNE-10 remains open.
-Last activity: 2026-11-29 — Plan 17-13 completed focused plan review; awaiting execution preflight
+Plan: 14 of 16
+Status: Plans 17-14–17-16 await independent review; TUNE-10 remains open
+Last activity: 2026-11-29 — Plan 17-13 executed and fresh verification retained the sole timing gap
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plans 17-14–17-16 gap planning (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Plan 17-13's exact successful PR attempt measured 5,048 seconds, above the unchanged 3,293-second ceiling; fresh verification remains 19/20 with TUNE-10 open. The only projected input change from the earlier accepted workload was a synthetic quality-control fixture, which explains the fingerprint change but not BE32 runtime variation. The local plan chain first proves strict report/selector ownership and the unchanged 4,694-line cap, then integrates a broad/long split preserving all 694 tests, then measures the reviewed changed head through its existing draft PR's automatic run. The two-way choice repeats setup once and preserves both long tests; its runtime estimates remain unproven. The exact code-budget deficit, if any, stops integration without weakening checks. Independent plan review is next; source review follows the local implementation and precedes any hosted request. No new CI, source change or bound change occurred during planning.
 
 ### Plan 17-12 execution and re-verification (2026-11-29)
 
