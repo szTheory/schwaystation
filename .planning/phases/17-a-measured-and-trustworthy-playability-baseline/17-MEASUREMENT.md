@@ -299,3 +299,82 @@ The exact numeric comparator, cmake -DQUALITY=quality.json -DMETRIC=ci.critical_
 | git diff --check | 0 | No whitespace errors. |
 
 The task-owned downloaded reports, fixture files, manifests, and logs remain only in the disposable task directory and are removed after this evidence is integrated. No binary or raw log is committed.
+
+## Plan 17-17 monolithic control (2026-11-30)
+
+The reviewed monolithic control completed the automatic release-input PR route, but the planned D-03 comparison remains incomplete: generated XA media differs between the split and control runs, and the monolithic timing is outside the unchanged bound.
+
+| Identity | Exact value |
+| --- | --- |
+| PR and branch | [PR #50](https://github.com/szTheory/schwaystation/pull/50), `phase/17-a-measured-and-trustworthy-playability-baseline` |
+| Run | [CI run 46364138477](https://github.com/szTheory/schwaystation/actions/runs/46364138477), attempt 1, event `pull_request` |
+| Head and base | `d8af5a807433a0c43033f65868002bea7b5d854f` / `7185b7ad9e6078070b8bbcecd9763fc0a497b894` |
+| Merge checkout | `4d7c079d453fd72a665aa01a0dde092657bdebcc` |
+| Route | `heavy=true`, `CI_CALLED=false`, `release_inputs=true` |
+| Required measurement job | [CI required, job 141692445860](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141692445860) |
+| Producer result | 4,170 seconds; fingerprint `d8ffdc12692794d128e4904b496a65d75962cc1e37fbfe8b577d5f66a0a45e71` |
+
+The exact-attempt Jobs API contained the 22 expected unique names and runner labels. All succeeded on the exact head and attempt, including the BE32 report and hash consumers, RetroArch, rehearsal, cleanup, and `CI required`.
+
+| Job | Exact job link |
+| --- | --- |
+| title | [141665778779](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665778779) |
+| hygiene | [141665778851](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665778851) |
+| changes | [141665778954](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665778954) |
+| openbios | [141665826985](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665826985) |
+| perf | [141665827008](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665827008) |
+| nofp (ubuntu-26.04-arm) | [141665827011](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665827011) |
+| nofp (ubuntu-26.04) | [141665827037](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665827037) |
+| gpu-reference | [141665827101](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141665827101) |
+| asan | [141666064360](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064360) |
+| be32 | [141666064365](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064365) |
+| build (windows-arm64) | [141666064441](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064441) |
+| build (linux-arm64) | [141666064446](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064446) |
+| build (macos-arm64) | [141666064482](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064482) |
+| build (macos-x64) | [141666064489](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064489) |
+| build (windows-x64) | [141666064502](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064502) |
+| build (linux-x64) | [141666064504](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064504) |
+| wasm32 | [141666064546](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141666064546) |
+| rehearsal | [141672402378](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141672402378) |
+| retroarch | [141672402446](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141672402446) |
+| cleanup | [141674433747](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141674433747) |
+| hash-equality | [141692384891](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141692384891) |
+| CI required | [141692445860](https://github.com/szTheory/schwaystation/actions/runs/46364138477/job/141692445860) |
+
+### Test reports and generated artifacts
+
+The monolithic `be32-junit-monolithic` artifact (ID 15354688054, 192,388-byte JUnit file) had ZIP SHA-256 `a69d00776487725eac3275be60421aa1054f4f35a794d59aec58bee1af7734d4`, matching the Actions API digest. The unchanged checker exited 0 and accepted 694 portable tests exactly once. A separately sorted `(classname,name)` tuple comparison against the candidate's three reports also exited 0: both sets have 694 unique names and SHA-256 `7a3e620012e6692d142857a0e2ed7efa4b82c04c5e746f79e5357f284d330481`.
+
+The run-local OpenBIOS artifact (ID 15351523167, ZIP digest `bae93ec7a36bd17be700aadd2c43b65ec790c84d194ed34eee4ec5865f63dce5`) matched the candidate's internal files byte-for-byte: `openbios.bin` SHA-256 `92c2f6d5e6ff056bf2ba177f37246e5468b6164337935297cf7b22266af20cc8` and `openbios-fast.bin` SHA-256 `46a56670f8548d20174b144f8dd8c6898ce7008888e0eec84b2a7d57926c0c78`. Different outer ZIP digests do not mean different OpenBIOS bytes.
+
+The run-local media artifact (ID 15351124259, ZIP digest `873f1120ac8784155f16e7bcb0271f7bcdfa0a95e428272631e81bc9593693e8`) differed from candidate artifact ID 15346060664 (digest `70d4327d2bac8072c57da53b79fcb04cb9d04e70c5f85591b894132038d92e11`) only in `xa.xa` and its manifest row. `cdda.wav` was identical (SHA-256 `70c81bf7b244649c2102960faabf1ffe28c1068b8dadb42d9f5cec6ae93ebe24`); `movie.str` was identical (SHA-256 `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`). Both XA files are 7,008 bytes (three 2,336-byte sectors). They differ at 36 byte positions total: 12 positions per sector, all within the Form 2 padding and EDC region `[2312,2336)`; subheaders and ADPCM payloads are equal. Candidate and control XA SHA-256 values are `83a6e937c6c4dae406cb64f49a07f18a5a2a52331f4bf78f819c6a8887594ad5` and `b53a3a87434076cc0550923d838f4ea16d5f0cf91363962e61d437be33a3e45a`.
+
+The `hashes-be32` artifact (ID 15354907550, ZIP digest `3bf4719fa15435b293e64776dbd1e320468f27e94c634afdef8a04c9dedfc04b`) matched its API digest. Same-run hash equality passed all eight files. Across runs, the BE32 manifests differ only for 13 generated disc fixture rows derived from `disc_boot` media and `media/xa.xa`; non-media rows match. This proves run-local integrity, not cross-run fixture equality.
+
+Product, test, preset, pin, and fixture-generator inputs were unchanged from candidate commit `c988896a3b776645c57aaa37be30dd8931269c25` to control head `d8af5a807433a0c43033f65868002bea7b5d854f`; the exact local diff exited 0. Both runs used Ubuntu image 20261122.9.1, host GNU 15.2.0, PowerPC GCC package 15.2.0-16ubuntu1cross1, qemu-user package 1:10.2.1+ds-1ubuntu3.3, libav 7:8.0.1-3ubuntu2, and the same `psxavenc` pin `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`. Thus the image/tool portion matches, but generated XA bytes violate the plan's fixture-equality condition. The pinned encoder uses an uninitialized sector buffer; the project-pinned sector reference specifies 20 bytes of XA padding followed by EDC ([encoder source](https://github.com/spicyjpeg/psxavenc/blob/bdc24e897ed09d2fd3d64cdbadc625b0673c76db/psxavenc/filefmt.c), [sector layout](https://github.com/psx-spx/psx-spx.github.io/blob/6d7d1bc106a7e0b616b0330fe58401ab1ba57f0f/docs/cdromformat.md#L486-L503), [XA padding](https://github.com/psx-spx/psx-spx.github.io/blob/6d7d1bc106a7e0b616b0330fe58401ab1ba57f0f/docs/cdromformat.md#L749-L751)).
+
+### Required DAG and disposition
+
+The current producer's 4,170-second path is changes (7) → OpenBIOS (38) → monolithic BE32 (4,118) → hash equality (7). The true-release branch is 1,404 seconds: changes (7) + OpenBIOS (38) + the slowest of six platform builds (macOS x64, 1,027) + rehearsal (320) + cleanup (12). The workflow took 4,188 seconds end-to-end; all 22 queue waits were 1–5 seconds (median 2).
+
+The split candidate's exact path remains 2,921 seconds: changes (13) + OpenBIOS (34) + broad shard (2,859) + hash equality (15). Its true-release branch is 1,445 seconds. The observed path difference is 1,249 seconds, but it is not an accepted topology effect because the generated XA and downstream fixtures differ. Candidate raw runner occupancy was 10,781 seconds; the monolithic control used 9,448 seconds, so the candidate used 1,333 more raw runner-seconds (14.1%). This is not billing or CPU-use evidence.
+
+The monolithic BE32 job took 4,118 seconds, with CTest reporting 4,001.70 seconds over all tests. `libretro.host` took 1,402.57 seconds and `libretro.input.movies` 1,027.29 seconds. The exact comparator `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=4170 -P tests/cmake/quality.cmake` exited 1 because 4,170 is 877 seconds above the unchanged 3,293-second ceiling. The timing producer marked its fingerprint unbaselined against stored `453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de` and deferred its registry comparison. `quality.json` remains unchanged; TODO-052 remains pending and TUNE-10 remains open. The reviewed monolithic workflow remains in place; do not claim a split speedup or refresh the fingerprint.
+
+### Plan 17-17 command evidence
+
+| Command or check | Exit | Result |
+| --- | ---: | --- |
+| Exact run, paginated jobs, attempt/head/base/merge, and job-log API reads | 0 | All 22 expected jobs and labels succeeded on the exact head and attempt; full route and one authoritative producer result confirmed. |
+| JUnit artifact ZIP digest check against API | 0 | Artifact ID 15354688054 matched digest `a69d0077…`; report has 694 unique passing tests. |
+| Unchanged JUnit checker | 0 | All 694 portable tests ran exactly once. |
+| Sorted candidate/control JUnit tuple comparison | 0 | Exact 694-name equality; shared SHA-256 `7a3e6200…`. |
+| OpenBIOS, media, and hash artifact ZIP digest checks | 0 | Exact downloaded artifacts matched their API digests. |
+| Media/OpenBIOS/hash comparison | 0 | OpenBIOS and non-XA media match; exact XA padding/EDC and derived fixture differences recorded; eight-file within-run hash equality passed. |
+| `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=4170 -P tests/cmake/quality.cmake` | 1 | Expected rejection above 3,293 seconds. |
+| `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` | 0 | Existing registry schema/bounds pass unchanged. |
+| Repository-check line budget | 0 | 4,692 lines under the 4,694 cap. |
+| Exact candidate-to-control product/test/fixture input diff | 0 | Product, test, preset, pin, and generator sources match. |
+| `git diff --check origin/main` | 0 | No whitespace errors. |
+
+The four-file source review was clean with zero findings in `17-17-CONTROL-REVIEW.md`; the independent plan check was PASS with zero blockers or warnings. Task-owned artifacts, API payloads, logs, and comparisons are removed after this evidence is committed. The smallest next step is deterministic XA padding/EDC normalization with a regression in the existing media-normalization test, followed by a fresh matched split/control pair; that pair is not part of Plan 17-17.

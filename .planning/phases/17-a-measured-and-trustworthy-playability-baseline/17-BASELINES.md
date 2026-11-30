@@ -84,4 +84,8 @@ Validation for Plan 17-13: the exact timing comparator exited 1 as expected abov
 
 PR run 46349887193 attempt 1 measured 2,921 seconds and emitted fingerprint dc9898478df100901280f055af50b303cf33a52883e8045c2fd72fd84fa7c6b3. The exact numeric comparator exited 0 inside the retained 2,249–3,293 interval. All 24 release-input jobs passed, including rehearsal, cleanup and BE32 report/hash consumers.
 
-D-03 remains open: the candidate used image release 20261122.9 and added frame 120 to compat.live, while the historical monolith used 20261116.202 and checked frame 60. The 2,921- and 4,185-second observations cannot be attributed to topology. quality.json remains unchanged with stored fingerprint 453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de and the same bounds and reasons. TODO-052 remains pending; Plan 17-17 owns a same-source, same-image monolithic control including the complete required DAG.
+D-03 remained open after Plan 17-16: the candidate used image release 20261122.9 and added frame 120 to compat.live, while the historical monolith used 20261116.202 and checked frame 60. Plan 17-17 completed a same-source/image/tool monolithic run, but the generated XA media bytes differed; see the disposition below.
+
+## Plan 17-17 timing disposition
+
+The exact monolithic [PR run 46364138477](https://github.com/szTheory/schwaystation/actions/runs/46364138477) completed all 22 release-input jobs and measured 4,170 seconds at fingerprint `d8ffdc12692794d128e4904b496a65d75962cc1e37fbfe8b577d5f66a0a45e71`. Its exact numeric comparator exits 1, 877 seconds above the unchanged 3,293-second ceiling. The split candidate's 2,921-second result cannot be attributed to topology because generated XA and media-derived fixture bytes differ. `quality.json` remains unchanged, TODO-052 remains pending, and TUNE-10 remains open. Plan 17-18 will normalize the XA padding and EDC deterministically before a fresh matched topology comparison.
