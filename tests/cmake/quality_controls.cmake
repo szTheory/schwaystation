@@ -223,7 +223,7 @@ file(WRITE "${input_root}/src/product.c" "int product_source;\n")
 set(job_specs "changes|ubuntu-26.04|01|success" "hygiene|ubuntu-26.04|04|success" "title|ubuntu-26.04|01|success" "gpu-reference|ubuntu-26.04|02|success"
   "openbios|ubuntu-26.04|02|success" "build (linux-x64)|ubuntu-26.04|04|success" "build (linux-arm64)|ubuntu-26.04-arm|03|success" "build (macos-arm64)|macos-15|04|success"
   "build (macos-x64)|macos-15-intel|04|success" "build (windows-x64)|windows-2025|03|success" "build (windows-arm64)|windows-11-arm|03|success" "asan|ubuntu-26.04|05|success"
-  "nofp (ubuntu-26.04)|ubuntu-26.04|03|success" "nofp (ubuntu-26.04-arm)|ubuntu-26.04-arm|02|success" "be32|ubuntu-26.04|06|success" "wasm32|ubuntu-26.04|03|success"
+  "nofp (ubuntu-26.04)|ubuntu-26.04|03|success" "nofp (ubuntu-26.04-arm)|ubuntu-26.04-arm|02|success" "be32 (broad)|ubuntu-26.04|06|success" "be32 (media)|ubuntu-26.04|08|success" "wasm32|ubuntu-26.04|03|success"
   "hash-equality|ubuntu-26.04|02|success" "retroarch|macos-15|03|success" "perf|ubuntu-26.04|03|success" "rehearsal|ubuntu-26.04|00|skipped"
   "cleanup|ubuntu-26.04|00|skipped" "CI required|ubuntu-26.04|02|success")
 set(job_template [=[{"id":@id@,"run_id":123,"run_attempt":2,"head_sha":"@pr_head_sha@",
@@ -244,6 +244,8 @@ function(make_jobs over_mode output)
       set(conclusion success)
     elseif(over_mode AND name STREQUAL "build (macos-x64)")
       set(finish 30)
+    elseif(ARGV2 AND name STREQUAL "be32 (broad)")
+      set(finish 10)
     endif()
     string(CONFIGURE "${job_template}" job @ONLY)
     if(name STREQUAL "CI required")
@@ -278,7 +280,9 @@ function(timing_case name pages expected testing input_override quality_path rel
     WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
   if((expected STREQUAL "pass" AND (NOT rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "comparable workload passed")) OR
      (expected STREQUAL "unbaselined" AND (NOT rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "unbaselined")) OR
-     (NOT expected MATCHES "^(pass|unbaselined)$" AND (rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "${expected}")))
+     (NOT expected MATCHES "^(pass|unbaselined)$" AND (rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "${expected}")) OR
+     (name STREQUAL "unbaselined" AND NOT "${out}${err}" MATCHES "measured=13 s") OR
+     (name STREQUAL "release_input_route" AND NOT "${out}${err}" MATCHES "measured=15 s"))
     message(FATAL_ERROR "quality_controls: ${name} timing result was unexpected: ${out}${err}")
   endif()
   if(expected STREQUAL "unbaselined" AND DEFINED fingerprint AND
@@ -324,7 +328,7 @@ file(WRITE "${input_root}/tests/cmake/lessons_unique.cmake" "${changed_lessons}"
 timing_case(changed_bracket_comment "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/tests/cmake/lessons_unique.cmake" "${input_root}/tests/cmake/lessons_unique.cmake")
 string(JSON missing_job REMOVE "${good_pages}" 0 jobs 15)
-string(JSON missing_job SET "${missing_job}" 0 total_count 21)
+string(JSON missing_job SET "${missing_job}" 0 total_count 22)
 timing_case(missing_required_job "${missing_job}" "required job" true "${input_root}" "${quality_file}" false)
 string(JSON stale_job SET "${good_pages}" 0 jobs 0 run_attempt 1)
 string(JSON stale_job SET "${stale_job}" 0 jobs 0 head_sha "\"0000000000000000000000000000000000000000\"")
