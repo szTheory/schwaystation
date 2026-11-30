@@ -21,8 +21,8 @@ status: clean
 
 # Phase 17: Broad/media BE32 review
 
-**Reviewed:** 2026-11-30T14:15:21Z  
-**Depth:** standard  
+**Reviewed:** 2026-11-30T14:15:21Z<br>
+**Depth:** standard<br>
 **Status:** issues_found
 
 ## Review scope and identity
@@ -100,6 +100,6 @@ None.
 
 ---
 
-_Initial review: 2026-11-30T14:15:21Z_  
-_Independent re-review: 2026-11-30T14:21:49Z, gsd-code-reviewer (pass)_  
+_Initial review: 2026-11-30T14:15:21Z_<br>
+_Independent re-review: 2026-11-30T14:21:49Z, gsd-code-reviewer (pass)_<br>
 _Depth: standard_
