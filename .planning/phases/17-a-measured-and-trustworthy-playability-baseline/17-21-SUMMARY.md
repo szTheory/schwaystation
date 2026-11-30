@@ -93,7 +93,7 @@ status: complete
 | Command | Exit | Outcome |
 | --- | ---: | --- |
 | `task_tmp=$(mktemp -d /private/tmp/schwaystation-phase17-media-local.XXXXXX) && trap 'rm -rf "$task_tmp"' EXIT HUP INT TERM && sh -n scripts/ci-critical-path.sh && cmake "-DROOT=$PWD" "-DBIN=$task_tmp/quality" -P tests/cmake/quality_controls.cmake && cmake "-DROOT=$PWD" -DCASE=disc_registration -P tests/cmake/workflows.cmake && cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake && git diff --check origin/main` | 0 | Task 1 timing and workflow controls passed; code budget is 4,694/4,694 lines. |
-| `cmake -DROOT=$PWD -DCASE=disc_registration -P tests/cmake/workflows.cmake` plus disposable exact-selector mutations | 0; mutations 1 each | The current broad/media bindings pass; partial broad and media selectors are rejected. |
+| <code>cmake -DROOT=$PWD -DCASE=disc_registration -P tests/cmake/workflows.cmake</code> plus disposable exact-selector mutations | 0; mutations 1 each | The current broad/media bindings pass; partial broad and media selectors are rejected. |
 | `cmake -DROOT=$PWD -P tests/cmake/budgets.cmake && cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake && git diff --exit-code b0acf015ab14dce612af0dbed8ff90167c6b22bf -- quality.json && git diff --check origin/main` | 0 | Documentation and quality bounds pass; `quality.json` remains byte-identical to the frozen monolith. |
 | Actual PR #50 and forced-output Act commands | 0 | Exact invocations, PR head/base, 23-job routing result, and hosted-only limits are recorded in [17-21-MEDIA-REVIEW.md](17-21-MEDIA-REVIEW.md). |
 
