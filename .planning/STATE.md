@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plans 17-01 through 17-20 and fresh verification are complete; TUNE-10 remains the sole gap. Plans 17-21 and 17-22 prepare and measure a new broad/media topology under unchanged bounds, pending independent plan check. Do not ship or mark Phase 17 complete.
-stopped_at: Plans 17-21 and 17-22 written; independent plan check next
-last_updated: "2026-11-30T13:01:31Z"
+status: Plan 17-21 is complete; TUNE-10 remains the sole gap. Plan 17-22 owns the exact hosted measurement and conditional candidate selection under unchanged bounds. Do not ship or mark Phase 17 complete.
+stopped_at: Completed 17-21-PLAN.md
+last_updated: "2026-11-30T14:34:55.326Z"
 last_activity: 2026-11-30
-last_activity_desc: Gap planning completed under Codex/OpenGSD 1.23.0; configured planner model gpt-6.1-sol, exact runtime model ID unavailable. Two sequential plans cover preparation, measurement and conditional reconciliation; no source or hosted action occurred.
-state_head: 5ee6d5fb870445d89033ce6dc448d1b579b81c03
+last_activity_desc: Plan 17-21 prepared and independently reviewed the broad/media BE32 candidate, with local route and selector controls passing. No push or hosted measurement occurred; TUNE-10 remains open. Plan 17-22 is next.
+state_head: e09afad2159144c38b2fec9a1fce57b499584f4a
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 22
-  completed_plans: 20
+  completed_plans: 21
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 20 of 22 — broad/media gap plans await independent plan check
-Status: Plan execution and fresh Phase 17 verification are complete. Verification score is 21/22; TUNE-10 is the sole gap. The matched control passed 22/22 jobs and all 694 portable cases once, while the matched split passed 24/24 jobs and preserved the same media, OpenBIOS, hashes, JUnit cases and hosted image/tools. The control producer measured 4,170 seconds (877 above the unchanged ceiling); the split measured 2,128 seconds (121 below the unchanged floor). Both exact quality comparators exit 1. The four topology files remain byte-identical to monolithic control `b0acf015`. Keep `quality.json`, its stored fingerprint/bounds and TODO-052 unchanged; do not close TUNE-10 or mark Phase 17 complete. Do not ship until the gap is closed. No owner hardware action is required.
-Last activity: 2026-11-30 — Plans 17-21 and 17-22 written under Codex/OpenGSD 1.23.0; configured planner model gpt-6.1-sol, exact runtime model ID unavailable. Independent plan check is next; no owner action is needed.
+Plan: 21 of 22 — Plan 17-21 is complete; Plan 17-22 remains for hosted measurement.
+Status: Fresh Phase 17 verification is `gaps_found` at 21/22; TUNE-10 is the sole gap. The matched control passed 22/22 jobs and all 694 portable cases once at 4,170 seconds, above the unchanged 3,293-second ceiling. The prior three-lane split passed its 24-job route but measured 2,128 seconds, below the 2,249-second floor. Plan 17-21 prepares a reviewed two-lane candidate with 692/2 ownership, exact selectors, merged JUnit, broad-only hashes, and full critical-path controls; it did not run hosted CI or measure a candidate. `quality.json` and TODO-052 remain unchanged. Do not close TUNE-10, ship, or mark Phase 17 complete until Plan 17-22's exact hosted measurement is eligible. No owner hardware action is required.
+Last activity: 2026-11-30 — Plan 17-21 completed with local controls and clean independent re-review; no push or hosted request. Runtime/model and details are recorded in the plan summary.
 
 ### Plans 17-21–17-22 gap planning (2026-11-30)
 
@@ -43,6 +43,10 @@ Runtime/model: Codex/OpenGSD 1.23.0; configured planner gpt-6.1-sol, exact runti
 Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plan 17-21 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; typed GSD executor model gpt-6-luna. The plan took about 52 minutes elapsed, with roughly 45 minutes active and 7 minutes waiting across the first and targeted independent reviews; these active/wait estimates are reconstructed because no active-time timer was used. The 27-minute preparation estimate was exceeded while addressing the in-scope selector-control finding and validating the full output-gated Act route; no product scope was added. The broad/media candidate is committed and independently reviewed. Its exact 692/2 ownership, merged report, broad-only hashes, complete 23-job critical-path route and unchanged bounds all have local control evidence. Act dryrun parsed the current PR identity and a forced-output copy of the route; every runner label mapped to Linux for routing only. No push, hosted CI request or measurement occurred. `docs/testing.md` is 61,429/61,440 bytes; the line budget remains 4,694/4,694. `quality.json` and TODO-052 remain unchanged, TUNE-10 stays open, and the shared monolithic control handoff retains its ten files. The initial reviewer finding was fixed in `a6c50426` and independently re-reviewed clean. See `17-21-SUMMARY.md` and `17-21-MEDIA-REVIEW.md`. Plan 17-22 is next and has not started.
 
 ### Plan 17-20 execution (2026-11-30)
 
@@ -2166,6 +2170,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 17 P11 | 216min | 2 tasks | 5 files |
 | Phase 17 P18 | 27m | 2 tasks | 5 files |
 | Phase 17 P19 | 33min | 2 tasks | 2 files |
+| Phase 17 P21 | 52min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2674,6 +2679,8 @@ Recent decisions affecting current work:
 - [Phase 17]: Leave quality.json, TODO-052, workflow topology, and the 3293-second ceiling unchanged until Plan 17-19 produces the fresh matched comparison.
 - [Phase 17]: Keep the CI quality bounds and stored fingerprint unchanged; a complete out-of-range control is reference-only.
 - [Phase 17]: Use the complete out-of-range control only as Plan 17-20 comparison input; require exact source/raw-input/image/tool equality and a passing candidate metric.
+- [Phase 17]: Prepare the two-lane hypothesis only; leave TUNE-10 open until Plan 17-22 measures the complete hosted route against unchanged bounds.
+- [Phase 17]: Require exact broad/media selectors, merge both JUnit reports through the unchanged inventory checker, and publish BE32 hashes from broad only.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2932,8 +2939,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-11-30T10:39:32.985Z
-Stopped at: Completed 17-19-PLAN.md
+Last session: 2026-11-30T14:34:55.111Z
+Stopped at: Completed 17-21-PLAN.md
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
