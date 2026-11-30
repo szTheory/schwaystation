@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-18 is complete; deterministic XA output and focused local evidence are ready for Plan 17-19's fresh matched measurement. TUNE-10 remains open until that comparison and Phase 17 verification.
-stopped_at: Completed 17-18-PLAN.md
-last_updated: "2026-11-30T08:53:11.157Z"
+status: Plan 17-19 is complete. Its exact 22-job monolithic control passed, preserved the original inputs and hosted tool identity, and measured 4,170 seconds above the unchanged ceiling. The complete control precondition for Plan 17-20 passes; TUNE-10 remains open.
+stopped_at: Completed 17-19-PLAN.md
+last_updated: "2026-11-30T10:40:32.991Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-18 executed with Codex/OpenGSD 1.23.0 and gpt-6-luna; independent review and focused local checks passed. TUNE-10 remains open for Plan 17-19.
-state_head: b2f5c4396eefaf61d8054eb8ba13b6d4b498cede
+last_activity_desc: Plan 17-19 executed with Codex/OpenGSD 1.23.0 and gpt-6-luna. Full route, 694 portable names, artifact digests and image/tool identity are recorded; the exact 4,170-second producer is above range, so bounds and TODO-052 remain unchanged. Plan 17-20's control precondition passes.
+state_head: 4933aa7cb7a8a0aa04975c51b41ea6e0a8c57841
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 20
-  completed_plans: 18
+  completed_plans: 19
   percent: 0
 ---
 
@@ -30,9 +30,9 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 19 of 20
-Status: Plan 17-17's full 22-job monolithic route succeeded but measured 4,170 seconds, above the 3,293-second ceiling. Plan 17-18 now deterministically normalizes the generated XA padding/EDC and passes focused local checks. D-03 remains open until Plans 17-19 and 17-20 produce the fresh matched measurement pair; `quality.json` and TODO-052 remain unchanged.
-Last activity: 2026-11-30 — Plan 17-18 completed under Codex/OpenGSD 1.23.0 with executor model gpt-6-luna; the independent review and focused local checks passed.
+Plan: 20 of 20
+Status: Plan 17-19's exact 22-job monolithic route passed and measured 4,170 seconds, above the unchanged 3,293-second ceiling. Original media, OpenBIOS, JUnit, hashes and the actual hosted image/tool identity are preserved in the Plan 17-20 handoff. Its complete-control precondition passes; D-03 and TUNE-10 remain open until the matched topology comparison and fresh Phase 17 verification. `quality.json` and TODO-052 remain unchanged.
+Last activity: 2026-11-30 — Plan 17-19 completed under Codex/OpenGSD 1.23.0 with executor model gpt-6-luna; all 22 jobs and 694 portable cases passed, but the numeric comparator rejected the exact control above the current ceiling. No owner action is needed before Plan 17-20.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -2147,6 +2147,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 17 P10 | 26min | 2 tasks | 4 files |
 | Phase 17 P11 | 216min | 2 tasks | 5 files |
 | Phase 17 P18 | 27m | 2 tasks | 5 files |
+| Phase 17 P19 | 33min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -2653,6 +2654,8 @@ Recent decisions affecting current work:
 - [Phase 15]: Reject GunCon and Justifier in every saved multitap endpoint and guard direct-gun polling against endpoint indexes outside its two-port arrays.
 - [Phase 17]: Normalize generated XA Form 2 padding to zero and recompute EDC after encoder finalization and coding-byte correction, preserving EOF flags and audio payload.
 - [Phase 17]: Leave quality.json, TODO-052, workflow topology, and the 3293-second ceiling unchanged until Plan 17-19 produces the fresh matched comparison.
+- [Phase 17]: Keep the CI quality bounds and stored fingerprint unchanged; a complete out-of-range control is reference-only.
+- [Phase 17]: Use the complete out-of-range control only as Plan 17-20 comparison input; require exact source/raw-input/image/tool equality and a passing candidate metric.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2911,8 +2914,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-11-30T08:53:11.025Z
-Stopped at: Completed 17-18-PLAN.md
+Last session: 2026-11-30T10:39:32.985Z
+Stopped at: Completed 17-19-PLAN.md
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
