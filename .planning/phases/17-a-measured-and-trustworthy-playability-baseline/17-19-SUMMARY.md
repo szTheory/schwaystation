@@ -109,15 +109,15 @@ The same PR event also started automatic [Nightly run 46387042004](https://githu
 | `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake` | 0 | 4,692 lines under the 4,694 cap. |
 | `cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake` | 0 | Disc registration check passed. |
 | `cmake -DROOT=. -P tests/cmake/budgets.cmake` | 0 | Documentation/testing budget 61,439 of 61,440 bytes. |
-| `python3 tests/fixtures/media_generator.py tools/gen_disc.py` | 0 | Deterministic media normalization regression passed. |
+| <code>python3 tests/fixtures/media_generator.py tools/gen_disc.py</code> | 0 | Deterministic media normalization regression passed. |
 | `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` | 0 | Existing registry schema and bounds passed unchanged. |
 | `git diff --check origin/main` | 0 | No whitespace errors. |
-| `sh -n scripts/classify-changes.sh && sh -n scripts/ci-critical-path.sh` | 0 | Both shell scripts parsed. |
+| <code>sh -n scripts/classify-changes.sh && sh -n scripts/ci-critical-path.sh</code> | 0 | Both shell scripts parsed. |
 | `act --dryrun --container-architecture linux/arm64 --action-cache-path /private/tmp/schwaystation-phase17-plan15-act-cache-20261129 --platform ubuntu-26.04=catthehacker/ubuntu:act-latest --eventpath /private/tmp/schwaystation-phase17-plan15-preflight-20261129-0320/pull_request.json --workflows .github/workflows/ci.yml --json pull_request` | 0 | Sanitized pull-request route parsed; routing only. |
 | `git push origin phase/17-a-measured-and-trustworthy-playability-baseline` | 0 | One source push to existing PR #50; automatic CI triggered. No workflow dispatch, retry or new PR. |
 | `gh api repos/szTheory/schwaystation/actions/runs/46387041731` and `/jobs?per_page=100` | 0 | Exact run attempt/head/base and all 22 successful jobs; run and every job URL are recorded in 17-MEASUREMENT. |
 | Exact-run Actions artifacts API and read-only SHA-256/ZIP verification | 0 | OpenBIOS, media, JUnit and all eight hash artifacts matched API digests; hash payloads were byte-identical. |
-| `cmake -DJUNIT=<exact-run>/be32-junit-monolithic/junit.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -P tests/cmake/check_junit.cmake` | 0 | Unchanged checker reported 694 tests exactly once; sorted testcase names matched the expected 694-name inventory exactly. |
+| <code>cmake -DJUNIT=&lt;exact-run&gt;/be32-junit-monolithic/junit.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -P tests/cmake/check_junit.cmake</code> | 0 | Unchanged checker reported 694 tests exactly once; sorted testcase names matched the expected 694-name inventory exactly. |
 | `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=4170 -P tests/cmake/quality.cmake` | 1 (expected) | 4,170 exceeds the existing 3,293-second ceiling; bounds retained. |
 | `python3 tests/fixtures/media_generator.py tools/gen_disc.py && cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake && git diff --check origin/main` | 0 | Plan 1 tracer verification passed after the first report commit. |
 | `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake && git diff --check origin/main` | 0 | Plan 2 verification passed after both reports were updated. |
