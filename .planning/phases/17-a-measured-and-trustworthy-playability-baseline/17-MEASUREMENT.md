@@ -501,6 +501,32 @@ The run started at `2026-11-30T09:03:43Z` and completed at `2026-11-30T10:13:31Z
 | `cmake -DJUNIT=<exact-run>/be32-junit-monolithic/junit.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -P tests/cmake/check_junit.cmake` | 0 | Unchanged checker reported all 694 portable tests exactly once. |
 | `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=4170 -P tests/cmake/quality.cmake` | 1 (expected) | Exact observed integer is 877 s above the unchanged ceiling. |
 
-`act --dryrun` cannot establish hosted PowerPC/QEMU behavior, actual runner image, GitHub permissions, exact artifact transport, RetroArch, release rehearsal or hosted timing; those hosted checks all passed in this run. The automatic [Nightly run 46387042004](https://github.com/szTheory/schwaystation/actions/runs/46387042004) also completed successfully (seven workload jobs; report skipped by route), with 1,190 raw runner-seconds and 16 s summed queue waits. It is separate from the CI metric and is not included in the 4,170-second DAG.
+`act --dryrun` cannot establish hosted PowerPC/QEMU behavior, actual runner image, GitHub permissions, exact artifact transport, RetroArch, release rehearsal or hosted timing; those hosted checks all passed in this run. The automatic [Nightly run 46387042004](https://github.com/szTheory/schwaystation/actions/runs/46387042004) also completed successfully: seven workload jobs passed and the pull-request-only `report` job was correctly skipped. Its longest path was `changes` 8 s → `fuzz` 894 s = 902 s; summed runner occupancy was 1,190 s and summed queue wait 16 s (maximum 4 s). It is separate from the CI metric and is not included in the 4,170-second DAG.
 
 This is the complete monolithic input control for Plan 17-20. The historic 4,170/2,921-second pair remains unmatched, and this new 4,170-second result has a different exact fingerprint from Plan 17-17. No topology comparison or quality-bound change is inferred. Plan 17-20 may proceed with its reviewed candidate only after matching its raw inputs and observed image/tool versions against the contract recorded next.
+
+### Plan 17-19 preserved original-input contract
+
+The run's exact source identity is PR head `b0acf015ab14dce612af0dbed8ff90167c6b22bf`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and merge checkout `35db0713604ea41e01d21a0618c796c4d82438b3`. The current product/test/media-normalizer input is reviewed source commit `c5f56e06aaaf00aed5bfd112f9958a446d062f03`; the exact diff from that source revision through the PR head contains no `src`, `tests`, or `tools` paths. Plan 17-20 must carry this deterministic input and compare only the declared workflow/timing topology patch against this control.
+
+| Exact-attempt artifact | ID | Actions API SHA-256 digest | ZIP verified |
+| --- | ---: | --- | --- |
+| `openbios-handoff` | 15361520801 | `abff0ab955791f85f162377e9ce3bc8b2bf1c62ab1526365bb705fa13201e840` | yes |
+| `disc-media-handoff` | 15361835296 | `9aff48564701ecd09339643059ada6cf02be96d07bc0109865f0a9315937e4c4` | yes |
+| `be32-junit-monolithic` | 15368776131 | `dc578b486fef9ca64c43a88c9b0b288c48684bead336dabfd9852a31b8ffb7bd` | yes |
+| `hashes-be32` | 15369575763 | `9e21f97563e3db3bca320423a13b2e579601d370a259310cea6b3ac85cec19eb` | yes |
+| `hashes-linux-x64` | 15361158495 | `796f545806630dd98b505ac22f8b55969e0474db3b64a2162624c241114e250a` | yes |
+| `hashes-linux-arm64` | 15361307355 | `f5ce8d22a8bfd16c9bb20357b23b42f72115e9c3b8f505a49b4a0d63d07d4a06` | yes |
+| `hashes-macos-arm64` | 15360574433 | `f60fcad106ab05ce9c82eba0a600418bc99341b40cf3210fc2c099d76d9d2457` | yes |
+| `hashes-macos-x64` | 15362471518 | `9a15d7dca739747ad04c4ea427f797042d135cb46c6973f36176d13b72f2b578` | yes |
+| `hashes-windows-x64` | 15362275986 | `7f3673ba0fe20753aac0ea41b84cd7cba5b3ead74f485d6030ea5e3638d557e8` | yes |
+| `hashes-windows-arm64` | 15360844804 | `d4ee7edd2cd807a2aae98eee8ff2127202de0d70667feeeb2381d6d013e5a13c` | yes |
+| `hashes-wasm32` | 15362160090 | `3963ad5d52c7ee36d7221a8330b065df993d994bc109a74e8c7922f49f7aa8f8` | yes |
+
+All eight exact-run hash artifacts contain the same 124-line `hashes.txt` payload with SHA-256 `964aaf2c1032d9a4f4a1b984cc98d0d818bdfba7f77381b5fee109f3f525ef16`. The 694 JUnit testcase names are unique, have no failures/errors/skips, and exactly equal the sorted 694-name `^portable$` CTest inventory; both saved sorted-name lists have SHA-256 `3c5bdbd106893367dd75699d89370a6a18b354a95710cced5e6b2e79505da73c`. The unchanged `check_junit.cmake` exited 0 and reported 694 tests exactly once.
+
+The preserved run-local media payloads are `cdda.wav` (17,684 bytes; SHA-256 `70c81bf7b244649c2102960faabf1ffe28c1068b8dadb42d9f5cec6ae93ebe24`), `movie.str` (20,480 bytes; `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`), and canonical `xa.xa` (7,008 bytes; `760e14b268cb4aa38055d9f49d5486af8ab25f31b9d164d32ca8284e836a4e28`). `media.sha256` is `ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8` and its three rows validate against those exact bytes. The run-local 524,288-byte `openbios.bin` SHA-256 is `92c2f6d5e6ff056bf2ba177f37246e5468b6164337935297cf7b22266af20cc8`; `openbios-fast.bin` is `46a56670f8548d20174b144f8dd8c6898ce7008888e0eec84b2a7d57926c0c78`.
+
+Observed hosted environment: runner image `ubuntu-26.04`, version `20261122.9.1`, runner-images release `ubuntu26/20261122.9`; host C/C++ compiler GNU 15.2.0; PowerPC GCC/G++ packages `15.2.0-16ubuntu1cross1` (wrapper package `4:15.2.0-5ubuntu1`); `qemu-user` package `1:10.2.1+ds-1ubuntu3.3`; libav package `7:8.0.1-3ubuntu2` with pkg-config modules libavformat 62.3.100, libavcodec 62.11.100, libavutil 60.8.100, libswresample 6.1.100, and libswscale 9.1.100; `pkg-config` 2.5.1; pinned `psxavenc` commit `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`. Plan 17-20 must observe these versions on its candidate route and compare them with this control, not infer equivalence from the `ubuntu-26.04` label.
+
+The exact downloaded/extracted API payloads, all eight manifest files, `junit.xml`, expected/observed portable-name lists, exact run logs, and metadata are retained at `/private/tmp/schwaystation-phase17-tune10.2Qek7X/run-46387041731`. This is the shared control/candidate handoff owned by Plans 17-19 and 17-20; preserve it until Plan 17-20 completes and the orchestrator verifies cleanup. The control satisfies Plan 17-20's completeness, raw-input, source-revision, scratch, and observed-image/tool precondition. It is numerically outside the current interval; that is recorded without relaxing bounds and does not make the complete control an ineligible reference.
