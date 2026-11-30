@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plans 17-18 through 17-20 are independently reviewed; TUNE-10 remains open pending deterministic XA output and a fresh matched topology comparison.
-stopped_at: No stop; execute Plan 17-18's deterministic XA padding/EDC fix, then the exact monolithic/split measurement pair.
-last_updated: "2026-11-30T08:16:47.000Z"
+status: Plan 17-18 is complete; deterministic XA output and focused local evidence are ready for Plan 17-19's fresh matched measurement. TUNE-10 remains open until that comparison and Phase 17 verification.
+stopped_at: Completed 17-18-PLAN.md
+last_updated: "2026-11-30T08:53:11.157Z"
 last_activity: 2026-11-30
-last_activity_desc: The independent checker passed Plans 17-18 through 17-20 with no blockers or warnings; no source, bound, or topology claim changed.
-state_head: d8af5a807433a0c43033f65868002bea7b5d854f
+last_activity_desc: Plan 17-18 executed with Codex/OpenGSD 1.23.0 and gpt-6-luna; independent review and focused local checks passed. TUNE-10 remains open for Plan 17-19.
+state_head: b2f5c4396eefaf61d8054eb8ba13b6d4b498cede
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 20
-  completed_plans: 17
+  completed_plans: 18
   percent: 0
 ---
 
@@ -30,11 +30,15 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 18 of 20
-Status: Plan 17-17's full 22-job monolithic route succeeded but measured 4,170 seconds, above the 3,293-second ceiling. D-03 remains open because generated XA bytes differ from the split candidate. `quality.json` and TODO-052 are unchanged. The independently checked plans 17-18 through 17-20 now require deterministic normalization, a fresh monolithic control, and a split candidate with identical raw media/tool inputs.
-Last activity: 2026-11-30 — Independent plan check passed with no blockers or warnings; no implementation or hosted run occurred in planning.
+Plan: 19 of 20
+Status: Plan 17-17's full 22-job monolithic route succeeded but measured 4,170 seconds, above the 3,293-second ceiling. Plan 17-18 now deterministically normalizes the generated XA padding/EDC and passes focused local checks. D-03 remains open until Plans 17-19 and 17-20 produce the fresh matched measurement pair; `quality.json` and TODO-052 remain unchanged.
+Last activity: 2026-11-30 — Plan 17-18 completed under Codex/OpenGSD 1.23.0 with executor model gpt-6-luna; the independent review and focused local checks passed.
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plan 17-18 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. Two tasks completed in approximately 27 minutes with no hosted wait. The old producer failed the intended padding/EDC assertion; the updated generator passed the regression and existing CTest selector. Independent source review was clean, and two local runs with the available pinned encoder produced byte-identical media and manifests. No full CI workflow or timing request ran. `quality.json`, TODO-052, topology and timing bound remain unchanged; TUNE-10 remains open pending Plan 17-19's fresh matched control.
 
 ### Plans 17-18–17-20 planning and independent check (2026-11-30)
 
@@ -2142,6 +2146,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 15 P10 | 60m | 2 tasks | 11 files |
 | Phase 17 P10 | 26min | 2 tasks | 4 files |
 | Phase 17 P11 | 216min | 2 tasks | 5 files |
+| Phase 17 P18 | 27m | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2646,6 +2651,8 @@ Recent decisions affecting current work:
 - [Phase 15]: Set exact WASI and Cachegrind bounds from measured current-head producers; preserve the 100-basis-point relative limit.
 - [Phase 15]: Limit frame-start GPU synchronization to direct-gun configurations so the no-gun OpenBIOS timing path stays unchanged while armed sensors retain mode-zero sampling.
 - [Phase 15]: Reject GunCon and Justifier in every saved multitap endpoint and guard direct-gun polling against endpoint indexes outside its two-port arrays.
+- [Phase 17]: Normalize generated XA Form 2 padding to zero and recompute EDC after encoder finalization and coding-byte correction, preserving EOF flags and audio payload.
+- [Phase 17]: Leave quality.json, TODO-052, workflow topology, and the 3293-second ceiling unchanged until Plan 17-19 produces the fresh matched comparison.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2904,9 +2911,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-11-27T23:10:09.363Z
-Stopped at: Phase 17 re-verification complete; TUNE-10 remains open. Await owner direction on scoped timing follow-up; do not ship or start later phases.
-Resume file: .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-CONTEXT.md
+Last session: 2026-11-30T08:53:11.025Z
+Stopped at: Completed 17-18-PLAN.md
+Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 
