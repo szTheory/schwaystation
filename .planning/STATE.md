@@ -4,11 +4,11 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plans 17-14 through 17-16 drafted for independent review; TUNE-10 remains open.
+status: Three-shard Plans 17-14 through 17-16 revised for independent re-review; TUNE-10 remains open.
 stopped_at: After Plan 17-13 execution and fresh 19/20 verification; before local BE32 candidate implementation.
-last_updated: "2026-11-29T21:35:40.215Z"
-last_activity: 2026-11-29
-last_activity_desc: Completed Plan 17-13 and drafted the sequential report, workflow and hosted-measurement gap plans.
+last_updated: "2026-11-30T00:24:53.000Z"
+last_activity: 2026-11-30
+last_activity_desc: Revised the three-shard gap chain, exact code-headroom handoff and true release-input route; focused independent re-review is next.
 state_head: 31053229c8dbe106f1a15544f2a2e899f544241d
 progress:
   total_phases: 3
@@ -31,14 +31,14 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
 Plan: 14 of 16
-Status: Plans 17-14–17-16 await independent review; TUNE-10 remains open
-Last activity: 2026-11-29 — Plan 17-13 executed and fresh verification retained the sole timing gap
+Status: Revised Plans 17-14–17-16 await independent re-review; TUNE-10 remains open
+Last activity: 2026-11-30 — Three-shard correction and exact code-headroom precondition recorded
 
 Progress: [░░░░░░░░░░] 0%
 
 ### Plans 17-14–17-16 gap planning (2026-11-29)
 
-Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Plan 17-13's exact successful PR attempt measured 5,048 seconds, above the unchanged 3,293-second ceiling; fresh verification remains 19/20 with TUNE-10 open. The only projected input change from the earlier accepted workload was a synthetic quality-control fixture, which explains the fingerprint change but not BE32 runtime variation. The local plan chain first proves strict report/selector ownership and the unchanged 4,694-line cap, then integrates a broad/long split preserving all 694 tests, then measures the reviewed changed head through its existing draft PR's automatic run. The two-way choice repeats setup once and preserves both long tests; its runtime estimates remain unproven. The exact code-budget deficit, if any, stops integration without weakening checks. Independent plan review is next; source review follows the local implementation and precedes any hosted request. No new CI, source change or bound change occurred during planning.
+Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Plan 17-13's exact successful PR attempt measured 5,048 seconds, above the unchanged 3,293-second ceiling; fresh verification remains 19/20 with TUNE-10 open. The only projected input change from the earlier accepted workload was a synthetic quality-control fixture, which explains the fingerprint change but not BE32 runtime variation. Independent review blocked the combined-long draft because attempt 1's two long cases already total 3,257.16 seconds before setup and downstream work. The revised local chain proves strict broad/audio/movie ownership and the exact remaining headroom under the 4,694-line cap, then requires the complete workflow/producer/control patch to fit that headroom before integration, then measures the reviewed three-shard head through the draft PR's single automatic run. The case-only maximum becomes 1,961.02 seconds on the slower recorded attempt, while the third shard repeats additional setup; actual total gain and isolated broad timing remain unproven. A final route check found that the ci.yml change sets release_inputs=true: rehearsal and cleanup must succeed, and their branch remains inside the measured full-DAG maximum. The plan retains their existing artifact/input policy and introduces no owner identity action. Focused independent re-review is the next gate. Source review follows local implementation and precedes any hosted request. No implementation, CI or bound change occurred during planning or revision.
 
 ### Plan 17-12 execution and re-verification (2026-11-29)
 
