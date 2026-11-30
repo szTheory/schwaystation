@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-16 is complete; Plan 17-17 is planned and reviewed to close the remaining TUNE-10 comparison gap.
-stopped_at: No stop; integrate the measurement and plan evidence, then begin Plan 17-17's reviewed monolithic-control preflight.
-last_updated: "2026-11-30T05:39:24.000Z"
+status: Plan 17-17 is complete as an evidence step; TUNE-10 remains open because the monolithic control is above the retained bound and generated XA bytes differ from the split candidate.
+stopped_at: No stop; plan deterministic XA padding/EDC normalization and a fresh matched topology comparison.
+last_updated: "2026-11-30T07:44:32.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-16 measured 2921 seconds on the full route; D-03 remains open because image and compatibility-test inputs differ from the historical monolith. Plan 17-17 is reviewed.
-state_head: c988896a3b776645c57aaa37be30dd8931269c25
+last_activity_desc: Plan 17-17's 22-job monolithic control passed but measured 4170 seconds and exposed non-deterministic XA padding/EDC in the candidate media; no bound or topology claim changed.
+state_head: d8af5a807433a0c43033f65868002bea7b5d854f
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 17
-  completed_plans: 16
+  completed_plans: 17
   percent: 0
 ---
 
@@ -31,10 +31,14 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
 Plan: 17 of 17
-Status: Plan 17-16 recorded the 2,921-second full-route measurement with all 24 release-input jobs passing. The numeric interval passes, but D-03 remains open because image release and one compatibility-test frame differ from the historical monolith. Plan 17-17 owns the controlled same-source, same-image monolithic comparison.
-Last activity: 2026-11-30 — Reviewed the Plan 17-17 control plan; latest hosted Ubuntu 26.04 job still reports image 20261122.9.1, matching the split candidate.
+Status: Plan 17-17's full 22-job monolithic route succeeded but measured 4,170 seconds, above the 3,293-second ceiling. D-03 remains open because the generated XA media bytes differ from the split candidate even though source, image, and toolchain match. `quality.json` and TODO-052 are unchanged.
+Last activity: 2026-11-30 — The controlled run found that `psxavenc` leaves Form 2 padding bytes uninitialized; Plan 17-18 will normalize padding and EDC before a fresh matched comparison.
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plan 17-17 execution and next evidence plan (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; orchestrator model ID unavailable. Plan 17-17 took approximately 40 minutes of active work plus a 70-minute hosted wait. The independent source review of the four control files was clean; the plan checker reported PASS with zero blockers or warnings. Exact PR run 46364138477 attempt 1 completed all 22 jobs on head `d8af5a807433a0c43033f65868002bea7b5d854f`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and merge checkout `4d7c079d453fd72a665aa01a0dde092657bdebcc`. It measured 4,170 seconds with fingerprint `d8ffdc12692794d128e4904b496a65d75962cc1e37fbfe8b577d5f66a0a45e71`, outside the unchanged 2,249–3,293 range. The 694 JUnit names and tool/image versions matched the split candidate, while generated XA padding/EDC differed and changed derived disc fixture hashes. Do not refresh the registry or claim a split gain. `quality.json` is unchanged and TODO-052 remains pending. Next: Plan 17-18 will deterministically normalize the existing generated-media path and test it, then obtain a fresh matched split/control pair. No owner action is needed.
 
 ### Plan 17-16 execution and Plan 17-17 planning (2026-11-30)
 
