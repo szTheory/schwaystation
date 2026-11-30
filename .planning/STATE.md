@@ -4,16 +4,16 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plans 17-01 through 17-20 are complete. The matched control and split have exact inputs and hosted tool identity, but the control is above the unchanged critical-path ceiling and the split is below its floor; TUNE-10 remains open pending fresh Phase 17 verification.
-stopped_at: Completed 17-20-PLAN.md
-last_updated: "2026-11-30T12:36:39Z"
+status: Plans 17-01 through 17-20 and fresh verification are complete; TUNE-10 remains the sole gap. Plans 17-21 and 17-22 prepare and measure a new broad/media topology under unchanged bounds, pending independent plan check. Do not ship or mark Phase 17 complete.
+stopped_at: Plans 17-21 and 17-22 written; independent plan check next
+last_updated: "2026-11-30T13:01:31Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-20 completed with Codex/OpenGSD 1.23.0 and executor gpt-6-luna; exact matched evidence rejects the split under the unchanged interval. Selected monolithic source is restored; Phase 17 verification is next.
+last_activity_desc: Gap planning completed under Codex/OpenGSD 1.23.0; configured planner model gpt-6.1-sol, exact runtime model ID unavailable. Two sequential plans cover preparation, measurement and conditional reconciliation; no source or hosted action occurred.
 state_head: 5ee6d5fb870445d89033ce6dc448d1b579b81c03
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 20
+  total_plans: 22
   completed_plans: 20
   percent: 0
 ---
@@ -30,9 +30,17 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 20 of 20 — all plans summarized
-Status: Plan execution is complete; fresh Phase 17 verification is next. The matched control passed 22/22 jobs and all 694 portable cases once, while the matched split passed 24/24 jobs and preserved the same media, OpenBIOS, hashes, JUnit cases and hosted image/tools. The control producer measured 4,170 seconds (877 above the unchanged ceiling); the split measured 2,128 seconds (121 below the unchanged floor). The four topology files are restored byte-for-byte to monolithic control `b0acf015`. Keep `quality.json`, its stored fingerprint/bounds and TODO-052 unchanged; do not close TUNE-10 or mark Phase 17 complete. The orchestrator will verify and remove the shared control scratch during closeout. No owner hardware action is required.
-Last activity: 2026-11-30 — Plan 17-20 completed under Codex/OpenGSD 1.23.0 with executor model gpt-6-luna. Phase verification is next; no candidate rerun is authorized by Plan 17-20.
+Plan: 20 of 22 — broad/media gap plans await independent plan check
+Status: Plan execution and fresh Phase 17 verification are complete. Verification score is 21/22; TUNE-10 is the sole gap. The matched control passed 22/22 jobs and all 694 portable cases once, while the matched split passed 24/24 jobs and preserved the same media, OpenBIOS, hashes, JUnit cases and hosted image/tools. The control producer measured 4,170 seconds (877 above the unchanged ceiling); the split measured 2,128 seconds (121 below the unchanged floor). Both exact quality comparators exit 1. The four topology files remain byte-identical to monolithic control `b0acf015`. Keep `quality.json`, its stored fingerprint/bounds and TODO-052 unchanged; do not close TUNE-10 or mark Phase 17 complete. Do not ship until the gap is closed. No owner hardware action is required.
+Last activity: 2026-11-30 — Plans 17-21 and 17-22 written under Codex/OpenGSD 1.23.0; configured planner model gpt-6.1-sol, exact runtime model ID unavailable. Independent plan check is next; no owner action is needed.
+
+### Plans 17-21–17-22 gap planning (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; configured planner gpt-6.1-sol, exact runtime model ID unavailable. Exact matched timings newly justify combining the two one-test lanes into a media lane while retaining the 692-case broad lane. Two sequential plans (27 and 29 minutes estimated active work; hosted waiting separate) prepare and independently review the candidate, then require exact base/head/image/tool preflight, one automatic full release-input PR route, all 694 portable cases once with 692/2 ownership, raw media/OpenBIOS/eight-hash equality and an authoritative producer inside unchanged 2,249–3,293 bounds and below the 4,170-second control. Only full success may refresh the exact workload fingerprint and close TODO-052. Otherwise restore the exact monolith and preserve the registry, fingerprint and pending TODO. Final selected source/reports/conditional metadata receive independent review before fresh phase verification. Keep the shared control scratch through the evidence/cleanup handoff. Planning changed no source, quality value, TODO or hosted run. Schema and structure validation passed for both plans without warnings; independent plan check is next.
+
+### Phase 17 verification (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
 Progress: [░░░░░░░░░░] 0%
 
