@@ -42,3 +42,7 @@ The exact control run and all 11 relevant Actions artifacts were rechecked. Fres
 Act dry-run validates routing only. It does not establish GitHub-hosted image/tool identity, PowerPC/QEMU execution, artifact transport, permissions, RetroArch, rehearsal/cleanup, or timing; those remain hosted gates for the candidate run.
 
 The exact control measured 4,170 seconds with fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`, above the unchanged 3,293-second ceiling. This control qualifies as the complete input reference but does not support a bound change or topology decision. Candidate retention remains conditional on byte/tool equality, complete preserved coverage, a strictly shorter full DAG, and a candidate producer result inside the unchanged 2,249–3,293-second interval.
+
+## Measured disposition
+
+The frozen candidate passed its exact hosted comparison on [PR CI run 46406715785](https://github.com/szTheory/schwaystation/actions/runs/46406715785): all 24 required jobs succeeded and the original media, OpenBIOS, 694 test cases, hash manifests, and hosted image/tools matched the control. The complete-DAG producer measured 2,128 seconds against the control's 4,170 seconds, but the unchanged quality comparator rejected 2,128 as 121 seconds below the 2,249-second floor. The source reviewer found no issue; the split is rejected solely because it is outside the required interval. The monolithic topology is restored, TODO-052 stays pending, and `quality.json` remains unchanged.

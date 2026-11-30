@@ -530,3 +530,68 @@ The preserved run-local media payloads are `cdda.wav` (17,684 bytes; SHA-256 `70
 Observed hosted environment: runner image `ubuntu-26.04`, version `20261122.9.1`, runner-images release `ubuntu26/20261122.9`; host C/C++ compiler GNU 15.2.0; PowerPC GCC/G++ packages `15.2.0-16ubuntu1cross1` (wrapper package `4:15.2.0-5ubuntu1`); `qemu-user` package `1:10.2.1+ds-1ubuntu3.3`; libav package `7:8.0.1-3ubuntu2` with pkg-config modules libavformat 62.3.100, libavcodec 62.11.100, libavutil 60.8.100, libswresample 6.1.100, and libswscale 9.1.100; `pkg-config` 2.5.1; pinned `psxavenc` commit `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`. Plan 17-20 must observe these versions on its candidate route and compare them with this control, not infer equivalence from the `ubuntu-26.04` label.
 
 The exact downloaded/extracted API payloads, all eight manifest files, `junit.xml`, expected/observed portable-name lists, exact run logs, and metadata are retained at `/private/tmp/schwaystation-phase17-tune10.2Qek7X/run-46387041731`. This is the shared control/candidate handoff owned by Plans 17-19 and 17-20; preserve it until Plan 17-20 completes and the orchestrator verifies cleanup. The control satisfies Plan 17-20's completeness, raw-input, source-revision, scratch, and observed-image/tool precondition. It is numerically outside the current interval; that is recorded without relaxing bounds and does not make the complete control an ineligible reference.
+
+## Plan 17-20 controlled split candidate (2026-11-30)
+
+### Identity, review and complete route
+
+The candidate was frozen from `c988896a3b776645c57aaa37be30dd8931269c25` by restoring only `.github/workflows/ci.yml`, `scripts/ci-critical-path.sh`, `tests/cmake/quality_controls.cmake`, and `tests/cmake/workflows.cmake`. Independent focused review against the normalized inputs and full release-input route was clean, with no blockers, warnings, or information findings; see [17-20-SPLIT-REVIEW.md](17-20-SPLIT-REVIEW.md).
+
+Candidate [PR 50 CI run 46406715785, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46406715785) used head `c536bdfef69d3bb1930c889b36a933d4c0bc1314`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and hosted merge checkout `10f1a9800899b74abc5c12469d04367ff004879f`. The deterministic product/test/media source remained `c5f56e06aaaf00aed5bfd112f9958a446d062f03`; there were no `src`, `tests`, or `tools` changes. The route was `CI_HEAVY=true`, `CI_CALLED=false`, `CI_RELEASE_INPUTS=true`. All 24 expected unique jobs completed successfully, including the three shards, six platform builds, WASI, ASan, both no-float jobs, hash equality, RetroArch, release rehearsal, cleanup, and `CI required`. The separately auto-triggered [Nightly run 46406716018](https://github.com/szTheory/schwaystation/actions/runs/46406716018) also passed all seven jobs.
+
+The three JUnit artifacts represent exactly the control's 694 portable cases, with unchanged name, classname, and status fields, no duplicate, missing, extra, failed, errored, or skipped case, and required 692/1/1 broad/audio/movie ownership. A merged report passed the unchanged checker:
+
+```sh
+cmake -DJUNIT=/private/tmp/schwaystation-phase17-plan20-task2.ZP14D7/merged-candidate-junit.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -P tests/cmake/check_junit.cmake
+```
+
+Exit 0; `check_junit: 694 tests ran once each`. The reports are [broad job 141807323434](https://github.com/szTheory/schwaystation/actions/runs/46406715785/job/141807323434), [audio job 141807323276](https://github.com/szTheory/schwaystation/actions/runs/46406715785/job/141807323276), and [movie job 141807323518](https://github.com/szTheory/schwaystation/actions/runs/46406715785/job/141807323518).
+
+### Exact-attempt artifacts and raw-input equality
+
+The [run's Actions artifacts API](https://github.com/szTheory/schwaystation/actions/runs/46406715785) returned the 13 relevant exact-attempt artifacts below. Each ZIP was downloaded with `gh api 'repos/szTheory/schwaystation/actions/artifacts/<ID>/zip' > <task-temp>/<name>.zip`; `shasum -a 256` matched the digest in the same run's API artifact record for every row (exit 0 each).
+
+| Artifact | ID | Actions API ZIP SHA-256 |
+| --- | ---: | --- |
+| `be32-junit-broad` | 15375281441 | `c67e0c4ce9b29f81d2545766769c37b55cfe2e69f0e8de28a7ad916c85a865cd` |
+| `be32-junit-audio` | 15372619813 | `67fffd828b204b9ea4e24a3b1ccfa434638c4ab1a438e9e26b0bc3172223e7af` |
+| `be32-junit-movie` | 15372879387 | `b9c36a2a8ad33c997d88d18833272818f94006555a936aa4a61e150504b1a376` |
+| `hashes-be32` | 15374971707 | `42cc41764cda4142b6614018da1ece87d2aea05deca749bec57c47be3279b955` |
+| `hashes-linux-arm64` | 15373556310 | `7d80c73b4e5d11e9520af50c3f5de3d0bb158ef0d58a011d30fb0aec3006f158` |
+| `hashes-linux-x64` | 15373112034 | `5b53186c78ae8dc5c6e038c65d71fe8244b6416d4ca3c0319e2d03d7f812a675` |
+| `hashes-macos-arm64` | 15372632080 | `8ccc35914cddbf71d50625501092cdcf701db59e421e76e9bcb0b54fda3061cc` |
+| `hashes-macos-x64` | 15373407075 | `33fc43f85aa863735c04cd38e34d20198bb63faae14bc8f21efa0bb6cb847844` |
+| `hashes-wasm32` | 15372237598 | `b3099e1d23a4659aab8ecc07d3861a3bbb9c5267bb07b6969adc5fc5056c0ed9` |
+| `hashes-windows-arm64` | 15373596892 | `c04ea8eb0527d6bcee444428934d88df913697cd37e018a0ddd9a63937865170` |
+| `hashes-windows-x64` | 15372327023 | `7ce7a3f019d1d719b6f0b622ca18fea8490ba3f9669b754ce67b7ae12ee86aa1` |
+| `openbios-handoff` | 15372990933 | `1e059f9d169945605d5e6f943ad6c96c843a5cee8cd2c31b85e6f680563daf8d` |
+| `disc-media-handoff` | 15372796106 | `898f9103cd342a7bc7765cf40cc330b7d4a0b7158bc5ba4788b56104934d324e` |
+
+The extracted candidate `cdda.wav`, `movie.str`, `xa.xa`, `media.sha256`, `openbios.bin`, and `openbios-fast.bin` are byte-identical to the preserved control files; their SHA-256 values are exactly those listed for the control above. Each of the eight candidate `hashes.txt` files is byte-identical to its control counterpart and to every other candidate hash file: 124 rows and SHA-256 `964aaf2c1032d9a4f4a1b984cc98d0d818bdfba7f77381b5fee109f3f525ef16`.
+
+The exact hosted image and tools match the control, not just the runner label: image `ubuntu-26.04`, version `20261122.9.1`, release `ubuntu26/20261122.9`; GNU C/C++ 15.2.0; PowerPC GCC/G++ `15.2.0-16ubuntu1cross1`; `qemu-user` `1:10.2.1+ds-1ubuntu3.3`; libav `7:8.0.1-3ubuntu2), with detected modules libavformat 62.3.100, libavcodec 62.11.100, libavutil 60.8.100, libswresample 6.1.100, and libswscale 9.1.100; pkg-config 2.5.1; and pinned psxavenc `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`. The candidate shard runner labels exactly match the control's BE32 label, and all other common job labels match. Evidence is in [OpenBIOS job 141807047921](https://github.com/szTheory/schwaystation/actions/runs/46406715785/job/141807047921) and the three BE32 logs.
+
+### Candidate complete-DAG measurement and decision
+
+The exact [CI required job 141825774086](https://github.com/szTheory/schwaystation/actions/runs/46406715785/job/141825774086) ran `scripts/ci-critical-path.sh` and printed:
+
+```text
+ci timing: measured=2128 s fingerprint=cfcca04a3094b68b71fd3f5485608ec91f02b3a30257df39f396dfdf3af0be4c
+ci timing: unbaselined workload (recorded=453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de); comparison deferred until the fingerprint is refreshed
+```
+
+The exact producer was reproduced locally from the complete terminal Jobs API page, normalizing only its own `CI required` row back to `in_progress` with the recorded start time (the state when the producer ran). This command exited 0 and returned the same integer and fingerprint:
+
+```sh
+env GITHUB_SHA=c536bdfef69d3bb1930c889b36a933d4c0bc1314 GITHUB_PR_HEAD_SHA=c536bdfef69d3bb1930c889b36a933d4c0bc1314 GITHUB_RUN_ID=46406715785 GITHUB_RUN_ATTEMPT=1 GITHUB_EVENT_NAME=pull_request GITHUB_HEAD_REF=phase/17-a-measured-and-trustworthy-playability-baseline CI_HEAVY=true CI_CALLED=false CI_RELEASE_INPUTS=true CI_JOBS_FILE=/private/tmp/schwaystation-phase17-plan20-task2.ZP14D7/jobs-producer-snapshot.json scripts/ci-critical-path.sh
+```
+
+The producer's DAG arithmetic is 18 s changes + 28 s OpenBIOS + max(2,070 s broad, 1,232 s audio, 1,460 s movie) = 2,116 s through BE32; hash equality adds 12 s, so the critical path is 2,128 s. That is 2,042 s shorter than the 4,170-second control. The authoritative numeric comparator nevertheless exited 1:
+
+```sh
+cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=2128 -P tests/cmake/quality.cmake
+```
+
+Output: `quality: ci.critical_path_s: measured 2128 is below floor 2249`. The candidate misses the unchanged floor by 121 seconds. The run started at `2026-11-30T11:09:51Z` and completed at `2026-11-30T11:45:39Z` (2,148 s workflow elapsed). Across 24 jobs, raw runner occupancy was 9,752 s, queue waits summed to 74 s (maximum 23 s, median 2 s). These are runner wall durations, not billed cost or CPU use; billing/CPU data is unavailable. The three shard jobs consumed 4,762 runner-seconds versus 4,124 for the monolithic control. Their test-step start offsets totaled 312 s versus 77 s for the one control setup, demonstrating repeated setup work. Full-route raw occupancy was 293 s lower than the control's 10,045 s; this is separate from the critical-path metric.
+
+**Disposition:** Do not retain the split. The pair preserves all input, image/tool, test, and route requirements and proves a shorter complete DAG, but the candidate producer is outside the unchanged quality interval. Restore the reviewed monolithic four-file source from control head `b0acf015ab14dce612af0dbed8ff90167c6b22bf`; leave TODO-052 pending and keep `quality.json` and its `453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de` fingerprint unchanged. Do not widen the interval, refresh the fingerprint, or request another candidate run. Fresh Phase 17 verification and the normal changed-head route remain required.
