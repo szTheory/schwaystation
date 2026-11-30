@@ -43,7 +43,7 @@ jq -e --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg head 
     ($jobs | map(.head_sha) | unique | length) == 1)
 ' "$pages" >/dev/null 2>&1 || fail "malformed, stale, or incomplete pagination/jobs data"
 
-required='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32","wasm32","hash-equality","retroarch","perf","rehearsal","cleanup","CI required"]'
+required='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (audio)","be32 (movie)","wasm32","hash-equality","retroarch","perf","rehearsal","cleanup","CI required"]'
 jq -e --argjson required "$required" '
   ([.[].jobs[].name] as $names | ($required - $names) == [] and ($names - $required) == [])
 ' "$pages" >/dev/null 2>&1 || fail "missing or unexpected required job identity"
@@ -72,7 +72,7 @@ printf '%s\n' "$ci_started" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-
 d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_asan=
 d_build_linux_x64= d_build_linux_arm64= d_build_macos_arm64= d_build_macos_x64=
 d_build_windows_x64= d_build_windows_arm64= d_nofp_linux= d_nofp_linux_arm=
-d_be32= d_wasm32= d_hash= d_retroarch= d_perf= d_rehearsal= d_cleanup=
+d_be32=0 d_wasm32= d_hash= d_retroarch= d_perf= d_rehearsal= d_cleanup=
 while IFS='|' read -r name status result value; do
   if [ "$name" = "CI required" ]; then
     [ "$status" = in_progress ] && [ -z "$result" ] && [ -z "$value" ] || fail "current CI required job is not the active attempt"
@@ -91,7 +91,7 @@ while IFS='|' read -r name status result value; do
     'build (macos-arm64)') d_build_macos_arm64=$value;; 'build (macos-x64)') d_build_macos_x64=$value;;
     'build (windows-x64)') d_build_windows_x64=$value;; 'build (windows-arm64)') d_build_windows_arm64=$value;;
     'nofp (ubuntu-26.04)') d_nofp_linux=$value;; 'nofp (ubuntu-26.04-arm)') d_nofp_linux_arm=$value;;
-    be32) d_be32=$value;; wasm32) d_wasm32=$value;; hash-equality) d_hash=$value;;
+    'be32 (broad)'|'be32 (audio)'|'be32 (movie)') [ "$value" -le "$d_be32" ] || d_be32=$value;; wasm32) d_wasm32=$value;; hash-equality) d_hash=$value;;
     retroarch) d_retroarch=$value;; perf) d_perf=$value;; rehearsal) d_rehearsal=$value;; cleanup) d_cleanup=$value;;
     *) fail "unexpected job row: $name";;
   esac
