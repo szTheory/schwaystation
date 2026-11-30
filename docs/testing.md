@@ -44,13 +44,13 @@ persistence preflight before the longer portable suite.
 | `asan` | No memory or undefined-behaviour fault, with clang-21's AddressSanitizer and UndefinedBehaviorSanitizer; any finding stops the test. | `ci` | all but `abi` and `release`, whose binary-shape checks the instrumentation changes |
 | `fuzz` | The executable loader and twelve parser campaigns, built with clang-21, AddressSanitizer and UndefinedBehaviorSanitizer. Configure and build only: the nightly job runs the binaries. | `asan` | none |
 | `nofp` | The core uses no floating point: GCC's `-mgeneral-regs-only` rejects any floating-point type in it. | `nofp` | `abi` |
-| `be32` | The same hashes on a big-endian, 32-bit target with unsigned `char`: 32-bit PowerPC (`cmake/toolchains/ppc-linux-gnu.cmake`) under `qemu-ppc`. | `ci` | `portable` |
+| `be32` | 32-bit PowerPC under `qemu-ppc`; checks hashes and `portable`. Same private CHD-on setup: broad excludes `libretro.host`/`libretro.input.movies`; media runs both. Merge JUnit against inventory. | `ci` | `portable` |
 | `wasm32` | The same hashes in WebAssembly: clang-21 for `wasm32-wasi` (`cmake/toolchains/wasm32-wasi.cmake`) under the pinned wasmtime. CI runs `cmake --workflow --preset wasm32-build`, measures the linked module, then runs `ctest --preset wasm32-preflight` and the full `ctest --preset wasm32` suite. WASI cannot load a libretro core, so this lane builds none. | `wasm32` | `portable` |
 | `nightly` | Runs all 55,000 public single-step vectors, ten GPU capture references, three GPU log predicates, the pinned SPU transfer guest, and CD-ROM/MDEC references. v1.0 verifies pinned 4-bit output and owned STR; exact 8-bit hardware and full external frame/movie conformance are unclaimed. | `nightly` | `gpu.reference.*`, `vectors.r3000.full`, `spu.reference.memory_transfer`, `cdrom.reference.*`, `mdec.reference.*` |
 | `perf` | A Release build for the instructions-per-frame job. Configure and build only. | `ci` | none |
 
-The `gte`, `dma` and `timers` directories are in the `ci`, `asan` and `wasm32` inventories, and `be32` runs their
-`portable` tests through `ci`. The `nofp`, `hygiene` and `nightly` inventories do not run them. Under `asan` the
+The `gte`, `dma` and `timers` directories are in the `ci`, `asan` and `wasm32` inventories. The `nofp`,
+`hygiene` and `nightly` inventories do not run them. Under `asan` the
 register sweeps of `gte` and `dma` (`gte.regs.sweep`, `dma.regs.sweep`) are the bounds proof.
 
 ### MDEC acceptance and successor selectors
@@ -695,8 +695,8 @@ not replace the required hosted checks on the pull request and resulting `main` 
 | `build` | The `ci` preset on `ubuntu-26.04`, `ubuntu-26.04-arm`, `macos-15` and `macos-15-intel`, `ci-msvc` on `windows-2025` and `windows-11-arm`. Pull requests also check out exact base compatibility files for the ratchet. Runs both JUnit checks, measures serialized state on Linux x64, runs the README installer and flipped-byte control on macOS arm64, then uploads archives and hashes. | yes |
 | `asan` | The `asan` preset; JUnit check without `abi` and `release`. | yes |
 | `nofp` | The `nofp` preset on both Linux legs. | yes |
-| `be32` | Runs all portable tests in the CHD-on PowerPC workspace; uploads one full JUnit report and `hashes-be32`. | yes |
-| `hash-equality` | Checks the full BE32 report with the unchanged inventory checker; compares eight hashes from six builds, BE32, and wasm32 (media/OpenBIOS/disc rows included). | yes |
+| `be32 (broad)`, `be32 (media)` | Broad: 692 portable tests and `hashes-be32`. Media: both libretro tests on CHD-on PowerPC. Merge reports for inventory check. | yes |
+| `hash-equality` | Checks the merged 694-test BE32 report and compares eight hashes from six builds, broad BE32, and wasm32 (media/OpenBIOS/disc rows). | yes |
 | `wasm32` | The `wasm32` preset with the pinned wasmtime; uploads `hashes-wasm32` for the eight-lane comparison. | yes |
 | `retroarch` | The pinned RetroArch 1.22.2 runs the macOS arm64 core with no content for 5 frames; its screenshot must equal `schwaystation-run --frames 5 --png 5:FILE` pixel for pixel at `320x240`. Pixel and wrong-dimension controls must fail. It boots `spu_tone.exe` and `disc_boot.cue` and compares their frame captures with the runner, including the disc at frame 900; it also replays `pad_counter.exe` with Cross at guest frame 60, where captures for frames 59 and 60 must differ and each must equal its runner PNG. | yes |
 | `perf` | Cachegrind instructions per frame for testcard and `gpu_motion`, checked against `quality.json` and compared with the merge base in gate mode on pull requests. A manual run performs the comparison only when an explicit control commit is supplied; exact-head validation runs without one skip this report-only sampler. | yes |
