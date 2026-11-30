@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-15 is complete and integrated; Plan 17-16 is next to measure the reviewed candidate through the full release-input pull-request route.
-stopped_at: No stop; run the bounded Plan 17-16 preflight and automatic pull-request measurement, then reconcile the exact hosted result.
-last_updated: "2026-11-30T03:50:08.000Z"
+status: Plan 17-16 is complete; Plan 17-17 is planned and reviewed to close the remaining TUNE-10 comparison gap.
+stopped_at: No stop; integrate the measurement and plan evidence, then begin Plan 17-17's reviewed monolithic-control preflight.
+last_updated: "2026-11-30T05:39:24.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Completed Plan 17-15: integrated the reviewed 24-job three-shard candidate at 4690/4694 lines (H=4); all local controls pass, while hosted timing and TUNE-10 remain open.
-state_head: 87921ece4587df783ce6d2a8799c2c8faf57b676
+last_activity_desc: Plan 17-16 measured 2921 seconds on the full route; D-03 remains open because image and compatibility-test inputs differ from the historical monolith. Plan 17-17 is reviewed.
+state_head: c988896a3b776645c57aaa37be30dd8931269c25
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 16
-  completed_plans: 15
+  total_plans: 17
+  completed_plans: 16
   percent: 0
 ---
 
@@ -30,11 +30,15 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 16 of 16
-Status: Plan 17-15 complete and integrated at 4,690/4,694 lines (H=4); Plan 17-16 must measure the reviewed candidate through the complete release-input pull-request route; TUNE-10 remains open
-Last activity: 2026-11-30 — Integrated and reviewed the BE32 three-shard route; all bounded local controls passed, with the hosted measurement still pending
+Plan: 17 of 17
+Status: Plan 17-16 recorded the 2,921-second full-route measurement with all 24 release-input jobs passing. The numeric interval passes, but D-03 remains open because image release and one compatibility-test frame differ from the historical monolith. Plan 17-17 owns the controlled same-source, same-image monolithic comparison.
+Last activity: 2026-11-30 — Reviewed the Plan 17-17 control plan; latest hosted Ubuntu 26.04 job still reports image 20261122.9.1, matching the split candidate.
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plan 17-16 execution and Plan 17-17 planning (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; Plan 17-16 measurement was reconciled in about 22 minutes of active work with a 49-minute CI wait and a separate 15-minute Nightly wait. Independent measurement/policy reviewers used GPT-6 Luna xhigh. The plan-17 planner used gpt-6.1-sol high; the independent plan checker used gpt-6-luna xhigh. Run 46349887193 attempt 1 passed all 24 release-input jobs and measured 2,921 seconds. The 692/1/1 reports, unchanged JUnit checker, OpenBIOS/media inputs, hash equality, rehearsal and cleanup passed. The numeric interval passes, but the candidate image release 20261122.9 and added frame-120 compatibility check differ from historical monolith 20261116.202/frame 60; therefore no topology improvement is inferred. quality.json remains unchanged and TODO-052 remains pending. Fresh scheduled run 46353424936 job 141631945058 later logged exact image version 20261122.9.1. Plan 17-17 has no blockers or warnings after ROADMAP.md was updated to 17 plans/15 waves and 16/17 completed. Evidence is in 17-16-SUMMARY.md, 17-MEASUREMENT.md, 17-BE32-REVIEW.md, and 17-17-PLAN-CHECK.md. Next: guarded commit of the evidence/plan step, then run the reviewed monolithic-control preflight; no owner action is needed.
 
 ### Plans 17-14–17-16 gap planning (2026-11-29)
 

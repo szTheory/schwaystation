@@ -66,7 +66,8 @@ A read-only comparison of four `ctest --preset ci --show-only=json-v1 -L '^porta
 The current CI inventory has 694 unique portable tests. The exact audio selector `^libretro[.]host$`, movie
 selector `^libretro[.]input[.]movies$`, and broad exclusion `^libretro[.](host|input[.]movies)$` form a disjoint
 union of 1, 1 and 692 tests. The local graph matches the declared CI inventory. The hosted BE32 runtime and
-JUnit union remain unmeasured after sharding.
+JUnit union were measured on PR run 46349887193; its exact evidence and image/test-source caveat are recorded
+in `.planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-MEASUREMENT.md`.
 
 The audio shard would build the existing `spu_tone.exe` fixture, runner test executable and libretro host/module.
 The movie shard would build `pad_counter.exe` and the same host/module. Neither CTest test has an inter-test
@@ -78,6 +79,8 @@ PowerPC configuration and individual build paths.
 
 Evaluate this after the phase's feature and test scope is stable. Do not block patch, cheat, or compatibility implementation to pursue an unmeasured CI redesign. Preserve every gate if the split cannot be validated with a small, exact shard contract.
 
-Phase 16 leaves the production job intact. The next workflow change that splits BE32 owns the exact hosted
-CTest/JUnit union and a comparable before/after run, including the duplicated build cost. Keep this todo pending
-until that evidence is available.
+Phase 16 left the production job intact; Phase 17 tested a candidate split. Its 2,921-second release-input run
+passed the numeric quality bound and the full JUnit/artifact/hash route, but used a different hosted image release
+and an additive frame-120 compatibility test than the historical monolith. This does not prove that sharding
+caused a critical-path reduction. Keep this todo pending until a controlled same-source, same-image monolithic
+comparison includes duplicate setup, the complete required DAG, report/hash consumers, rehearsal and cleanup.

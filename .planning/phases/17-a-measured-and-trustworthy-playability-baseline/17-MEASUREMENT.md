@@ -246,3 +246,56 @@ Same-workload investigation found two complete current-fingerprint full-route me
 | `sh <task-temp>/task2-verify.sh` | 0 | The exact measured comparator exited 1 as expected; evidence records that exit, the registry remained identical to the reviewed 11c432d version, and both report links are present. |
 | `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` | 0 | Existing registry schema and bounds remain valid. |
 | `git diff --check origin/main` | 0 | Focused planning changes have no whitespace errors. |
+
+
+## Plan 17-16: exact full-route measurement (2026-11-30)
+
+The one authorized changed-head push measured the reviewed three-shard candidate through draft PR #50's automatic release-input pull-request route. No manual dispatch, rerun, or second measurement request was made.
+
+| Identity | Exact value |
+| --- | --- |
+| PR and branch | [PR #50](https://github.com/szTheory/schwaystation/pull/50), phase/17-a-measured-and-trustworthy-playability-baseline |
+| Run | [CI run 46349887193](https://github.com/szTheory/schwaystation/actions/runs/46349887193), attempt 1, event pull_request |
+| Head and base | c988896a3b776645c57aaa37be30dd8931269c25 / 7185b7ad9e6078070b8bbcecd9763fc0a497b894 |
+| Merge checkout | 5aa4c506142b8cf5269ef4ef8ab95129158d0a2d |
+| Required measurement job | [CI required, job 141636901664](https://github.com/szTheory/schwaystation/actions/runs/46349887193/job/141636901664) |
+| Route | heavy=true, CI_CALLED=false, release_inputs=true |
+| Producer result | 2,921 seconds; fingerprint dc9898478df100901280f055af50b303cf33a52883e8045c2fd72fd84fa7c6b3 |
+
+The exact-attempt Jobs API returned the expected 24 unique names and runner labels, each completed successfully on the exact head and attempt. All six platform builds, ASan, both no-floating-point lanes, WASI, RetroArch, GPU reference, performance, hygiene, title, OpenBIOS, all three BE32 shards, hash equality, rehearsal, cleanup, and CI required passed; none was skipped. The route logs confirmed one authoritative timing value. Jobs queued 1–7 seconds after their API creation (median 2 seconds). The separate automatic [Nightly run 46349887251](https://github.com/szTheory/schwaystation/actions/runs/46349887251) completed successfully with 1,151 raw runner-seconds; its report job was skipped. Nightly is not part of the CI timing DAG.
+
+### Reports, fixtures, and hash consumers
+
+The three exact-run JUnit artifact digests matched their Actions artifact metadata: broad b9f4c4ca8beadf7b2c04cf984fceb53f9e3f1594a001721ea4a009fcfbf39922, audio 39a2b80a11388cde44ef7ad37c4ebf7c32394d6a5b5c83c09186beba5ad75da6, and movie 4e9b9ee53328b18950450969039c019959e77f7d9d0eb80da7431acede4af8a5. Broad selected 692 cases, audio selected only libretro.host, and movie selected only libretro.input.movies. All reported cases had run status with no failure, error, or skip.
+
+The three intact suites were wrapped under one testsuites root, then the unchanged shipping checker accepted all 694 portable test names exactly once. A one-off comparison of the merged candidate XML names against the historical monolithic job's CTest log names also found 694 unique names with identical sorted-name SHA-256 11773e1d8420e87c9b2b0de2d3c5ec777b97dd21c3bc20b5b3fbe06c20a35a9c. The historical run has no retained JUnit artifact, so this is log-to-report equality, not XML-to-XML equality. The legacy checker does not reject arbitrary injected names; this evidence relies on the exact reviewed CTest registrations, portable selectors, report paths, and same-run artifact bindings.
+
+All three shards downloaded the same run-local OpenBIOS artifact (ID 15345054471, digest acc4417e45e4d32c434372abef8db2ea996e8ebe8f6bacbbfd673f07a5a71457) and media artifact (ID 15346060664, digest 70d4327d2bac8072c57da53b79fcb04cb9d04e70c5f85591b894132038d92e11). Each BE32 log verified 524,288-byte OpenBIOS outputs with matching SHA-256 values 92c2f6d5e6ff056bf2ba177f37246e5468b6164337935297cf7b22266af20cc8 and 46a56670f8548d20174b144f8dd8c6898ce7008888e0eec84b2a7d57926c0c78. The downloaded media manifest verified cdda.wav, movie.str, and xa.xa. The broad shard retained hashes-be32 (artifact ID 15347439095, digest 7988c8fc82d17f9ce3a46b4d006441ef209443187a228e01b49635f5cae8f306); the required hash-equality job passed with eight identical files.
+
+Both runs used the ubuntu-26.04 runner family and be32-chd configuration, but the historical image release was 20261116.202 and the candidate image was 20261122.9; the host image and its bundled tools were not identical. Both logs identify host GNU 15.2.0 and install the same PowerPC GCC package 15.2.0-16ubuntu1cross1 and qemu-user package 1:10.2.1+ds-1ubuntu3.3. Product code under src/, runner/, and libretro/, the BE32 fixture files, CMakePresets.json, and pins.txt did not change between the historical source and candidate. The current tests/compat/tests.cmake extends the existing compat.live case to include gpu_motion frame 120; the historical version checked frame 60 only. This is an additive workload difference. These image and test-source differences preclude an identical-workload or matched-fingerprint claim.
+
+### Required-DAG comparison and disposition
+
+The current producer's 2,921-second path is the exact observed candidate DAG. Its longest branch is changes (13 seconds) → OpenBIOS (34) → broad shard (2,859) → hash equality (15). The true-release branch includes the slowest of six platform builds (1,018 seconds), successful rehearsal (370) and cleanup (10), for 1,445 seconds total; it does not exceed the BE32 branch.
+
+For the historical monolith, exact Main CI job durations give the same arithmetic: changes (6 seconds) + OpenBIOS (59) + BE32 (4,113) + hash equality (7) = 4,185 seconds. The observed DAG values differ by 1,264 seconds; end-to-end elapsed times were 2,939 and 4,199 seconds. These are unmatched observations because the image release and one compatibility test differ, and the historical route did not run rehearsal/cleanup. They do not prove that topology caused a reduction. Do not pool the runs into a D-01 cohort or claim a general speedup, billing reduction, or stable host cause.
+
+The candidate occupied 10,781 raw runner-seconds (179.7 runner-minutes), compared with the historical monolith's 8,552 (142.5 minutes): 2,229 more runner-seconds, or 26.1%. This is raw runner occupancy, not CPU utilization or billing. No runner-core or machine-load cause is available.
+
+The exact numeric comparator, cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=2921 -P tests/cmake/quality.cmake, exited 0 because the value is inside the 2,249–3,293-second bounds. This does not establish D-03 comparability. quality.json remains unchanged with stored fingerprint 453c9901d914abd0a6a9b8410ece574ec75f0f835423bdb2662e76d03a3a14de and all existing reasons. TODO-052 remains pending; TUNE-10 remains open.
+
+### Plan 17-16 command evidence
+
+| Command or check | Exit | Result |
+| --- | ---: | --- |
+| Exact run, PR, paginated jobs, artifact, and job-log API reads | 0 | Exact attempt/head/base/merge, 24 successful jobs, full route, artifact identities, and one timing producer result. |
+| Unchanged checker over the three retrieved run artifacts | 0 | 694 portable names passed exactly once. |
+| One-off sorted historical CTest-log versus merged-JUnit name comparison | 0 | Both sides contain 694 unique names and share SHA-256 11773e1d8420e87c9b2b0de2d3c5ec777b97dd21c3bc20b5b3fbe06c20a35a9c. |
+| Artifact ZIP SHA-256 checks against the exact run artifact metadata | 0 | The three reports, hashes-be32, and media artifact matched their recorded digests. |
+| Media manifest SHA-256 checks | 0 | cdda.wav, movie.str, and xa.xa matched. |
+| Exact quality comparator for 2,921 seconds | 0 | Within the unchanged inclusive interval. |
+| cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake | 0 | Registry schema and bounds pass; no registry content changed. |
+| git diff --exit-code from reviewed commit a91e94e4101264e8b5895bcf9ab11ba5a2124ab1 over the reviewed workflow, timing producer, checker, controls, and preset | 0 | Measurement did not modify source or the reviewed candidate. |
+| git diff --check | 0 | No whitespace errors. |
+
+The task-owned downloaded reports, fixture files, manifests, and logs remain only in the disposable task directory and are removed after this evidence is integrated. No binary or raw log is committed.
