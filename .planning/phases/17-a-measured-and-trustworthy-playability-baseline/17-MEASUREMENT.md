@@ -378,3 +378,65 @@ The monolithic BE32 job took 4,118 seconds, with CTest reporting 4,001.70 second
 | `git diff --check origin/main` | 0 | No whitespace errors. |
 
 The four-file source review was clean with zero findings in `17-17-CONTROL-REVIEW.md`; the independent plan check was PASS with zero blockers or warnings. Task-owned artifacts, API payloads, logs, and comparisons are removed after this evidence is committed. The smallest next step is deterministic XA padding/EDC normalization with a regression in the existing media-normalization test, followed by a fresh matched split/control pair; that pair is not part of Plan 17-17.
+
+## Plan 17-18: deterministic XA padding and EDC (2026-11-30)
+
+The first-party disc producer now canonicalizes the complete raw XA Form 2 padding range to zero and recomputes
+the sector EDC only after the existing duplicate coding-byte correction. The implementation is in reviewed
+source commit `c5f56e06aaaf00aed5bfd112f9958a446d062f03`; the expanded regression and unchanged CTest registration
+comment are in test commit `cf32522b54bad5e3e884995fa50fdee395cce425`. The independent source review is recorded in
+[`17-18-XA-REVIEW.md`](./17-18-XA-REVIEW.md) and found no issues.
+
+The regression's expected EDC comes from the existing independent `tools/gen_ecm.py` implementation, not the new
+XA helper. It exercises two complete sectors with nontrivial audio, varied values across all 20 padding bytes,
+stale EDCs, both EOF-bit states, subheader and payload changes, little-endian storage, idempotence, malformed
+lengths, and a coding-byte mismatch in a later sector. No subheader EOF bit or ADPCM payload byte is changed by
+normalization. This is source and test evidence; it does not establish hardware-tested padding semantics.
+
+The old producer's TDD RED run failed only the intended normalization assertion (exit 1); the other test, covering
+rejection and atomicity, passed. `gsd_run check tdd-red-evidence .gsd/tdd-evidence/17-18/red.json --raw` returned
+`RED_EVIDENCE_OK` (exit 0). After the fix, the exact Python regression passed before review and again after review.
+The existing configured CTest selector ran `fixtures.disc.media_normalize` 1/1. No full CI workflow, topology
+measurement, or hosted timing request was run for this plan.
+
+The already-built local `build/ci/pins/psxavenc-bin/psxavenc` was available; it was not rebuilt or fetched. Two
+separate task-temporary runs both passed the existing media coverage validator, and their `cdda.wav`, `movie.str`,
+`xa.xa`, and `media.sha256` files were byte-identical. This proves local repeated-output equality for that
+available encoder build only. It does not compare either output with hosted artifacts or establish a topology
+effect. `quality.json`, TODO-052, the workflow topology, and the 3,293-second quality ceiling remain unchanged;
+TUNE-10 remains open for the fresh matched comparison in Plan 17-19.
+
+### Plan 17-18 command evidence
+
+All checks were local, so there is no hosted run URL. Test and encoder commands ran in the background, were waited
+to completion, and their task-owned process IDs were confirmed exited. No product build was needed for this Python
+producer/test change.
+
+| Command or check | Exit | Result |
+| --- | ---: | --- |
+| `python3 tests/fixtures/media_generator.py tools/gen_disc.py` against the old producer | 1 (expected RED) | `test_normalization_canonicalizes_padding_edc_and_preserves_payload` failed on the planned byte equality assertion; the rejection/atomicity test passed. |
+| `gsd_run check tdd-red-evidence .gsd/tdd-evidence/17-18/red.json --raw` | 0 | `RED_EVIDENCE_OK`; semantic inspection confirmed the target assertion was the planned failure. |
+| `python3 tests/fixtures/media_generator.py tools/gen_disc.py` after implementation and after review | 0 | Both unittest cases passed on both runs. |
+| `ctest --test-dir build/ci -R '^fixtures\.disc\.media_normalize$' --no-tests=error` | 0 | The existing normalization selector passed 1/1. |
+| `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake` | 0 | Repository-check code measured 4,692 lines under the 4,694-line cap. |
+| `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake` | 0 | Existing quality schema and bounds passed unchanged. |
+| `git diff --check origin/main` | 0 | No whitespace errors. |
+| `sh -n` over both exact automated verification bodies; Python AST parse of `tests/fixtures/media_generator.py` and `tools/gen_disc.py` | 0 | Both shell bodies and both Python files parsed successfully. |
+| `python3 tools/gen_disc.py --output-dir "$TASK_TMP/first" --encoder build/ci/pins/psxavenc-bin/psxavenc`; same command with `second` | 0, 0 | Existing encoder produced both complete media sets. |
+| `python3 tools/gen_disc.py --check-media "$TASK_TMP/first"`; same command with `second` | 0, 0 | Both outputs passed XA, CD-DA, and STR coverage validation. |
+| Inline Python SHA-256 manifest validation and byte comparison for `cdda.wav`, `movie.str`, `xa.xa`, and `media.sha256` | 0 | Both manifests validated; the three media files and manifests were byte-identical. |
+| UNVALIDATABLE: CMake `-P` parse-only validation | not available | These scripts have no sanctioned parse-only mode; the line-budget and quality scripts were executed as behavior checks above and both exited 0. |
+
+The one-off media manifest and byte comparator was invoked as follows (with `TASK_TMP` set to the task directory
+shown below):
+
+```sh
+python3 -c 'import hashlib,pathlib,sys; a,b=map(pathlib.Path,sys.argv[1:]); names=("cdda.wav","movie.str","xa.xa");
+def rows(root):
+ data=(root/"media.sha256").read_bytes(); parsed={line.split(b"  ",1)[1].decode("ascii"):line.split(b"  ",1)[0].decode("ascii") for line in data.splitlines()}; assert set(parsed)==set(names); assert all(parsed[name]==hashlib.sha256((root/name).read_bytes()).hexdigest() for name in names); return data
+ma,mb=rows(a),rows(b); assert ma==mb; assert all((a/name).read_bytes()==(b/name).read_bytes() for name in names); print("both manifests verified; cdda.wav, movie.str, xa.xa, and media.sha256 are byte-identical")' "$TASK_TMP/first" "$TASK_TMP/second"
+```
+
+The task-owned media directory was `/private/tmp/schwaystation-phase17-18-59941`; its generated media and command
+outputs are temporary and are removed after recording this evidence. The ignored TDD RED report is also temporary
+and is removed at plan closeout. No generated media or raw logs are committed.
