@@ -64,3 +64,25 @@ The valid hosted acceptance remains: same exact source and runner/toolchain/work
 | `git diff --check origin/main` | Exit 0 after the documentation changes. |
 
 No product tests or builds were run. No CI workflow, test inventory, timeout, artifact, or shipping gate was changed.
+
+## Plan 17-14: current graph and lossless report transport
+
+**Runtime/model:** Codex GSD executor, configured model `gpt-6-luna`; runtime instance ID was not exposed. The executor ran in the GSD-created worktree at reviewed base `6d08785563bd24c36df7fb68880f324ae1b447fc`.
+
+The local machine has no `powerpc-linux-gnu-gcc` or `qemu-ppc`, and neither `build/be32` nor `build/ci` existed at task start. Therefore no local PPC graph or PPC execution is claimed. `cmake --preset ci` configured successfully (exit 0, 8.2 seconds). Its actual cache reports Release, warnings-as-errors ON, CHD ON, native CHD tool ON, `SCHWAYSTATION_INVENTORY=ci`, and timeout scale 1. `CMakeLists.txt` defaults to inventory `ci`; `CMakePresets.json` shows `be32-chd` also selects `ci`, Release and warnings-as-errors, but uses the PowerPC toolchain, timeout scale 8, CHD ON, CHD tool OFF, and a copied native generator. The fallback proves name/label registration equivalence only, not compiler, QEMU, command, or execution equivalence.
+
+Compared with the inherited hosted BE32 source `53f542a8fa222919f82c5db64b37b312c60361be`, the current reviewed source is a descendant and the CMake preset, test-registration, inventory-union, selected `ci` inventories and libretro registration files are unchanged. The configure-time `schway_inventory_union` check compares registered names and labels exactly against those inventories. This ties the current graph to the Plan 17-05 evidence without claiming a new BE32 run.
+
+The disposable proof ran with `SCHWAY_PHASE17_GRAPH_PRESET=ci` from the worktree root (exit 0). It compared the complete `^portable$` graph with the sorted selected inventory union and proved 694 unique names partitioned into broad 692, audio 1 (`^libretro[.]host$`), and movie 1 (`^libretro[.]input[.]movies$`); the partitions are disjoint and their union is exact. The current graph also confirms `libretro.host` has timeout 360 and no CTest fixture; `libretro.input.movies` has timeout 240 and `RUN_SERIAL=true`; and `runner.hashes_file` requires both `disc_fmv_predicates` and `openbios_shell` fixtures.
+
+The same one-off command generated three JUnit `testsuite` documents with testcase attributes/status, nested properties, text, `system-out` and `system-err`; it removed only XML declarations and wrapped the untouched suites. Recursive source/merged-child equality passed, including nested text and tails. The unchanged checker accepted the valid union and rejected duplicate-host and missing-movie mutations; a metadata corruption was rejected by the equality check. No checker mode or permanent script was added. The legacy checker permits unknown extra testcase names, so this proof is valid only for the trusted route whose actual graph, static selectors, private outputs and same-run artifact/hash bindings are reviewed before hosted measurement; it does not establish general strict-report behavior.
+
+| Command | Result |
+| --- | --- |
+| `command -v powerpc-linux-gnu-gcc; command -v qemu-ppc` | No executable path for either PPC prerequisite. |
+| `cmake --preset ci` | Exit 0; configured the current ci graph. |
+| `ctest --preset ci --show-only=json-v1` plus the plan's inventory/selector/XML proof | Exit 0; exact 694-name graph and 692/1/1 partition; lossless merge passed; duplicate host, missing movie, and metadata corruption rejected. |
+| CTest JSON property query for `libretro.host`, `libretro.input.movies`, and `runner.hashes_file` | Exit 0; 360/240-second timeouts, movie serialization, and fixture requirements confirmed. |
+| Registration/inventory diff from hosted source `53f542a8fa222919f82c5db64b37b312c60361be` to reviewed base | Exit 0; no relevant CMake or inventory changes. |
+
+The inherited hosted BE32 result remains run `45949888885`, job `140343426896`, 694/694 on Ubuntu 26.04. The local proof enumerates and synthesizes report data only; it does not execute any emulated tests or reproduce PowerPC behavior.
