@@ -4,16 +4,16 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-17 is complete as an evidence step; TUNE-10 remains open because the monolithic control is above the retained bound and generated XA bytes differ from the split candidate.
-stopped_at: No stop; plan deterministic XA padding/EDC normalization and a fresh matched topology comparison.
-last_updated: "2026-11-30T07:44:32.000Z"
+status: Plans 17-18 through 17-20 are independently reviewed; TUNE-10 remains open pending deterministic XA output and a fresh matched topology comparison.
+stopped_at: No stop; execute Plan 17-18's deterministic XA padding/EDC fix, then the exact monolithic/split measurement pair.
+last_updated: "2026-11-30T08:10:38.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-17's 22-job monolithic control passed but measured 4170 seconds and exposed non-deterministic XA padding/EDC in the candidate media; no bound or topology claim changed.
+last_activity_desc: The independent checker passed Plans 17-18 through 17-20 with no blockers or warnings; no source, bound, or topology claim changed.
 state_head: d8af5a807433a0c43033f65868002bea7b5d854f
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 17
+  total_plans: 20
   completed_plans: 17
   percent: 0
 ---
@@ -30,11 +30,15 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 17 of 17
-Status: Plan 17-17's full 22-job monolithic route succeeded but measured 4,170 seconds, above the 3,293-second ceiling. D-03 remains open because the generated XA media bytes differ from the split candidate even though source, image, and toolchain match. `quality.json` and TODO-052 are unchanged.
-Last activity: 2026-11-30 — The controlled run found that `psxavenc` leaves Form 2 padding bytes uninitialized; Plan 17-18 will normalize padding and EDC before a fresh matched comparison.
+Plan: 18 of 20
+Status: Plan 17-17's full 22-job monolithic route succeeded but measured 4,170 seconds, above the 3,293-second ceiling. D-03 remains open because generated XA bytes differ from the split candidate. `quality.json` and TODO-052 are unchanged. The independently checked plans 17-18 through 17-20 now require deterministic normalization, a fresh monolithic control, and a split candidate with identical raw media/tool inputs.
+Last activity: 2026-11-30 — Independent plan check passed with no blockers or warnings; no implementation or hosted run occurred in planning.
 
 Progress: [░░░░░░░░░░] 0%
+
+### Plans 17-18–17-20 planning and independent check (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; typed GSD planner gpt-6.1-sol high and independent plan checker gpt-6-luna xhigh; orchestrator model ID unavailable. Planning took approximately 24 minutes, with no hosted wait. Three sequential plans keep each active estimate under 30 minutes: deterministically normalize XA padding/EDC and extend the existing regression; measure the fresh monolithic control; then measure the reviewed split and reconcile the evidence. The independent checker passed all three plans with zero blockers and warnings after the planner added validate-only dispositions and clarified conditional file scope. No implementation, product tests, CI request, quality-bound change, or TODO-052 disposition occurred. TUNE-10 remains open. Evidence: `17-18-PLAN.md`, `17-19-PLAN.md`, `17-20-PLAN.md`, and `17-18-20-PLAN-CHECK.md`.
 
 ### Plan 17-17 execution and next evidence plan (2026-11-30)
 
