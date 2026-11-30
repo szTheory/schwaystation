@@ -86,3 +86,21 @@ The same one-off command generated three JUnit `testsuite` documents with testca
 | Registration/inventory diff from hosted source `53f542a8fa222919f82c5db64b37b312c60361be` to reviewed base | Exit 0; no relevant CMake or inventory changes. |
 
 The inherited hosted BE32 result remains run `45949888885`, job `140343426896`, 694/694 on Ubuntu 26.04. The local proof enumerates and synthesizes report data only; it does not execute any emulated tests or reproduce PowerPC behavior.
+
+## Plan 17-14: existing-controls budget handoff
+
+The approved source at `6d08785563bd24c36df7fb68880f324ae1b447fc` measured exactly 4,694 counted lines with the unchanged globs and cap. Its full existing `quality_controls.cmake` exited 0. The checker, workflow, presets and `quality.json` were unchanged.
+
+The only candidate was the already-reviewed `compare`/`compare_measured` fold. It was applied to a fresh `git archive HEAD` scratch, preserving the registry call without `METRIC`, all previous comparator inputs and negative regexes, and the exact positive `size.wasm` output assertion (`quality: size.wasm: measured 20;`). The full controls passed (exit 0) and the whole-tree producer measured 4,690/4,694 (exit 0). That exact tested file, SHA-256 `2e4c6019866e88d47e5db7ee9d07276c767e2dee3588c778c99c67ea689c95d8`, was copied into the worktree; `cmp` confirmed byte identity. The integrated full controls passed (exit 0) and the integrated producer again measured 4,690/4,694 (exit 0). Thus actual headroom is **H=4 lines**. No attempt was made to consume or project beyond those four lines; Plan 17-15 remains unstarted and must test its complete patch against this exact headroom before integration.
+
+The complete rejected strict-checker/control candidates remain read-only evidence: 4,865 (+171), 4,783 (+89), and the corrected 4,806 (+112). The compare fold is the only retained refactor and saves four lines. The generic subprocess/environment helper was measured at +24 and reverted. The independent audit found no plausible 112-line reduction in the retained existing controls; no generalized refactor hunt or speculative test-control rewrite was attempted. TUNE-10 and TODO-052 remain open.
+
+| Command | Result |
+| --- | --- |
+| Baseline `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake` | Exit 0; N=4,694. |
+| Baseline `cmake -DROOT=$PWD -DBIN=<task-temp>/baseline-bin -P tests/cmake/quality_controls.cmake` | Exit 0; all existing controls passed. |
+| Fresh-archive compare-fold full controls and line-budget producer | Both exit 0; exact tested source gives N=4,690. |
+| Integrated-root full controls and line-budget producer | Both exit 0; exact same source gives N=4,690, H=4. |
+| `git diff --check` and `git diff --exit-code 50658165539e8ad3c7996da4eafcfe74150586a3 -- tests/cmake/check_junit.cmake .github/workflows/ci.yml CMakePresets.json quality.json` | Exit 0; no checker, workflow, preset or quality-bound change. |
+
+No product test, emulated suite, hosted request, selector parser, checker API, workflow edit or quality-bound change was made. The configured `build/ci`, archive prototype and test reports were task-owned and scheduled for cleanup after their processes exited; the rejected earlier scratch worktrees were not touched.
