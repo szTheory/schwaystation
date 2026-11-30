@@ -5,7 +5,7 @@
 - ✅ **v1.0 — PlayStation games play with sound in RetroArch** — Phases 1–6; shipped 2026-11-18. [Archived roadmap](milestones/v1.0-ROADMAP.md) · [requirements](milestones/v1.0-REQUIREMENTS.md) · [audit](milestones/v1.0-MILESTONE-AUDIT.md)
 - ✅ **v2.0 — The whole library** — Phases 7–16; shipped 2026-11-26 as package v0.16.0. [Archived roadmap](milestones/v2.0-ROADMAP.md) · [requirements](milestones/v2.0-REQUIREMENTS.md) · [audit](milestones/v2.0-MILESTONE-AUDIT.md)
 
-- 🚧 **v3.0 — Prove a game plays** — Phases 17–19; requirements approved, execution roadmap ready for review.
+- 🚧 **v3.0 — Prove a game plays** — Phases 17–19; execution is authorized through milestone closeout.
 
 ## v3.0 — Prove a game plays
 
@@ -14,13 +14,17 @@ SEED-007 opens the milestone. An owned homebrew disc then proves the integrated 
 sound path in hosted RetroArch with deterministic runner parity. Finally, one owner-selected retail title proves
 the same playable threshold in a local RetroArch session. Each requirement belongs to exactly one phase.
 
-This roadmap authorizes no phase execution: milestone planning ends at roadmap review. The rolling
+This roadmap originally authorized no phase execution: milestone planning ended at roadmap review. On
+2026-11-27, the owner separately authorized Phase 17 execution after its plans passed independent review. On
+2026-11-29, after Phase 17 verification left only TUNE-10 open, the owner authorized an evidence-led timing-gap
+follow-up, then Phase 17 ship and release, Phases 18–19 through their releases, and v3.0 audit, completion and
+cleanup. This supersedes the prior stop-before-ship boundary. The rolling
 [product roadmap](PRODUCT-ROADMAP.md) and later milestones remain separate. No physical-console capture is
 available or required. A one-title pass does not establish broad compatibility or remove experimental status.
 
 ## Phases
 
-- [ ] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence.
+- [x] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence; goal-backward verification passed 22/22, and the authorized ship/release step is next. (completed 2026-11-30)
 - [ ] **Phase 18: An owned game plays in RetroArch CI** - One generated homebrew disc boots, responds to input, moves and sounds, with deterministic runner parity.
 - [ ] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
 
@@ -37,7 +41,52 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: TBD
+**Plans**: 22/22 plans complete and summarized across 20 waves. The earlier verification left TUNE-10 open after the monolithic control exceeded the unchanged ceiling and the three-lane result fell below its floor. Plan 17-22 measured the exact matched broad/media route at 2,485 seconds, inside the unchanged 2,249–3,293 interval and 1,685 seconds below control; all 23 required jobs and preserved-input checks passed. Fresh goal-backward verification now passes 22/22 truths, closes TUNE-10, and leaves Phase 17 ready for its authorized ship/release step. Do not mark the phase complete or begin Phase 18 before that release.
+Plans:
+- [x] 17-21-PLAN.md — Wave 19: prepare and independently review broad/media ownership and full-route controls within existing budgets
+- [x] 17-22-PLAN.md — Wave 20: measure the exact two-lane PR route; select only an eligible result or restore the monolith without changing bounds
+- [x] 17-14-PLAN.md — Wave 12: prove current graph equivalence and valid three-suite merge through the unchanged checker; measure only actual headroom
+- [x] 17-15-PLAN.md — Wave 13: integrate the complete broad/audio/movie BE32 candidate and timing DAG within recorded headroom
+- [x] 17-16-PLAN.md — Wave 14: measure the reviewed candidate through its full release-input PR route and reconcile the exact result
+- [x] 17-17-PLAN.md — Wave 15: run the same-source, same-image monolithic control; record the XA media mismatch and keep the topology gap open
+- [x] 17-18-PLAN.md — Wave 16: deterministically normalize generated XA padding/EDC and review the existing regression
+- [x] 17-19-PLAN.md — Wave 17: measure a fresh monolithic control and preserve its original input/tool evidence
+- [x] 17-20-PLAN.md — Wave 18: compare the reviewed split against that control and reconcile only supported outcomes; restore monolithic topology when the candidate falls below the unchanged floor
+
+**Wave 1**
+- [x] 17-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 17-02-PLAN.md — Compare bounded CI runs and reliability evidence
+- [x] 17-03-PLAN.md — Remeasure quality producers and retain only supported bounds
+- [x] 17-04-PLAN.md — Audit repository policy, runners, tools and update settings
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 17-05-PLAN.md — Re-evaluate the BE32 shard candidate with its full preservation contract
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 17-06-PLAN.md — Score all seven dimensions and select one bounded improvement
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 17-07-PLAN.md — Implement and verify only the evidence-selected improvement
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 17-08-PLAN.md — Refresh only guidance whose drift is reproduced
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 17-09-PLAN.md — Refresh roadmap/lessons and reconcile phase evidence
+
+**Wave 8** *(gap closure after Wave 7 and fresh verification)*
+- [x] 17-10-PLAN.md — Expose exact WASI bytes and start the reviewed draft-PR measurement
+
+**Wave 9** *(blocked on Wave 8's supported producer)*
+- [x] 17-11-PLAN.md — Reconcile exact measurements and apply only supported tightening ratchets
+
+**Wave 10** *(gap closure after Wave 9 and fresh verification)*
+- [x] 17-12-PLAN.md — Repeat the existing PR timing measurement on the current fingerprint
+
+**Wave 11** *(gap closure after Plan 17-12 and fresh verification)*
+- [x] 17-13-PLAN.md — Reconcile the next complete PR timing attempt and preserve the exact outcome
 
 ### Phase 18: An owned game plays in RetroArch CI
 
@@ -86,11 +135,11 @@ available or required. A one-title pass does not establish broad compatibility o
 
 ## Progress
 
-**Execution order:** Phase 17 → Phase 18 → Phase 19. Phase planning and execution have not started.
+**Execution order:** Phase 17 → Phase 18 → Phase 19. The owner authorized Phase 17 through v3.0 audit, completion and cleanup on 2026-11-29; each phase ships before the next begins.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 17. A measured and trustworthy playability baseline | 0/TBD | Not started | - |
+| 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 0/TBD | Not started | - |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 

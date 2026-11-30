@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 
 XA_INPUT_FRAMES = 7000
 XA_SECTOR_BYTES = 2336
+XA_FORM2_DATA_END = 2312
+XA_FORM2_EDC_OFFSET = 2332
 XA_OUTPUT_FRAMES_PER_SECTOR = 2352
 CDDA_SECTOR_BYTES = 2352
 CDDA_BYTES_PER_FRAME = 4
@@ -117,6 +119,15 @@ def validate_media_coverage(directory):
     print(f"disc media coverage: XA={xa_frames}, CD-DA={cdda_frames}, STR={len(frames)} frames")
 
 
+def xa_form2_edc(data):
+    value = 0
+    for byte in data:
+        value ^= byte
+        for _ in range(8):
+            value = (value >> 1) ^ (0xD8018001 if value & 1 else 0)
+    return value
+
+
 def normalize_generated_xa_coding(path):
     xa = bytearray(path.read_bytes())
     if not xa or len(xa) % XA_SECTOR_BYTES:
@@ -130,6 +141,14 @@ def normalize_generated_xa_coding(path):
         # uninitialized byte. This fixture requests 37.8 kHz stereo 4-bit.
         xa[first_coding] = 1
         xa[second_coding] = 1
+        # Mode 2 Form 2 has 20 padding bytes after the 2304-byte sound payload;
+        # its EDC covers the preceding 2332 bytes. See
+        # .planning/preparation/PSX-SPU-CDROM-AND-MDEC.md §2.5 (SCM.05).
+        padding_start = offset + XA_FORM2_DATA_END
+        edc_offset = offset + XA_FORM2_EDC_OFFSET
+        xa[padding_start:edc_offset] = bytes(20)
+        checksum = xa_form2_edc(xa[offset:edc_offset])
+        xa[edc_offset:offset + XA_SECTOR_BYTES] = checksum.to_bytes(4, "little")
     path.write_bytes(xa)
 
 

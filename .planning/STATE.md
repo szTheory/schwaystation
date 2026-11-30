@@ -2,39 +2,287 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Prove a game plays
-current_phase: 17
-current_phase_name: A measured and trustworthy playability baseline; first of 3 in v3.0
+current_phase: 18
+current_phase_name: An owned game plays in RetroArch CI
 status: planning
-stopped_at: Roadmap approved; Phase 17 has not started and awaits separate authorization
-last_updated: "2026-11-27T21:22:55.934Z"
-last_activity: 2026-11-27
-last_activity_desc: v3.0 roadmap approved and committed
-state_head: 5d6b3b196a861a48a8f7bd66c4265e575278c5df
+stopped_at: Phase 17 complete, ready to plan Phase 18
+last_updated: "2026-11-30T17:28:14.713Z"
+last_activity: 2026-11-30
+last_activity_desc: "Phase 17 shipped as PR #50"
+state_head: 40ef8cb8268a7039c43ea5e5dd6e7f24976c4964
 progress:
   total_phases: 3
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 22
+  completed_plans: 22
+  percent: 33
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27)
+See: .planning/PROJECT.md (updated 2026-11-30)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Roadmap approved; Phase 17 planning waits for separate authorization.
+**Current focus:** Release the verified Phase 17 baseline, then plan Phase 18.
 
 ## Current Position
 
-Phase: 17 of 19 (A measured and trustworthy playability baseline; first of 3 in v3.0)
-Plan: Not started (TBD)
-Status: Planning
-Last activity: 2026-11-27 — v3.0 roadmap approved and committed
+Phase: 18 — An owned game plays in RetroArch CI
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-30 -- Phase 17 shipped as PR #50
 
-Progress: [░░░░░░░░░░] 0%
+### Phase 17 completion transition (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable in this session. `phase complete 17` exited 0 after the fresh verification passed and all 22 plans had summaries. Phase 17 is complete in the roadmap; its release is still required before Phase 18 planning or execution.
+
+### Phase 17 ship (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable in this session. The verified branch is pushed and its existing Conventional Commit PR #50 is being prepared for merge. The required code review and current-head hosted checks are part of this ship step.
+
+### Plans 17-21–17-22 gap planning (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; configured planner gpt-6.1-sol, exact runtime model ID unavailable. Exact matched timings newly justify combining the two one-test lanes into a media lane while retaining the 692-case broad lane. Two sequential plans (27 and 29 minutes estimated active work; hosted waiting separate) prepare and independently review the candidate, then require exact base/head/image/tool preflight, one automatic full release-input PR route, all 694 portable cases once with 692/2 ownership, raw media/OpenBIOS/eight-hash equality and an authoritative producer inside unchanged 2,249–3,293 bounds and below the 4,170-second control. Only full success may refresh the exact workload fingerprint and close TODO-052. Otherwise restore the exact monolith and preserve the registry, fingerprint and pending TODO. Final selected source/reports/conditional metadata receive independent review before fresh phase verification. Keep the shared control scratch through the evidence/cleanup handoff. Planning changed no source, quality value, TODO or hosted run. Schema and structure validation passed for both plans without warnings; independent plan check is next.
+
+### Plan 17-22 execution (2026-11-30)
+
+Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh phase verifier. Elapsed time was about 1 hour 33 minutes: approximately 40 minutes active and 53 minutes waiting, including the exact 41m43s hosted CI run; active/wait split is reconstructed from timestamps because no dedicated timer was used. Automatic [PR run 46444103198, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46444103198) used head `18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and merge `72cb17e3eb43caf7f1157a1a9798e9b429296ac1`; all 23 required jobs succeeded. The exact producer was 2,485 seconds at fingerprint `316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e`. Its numeric comparator passed the unchanged 2,249–3,293 interval and it was 1,685 seconds below matched monolithic control `46387041731`. JUnit cases, raw fixture/hash bytes, observed image and tool versions matched. Independent final review had no blockers. The registry fingerprint and TODO-052 were reconciled; no bounds changed. CI used 10,050 raw runner-seconds (+5 versus control) and 55 seconds queue wait; timing API reported zero billable milliseconds, not a dollar estimate. No product source changed and no hosted rerun occurred. The shared ten-file control handoff is preserved, task scratch is removed, and no owner hardware action is required. Fresh Phase 17 verification is next; no phase completion or ship claim is made.
+
+### Phase 17 prior verification (2026-11-30, before Plans 17-21/22)
+
+Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
+
+Progress: [███░░░░░░░] 33%
+
+### Phase 17 fresh verification (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; typed `gsd-verifier` model gpt-6-luna xhigh. Re-verification confirmed the
+previous 21/22 score and its sole TUNE-10 gap, then independently checked current Phase 17 evidence. GitHub APIs
+confirmed automatic PR run 46444103198 attempt 1 on head `18b6ba0e`, base `7185b7ad`, and tested merge `72cb17e3`;
+all 23/23 required jobs succeeded. The direct `CI required` log emitted 2,485 seconds and fingerprint
+`316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e`. The exact integer passed the unchanged
+2,249–3,293-second comparator, and the current workflow/control source matches the tested head. The exact
+matched result is 1,685 seconds below the 4,170-second control. JUnit, raw media/OpenBIOS, eight hash, image and
+tool evidence is retained in `17-MEASUREMENT.md`; TODO-052 is completed. Targeted registry, bound, selector,
+compatibility-document, budget and decision-coverage checks exited 0; Plan 17-21/22 artifact checks passed 7/7.
+No full suite, measurement, or hosted run was repeated. Verification passed 22/22 truths with no gaps or human
+checks. Phase 17 ship is next; Phase 18 remains blocked until release.
+
+### Phase 17 final review gate and fresh verification (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; required code-review gate completed, then typed `gsd-verifier` gpt-6-luna xhigh. The review found one warning: the XA coverage preflight uses raw sector bytes as decoded audio frames. Per the repository rule for test/tooling findings, WR-01 is recorded as deferred seed `SEED-261130-xaf`, with its reason in `17-REVIEW-DISPOSITION.md`; it is not a new Phase 17 requirement. The prior verification digest was stale because covered delivery and measurement evidence changed during the first verification pass. Execute-phase regenerated verification after review disposition; the full `verification.status` query now returns `passed`, score 22/22, current digest `f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68`. No full suite or hosted run was repeated. Phase 17 remains verified and pre-ship; ship/release is next.
+
+### Plan 17-21 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; typed GSD executor model gpt-6-luna. The plan took about 52 minutes elapsed, with roughly 45 minutes active and 7 minutes waiting across the first and targeted independent reviews; these active/wait estimates are reconstructed because no active-time timer was used. The 27-minute preparation estimate was exceeded while addressing the in-scope selector-control finding and validating the full output-gated Act route; no product scope was added. The broad/media candidate is committed and independently reviewed. Its exact 692/2 ownership, merged report, broad-only hashes, complete 23-job critical-path route and unchanged bounds all have local control evidence. Act dryrun parsed the current PR identity and a forced-output copy of the route; every runner label mapped to Linux for routing only. No push, hosted CI request or measurement occurred. `docs/testing.md` is 61,429/61,440 bytes; the line budget remains 4,694/4,694. `quality.json` and TODO-052 remain unchanged, TUNE-10 stays open, and the shared monolithic control handoff retains its ten files. The initial reviewer finding was fixed in `a6c50426` and independently re-reviewed clean. See `17-21-SUMMARY.md` and `17-21-MEDIA-REVIEW.md`. Plan 17-22 is next and has not started.
+
+### Plan 17-20 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. The plan took about 86 minutes elapsed, including the 36-minute hosted candidate wait; active work was approximately 50 minutes by subtraction, as no start marker was captured. The fresh [monolithic control run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731) passed 22/22 jobs and all 694 portable cases once, preserving the original media, OpenBIOS, JUnit, eight hash artifacts/API digests and hosted image/tool contract. Its producer measured 4,170 seconds with fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`; comparator exit 1, 877 seconds above the unchanged ceiling. The matched [candidate run 46406715785](https://github.com/szTheory/schwaystation/actions/runs/46406715785) passed 24/24 jobs and matched those raw inputs, all eight 124-row hash payloads, the 694 JUnit identities with 692/1/1 ownership, and hosted image/tool versions. Its producer measured 2,128 seconds with fingerprint `cfcca04a3094b68b71fd3f5485608ec91f02b3a30257df39f396dfdf3af0be4c`; comparator exit 1, 121 seconds below the unchanged floor. The faster observed DAG does not meet the keep criterion. Only the four topology files were restored to control `b0acf015`; the selected source matches it byte-for-byte. `quality.json`, its fingerprint/bounds and TODO-052 remain unchanged; TUNE-10 remains open, and no more candidate run is authorized in this plan.
+
+The exact [Nightly run 46406716018](https://github.com/szTheory/schwaystation/actions/runs/46406716018) passed 7/7 jobs in 911 seconds (1,252 raw runner-seconds, 17 seconds queue). The candidate PR CI took 2,148 seconds end-to-end (9,752 raw runner-seconds, 74 seconds queue); the Actions API reported zero billable milliseconds for these two runs only. These are run-specific observations, not a general speedup or billing claim. Detailed evidence is in `17-20-SUMMARY.md`, `17-20-SPLIT-REVIEW.md` and `17-MEASUREMENT.md`.
+
+### Plan 17-19 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. Active work took about 33 minutes; the hosted control wait was 69 minutes 48 seconds and the total plan elapsed time about 103 minutes. Automatic PR run 46387041731 attempt 1 passed the complete 22-job route, ran 694 portable cases exactly once, and preserved original media/OpenBIOS/JUnit/eight-hash artifacts, API digests and hosted image/tool versions. The exact producer measured 4,170 seconds with fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`; comparator exit 1, 877 seconds above the retained ceiling. The complete control remains eligible as an exact comparison reference. Details are in `17-19-SUMMARY.md` and `17-MEASUREMENT.md`.
+
+### Plan 17-18 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. Active work took about 27 minutes with no hosted wait. The XA Form 2 padding/EDC normalization passed independent review; the Python regression passed 2/2, the existing CTest passed 1/1, and duplicate local media generation was byte-identical. Commits `cf32522b`, `c5f56e06`, and `b2f5c439` record RED, implementation, and evidence; `b0acf015` is the following normalized-source monolithic control. No product suite or full hosted CI ran in Plan 17-18. `quality.json`, the topology and bounds remain unchanged. Evidence: `17-18-SUMMARY.md` and `17-18-XA-REVIEW.md`.
+
+### Plans 17-18–17-20 planning and independent check (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; typed GSD planner gpt-6.1-sol high and independent plan checker gpt-6-luna xhigh; orchestrator model ID unavailable. Planning took approximately 24 minutes, with no hosted wait. Three sequential plans keep each active estimate under 30 minutes: deterministically normalize XA padding/EDC and extend the existing regression; measure the fresh monolithic control; then measure the reviewed split and reconcile the evidence. The independent checker passed all three plans with zero blockers and warnings after the planner added validate-only dispositions and clarified conditional file scope. No implementation, product tests, CI request, quality-bound change, or TODO-052 disposition occurred. TUNE-10 remains open. Evidence: `17-18-PLAN.md`, `17-19-PLAN.md`, `17-20-PLAN.md`, and `17-18-20-CHECK.md`.
+
+### Plan 17-17 execution and next evidence plan (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; orchestrator model ID unavailable. Plan 17-17 took approximately 40 minutes of active work plus a 70-minute hosted wait. The independent source review of the four control files was clean; the plan checker reported PASS with zero blockers or warnings. Exact PR run 46364138477 attempt 1 completed all 22 jobs on head `d8af5a807433a0c43033f65868002bea7b5d854f`, base `7185b7ad9e6078070b8bbcecd9763fc0a497b894`, and merge checkout `4d7c079d453fd72a665aa01a0dde092657bdebcc`. It measured 4,170 seconds with fingerprint `d8ffdc12692794d128e4904b496a65d75962cc1e37fbfe8b577d5f66a0a45e71`, outside the unchanged 2,249–3,293 range. The 694 JUnit names and tool/image versions matched the split candidate, while generated XA padding/EDC differed and changed derived disc fixture hashes. Do not refresh the registry or claim a split gain. `quality.json` is unchanged and TODO-052 remains pending. Next: Plan 17-18 will deterministically normalize the existing generated-media path and test it, then obtain a fresh matched split/control pair. No owner action is needed.
+
+### Plan 17-16 execution and Plan 17-17 planning (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; Plan 17-16 measurement was reconciled in about 22 minutes of active work with a 49-minute CI wait and a separate 15-minute Nightly wait. Independent measurement/policy reviewers used GPT-6 Luna xhigh. The plan-17 planner used gpt-6.1-sol high; the independent plan checker used gpt-6-luna xhigh. Run 46349887193 attempt 1 passed all 24 release-input jobs and measured 2,921 seconds. The 692/1/1 reports, unchanged JUnit checker, OpenBIOS/media inputs, hash equality, rehearsal and cleanup passed. The numeric interval passes, but the candidate image release 20261122.9 and added frame-120 compatibility check differ from historical monolith 20261116.202/frame 60; therefore no topology improvement is inferred. quality.json remains unchanged and TODO-052 remains pending. Fresh scheduled run 46353424936 job 141631945058 later logged exact image version 20261122.9.1. Plan 17-17 has no blockers or warnings after ROADMAP.md was updated to 17 plans/15 waves and 16/17 completed. Evidence is in 17-16-SUMMARY.md, 17-MEASUREMENT.md, 17-BE32-REVIEW.md, and 17-17-CHECK.md. Next: guarded commit of the evidence/plan step, then run the reviewed monolithic-control preflight; no owner action is needed.
+
+### Plans 17-14–17-16 gap planning (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed planner gpt-6.1-sol high. Plan 17-13's exact successful PR attempt measured 5,048 seconds, above the unchanged 3,293-second ceiling; fresh verification remains 19/20 with TUNE-10 open. The only projected input change from the earlier accepted workload was a synthetic quality-control fixture, which explains the fingerprint change but not BE32 runtime variation. Independent review blocked the combined-long draft because attempt 1's two long cases already total 3,257.16 seconds before setup and downstream work. The revised local chain proves strict broad/audio/movie ownership and the exact remaining headroom under the 4,694-line cap, then requires the complete workflow/producer/control patch to fit that headroom before integration, then measures the reviewed three-shard head through the draft PR's single automatic run. The case-only maximum becomes 1,961.02 seconds on the slower recorded attempt, while the third shard repeats additional setup; actual total gain and isolated broad timing remain unproven. A final route check found that the ci.yml change sets release_inputs=true: rehearsal and cleanup must succeed, and their branch remains inside the measured full-DAG maximum. The plan retains their existing artifact/input policy and introduces no owner identity action. Focused independent re-review is the next gate. Source review follows local implementation and precedes any hosted request. No implementation, CI or bound change occurred during planning or revision.
+
+### Plan 17-14 measured budget miss and narrower replan (2026-11-30)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The retained partial implementation changed only check_junit.cmake and quality_controls.cmake. MODE=junit and full quality_controls passed; after real compare-helper consolidation the existing producer measured 4,865 lines against 4,694, exactly +171 (checker 53→123, +70; controls 398→499, +101). No selector enumeration, Task 2, product tests or CI ran. The partial worktree is preserved read-only. The smaller plan drops shipping CTEST_JSON, multi-report inputs and the fixture-only inventory override; it keeps one strict JUnit owner report per required shard with a compact table-driven mutation matrix. A disposable selector/inventory proof establishes the disjoint complete 692/1/1 partition; three required exact-owner report equalities imply the 694-name union and reject cross-shard duplicates as wrong-owner extras. The complete candidate must first pass controls and the exact count in scratch before source integration, then yield actual tested N/H headroom for Plan 17-15's separately counted full patch. Fit is unproven. Independent review precedes re-execution; all old assertions, the 4,694 cap, 24-job true-release-input route and 2,249–3,293 bounds remain binding.
+
+### Plan 17-14 compact scratch result and concrete refactor replan (2026-11-30)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The compact single-owner prototype passed MODE=junit and full quality_controls, but the exact producer rejected 4,783/4,694 (+89): checker 68 versus 53 (+15), controls 472 versus 398 (+74). Both that scratch and the earlier +171 patch remain read-only; source integration, selector proof, Task 2, product tests and CI did not run. Read-only review identified unimplemented consolidation candidates: compare/compare_measured, shared run_block/timing_case/gate_case subprocess/verdict/common-CI-environment work, and workflow/pin/lessons mutation records with exact restore guards. Their savings remain unmeasured. The revised plan measures full controls and the whole patch after each coherent refactor, preserves every assertion/output predicate, adds a literal zero-byte report separately from an empty XML suite, and validates the unchanged third owner in every pair swap. Actual passing N/H is required before Plan 15's complete tested provisional patch; neither rejected count grants headroom. Independent review is next. No source, code cap, quality bound, three-shard topology or full true-release-input route is changed by this planning step.
+
+### Plan 17-14 corrected candidate rejection and unchanged-checker transport replan (2026-11-30)
+
+Runtime/model: Codex / OpenGSD 1.23.0; typed replanner gpt-6.1-sol high. The corrected candidate passed focused/full controls but measured 4,806/4,694 (+112), with no source integration. The compare fold saved four lines; a generic runner/verdict helper added 24 and was reverted. Independent audit found no plausible 112-line saving, so the new architecture preserves all rejected scratch read-only and stops extending the checker. A one-off generated 694-name 692/1/1 report probe passed the unchanged checker and rejected duplicate host/missing movie (probe exit 0). Plan 14 must now prove a newly valid testsuites wrapper around three intact testsuite documents, distinct from inherited Plan 05 enumeration/union evidence, and record actual be32-chd graph origin or source-proved equivalent ci names/labels with hosted-only PPC facts explicit. Unknown arbitrary extras remain allowed by the legacy checker; exact registrations, portable selectors and static report/output/same-run artifact bindings justify only this trusted route. A compare fold is retained only for actual measured savings; actual N/H then gates Plan 15's complete tested/count-passing provisional producer/wiring patch before integration. Three shards, all 24 true-release-input jobs including rehearsal/cleanup, one reviewed automatic measurement, 4,694 cap and 2,249–3,293 timing bounds remain. Independent review precedes re-execution; this step changed planning files only.
+
+### Plan 17-15 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated GSD executor used gpt-6-luna, orchestrator model ID unavailable. Plan 17-15 took 36 minutes. The complete candidate preserved every portable test across broad/audio/movie shards, their required reports, the unchanged inventory checker, broad-only hashes, and the existing 24-job full release-input route. Full quality and timing controls, workflow mutations, recursive XML equality/corruption checks, selector/hash controls, documentation and line budgets all passed. The unchanged repository-check producer measures 4,690/4,694 lines (H=4); docs/testing.md is 61,439/61,440 bytes. The frozen source commit received a clean standard-depth review with no findings. Act pull_request dry-run exited 0 for routing only; hosted PPC execution, artifact transport, rehearsal/cleanup and timing remain unproven. No push or hosted run occurred in this plan. TUNE-10 and TODO-052 remain open pending Plan 17-16. Evidence: `17-15-SUMMARY.md`, `17-BE32-REVIEW.md`, and `17-REVIEW.md`.
+
+### Plan 17-14 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated GSD executor used gpt-6-luna; orchestrator model ID unavailable. Plan 17-14 took 15 minutes. PPC GCC/QEMU were unavailable, so a freshly configured `ci` graph proved current names, labels and selectors only; hosted BE32 execution remains unverified locally. The sorted inventory and exact selectors gave 694 portable cases partitioned 692/1/1. A new XML wrapper passed recursive suite equality and the unchanged checker; duplicate-host, missing-movie and metadata-corruption controls were rejected. Full quality controls passed and the actual count is 4,690/4,694, leaving four lines. The tested source is integrated at `42db0523`; Plan 17-15 must pass the complete-patch scratch budget before any integration. No product suite or hosted request ran; TUNE-10 remains open. Evidence: `17-14-SUMMARY.md` and `17-BE32-REVIEW.md`.
+
+### Plan 17-12 execution and re-verification (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; GPT-6 Luna xhigh typed executor and verifier. Orchestrator model ID unavailable. The one authorized PR attempt 2 completed with a macOS x64 pinned-archive download timeout before the CI-required timing producer emitted an integer. The workflow had 17 successful jobs, two failures and three skips; its 64m42 elapsed time and the 3,687.85-second BE32 test duration are not substitutes for the missing critical-path measurement. The timing interval remains 2,249–3,293 seconds, the stored fingerprint remains `453c9901…`, and `quality.json` is unchanged. Plan 17-12 Task 1 and Task 2 acceptance commands passed. Fresh Phase 17 verification is `gaps_found`, 19/20 truths verified, with TUNE-10 the sole gap. See `17-12-SUMMARY.md`, `17-MEASUREMENT.md`, and `17-VERIFICATION.md`. Stop before ship; no second attempt, push, merge, release, or Phases 18–19 is authorized.
+
+### Phase 17 continuation authorization and Plan 17-13 planning (2026-11-29)
+
+Runtime/model: Codex / OpenGSD 1.23.0; GSD planner gpt-6.1-sol high and independent plan checker gpt-6-luna xhigh. The owner authorized continued evidence-led work through the Phase 17 release, Phases 18–19 and v3.0 closeout, superseding the prior stop-before-ship and one-rerun boundary. Plan 17-13 narrows the next action to a full rerun of the existing PR workflow on the unchanged head/base. Two focused review rounds closed the untracked-file, partial-run, route-metadata, blocking-job and log-retrieval gaps. Structure, shell syntax, jq parsing and synthetic failure branches passed. No hosted request has been triggered. The original timing interval and registry remain unchanged. Next actor: the Plan 17-13 executor, after its read-only identity/workload preflight; no fixed retry quota applies.
+
+### Phase 17 execution authorization (2026-11-27)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable. The owner instructed Codex to follow the
+recommendation to begin Phase 17 after its nine plans passed independent review. Authorization covers the nine
+plans, required local checks, code review and phase verification only. It does not cover ship/release or Phases
+18–19. Execution begins at Plan 17-01; stop at the Phase 17 verify boundary.
+
+### Plan 17-01 execution (2026-11-27)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable. The two tasks took about 13 minutes. The
+release `v0.16.0` README installer succeeded and the flipped-byte control rejected its archive; the existing
+inventory names matched both sorted per-directory inventories. The public-claim audit records four broken Phase 7
+links and stale published quality values for later measured correction. Repository-check and RetroArch budgets
+passed at their unchanged 4,694- and 300-line limits. Plan artifacts and task evidence are in `17-SKELETON.md`,
+`17-DOC-AUDIT.md` and `17-01-SUMMARY.md`. No requirement is complete from this evidence-gathering plan alone.
+
+### Plan 17-02 execution (2026-11-27)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable. The bounded Actions comparison and reliability audit took about 45 minutes. The latest 40 runs yielded 556 exact-attempt job records, with one repeated release-metadata workload and no matching full-CI or Nightly workload suitable for speedup claims. Four failures were traced to a cross-compiled accounting invocation, two one-line budget overages and an external pinned archive download. The full-release critical path was recorded as one observation. Seven of the latest ten Windows jobs passed the named DLL consumer; TODO-022 remains pending with a three-pass shortfall. TODO-049 was completed after the repeat-output audit found no safe reuse; TODO-051 remains unchanged and pending. Evidence is in 17-CI-EFFICIENCY.md, 17-RELIABILITY.md and 17-02-SUMMARY.md. No builds or tests ran, and no requirement is complete from this evidence-gathering plan alone.
+
+### Plan 17-03 execution (2026-11-27)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable. The two tasks took about 27 minutes. Hosted Cachegrind outputs of 1,620,381 and 138,406,446 Ir/frame and the exact Linux-x64 state length of 3,757,754 bytes match their current bounds. The latest matching WASI job passed the 1,014,617–1,014,665-byte interval but did not expose its exact linked size; preserve the interval. CI critical-path timing remains assigned to Plan 17-09. Existing quality boundary, malformed-input, integer and wiring controls passed. `quality.json` is unchanged; no build or product suite ran and TUNE-10 remains pending. Evidence is in `17-BASELINES.md` and `17-03-SUMMARY.md`.
+
+### Plan 17-04 execution (2026-11-27)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable. The two audit tasks took about 21 minutes.
+The live settings check exited 0 with no drift; Dependabot alerts are enabled with zero open alerts, while version-
+update configuration is absent. All active runner labels, action SHAs, external pin consumers and documentation
+dispositions are recorded in `17-UPGRADE-AUDIT.md`. The audit found an active optional libchdr CI consumer missing
+from the old Phase 7 report, and records the Wasmtime 48.0.10 LTS patch candidate and exact official digests without
+changing pins. DEC.94 now preserves its historical wording while resolving to Phase 7's reviewable, no-auto-merge
+policy; TODO-010 stays conditional and TODO-011/012 deferred. Required shell/diff checks and summary validation
+passed. No build or product suite ran; TUNE-11 remains pending for later score and documentation work. Evidence is in
+`17-UPGRADE-AUDIT.md` and `17-04-SUMMARY.md`.
+
+### Plan 17-05 execution (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable; `gsd-executor` delegated the plan. The two
+tasks took 23m53s. The current portable selector set contains 694 unique names: audio 1, movie 1 and broad 692,
+matching the directory inventory union with no overlap. A disposable JUnit proof accepted the exact union and
+rejected missing, duplicate, extra, wrong-shard, failed and skipped reports. The latest hosted BE32 job measured
+`libretro.host` at 1,406.60s and `libretro.input.movies` at 1,018.94s, but no comparable shard run exists, so the
+production gate and `hashes-be32` route remain unchanged and TODO-052 stays pending. Summary validation passed;
+no build or product test ran and no long BE32 test was started. Evidence is in `17-BE32-REVIEW.md`, TODO-052
+and `17-05-SUMMARY.md`.
+
+### Plan 17-06 execution (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated `gsd-executor` used gpt-6-luna. The two scoring and contract tasks
+took about 14 minutes. All seven dimensions were scored before selecting an improvement. Upgrade path and
+compatibility breadth tied at 2; direct impact on the measured playability evidence favored compatibility breadth.
+The contract is limited to adding a fresh `gpu_motion` frame-120 result using its existing pinned predicate, while
+preserving frame 60 and unknown rows. Plan 17-07 owns implementation and focused proof. TODO-010 remains unchanged;
+no source, build or product test changed or ran, and TUNE-09/TUNE-11 remain pending. The summary validator passed
+after correcting metadata and wording; evidence is in `17-QUALITY-REVIEW.md`, `17-IMPROVEMENT-CONTRACT.md` and
+`17-06-SUMMARY.md`.
+
+### Plan 17-07 execution (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated `gsd-executor` used gpt-6-luna. The two tasks took 18 minutes.
+The pre-change check reproduced the frame-60-only live row while the existing frame-120 fixture passed. The live
+producer now measures both supported frames and selects the requested predicate; the new distinct ledger row
+uses the existing pinned frame-120 hash and preserves all prior rows. Fixture selectors passed 3/3 and the
+compatibility/transition/protected-control/documentation selector passed 9/9. The docs generator, quality checks,
+documentation budgets and the 4,694-line repository-check cap passed. No hosted run was needed for this
+test/ledger/report change, and no process or temporary output remains. TUNE-09 is complete; TUNE-11 remains
+pending for later documentation and roadmap work. Evidence is in `17-IMPROVEMENT-EVIDENCE.md` and
+`17-07-SUMMARY.md`.
+
+### Plan 17-08 execution (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated `gsd-executor` used gpt-6-luna. The three documentation tasks took
+about 16 minutes. The testing guide now uses canonical producer sources, four repaired archived links, and clear
+limits for low-power assumptions and Wasmtime hash coverage. The README, maintaining guide, five hardware pages
+and generated compatibility page stayed unchanged after review found no drift. Every audit row now has a final
+disposition; Plan 17-09 owns compatibility regeneration and freshness. Budget/diff/link checks passed, including
+the 61,435-byte testing guide under its 61,440-byte cap. No build or product test ran, and TUNE-10/TUNE-11 remain
+pending for Plan 17-09 reconciliation. Evidence is in `17-DOC-AUDIT.md` and `17-08-SUMMARY.md`.
+
+### Plan 17-09 execution (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated `gsd-executor` used gpt-6-luna. The two reconciliation tasks took
+23 minutes. The rolling roadmap and prompt coverage now point to measured evidence; the lesson export records
+none because no new reusable mechanism was reproduced. The compatibility output was already fresh. All existing
+quality bounds remain unchanged: the hosted WASI job passed without exposing its exact size, and comparable
+current PR timing for `ci.critical_path_s` remains pending. All seven unresolved assumptions and the empty
+prohibition probe are carried into the delivery handoff. The quality registry, 4,694-line repository-check cap
+and 300-line RetroArch cap passed their checks. Evidence is in `17-DELIVERY-EVIDENCE.md`,
+`17-LESSONS-EXPORT.md` and `17-09-SUMMARY.md`.
+
+### Phase 17 code review (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; `gsd-code-reviewer` used gpt-6-luna at standard depth. It reviewed all five
+resolved changed files (`tests/compat/tests.cmake`, `tests/compat/ledger.csv`, `tests/hygiene/tests.cmake`,
+`docs/compatibility.md` and `docs/testing.md`) and found no issues. Two plan summaries were unparsed by the
+scope resolver, but its changed-file list contained every non-planning file changed in this phase. Review is
+recorded in `17-REVIEW.md`.
+
+### Phase 17 final verification (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; `gsd-verifier` used gpt-6-luna xhigh. `cmake --workflow --preset ci`
+exited 0 locally: 273 build targets, 742/742 CI tests, packaging and all 8 release-labeled tests passed.
+Hosted [CI run 46112240653](https://github.com/szTheory/schwaystation/actions/runs/46112240653) also exited 0
+with `CI required` successful: 18 jobs passed and four event-inapplicable jobs were skipped. Its wall time was
+5,094 seconds and successful jobs occupied 10,218 aggregate runner-seconds. BE32 was the 5,033-second critical
+path, passing 694/694 tests. Exact slow-test and runner-time details are in `17-DELIVERY-EVIDENCE.md`.
+
+Goal-backward verification initially found a Plan 17-03 must-have path typo; it was corrected to the existing
+repository-root `quality.json`. Reverification confirms all nine plans' artifacts and all five Phase 17
+requirements are covered, with 19/20 truths verified. One TUNE-10 gap remains: the current `ci.critical_path_s`
+producer is restricted to `pull_request` in `.github/workflows/ci.yml` and `scripts/ci-critical-path.sh`, while
+the final hosted run was `workflow_dispatch`; it also did not expose an exact hosted WASI module size. The run
+therefore cannot replace the stored push/main fingerprint or close the measurement gap.
+
+The original execution authorization ended at phase verification. On 2026-11-28, the owner extended it to cover
+a targeted TUNE-10 gap plan, its implementation and local checks, a draft PR for the pull-request-only timing and
+exact hosted WASI measurements, code review, and Phase 17 re-verification. This does not authorize merging,
+release, `$gsd-ship`, or Phases 18–19. Phase 17 remains open; proceed with the gap plan and measurement, then stop
+at the re-verification boundary.
+
+### Phase 17 gap planning and plan review (2026-11-28)
+
+Runtime/model: Codex/OpenGSD 1.23.0; planner gpt-6.1-sol high; independent plan checker gpt-6-luna xhigh.
+Plans 17-10 and 17-11 target only TUNE-10: make the existing hosted WASI byte count observable, start the
+authorized pull-request measurement after focused preflights and review, then reconcile exact results without
+widening bounds. The checker reviewed all 11 plans and passed after two focused revision rounds; shell syntax,
+plan schema, failure-direction and command-path checks passed. No implementation tests or hosted measurements
+started during planning. Execution proceeds with Plan 17-10; ship, release and Phases 18–19 remain unauthorized.
+
+### Phase 17 timing follow-up planning (2026-11-29)
+
+Runtime/model: Codex/OpenGSD 1.23.0; planner gpt-6.1-sol high; independent plan checker gpt-6-luna xhigh.
+Plan 17-12 adds one full rerun of the existing PR workflow to compare the current timing fingerprint, with an
+explicit no-retry boundary. The checker passed after one targeted revision round; plan structure, command paths,
+failure directions, shell syntax and jq filter parsing passed. Existing CI job logs were read without rerunning
+tests or hosted work. No CI started during planning. Execution remains limited to the authorized measurement and
+fresh Phase 17 re-verification; stop before merge, ship, release or Phases 18–19.
+
+### Phase 17 planning and plan review (2026-11-27)
+
+Runtime/model: Codex/OpenGSD 1.23.0; primary model ID unavailable. The typed researcher used gpt-6-luna xhigh,
+the planner gpt-6.1-sol high, and the plan checker gpt-6-luna xhigh. Research is recorded in
+`.planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-RESEARCH.md`; nine plans span seven
+waves and cover all five phase requirements and 13/13 trackable decisions. The final independent checker
+passed. No builds, tests or CI runs were performed during planning. Phase execution remains outside the v3.0
+roadmap authorization.
 
 ### v3.0 roadmap creation (2026-11-27)
 
@@ -1653,7 +1901,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 320
+- Total plans completed: 342
 - Average duration: Not measured
 - Total execution time: Not measured (active time is not tracked consistently)
 
@@ -1677,6 +1925,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | 14 | 16 | - | - |
 | 15 | 12 | - | - |
 | 16 | 18 | - | - |
+| 17 | 22 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -1948,6 +2197,12 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 15 P08 | 29m 26s | 2 tasks | 4 files |
 | Phase 15 P09 | 38m | 2 tasks | 9 files |
 | Phase 15 P10 | 60m | 2 tasks | 11 files |
+| Phase 17 P10 | 26min | 2 tasks | 4 files |
+| Phase 17 P11 | 216min | 2 tasks | 5 files |
+| Phase 17 P18 | 27m | 2 tasks | 5 files |
+| Phase 17 P19 | 33min | 2 tasks | 2 files |
+| Phase 17 P21 | 52min | 2 tasks | 9 files |
+| Phase 17 P22 | 93min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -2452,6 +2707,14 @@ Recent decisions affecting current work:
 - [Phase 15]: Set exact WASI and Cachegrind bounds from measured current-head producers; preserve the 100-basis-point relative limit.
 - [Phase 15]: Limit frame-start GPU synchronization to direct-gun configurations so the no-gun OpenBIOS timing path stays unchanged while armed sensors retain mode-zero sampling.
 - [Phase 15]: Reject GunCon and Justifier in every saved multitap endpoint and guard direct-gun polling against endpoint indexes outside its two-port arrays.
+- [Phase 17]: Normalize generated XA Form 2 padding to zero and recompute EDC after encoder finalization and coding-byte correction, preserving EOF flags and audio payload.
+- [Phase 17]: Leave quality.json, TODO-052, workflow topology, and the 3293-second ceiling unchanged until Plan 17-19 produces the fresh matched comparison.
+- [Phase 17]: Keep the CI quality bounds and stored fingerprint unchanged; a complete out-of-range control is reference-only.
+- [Phase 17]: Use the complete out-of-range control only as Plan 17-20 comparison input; require exact source/raw-input/image/tool equality and a passing candidate metric.
+- [Phase 17]: Prepare the two-lane hypothesis only; leave TUNE-10 open until Plan 17-22 measures the complete hosted route against unchanged bounds.
+- [Phase 17]: Require exact broad/media selectors, merge both JUnit reports through the unchanged inventory checker, and publish BE32 hashes from broad only.
+- [Phase 17]: Retained the reviewed broad/media topology after exact PR run 46444103198 measured 2,485 seconds, inside the unchanged interval and 1,685 seconds below matched control.
+- [Phase 17]: Refreshed only the measured workload fingerprint and completed TODO-052 after artifact, input, tool, JUnit, route, comparator, and independent review checks; Phase 17 closure remains for fresh verification.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2710,9 +2973,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-11-27
-Stopped at: Roadmap approved; Phase 17 has not started and awaits separate authorization
-Resume file: .planning/ROADMAP.md
+Last session: 2026-11-30T16:13:49.285Z
+Stopped at: Phase 17 complete, ready to plan Phase 18
+Resume file: 17-VERIFICATION.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 

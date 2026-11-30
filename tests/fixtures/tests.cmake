@@ -892,7 +892,7 @@ schway_add_test(NAME fixtures.disc.media_pin.self_test
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
 
-# Fault prevented: a stack-dependent encoder coding byte passing only by chance.
+# Fault prevented: stack-dependent coding bytes or uninitialized XA padding/EDC passing by chance.
 schway_add_test(NAME fixtures.disc.media_normalize
   COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/fixtures/media_generator.py"
     "${PROJECT_SOURCE_DIR}/tools/gen_disc.py"

@@ -67,6 +67,7 @@ through an automated owned fixture and then with one locally owned retail game.
 - ✓ Phase 14: SIO-01–04 — multitap, mouse, neGcon, Jogcon and flight-mode controls — v2.0.
 - ✓ Phase 15: GUN-01–02 and SIO-05 — GunCon/Justifier input and supported special-controller behavior — v2.0.
 - ✓ Phase 16: PATCH-01, CHEAT-01, COMPAT-01 and COMPAT-03 — host-side PPF/BPS overlays, bounded GameShark support and evidence-gated compatibility claims — v2.0; released as v0.16.0.
+- ✓ Phase 17: TUNE-07–11 — current CI and workload evidence, scoped quality and timeout decisions, one measured improvement, and refreshed maintainer guidance — v3.0 verification.
 
 ### Active
 
@@ -148,7 +149,7 @@ through an automated owned fixture and then with one locally owned retail game.
 | Cachegrind Ir/frame on three fixtures as the only per-PR speed gate; proportional gates; real-host e2e at most 300 lines; pins public and fetched with `gh api`; pre-seeded GSD bootstrap, interactive, one step per session | Wall-clock tails are noise on shared runners; two siblings stalled on their own machinery; a sibling lost six plans to an unpushed pin | ✓ v1.0: performance/policy checks passed, real-host e2e stayed within cap and source pins remained public. |
 | v2.0 expands playable library breadth while keeping the deterministic core, permissive reuse policy and host-owned I/O boundaries | The owner approved the whole-library direction; the browser and save-state directions remain later milestones | ✓ All ten phases shipped; v0.16.0, the v2.0 audit and phase archive are complete. Untested compatibility combinations remain unknown. |
 | Special controller input is latched by the host at a frame boundary and modeled by deterministic core protocols; host device identifiers and mappings stay public | Keep host device I/O outside the core while allowing new controller classes without changing existing callers | ✓ Phases 14–15 verify multitap, mouse, neGcon, Jogcon, Dual Analog, GunCon and Justifier protocols, mappings and compatibility. |
-| Preserve every required CI case and platform; use measured critical paths, cheap preflights and local routing checks before expensive hosted runs | Avoid repeated work while keeping release and regression coverage intact | ✓ v2.0 closeout measured the BE32 bottleneck and kept TODO-051/052 pending until complete route/shard coverage and hosted before/after evidence are available. |
+| Preserve every required CI case and platform; use measured critical paths, cheap preflights and local routing checks before expensive hosted runs | Avoid repeated work while keeping release and regression coverage intact | ✓ Phase 17: the exact matched broad/media route measured 2,485 seconds within the unchanged 2,249–3,293-second interval; all 23 required jobs and preserved-input checks passed, and TODO-052 closed. This result is scoped to its recorded workload fingerprint. |
 
 The full list with sources is `.planning/preparation/DECISIONS.md`.
 
@@ -165,4 +166,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-11-27 after v3.0 milestone start*
+*Last updated: 2026-11-30 after Phase 17 verification*
