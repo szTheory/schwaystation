@@ -633,7 +633,7 @@ Run 46444103198 started at `2026-11-30T14:54:07Z` and completed at `2026-11-30T1
 
 ### Exact attempt artifacts, JUnit, raw inputs and tools
 
-Actions API ZIP digests were checked against each exact-attempt download before extraction. The retained control comparison used `/private/tmp/schwaystation-phase17-tune10.2Qek7X/run-46387041731`; candidate outputs and logs are in task-owned scratch `/private/tmp/schwaystation-phase17-plan22.XYEZbJ` pending final handoff/cleanup.
+Actions API ZIP digests were checked against each exact-attempt download before extraction. The retained control comparison used the ten-file handoff at `/private/tmp/schwaystation-phase17-tune10.2Qek7X/run-46387041731`; candidate downloads and logs were kept in disposable Plan 17-22 task scratch during comparison and removed after review. The run URL, artifact IDs/digests, exact outputs and comparison results above remain the durable evidence.
 
 | Artifact | ID | API ZIP SHA-256 |
 | --- | ---: | --- |
@@ -656,4 +656,10 @@ Actual candidate setup logs were read from OpenBIOS [job 141936832542](https://g
 
 The exact candidate producer was reproduced locally from the completed exact-attempt Jobs API snapshot, with only its own row reset to in-progress at the observed start time. The local replay, merged JUnit check, and unchanged comparator all exited 0. The stored workflow fingerprint projection excludes `quality.json` and planning evidence; later registry/TODO edits therefore cannot change this producer fingerprint. Tooling establishes this hosted-runner result and preserved fixtures only; it does not establish owner-hardware performance or billing savings.
 
-**Selection evidence:** all Plan 17-22 preconditions and completeness checks pass, the exact integer is strictly below 4,170 and inside the unchanged interval, and the preserved bytes/JUnit identity match. The two-lane candidate remains selected pending independent final source/evidence review and fresh Phase 17 verification. No phase requirement is closed by this selection alone.
+**Selection evidence:** all Plan 17-22 preconditions and completeness checks pass, the exact integer is strictly below 4,170 and inside the unchanged interval, and the preserved bytes/JUnit identity match. The two-lane candidate remains selected pending fresh Phase 17 verification. No phase requirement is closed by this selection alone.
+
+### Independent final review and cleanup (2026-11-30)
+
+An independent static review of the final selected source, prior candidate review, exact measurement/baseline evidence, guide, registry projection proof and completed TODO returned **no blocking findings**. It verified that the source matches the previously reviewed selector correction, all 23 jobs succeeded, the 2,485-second exact result and fingerprint are consistent with the 4,170-second control and unchanged bounds, and the recorded artifact/JUnit/input/tool comparisons agree. It confirmed that `quality.json` changes only the workload fingerprint and that TODO-052 is in the completed state. The review ran no tests and queried no hosted service; the automated and hosted evidence remains the separately recorded evidence above.
+
+The review's only informational note asked that disposable scratch paths not remain as live locations in the committed record. The candidate artifact downloads, logs, local clone and check outputs were verified as belonging only to Plan 17-22, with no active task child process, then removed. The shared ten-file control handoff at `/private/tmp/schwaystation-phase17-tune10.2Qek7X/run-46387041731` was preserved unchanged. Remote run/artifact links and exact ZIP digests above are the retained evidence references.
