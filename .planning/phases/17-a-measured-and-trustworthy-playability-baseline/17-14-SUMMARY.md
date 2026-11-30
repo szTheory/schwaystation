@@ -105,7 +105,7 @@ Proved lossless three-report transport through the existing checker and measured
 
 No product suite or hosted request ran. No checker extension, workflow edit or quality-bound change was made. Plan 17-15 was not attempted: its complete producer/wiring/control candidate must first prove fit against the actual four-line headroom. TUNE-10 and TODO-052 remain open.
 
-Task-owned build/ci, archive prototype, test reports, logs and outputs were removed after commands exited. The GSD-created worktree and wave manifest remain for orchestrator integration. The orchestrator owns STATE.md and ROADMAP.md updates.
+Task-owned build/ci, archive prototype, test reports, logs and outputs were removed after commands exited. The GSD worktree and task branch were removed by the guarded manifest-scoped cleanup-wave integration; the wave manifest remains as workflow evidence. The source commits are integrated at root phase-branch HEAD 42db0523. The orchestrator owns STATE.md and ROADMAP.md updates.
 
 ## Task Commits
 
