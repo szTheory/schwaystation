@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 17
 current_phase_name: A measured and trustworthy playability baseline
-status: Plan 17-19 is complete. Its exact 22-job monolithic control passed, preserved the original inputs and hosted tool identity, and measured 4,170 seconds above the unchanged ceiling. The complete control precondition for Plan 17-20 passes; TUNE-10 remains open.
-stopped_at: Completed 17-19-PLAN.md
-last_updated: "2026-11-30T10:40:32.991Z"
+status: Plans 17-01 through 17-20 are complete. The matched control and split have exact inputs and hosted tool identity, but the control is above the unchanged critical-path ceiling and the split is below its floor; TUNE-10 remains open pending fresh Phase 17 verification.
+stopped_at: Completed 17-20-PLAN.md
+last_updated: "2026-11-30T12:36:39Z"
 last_activity: 2026-11-30
-last_activity_desc: Plan 17-19 executed with Codex/OpenGSD 1.23.0 and gpt-6-luna. Full route, 694 portable names, artifact digests and image/tool identity are recorded; the exact 4,170-second producer is above range, so bounds and TODO-052 remain unchanged. Plan 17-20's control precondition passes.
-state_head: 4933aa7cb7a8a0aa04975c51b41ea6e0a8c57841
+last_activity_desc: Plan 17-20 completed with Codex/OpenGSD 1.23.0 and executor gpt-6-luna; exact matched evidence rejects the split under the unchanged interval. Selected monolithic source is restored; Phase 17 verification is next.
+state_head: 5ee6d5fb870445d89033ce6dc448d1b579b81c03
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 20
-  completed_plans: 19
+  completed_plans: 20
   percent: 0
 ---
 
@@ -30,15 +30,25 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 17 (A measured and trustworthy playability baseline) — EXECUTING
-Plan: 20 of 20
-Status: Plan 17-19's exact 22-job monolithic route passed and measured 4,170 seconds, above the unchanged 3,293-second ceiling. Original media, OpenBIOS, JUnit, hashes and the actual hosted image/tool identity are preserved in the Plan 17-20 handoff. Its complete-control precondition passes; D-03 and TUNE-10 remain open until the matched topology comparison and fresh Phase 17 verification. `quality.json` and TODO-052 remain unchanged.
-Last activity: 2026-11-30 — Plan 17-19 completed under Codex/OpenGSD 1.23.0 with executor model gpt-6-luna; all 22 jobs and 694 portable cases passed, but the numeric comparator rejected the exact control above the current ceiling. No owner action is needed before Plan 17-20.
+Plan: 20 of 20 — all plans summarized
+Status: Plan execution is complete; fresh Phase 17 verification is next. The matched control passed 22/22 jobs and all 694 portable cases once, while the matched split passed 24/24 jobs and preserved the same media, OpenBIOS, hashes, JUnit cases and hosted image/tools. The control producer measured 4,170 seconds (877 above the unchanged ceiling); the split measured 2,128 seconds (121 below the unchanged floor). The four topology files are restored byte-for-byte to monolithic control `b0acf015`. Keep `quality.json`, its stored fingerprint/bounds and TODO-052 unchanged; do not close TUNE-10 or mark Phase 17 complete. The orchestrator will verify and remove the shared control scratch during closeout. No owner hardware action is required.
+Last activity: 2026-11-30 — Plan 17-20 completed under Codex/OpenGSD 1.23.0 with executor model gpt-6-luna. Phase verification is next; no candidate rerun is authorized by Plan 17-20.
 
 Progress: [░░░░░░░░░░] 0%
 
+### Plan 17-20 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. The plan took about 86 minutes elapsed, including the 36-minute hosted candidate wait; active work was approximately 50 minutes by subtraction, as no start marker was captured. The fresh [monolithic control run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731) passed 22/22 jobs and all 694 portable cases once, preserving the original media, OpenBIOS, JUnit, eight hash artifacts/API digests and hosted image/tool contract. Its producer measured 4,170 seconds with fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`; comparator exit 1, 877 seconds above the unchanged ceiling. The matched [candidate run 46406715785](https://github.com/szTheory/schwaystation/actions/runs/46406715785) passed 24/24 jobs and matched those raw inputs, all eight 124-row hash payloads, the 694 JUnit identities with 692/1/1 ownership, and hosted image/tool versions. Its producer measured 2,128 seconds with fingerprint `cfcca04a3094b68b71fd3f5485608ec91f02b3a30257df39f396dfdf3af0be4c`; comparator exit 1, 121 seconds below the unchanged floor. The faster observed DAG does not meet the keep criterion. Only the four topology files were restored to control `b0acf015`; the selected source matches it byte-for-byte. `quality.json`, its fingerprint/bounds and TODO-052 remain unchanged; TUNE-10 remains open, and no more candidate run is authorized in this plan.
+
+The exact [Nightly run 46406716018](https://github.com/szTheory/schwaystation/actions/runs/46406716018) passed 7/7 jobs in 911 seconds (1,252 raw runner-seconds, 17 seconds queue). The candidate PR CI took 2,148 seconds end-to-end (9,752 raw runner-seconds, 74 seconds queue); the Actions API reported zero billable milliseconds for these two runs only. These are run-specific observations, not a general speedup or billing claim. Detailed evidence is in `17-20-SUMMARY.md`, `17-20-SPLIT-REVIEW.md` and `17-MEASUREMENT.md`.
+
+### Plan 17-19 execution (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. Active work took about 33 minutes; the hosted control wait was 69 minutes 48 seconds and the total plan elapsed time about 103 minutes. Automatic PR run 46387041731 attempt 1 passed the complete 22-job route, ran 694 portable cases exactly once, and preserved original media/OpenBIOS/JUnit/eight-hash artifacts, API digests and hosted image/tool versions. The exact producer measured 4,170 seconds with fingerprint `2a9cc84acba2877641259091dd859ddb646cc4e8a93bcb3d53d92eb54d5461fe`; comparator exit 1, 877 seconds above the retained ceiling. The complete control remains eligible as an exact comparison reference. Details are in `17-19-SUMMARY.md` and `17-MEASUREMENT.md`.
+
 ### Plan 17-18 execution (2026-11-30)
 
-Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. Two tasks completed in approximately 27 minutes with no hosted wait. The old producer failed the intended padding/EDC assertion; the updated generator passed the regression and existing CTest selector. Independent source review was clean, and two local runs with the available pinned encoder produced byte-identical media and manifests. No full CI workflow or timing request ran. `quality.json`, TODO-052, topology and timing bound remain unchanged; TUNE-10 remains open pending Plan 17-19's fresh matched control.
+Runtime/model: Codex/OpenGSD 1.23.0; executor gpt-6-luna. Active work took about 27 minutes with no hosted wait. The XA Form 2 padding/EDC normalization passed independent review; the Python regression passed 2/2, the existing CTest passed 1/1, and duplicate local media generation was byte-identical. Commits `cf32522b`, `c5f56e06`, and `b2f5c439` record RED, implementation, and evidence; `b0acf015` is the following normalized-source monolithic control. No product suite or full hosted CI ran in Plan 17-18. `quality.json`, the topology and bounds remain unchanged. Evidence: `17-18-SUMMARY.md` and `17-18-XA-REVIEW.md`.
 
 ### Plans 17-18–17-20 planning and independent check (2026-11-30)
 

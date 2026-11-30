@@ -41,7 +41,7 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 19/20 plans executed across 18 waves (20 recorded; Plan 17-15 preserved the 4-line headroom; Plan 17-16 recorded the split candidate; Plan 17-17 completed the monolithic control but left D-03 open because generated XA bytes differ; Plans 17-18–17-20 normalize XA output and obtain a fresh matched topology comparison)
+**Plans**: 20/20 plans summarized across 18 waves. Plans 17-18–17-20 normalized XA output and completed the matched topology comparison; the split candidate falls below the unchanged quality floor and the fresh monolithic control exceeds its ceiling, so `ci.critical_path_s` and TUNE-10 remain unresolved pending phase verification.
 Plans:
 - [x] 17-14-PLAN.md — Wave 12: prove current graph equivalence and valid three-suite merge through the unchanged checker; measure only actual headroom
 - [x] 17-15-PLAN.md — Wave 13: integrate the complete broad/audio/movie BE32 candidate and timing DAG within recorded headroom
@@ -49,7 +49,7 @@ Plans:
 - [x] 17-17-PLAN.md — Wave 15: run the same-source, same-image monolithic control; record the XA media mismatch and keep the topology gap open
 - [x] 17-18-PLAN.md — Wave 16: deterministically normalize generated XA padding/EDC and review the existing regression
 - [x] 17-19-PLAN.md — Wave 17: measure a fresh monolithic control and preserve its original input/tool evidence
-- [ ] 17-20-PLAN.md — Wave 18: compare the reviewed split against that control and reconcile only supported outcomes
+- [x] 17-20-PLAN.md — Wave 18: compare the reviewed split against that control and reconcile only supported outcomes; restore monolithic topology when the candidate falls below the unchanged floor
 
 **Wave 1**
 - [x] 17-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
@@ -137,7 +137,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 17. A measured and trustworthy playability baseline | 19/20 | Executing | - |
+| 17. A measured and trustworthy playability baseline | 20/20 | Executing; phase verification next | - |
 | 18. An owned game plays in RetroArch CI | 0/TBD | Not started | - |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 
