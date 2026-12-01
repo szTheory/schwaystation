@@ -1003,6 +1003,12 @@ schway_add_test(NAME fixtures.disc.normal_boot
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable runner TIMEOUT 180)
 
+# Fault prevented: malformed RetroArch screenshots or replay records accepted
+# by the counted real-host comparison helpers.
+schway_add_test(NAME fixtures.retroarch.parsers
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py" self-test
+  LABELS fixtures portable TIMEOUT 30)
+
 # The stub kernel in the core, white-box: the test sees src/ to read the committed array.
 add_executable(schwaystation-test-boot ${CMAKE_CURRENT_LIST_DIR}/boot_tests.c)
 target_include_directories(schwaystation-test-boot PRIVATE ${PROJECT_SOURCE_DIR}/src)
