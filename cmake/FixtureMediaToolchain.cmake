@@ -269,7 +269,11 @@ function(schway__fixture_media_dependencies)
     endif()
     set(media_make_command "${media_make}")
     if(CMAKE_HOST_WIN32)
-      set(media_make_command "${media_make}" "SHELL=${configure_shell}")
+      # This build uses a freshly extracted FFmpeg tree, so it does not need
+      # incremental compiler dependency files. FFmpeg's MSVC include scanner
+      # emits an AWK recipe whose backslash is lost through the Windows Make
+      # command path; disable only those scanner commands, not compilation.
+      set(media_make_command "${media_make}" "CCDEP=" "CXXDEP=" "HOSTCCDEP=")
     endif()
     execute_process(
       COMMAND ${media_make_command} -j2

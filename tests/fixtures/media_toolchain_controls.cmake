@@ -49,12 +49,12 @@ endforeach()
 foreach(make_route IN ITEMS
     [=[find_program(configure_shell NAMES sh.exe bash.exe
       PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)]=]
-    [=[set(media_make_command "${media_make}" "SHELL=${configure_shell}")]=]
+    [=[set(media_make_command "${media_make}" "CCDEP=" "CXXDEP=" "HOSTCCDEP=")]=]
     [=[COMMAND ${media_make_command} -j2]=]
     [=[COMMAND ${media_make_command} install]=])
   string(FIND "${fixture_media_toolchain}" "${make_route}" make_route_position)
   if(make_route_position EQUAL -1)
-    message(FATAL_ERROR "Windows FFmpeg build and install must use the selected MSYS2 shell")
+    message(FATAL_ERROR "Windows FFmpeg clean builds must disable its broken MSVC AWK dependency scan")
   endif()
 endforeach()
 

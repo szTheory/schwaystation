@@ -57,12 +57,30 @@ _Depth: standard_
 
 ## Corrective changes reviewed (2026-12-01)
 
-The reviewer rechecked the post-CI fixes in `cmake/FixtureMediaToolchain.cmake`,
+The reviewer rechecked the initial post-CI fixes in `cmake/FixtureMediaToolchain.cmake`,
 `tests/fixtures/media_toolchain_controls.cmake`, `libretro/libretro.c`, `tests/libretro/host.c`,
-`docs/libretro.md`, and `tests/retroarch/run_retroarch.cmake`. Passing GNU Make's selected `SHELL` on the
-command line fixes the failed Windows configure route; the explicit `openbios.bin` choice and per-capture
-options match the staged checked BIOS and preserve full-boot behavior. The test assertion update matches the
-advertised BIOS options. **No findings.** This review does not establish the hosted Windows build or actual
-RetroArch capture; both remain required on the corrected head.
+`docs/libretro.md`, and `tests/retroarch/run_retroarch.cmake`. The explicit `openbios.bin` choice and
+per-capture options match the staged checked BIOS and preserve full-boot behavior; the test assertion matches
+the advertised BIOS options. The reviewer also approved passing GNU Make's selected `SHELL` on the command line,
+but the subsequent hosted run disproved that Windows fix: its FFmpeg AWK dependency recipe still lost a
+backslash. That shell change is superseded. Hosted BIOS capture and Windows verification remain required.
 
 Reviewer: focused `gsd-code-reviewer` agent, gpt-6-luna xhigh.
+
+## Focused review addendum: Windows FFmpeg dependency scanner fix (2026-12-01)
+
+**Scope:** `cmake/FixtureMediaToolchain.cmake`, `tests/fixtures/media_toolchain_controls.cmake`, and the
+Plan 05/evidence updates for the Windows FFmpeg build failure in CI run 46766351766.
+
+**Result: No findings.** FFmpeg 8.0.3's `ffbuild/common.mak` invokes the `CCDEP`/`CXXDEP`/`HOSTCCDEP`
+command as a separate first recipe line, followed by the normal compiler invocation. GNU Make command-line
+assignments therefore suppress those optional scanner commands without suppressing compilation or linking.
+The helper removes the FFmpeg source, install prefix, and build directory before every cache-miss build and
+re-extracts the pinned archive; when the cache is valid, it skips building. Disabling incremental depfiles is
+safe under those cache semantics. The remaining generated `ASDEP` serves `%.S` rules; the configured Windows
+x86_64 assembly path uses NASM `.asm` files, with its separate `X86ASMDEP` variable, so it does not leave this
+MSVC include-scanner path active. The regression control checks all three assignments and both Make calls.
+
+The evidence accurately records the malformed AWK command from the failed hosted run, distinguishes canceled
+lanes from independent results, and labels the new fix as under review with local controls and hosted Windows
+verification still pending. No tests were run as part of this review.

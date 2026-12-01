@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T23:03:39Z"
+last_updated: "2026-12-01T23:38:46Z"
 last_activity: 2026-12-01
-last_activity_desc: Diagnosed Plan 05 RetroArch BIOS and Windows fixture failures, reviewed both fixes, and passed focused local preflight
-state_head: f07dfd5c
+last_activity_desc: Fixed the Windows FFmpeg scanner route, measured Nightly timeout shortfall, and retuned its provisional bound
+state_head: 8f90b901
 progress:
   total_phases: 3
   completed_phases: 1
@@ -219,16 +219,34 @@ required aggregate did not produce a complete critical-path measurement, so no q
 claimed. Separate Nightly run
 [46758205412](https://github.com/szTheory/schwaystation/actions/runs/46758205412) passed in 1,497 runner-seconds.
 
-The reviewed local correction adds an explicit `openbios.bin` core option and selects full BIOS boot for game
-captures; Windows now passes `SHELL` as a GNU Make command-line variable. Focused reviewer found no blockers.
+The committed local correction adds an explicit `openbios.bin` core option and selects full BIOS boot for game
+captures. The reviewed Make `SHELL` override did not fix the Windows route: the failed x64 log again shows the
+MSVC include-scan AWK expression missing a backslash. The current working-tree repair disables only FFmpeg's
+`CCDEP`, `CXXDEP`, and `HOSTCCDEP` scanners on Windows while keeping every compile and link, because the helper
+always builds from freshly extracted sources.
 The first local target build accidentally re-ran pinned psxavenc configuration for 276.6 seconds because
-`SCHWAYSTATION_DISC_MEDIA_DIR` was omitted. Existing generated media is valid, and the rerun now reuses it:
+`SCHWAYSTATION_DISC_MEDIA_DIR` was omitted. Existing generated media is valid, and the rerun reused it:
 `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` exited 0 (1.2s),
-`cmake --build build/ci --target schwaystation-test-libretro-host --parallel 2` exited 0 (no work), and the
-focused libretro, fixture-parser and media-toolchain CTest selector exited 0 (6/6, 1.67s). Local source review,
-the exact repository-check budget and `git diff --check` remain clean. Hosted capture, Windows verification and
-the hosted quality producer are pending on the corrected head. Full failure and follow-up predicates are in
-`18-CAPTURE-EVIDENCE.md`.
+`cmake --build build/ci --target schwaystation_libretro schwaystation-test-libretro-host --parallel 2` exited 0
+(no work), and the focused libretro, fixture-parser and media-toolchain CTest selector exited 0 (6/6, 1.67s).
+The replacement scanner bypass is independently reviewed with no findings; a disposable Makefile confirmed
+`make -f "$probe_dir/Makefile" CCDEP= CXXDEP= HOSTCCDEP= all` exits 0 with every scanner overridden. Reconfigure
+using the cached media exited 0 in 0.9s; `fixtures.media_toolchain.identity_cache` passed 1/1 in 0.03s.
+The local host cannot verify Windows Make execution. The exact repository-check budget and `git diff --check`
+remain clean. Hosted capture, Windows verification and
+the hosted quality producer are pending on the next corrected head. Run
+[46766351766](https://github.com/szTheory/schwaystation/actions/runs/46766351766) ended canceled after 5m18s
+and 2,770 runner-seconds (46.2 runner-minutes); the required aggregate did not produce a quality comparison.
+Its Windows x64 fixture-media step exited 1 with the malformed AWK regex, and its macOS ARM job was canceled
+before RetroArch. Nightly
+[46766351683](https://github.com/szTheory/schwaystation/actions/runs/46766351683) passed all four benchmark jobs
+and the vector job, but fuzz hit its 23-minute timeout after completing only 5/13 campaigns. Setup took 17m43;
+the dependency step took 11m56 to fetch 47.9 MB from the Ubuntu mirror, versus about 28 seconds for the same
+step in the prior successful run. The remaining 13 campaigns each run for 61 seconds, so the old bound could
+not complete this measured setup. `.github/workflows/nightly.yml` now allows 35 minutes: measured 17m43 setup +
+13m13 campaigns + about 4 minutes margin, preserving every campaign and assertion. A single slow mirror fetch
+does not justify a speculative package cache or dependency rewrite. Full run cost and follow-up predicates are
+in `18-CAPTURE-EVIDENCE.md`.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 
