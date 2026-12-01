@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-current_plan: 9
+current_plan: 3
 status: executing
-stopped_at: Plan 18-02 completed; Plan 18-09 ready for execution
-last_updated: "2026-12-01T13:23:57.000Z"
+stopped_at: Plan 18-09 completed; Plan 18-03 ready for execution
+last_updated: "2026-12-01T14:29:57.000Z"
 last_activity: 2026-12-01
-last_activity_desc: "Plan 18-02 complete; Phase 18 plan amended for x86_64 cross-architecture media parity"
-state_head: b654bac36c112c1597a5b7e2d9ede36e44062bb2
+last_activity_desc: "Plan 18-09 complete; macOS ARM x86_64 media smoke passed and Plan 18-03 is next"
+state_head: cf6f30a1396932c88e1867e4234fb5839d16b0a5
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 31
-  completed_plans: 24
+  completed_plans: 25
   percent: 33
 ---
 
@@ -31,11 +31,15 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
-Current Plan: 9
+Current Plan: 3
 Total Plans in Phase: 9
-Plan 18-09: make the pinned media tool target x86_64 across all CI hosts
-Status: Independent plan check passed; ready for Plan 18-09 execution
-Last activity: 2026-12-01 -- Plan 18-02 completed; cross-architecture media parity gap identified
+Plan 18-03: import the immutable media baseline and verify fresh A/B parity
+Status: Plan 18-09 complete; ready for Plan 18-03 execution
+Last activity: 2026-12-01 -- macOS ARM x86_64 media smoke passed
+
+### Phase 18 Plan 09 execution (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The independent `gsd-code-reviewer` completed two passes, with the final report clean. Plan 09 implementation is committed as `cf6f30a1`. The first script-mode Rosetta build exposed that `CMAKE_HOST_SYSTEM_PROCESSOR` is empty before `project()`; Unix host detection now uses `uname -m`, and macOS explicitly selects the x86_64 utility target. The corrected build and `lipo -archs` exited 0 and reported x86_64. One-frame media generation and checking exited 0; `movie.str` matched frozen SHA-256 `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`. The helper's final mutation suite passed 9/9, `--check-encoder` passed against FFmpeg 8.0.3, and `git diff --check origin/main` exited 0. Review found and fixed the Linux ARM duplicate compiler override and the Windows ARM VS2026/VS2022 generator mismatch; it also prompted direct compiler and x64 generator mutations. One intermediate test run failed because test fixtures lacked the newly required compiler identity; after correction the final run passed. Linux ARM QEMU, Windows x64/ARM hosted routes and six-runner output parity remain hosted-only; Plan 18-03 is next for the fresh immutable 73-row A/B receipt. No owner setup or hardware action is required.
 
 ### Phase 18 cross-architecture media-tool plan amendment (2026-12-01)
 
