@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Plan 18-03 complete; Plan 18-04 ready for execution
-last_updated: "2026-12-01T15:01:19.487Z"
+stopped_at: Plan 18-04 complete; Plan 18-05 is next and carries the first changed-head hosted evidence
+last_updated: "2026-12-01T16:26:48Z"
 last_activity: 2026-12-01
-last_activity_desc: Plan 18-03 parity receipt verified; Plan 18-04 is next
-state_head: ece5e3c3726d7fe7817f4ccddf1028fc900d2d6c
+last_activity_desc: Plan 18-04 per-consumer routes, fresh parity receipt and local checks passed
+state_head: 8a198f159f41048651f32c6469d7892d7d83f31c
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 31
-  completed_plans: 26
+  completed_plans: 27
   percent: 33
 ---
 
@@ -31,11 +31,15 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 9
-Plan 18-04: revalidate media parity and route owned CI media generation
-Status: Plan 18-03 complete; ready for Plan 18-04 execution
-Last activity: 2026-12-01 -- Plan 18-03 A/B parity and receipt passed
+Plan 18-05: prove actual pinned-app audio capture and clean finalization early
+Status: Plan 18-04 complete; Plan 18-05 is next
+Last activity: 2026-12-01 -- Plan 18-04 fresh A/B parity, local media route, focused CTest and hygiene passed
+
+### Phase 18 Plan 04 execution (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Source commit: `8a198f15`. The fresh parity reproduction took 44 seconds and matched all 73 historical rows; receipt verification passed with source fingerprint `f81430f662a12590bec01a41e97d96e9f15487c886af5b5b14dea226360cecc1`. Reusing the already verified FFmpeg closure made local media generation finish in under one second. Focused fixture/disc CTest took 49.24 seconds (10 passed, the assigned parity skip recorded); the full hygiene workflow passed 24/24 in 53.07 seconds. The 4,703-line repository-check ceiling, action pins, timeouts, routes and exact JUnit allowlist passed. `act --dryrun` confirmed matrix routing using an explicit temporary cache directory. Static review found and closed the cache restore, stale RetroArch path, skip allowance, output path containment and parity-lane route assertion issues. No hosted run was made; Plan 05's first changed-head run must provide one parity pass plus five skips and the hosted RetroArch capture evidence. The owner reiterated that CI/release efficiency, cheap preflights, task-scoped resources and cleanup are standing practice; `.planning/AUTONOMOUS.md` records it. No owner hardware action is needed for this plan.
 
 ### Phase 18 Plan 09 execution (2026-12-01)
 
