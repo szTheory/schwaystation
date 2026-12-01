@@ -81,10 +81,10 @@ def dimension_control(path, width, height):
     compare_control("dimension control", path, path, "size differs:", (width, height), "wrong dimensions were accepted")
 
 def distinct(left, right):
-    left, right = bmp(left), bmp(right)
-    require(left[1:3] == right[1:3], "frame geometry differs")
-    require(left[-1] != right[-1], "captured frames are identical")
-    print(f"{left[1]}x{left[2]}, frames are distinct")
+    (_, lw, lh, _, _, _, _, lp), (_, rw, rh, _, _, _, _, rp) = bmp(left), bmp(right)
+    require((lw, lh) == (rw, rh), "frame geometry differs")
+    require(lp != rp, "captured frames are identical")
+    print(f"{lw}x{lh}, frames are distinct")
 
 def patch_movie(source, destination):
     source = Path(source)

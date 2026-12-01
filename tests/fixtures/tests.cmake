@@ -998,7 +998,7 @@ schway_add_test(NAME fixtures.disc.normal_boot
     "-DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios.bin"
     "-DEXPECTED_FILE=${PROJECT_SOURCE_DIR}/tests/built/expected.txt"
     "-DDISC=${PROJECT_BINARY_DIR}/fixtures/disc_boot.cue"
-    -DBOUND=900 -DOUT=${PROJECT_BINARY_DIR}/tests/normal-disc-boot
+    -DBOUND=900 "-DOUT=${PROJECT_BINARY_DIR}/tests/normal-disc-boot"
     "-DEMULATOR=${schway__normal_boot_emulator}"
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS fixtures portable runner TIMEOUT 180)
