@@ -987,6 +987,13 @@ schway_add_test(NAME fixtures.disc.media_normalize
     "${PROJECT_SOURCE_DIR}/tools/gen_disc.py"
   LABELS fixtures portable TIMEOUT 10)
 
+# Fault prevented: stale architecture objects being reused from a matching-looking FFmpeg source tree.
+schway_add_test(NAME fixtures.media_toolchain.identity_cache
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    "-DTEST_ROOT=${PROJECT_BINARY_DIR}/tests/media-toolchain-identity"
+    -P ${CMAKE_CURRENT_LIST_DIR}/media_toolchain_controls.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
 # Fault prevented: a generated cue whose data track cannot expose valid ISO boot metadata.
 set(schway__disc_probe_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
   $<TARGET_FILE:schwaystation-run> --probe ${PROJECT_BINARY_DIR}/fixtures/disc_boot.cue)

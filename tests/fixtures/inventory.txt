@@ -39,6 +39,7 @@ fixtures.hello.mailbox	fixtures,portable
 fixtures.hello.tty	fixtures,portable
 fixtures.mailbox_crc	fixtures,portable
 fixtures.mailbox_fault	fixtures,portable
+fixtures.media_toolchain.identity_cache	fixtures,portable
 fixtures.memcard_roundtrip.controls	fixtures,portable
 fixtures.memcard_roundtrip.persistence	fixtures,portable
 fixtures.pad_counter.movies	fixtures,portable
