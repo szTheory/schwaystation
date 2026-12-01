@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T20:21:15Z"
+last_updated: "2026-12-01T20:30:32Z"
 last_activity: 2026-12-01
-last_activity_desc: Corrected media-tool CI failures on the reviewed head; running the final local preflight before the next hosted attempt
-state_head: b53d60dc
+last_activity_desc: Repaired the repository-check budget miss caught before the heavy CI matrix and revalidated the corrected preflight
+state_head: a3b9b2fe
 progress:
   total_phases: 3
   completed_phases: 1
@@ -130,6 +130,25 @@ exited 0 for workflow routing; hosted platform, artifact and RetroArch checks re
 path was BE32 media at 35 minutes total, with no duplicate required job identified; removing required platform
 coverage or that shard would weaken the gate. No hosted RetroArch capture is proven yet; push the reviewed repair
 and continue Plan 05 on its new CI run.
+
+### Phase 18 Plan 05 repository-check budget correction (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The first repaired push, PR #52 head
+`a3b9b2fe72f00266388131de4868d0e18c277b61`, failed CI run
+[46737251033](https://github.com/szTheory/schwaystation/actions/runs/46737251033) after 81 seconds: the cheap
+source preflight and hygiene measured 4,749 repository-check lines against Phase 18's declared 4,703 ceiling.
+The changes gate correctly stopped the heavy platform matrix before the 35-minute BE32 media tail. Nightly
+[46737251055](https://github.com/szTheory/schwaystation/actions/runs/46737251055) also stopped fuzzing at the
+same preflight, while its vector and bench jobs passed in 2 minutes. The miss showed that the exact CI preflight
+had not been run locally before that push.
+
+Moved the JUnit absence control helper to `tools/` and simplified the allowlist membership check without
+changing its tested behavior; the counted source is now 4,702/4,703 lines. The exact CI source, inventory,
+route and budget preflight passed; `cmake --preset ci` and the four targeted CTests passed after a fresh
+read-only review. The review confirmed approved absence passes, unapproved absence fails, and empty reports
+still fail. `git diff --check` passed. No product matrix or fuzz campaign ran on the failed head. Before the next
+push, the exact changed-head preflight, including this budget check, is green; the required hosted matrix still
+needs to prove the media setup and actual RetroArch capture.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

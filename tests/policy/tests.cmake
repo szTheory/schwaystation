@@ -49,7 +49,7 @@ schway_add_test(NAME policy.no_skip.self_test
 schway_add_test(NAME policy.check_junit.absent
   COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
     "-DTEST_ROOT=${PROJECT_BINARY_DIR}/policy/check-junit-absent"
-    -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/check_junit_controls.cmake
+    -P ${PROJECT_SOURCE_DIR}/tools/check-junit-controls.cmake
   LABELS policy TIMEOUT 10)
 
 # Fault prevented: a test that passes on matching text while its command failed.
