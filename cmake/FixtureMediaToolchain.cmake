@@ -139,7 +139,8 @@ function(schway__fixture_media_dependencies)
     endif()
     list(APPEND platform_options "--cc=${media_compiler_name}")
     set(strict_flags "/fp:strict")
-    find_program(configure_shell NAMES sh bash REQUIRED)
+    find_program(configure_shell NAMES sh.exe bash.exe
+      PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)
     find_program(media_make NAMES make gmake REQUIRED)
   else()
     if(CMAKE_HOST_APPLE)
@@ -266,8 +267,12 @@ function(schway__fixture_media_dependencies)
       schway__fixture_media_log_tail(configure_detail_tail "${source_dir}/ffbuild/config.log")
       message(FATAL_ERROR "fixture media: FFmpeg configure failed (${configure_result})\nconfigure stdout (last 4096 characters):\n${configure_log_tail}\nconfigure stderr (last 4096 characters):\n${configure_error_tail}\nconfigure test details (last 4096 characters):\n${configure_detail_tail}")
     endif()
+    set(media_make_command "${media_make}")
+    if(CMAKE_HOST_WIN32)
+      set(media_make_command "${CMAKE_COMMAND}" -E env "SHELL=${configure_shell}" "${media_make}")
+    endif()
     execute_process(
-      COMMAND "${media_make}" -j2
+      COMMAND ${media_make_command} -j2
       WORKING_DIRECTORY "${source_dir}"
       RESULT_VARIABLE build_result
       OUTPUT_FILE "${build_root}/build.log"
@@ -278,7 +283,7 @@ function(schway__fixture_media_dependencies)
       message(FATAL_ERROR "fixture media: FFmpeg build failed (${build_result})\nbuild stdout (last 4096 characters):\n${build_log_tail}\nbuild stderr (last 4096 characters):\n${build_error_tail}")
     endif()
     execute_process(
-      COMMAND "${media_make}" install
+      COMMAND ${media_make_command} install
       WORKING_DIRECTORY "${source_dir}"
       RESULT_VARIABLE install_result
       OUTPUT_FILE "${build_root}/install.log"

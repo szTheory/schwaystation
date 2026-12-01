@@ -503,6 +503,23 @@ def media_runtime_command(config, executable, *arguments):
     return ([launcher] + launcher_args if launcher else []) + [str(executable), *arguments]
 
 
+def media_runtime_environment(prefix, environ=None):
+    runtime_environment = os.environ.copy() if environ is None else dict(environ)
+    if os.name == "nt":
+        variable = "PATH"
+        runtime_directory = pathlib.Path(prefix) / "bin"
+    elif sys.platform == "darwin":
+        variable = "DYLD_LIBRARY_PATH"
+        runtime_directory = pathlib.Path(prefix) / "lib"
+    else:
+        variable = "LD_LIBRARY_PATH"
+        runtime_directory = pathlib.Path(prefix) / "lib"
+    existing_path = runtime_environment.get(variable, "")
+    runtime_environment[variable] = str(runtime_directory) + (
+        os.pathsep + existing_path if existing_path else "")
+    return runtime_environment
+
+
 def shell_single_quote(value):
     return "'" + str(value).replace("'", "'\\''") + "'"
 
@@ -545,10 +562,13 @@ def current_encoder_identity(encoder_path):
         if macro not in config_header:
             raise MediaVerificationError(f"FFmpeg configuration is missing required license macro {macro}")
     validate_x86_media_configuration(config, config_header)
-    version_output, _ = run_capture(media_runtime_command(config, ffmpeg_executable, "-version"), timeout=30)
+    runtime_environment = media_runtime_environment(prefix)
+    version_output, _ = run_capture(media_runtime_command(config, ffmpeg_executable, "-version"),
+                                    env=runtime_environment, timeout=30)
     if not version_output.startswith("ffmpeg version 8.0.3"):
         raise MediaVerificationError("pinned FFmpeg runtime is not version 8.0.3")
-    probe_output, _ = run_capture(media_runtime_command(config, ffprobe_executable, "-version"), timeout=30)
+    probe_output, _ = run_capture(media_runtime_command(config, ffprobe_executable, "-version"),
+                                  env=runtime_environment, timeout=30)
     if not probe_output.startswith("ffprobe version 8.0.3"):
         raise MediaVerificationError("pinned ffprobe runtime is not version 8.0.3")
     libraries = {}
@@ -989,6 +1009,23 @@ def expected_normalized(source):
 
 
 class MediaNormalizationTests(unittest.TestCase):
+    def test_runtime_environment_adds_the_pinned_ffmpeg_path(self):
+        with tempfile.TemporaryDirectory(prefix="runtime-env-") as temporary:
+            prefix = pathlib.Path(temporary)
+            if os.name == "nt":
+                variable = "PATH"
+                runtime_directory = prefix / "bin"
+            elif sys.platform == "darwin":
+                variable = "DYLD_LIBRARY_PATH"
+                runtime_directory = prefix / "lib"
+            else:
+                variable = "LD_LIBRARY_PATH"
+                runtime_directory = prefix / "lib"
+            original = {variable: "existing", "SCHWAYSTATION_TEST_ENV": "preserved"}
+            result = media_runtime_environment(prefix, original)
+            self.assertEqual(result[variable], str(runtime_directory) + os.pathsep + "existing")
+            self.assertEqual(result["SCHWAYSTATION_TEST_ENV"], "preserved")
+
     def normalize(self, source):
         scratch = DEFAULT_WORK_ROOT / "scratch"
         scratch.mkdir(parents=True, exist_ok=True)

@@ -27,7 +27,10 @@ at milestone start; Phase 17's absolute ceiling is 4,694 and ratchets down to th
 later phase that needs a repository-check change declares its absolute per-phase ceiling here before Plan 1.
 Phase 18's measured starting inventory remains 4,694 lines. Its absolute ceiling is 4,703 lines, allowing the
 net nine-line change to `tests/cmake/check_junit.cmake` for the exact-name media-parity skip exception required
-by the six-lane CTest route; all other skipped tests remain failures.
+by the six-lane CTest route; all other skipped tests remain failures. Plan 05's measured timing-fingerprint
+controls require 11 additional repository-check lines to test workflow changes, functional composite-action
+changes, and metadata-only action edits independently. The active absolute ceiling is therefore 4,714 lines,
+the exact measured total, with no extra headroom; ratchet it to the measured total at ship.
 
 ## v1 Requirements
 

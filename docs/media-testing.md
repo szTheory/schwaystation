@@ -145,7 +145,7 @@ and registers controls that assert the file is absent and the provider rejects `
 
 Keep the directory inventories tab-separated and bytewise sorted. Update `tests/fuzz/inventory.txt` or
 `tests/compat/inventory.txt` only when the same change adds or removes a real test in that directory. Repository
-checks remain CMake `-P` or POSIX sh and stay within the Phase 18 4,703-line absolute ceiling; real-host RetroArch test code
+checks remain CMake `-P` or POSIX sh and stay within the Phase 18 4,714-line absolute ceiling; real-host RetroArch test code
 stays under `tests/retroarch/` and receives ordinary review for duplication, cohesion and maintainability. Run
 the existing repository-gate budget check before adding a permanent gate, and retain a new gate only when it
 prevents a recurring fault named by a requirement.

@@ -43,7 +43,7 @@ jq -e --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg head 
     ($jobs | map(.head_sha) | unique | length) == 1)
 ' "$pages" >/dev/null 2>&1 || fail "malformed, stale, or incomplete pagination/jobs data"
 
-required='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","retroarch","perf","rehearsal","cleanup","CI required"]'
+required='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required"]'
 jq -e --argjson required "$required" '
   ([.[].jobs[].name] as $names | ($required - $names) == [] and ($names - $required) == [])
 ' "$pages" >/dev/null 2>&1 || fail "missing or unexpected required job identity"
@@ -72,7 +72,7 @@ printf '%s\n' "$ci_started" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-
 d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_asan=
 d_build_linux_x64= d_build_linux_arm64= d_build_macos_arm64= d_build_macos_x64=
 d_build_windows_x64= d_build_windows_arm64= d_nofp_linux= d_nofp_linux_arm=
-d_be32=0 d_wasm32= d_hash= d_retroarch= d_perf= d_rehearsal= d_cleanup=
+d_be32=0 d_wasm32= d_hash= d_perf= d_rehearsal= d_cleanup=
 while IFS='|' read -r name status result value; do
   if [ "$name" = "CI required" ]; then
     [ "$status" = in_progress ] && [ -z "$result" ] && [ -z "$value" ] || fail "current CI required job is not the active attempt"
@@ -92,7 +92,7 @@ while IFS='|' read -r name status result value; do
     'build (windows-x64)') d_build_windows_x64=$value;; 'build (windows-arm64)') d_build_windows_arm64=$value;;
     'nofp (ubuntu-26.04)') d_nofp_linux=$value;; 'nofp (ubuntu-26.04-arm)') d_nofp_linux_arm=$value;;
     'be32 (broad)'|'be32 (media)') [ "$value" -le "$d_be32" ] || d_be32=$value;; wasm32) d_wasm32=$value;; hash-equality) d_hash=$value;;
-    retroarch) d_retroarch=$value;; perf) d_perf=$value;; rehearsal) d_rehearsal=$value;; cleanup) d_cleanup=$value;;
+    perf) d_perf=$value;; rehearsal) d_rehearsal=$value;; cleanup) d_cleanup=$value;;
     *) fail "unexpected job row: $name";;
   esac
 done < "$tmp/job-times"
@@ -110,25 +110,24 @@ through_nofp=$((d_changes + max_nofp))
 through_be32=$((through_openbios + d_be32))
 through_wasm32=$((through_openbios + d_wasm32))
 through_hash=$(( $(printf '%s\n' "$through_build" "$through_be32" "$through_wasm32" | sort -nr | sed -n '1p') + d_hash ))
-through_retroarch=$((through_build + d_retroarch))
 through_perf=$((d_changes + d_perf))
 through_rehearsal=$((through_build + d_rehearsal))
 through_cleanup=$((through_rehearsal + d_cleanup))
 critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "$through_asan" \
-  "$through_nofp" "$through_be32" "$through_wasm32" "$through_hash" "$through_retroarch" \
+  "$through_nofp" "$through_be32" "$through_wasm32" "$through_hash" \
   "$through_perf" "$through_rehearsal" "$through_cleanup" | sort -nr | sed -n '1p')
 [ "$critical_path" -gt 0 ] || fail "critical path must be positive"
 
 paths="$tmp/paths"
 if [ "${CI_TESTING:-false}" = true ]; then
   find "$input_root" -type f | sed "s|^$input_root/||" | awk '
-    $0 == ".github/workflows/ci.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
+    $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
     $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
     $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
     $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | LC_ALL=C sort > "$paths"
 else
   git -C "$root" ls-tree -r --name-only "$GITHUB_SHA" | awk '
-    $0 == ".github/workflows/ci.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
+    $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
     $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
     $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
     $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | LC_ALL=C sort > "$paths"
@@ -161,6 +160,9 @@ while IFS= read -r path; do
   case "$path" in
     pins.txt|tests/fixtures/manifest.txt)
       awk 'NF && $0 !~ /^[[:space:]]*#/ { print $0 }' "$source" | LC_ALL=C sort > "$normalized";;
+    tests/retroarch/action.yml)
+      sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*name:[[:space:]]/d' \
+        -e '/^[[:space:]]*description:[[:space:]]/d' -e 's/[[:space:]]*$//' -e '/^$/d' "$source" > "$normalized";;
     *.json) jq -cS . "$source" > "$normalized" || fail "invalid JSON workload input: $path";;
     scripts/*.sh)
       awk 'substr($0, 1, 2) == "#!" { print; next } /^[[:space:]]*#/ { next } { sub(/[[:space:]]+$/, ""); if (length) print }' "$source" > "$normalized";;

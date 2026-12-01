@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T20:55:12Z"
+last_updated: "2026-12-01T22:12:06Z"
 last_activity: 2026-12-01
-last_activity_desc: Corrected Windows and Linux fixture-media setup from hosted logs and measured the Nightly timeout allowance
-state_head: f09238d4
+last_activity_desc: Moved RetroArch into the macOS ARM package lane, refreshed the exact workload fingerprint, and canceled the stale CI tail
+state_head: dd272331
 progress:
   total_phases: 3
   completed_phases: 1
@@ -177,6 +177,38 @@ campaigns after ten completed; the final `sbi` campaign was terminated, with `pp
 took about seven minutes. Raised the provisional timeout to 23 minutes, enough for the remaining three campaigns
 plus two minutes of measured margin; this adds allowance and preserves every campaign. Plan 05 remains active:
 no actual pinned-RetroArch capture has been proven yet.
+
+### Phase 18 Plan 05 CI fast path and local review (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The host suite now runs inside the existing
+`build (macos-arm64)` job immediately after its packaged core and runner are produced. This removes the separate
+RetroArch runner and its duplicate fixture-media toolchain build while keeping every host predicate and the
+five-minute host-step bound. The existing `build` required check still includes the macOS ARM host suite.
+
+Canceled obsolete CI run [46743531112](https://github.com/szTheory/schwaystation/actions/runs/46743531112) on
+head `dd272331` after three platform builds had failed and the RetroArch job was canceled before capture. The
+run had used 220.1 runner-minutes over 63.0 minutes wall time; its remaining BE32 broad tail was still active.
+Nightly run [46743531050](https://github.com/szTheory/schwaystation/actions/runs/46743531050) completed all seven
+jobs successfully in 26.7 runner-minutes over 20.9 minutes wall time. No host capture was produced by the old CI.
+
+The focused source review passed after fixes to keep separate workflow/action fingerprint mutations, ignore
+composite-action metadata, and preserve all four replay/tone frame comparisons in the workflow inventory.
+Local `cmake --preset ci` and `cmake --preset hygiene` configurations passed. The CI selectors
+`fixtures.disc.media_normalize`, `fixtures.media_toolchain.identity_cache`, and `policy.quality_metrics` passed
+3/3 in 54.38 seconds. Hygiene selectors `policy.gate_budget`, `policy.media_registration`, and
+`hygiene.timeout_comments` passed 3/3 in 0.11 seconds; `git diff --check`, `bash -n scripts/ci-critical-path.sh`,
+the quality-registry parser, and the repository-check line gate passed. The measured repository-check total is
+4,714/4,714; the 4,714 ceiling covers the needed timing-fingerprint regression controls and will be ratcheted at
+ship. The unsupported 300-line RetroArch cap remains removed; all host code stays scoped under
+`tests/retroarch/` and receives normal maintainability review.
+
+The local exact-workload fingerprint producer returned
+`594bea0ce599cf8ee670daf56143a98cae25cf2d6b9f8a0e451a593dffc3c754` against a synthetic 22-job route whose
+runner labels match GitHub's latest CI jobs. Updated only `quality.json`'s workload fingerprint; its 2,249–3,293
+second measured critical-path bounds are unchanged. The numeric producer is hosted-only; the next changed-head
+CI run must compare its actual timing with those bounds and prove the pinned RetroArch capture before Plan 05
+can complete. `act pull_request --dryrun -W .github/workflows/ci.yml` with explicit per-runner mappings exited
+0; it performed routing validation only, created no containers, and its task-scoped cache was removed.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

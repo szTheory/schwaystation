@@ -75,7 +75,7 @@ jobs:
           set -eu
           cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
           cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
-          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4703 -P tests/cmake/line_budget.cmake
+          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4714 -P tests/cmake/line_budget.cmake
           for inventory in tests/inventory/*.txt tests/disc/inventory.txt tests/fuzz/inventory.txt tests/release/inventory.txt; do
             LC_ALL=C sort -cu "$inventory"
           done
@@ -534,6 +534,11 @@ jobs:
           name: hashes-${{ matrix.os }}-${{ matrix.arch }}
           path: build/${{ matrix.preset }}/hashes.txt
           if-no-files-found: error
+      # Run the host suite on its package producer so it does not wait for the other matrix legs.
+      - name: RetroArch host integration
+        if: matrix.os == 'macos' && matrix.arch == 'arm64'
+        uses: ./tests/retroarch
+        timeout-minutes: 5  # 5-minute floor; 2 x 101 s = 4 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
 
   asan:
     needs: [changes, openbios]
@@ -834,211 +839,6 @@ jobs:
           path: build/wasm32/hashes.txt
           if-no-files-found: error
 
-  # A real frontend shows the same frame the runner hashes: RetroArch from
-  # the pinned DMG runs without content and boots the owned disc; each shot
-  # equals the runner's same-frame PNG pixel for pixel. A hosted CI step runs on macOS.
-  # The runner's frame number stays equal to RetroArch's frame count; if a
-  # run ever shows a fixed one-frame offset, read the frame counter in the
-  # captured screenshot and pin the runner's number here with a comment
-  # saying so. A range of frames is never accepted.
-  retroarch:
-    needs: [changes, build, openbios]
-    # Keep the host result when another build leg fails; the required aggregate still fails.
-    if: ${{ !cancelled() && needs.changes.outputs.heavy == 'true' && needs.openbios.result == 'success' }}
-    runs-on: macos-15
-    timeout-minutes: 5  # 5-minute floor; 2 x 101 s = 4 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: archives-macos-arm64
-          path: build/archives
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: openbios-cache
-        with:
-          path: |
-            build/openbios/openbios.bin
-            build/openbios/openbios-fast.bin
-          enableCrossOsArchive: true
-          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
-      - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
-        run: exit 1
-      - name: Copy OpenBIOS into this build tree
-        run: |
-          mkdir -p build/ci/openbios
-          cp build/openbios/openbios.bin build/ci/openbios/openbios.bin
-          cp build/openbios/openbios-fast.bin build/ci/openbios/openbios-fast.bin
-      - name: Verify run-local OpenBIOS before consumers
-        run: |
-          cmake -DOPENBIOS_INPUT=build/ci/openbios/openbios.bin -DEXPECTED_FILE=tests/built/expected.txt -P cmake/OpenBIOS.cmake
-          cmake -DOPENBIOS_INPUT=build/ci/openbios/openbios-fast.bin -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
-      - name: Build and verify x86_64 fixture media
-        run: tools/build-fixture-media.sh "build/ci/phase18-media-tools" "build/ci/disc-media"
-      - name: Core and runner from the build
-        run: |
-          unzip -q build/archives/schwaystation-libretro-macos-arm64.zip -d build/libretro
-          unzip -q build/archives/schwaystation-runner-macos-arm64.zip -d build/runner
-      - name: Build RetroArch guests and owned game locally
-        env:
-          SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/ci/disc-media
-        run: |
-          set -eu
-          cmake --preset ci
-          cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures schwaystation-playable-fixture schwaystation-run-test
-          test -s build/ci/fixtures/pad_counter.exe
-          test -s build/ci/fixtures/spu_tone.exe
-          test -s build/ci/fixtures/memcard_roundtrip.exe
-          test -s build/ci/fixtures/disc_boot.bin
-          test -s build/ci/fixtures/playable/playable.bin
-          mkdir -p build/ci/retroarch
-          build/ci/tests/schwaystation-run-test --region ntsc-u --bios build/ci/openbios/openbios.bin \
-            --disc build/ci/fixtures/playable/playable.cue --boot full --frames 1500 --hash-audio \
-            --test-audio-file build/ci/retroarch/game-reference.pcm
-      # fetch-pin.sh checks the DMG's SHA-256 before anything opens it.
-      - name: RetroArch 1.22.2 from the pinned DMG
-        run: |
-          scripts/fetch-pin.sh retroarch-dmg build/dmg
-          hdiutil attach build/dmg/RetroArch_Metal.dmg -nobrowse -readonly -mountpoint build/mount
-          ditto build/mount/RetroArch.app build/RetroArch.app
-          hdiutil detach build/mount
-          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/RetroArch.app/Contents/Info.plist)
-          echo "RetroArch $version"
-          test "$version" = 1.22.2
-      - name: RetroArch captures the actual game's audio with WAV
-        id: game_wav
-        continue-on-error: true
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-audio"
-          "-DSHOT=$PWD/build/frames/game-audio" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
-          -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
-          -DVERIFY=tests/retroarch/verify.py -DMODE=game-capture -DFRAMES=1500
-          -P tests/retroarch/run_retroarch.cmake
-      - name: Use the pinned app's FFmpeg WAV route if needed
-        id: game_ffmpeg_wav
-        if: ${{ !cancelled() && steps.game_wav.outcome != 'success' }}
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-ffmpeg-wav"
-          "-DSHOT=$PWD/build/frames/game-ffmpeg-wav" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
-          -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
-          -DVERIFY=tests/retroarch/verify.py -DMODE=game-ffmpeg-wav-capture -DFRAMES=1500
-          -P tests/retroarch/run_retroarch.cmake
-      - name: RetroArch captures lossless game video and audio
-        id: game_av
-        if: ${{ !cancelled() }}
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av"
-          "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
-          -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
-          -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
-          -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe
-          -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500
-          -P tests/retroarch/run_retroarch.cmake
-      - name: Require a finalized native-audio route and unified capture
-        if: ${{ !cancelled() }}
-        env:
-          WAV_OUTCOME: ${{ steps.game_wav.outcome }}
-          FFMPEG_WAV_OUTCOME: ${{ steps.game_ffmpeg_wav.outcome }}
-          AV_OUTCOME: ${{ steps.game_av.outcome }}
-        run: |
-          test "$WAV_OUTCOME" = success || test "$FFMPEG_WAV_OUTCOME" = success
-          test "$AV_OUTCOME" = success
-      - name: RetroArch saves and resumes both cards
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-cards"
-          "-DSHOT=$PWD/build/frames/cards" -DPROBE_CONTENT=build/ci/fixtures/memcard_roundtrip.exe
-          -DMODE=cards -DFRAMES=120 -DVERIFY=tests/retroarch/verify.py -P tests/retroarch/run_retroarch.cmake
-      - name: RetroArch runs the core with no content
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra" -DFRAMES=5
-          "-DSHOT=$PWD/build/frames/shot.png" -P tests/retroarch/run_retroarch.cmake
-      - name: The screenshot equals the runner's frame
-        working-directory: build/frames
-        run: |
-          ../runner/bin/schwaystation-run --frames 5 --png 5:runner.png
-          for f in runner shot; do
-            sips --deleteColorManagementProperties "$f.png" > /dev/null
-            sips -s format bmp "$f.png" --out "$f.bmp" > /dev/null
-          done
-          python3 ../../tests/retroarch/verify.py compare runner.bmp shot.bmp 320 240
-          python3 ../../tests/retroarch/verify.py pixel-control shot.bmp 7 3
-          python3 ../../tests/retroarch/verify.py dimension-control shot.bmp 319 240
-      - name: Record and replay deterministic Cross input
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-replay"
-          "-DSHOT=$PWD/build/frames/replay" -DPROBE_CONTENT=build/ci/fixtures/pad_counter.exe -DFRAMES=60
-          -DVERIFY=tests/retroarch/verify.py -P tests/retroarch/run_retroarch.cmake
-      - name: Boot spu_tone.exe under the stub
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-spu-tone"
-          "-DSHOT=$PWD/build/frames/spu-tone" -DPROBE_CONTENT=build/ci/fixtures/spu_tone.exe -DFRAMES=60
-          -DVERIFY=tests/retroarch/verify.py -P tests/retroarch/run_retroarch.cmake
-      - name: Both RetroArch frames equal their runner references
-        working-directory: build/frames
-        run: |
-          printf '%s\n' '1 p1=digital:.:128,128,128,128 p2=.' \
-            '60 p1=digital:X:128,128,128,128 p2=.' > pad-counter.inputs
-          ../runner/bin/schwaystation-run --exe ../ci/fixtures/pad_counter.exe --frames 59 \
-            --inputs pad-counter.inputs --png 59:runner59.png
-          ../runner/bin/schwaystation-run --exe ../ci/fixtures/pad_counter.exe --frames 60 \
-            --inputs pad-counter.inputs --png 60:runner60.png
-          test -d ../ra-replay/system && test -z "$(find ../ra-replay/system -mindepth 1 -print -quit)"
-          for f in runner59 runner60 replay.59 replay.60; do
-            sips --deleteColorManagementProperties "$f.png" > /dev/null
-            sips -s format bmp "$f.png" --out "$f.bmp" > /dev/null
-          done
-          python3 ../../tests/retroarch/verify.py compare runner59.bmp replay.59.bmp 256 240
-          python3 ../../tests/retroarch/verify.py compare runner60.bmp replay.60.bmp 256 240
-          python3 ../../tests/retroarch/verify.py distinct replay.59.bmp replay.60.bmp
-      - name: Tone video frames equal the runner
-        working-directory: build/frames
-        run: |
-          ../runner/bin/schwaystation-run --exe ../ci/fixtures/spu_tone.exe --frames 59 --png 59:spu-tone-runner59.png
-          ../runner/bin/schwaystation-run --exe ../ci/fixtures/spu_tone.exe --frames 60 --png 60:spu-tone-runner60.png
-          test -d ../ra-spu-tone/system && test -z "$(find ../ra-spu-tone/system -mindepth 1 -print -quit)"
-          for f in spu-tone-runner59 spu-tone-runner60 spu-tone.59 spu-tone.60; do
-            sips --deleteColorManagementProperties "$f.png" > /dev/null
-            sips -s format bmp "$f.png" --out "$f.bmp" > /dev/null
-          done
-          python3 ../../tests/retroarch/verify.py compare spu-tone-runner59.bmp spu-tone.59.bmp 256 240
-          python3 ../../tests/retroarch/verify.py compare spu-tone-runner60.bmp spu-tone.60.bmp 256 240
-      - name: RetroArch boots the owned disc
-        run: >-
-          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-disc"
-          "-DSHOT=$PWD/build/frames/disc.png" -DSYSTEM_BIOS=build/ci/openbios/openbios-fast.bin
-          -DCONTENT=build/ci/fixtures/disc_boot.cue -DFRAMES=900
-          -P tests/retroarch/run_retroarch.cmake
-      - name: The disc screenshot equals the runner's frame
-        working-directory: build/frames
-        run: |
-          ../runner/bin/schwaystation-run --bios ../ci/openbios/openbios-fast.bin --disc ../ci/fixtures/disc_boot.cue \
-            --frames 900 --png 900:disc-runner.png
-          for f in disc-runner disc; do
-            sips --deleteColorManagementProperties "$f.png" > /dev/null
-            sips -s format bmp "$f.png" --out "$f.bmp" > /dev/null
-          done
-          # The owned disc guest exposes its 16x16 native RGB24 frame here.
-          python3 ../../tests/retroarch/verify.py compare disc-runner.bmp disc.bmp 16 16
-
   perf:
     needs: changes
     if: ${{ !inputs.ref && needs.changes.outputs.heavy == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.control_ref != '')) }}
@@ -1300,7 +1100,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [changes, hygiene, title, gpu-reference, openbios, build, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]
+    needs: [changes, hygiene, title, gpu-reference, openbios, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]
     runs-on: ubuntu-26.04
     timeout-minutes: 1  # 1-minute setup floor; 2 x 3 s (2 samples); [run 44337684558](https://github.com/szTheory/schwaystation/actions/runs/44337684558), provisional
     permissions:

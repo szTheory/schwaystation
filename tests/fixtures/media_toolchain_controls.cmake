@@ -46,6 +46,17 @@ foreach(diagnostic IN ITEMS configure_detail_tail build_error_tail install_error
     message(FATAL_ERROR "fixture media failures must print bounded ${diagnostic} diagnostics")
   endif()
 endforeach()
+foreach(make_route IN ITEMS
+    [=[find_program(configure_shell NAMES sh.exe bash.exe
+      PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)]=]
+    [=[set(media_make_command "${CMAKE_COMMAND}" -E env "SHELL=${configure_shell}" "${media_make}")]=]
+    [=[COMMAND ${media_make_command} -j2]=]
+    [=[COMMAND ${media_make_command} install]=])
+  string(FIND "${fixture_media_toolchain}" "${make_route}" make_route_position)
+  if(make_route_position EQUAL -1)
+    message(FATAL_ERROR "Windows FFmpeg build and install must use the selected MSYS2 shell")
+  endif()
+endforeach()
 
 set(simulated_path_assignment "PATH=compiler dir;existing one;existing two")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${simulated_path_assignment}"

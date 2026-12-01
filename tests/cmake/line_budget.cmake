@@ -1,7 +1,7 @@
 # cmake -DROOT=<dir> -DLIMIT=<n> "-DPATTERNS=<glob>;<glob>" -P line_budget.cmake
-# Fault prevented: gate or end-to-end test code growing past its line budget,
-# or a renamed directory passing as zero lines. Counts newline-terminated
-# lines, as wc -l does, over the files each glob matches under ROOT.
+# Fault prevented: repository-check code growing past its phase budget or a
+# renamed directory passing as zero lines. Counts newline-terminated lines,
+# as wc -l does, over all files each glob matches under ROOT.
 cmake_minimum_required(VERSION 3.25)
 if(NOT IS_DIRECTORY "${ROOT}" OR NOT LIMIT MATCHES "^[0-9]+$" OR "${PATTERNS}" STREQUAL "")
   message(FATAL_ERROR "line_budget: -DROOT=<dir>, -DLIMIT=<n> and -DPATTERNS=<globs> are required")

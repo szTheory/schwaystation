@@ -209,7 +209,7 @@ if(pr_head_sha STREQUAL head_sha)
 endif()
 set(input_root "${BIN}/ci-inputs")
 file(MAKE_DIRECTORY "${input_root}")
-set(workload_files "${ROOT}/.github/workflows/ci.yml" "${ROOT}/CMakeLists.txt" "${ROOT}/CMakePresets.json" "${ROOT}/cmake/SchwaystationTests.cmake"
+set(workload_files "${ROOT}/.github/workflows/ci.yml" "${ROOT}/tests/retroarch/action.yml" "${ROOT}/CMakeLists.txt" "${ROOT}/CMakePresets.json" "${ROOT}/cmake/SchwaystationTests.cmake"
   "${ROOT}/tests/policy/tests.cmake" "${ROOT}/tests/fixtures/manifest.txt" "${ROOT}/tests/fixtures/inventory.txt" "${ROOT}/tests/cmake/quality.cmake"
   "${ROOT}/tests/cmake/lessons_unique.cmake" "${ROOT}/pins.txt" "${ROOT}/scripts/fetch-pin.sh" "${ROOT}/scripts/ci-critical-path.sh")
 foreach(source IN LISTS workload_files)
@@ -224,7 +224,7 @@ set(job_specs "changes|ubuntu-26.04|01|success" "hygiene|ubuntu-26.04|04|success
   "openbios|ubuntu-26.04|02|success" "build (linux-x64)|ubuntu-26.04|04|success" "build (linux-arm64)|ubuntu-26.04-arm|03|success" "build (macos-arm64)|macos-15|04|success"
   "build (macos-x64)|macos-15-intel|04|success" "build (windows-x64)|windows-2025|03|success" "build (windows-arm64)|windows-11-arm|03|success" "asan|ubuntu-26.04|05|success"
   "nofp (ubuntu-26.04)|ubuntu-26.04|03|success" "nofp (ubuntu-26.04-arm)|ubuntu-26.04-arm|02|success" "be32 (broad)|ubuntu-26.04|06|success" "be32 (media)|ubuntu-26.04|08|success" "wasm32|ubuntu-26.04|03|success"
-  "hash-equality|ubuntu-26.04|02|success" "retroarch|macos-15|03|success" "perf|ubuntu-26.04|03|success" "rehearsal|ubuntu-26.04|00|skipped"
+  "hash-equality|ubuntu-26.04|02|success" "perf|ubuntu-26.04|03|success" "rehearsal|ubuntu-26.04|00|skipped"
   "cleanup|ubuntu-26.04|00|skipped" "CI required|ubuntu-26.04|02|success")
 set(job_template [=[{"id":@id@,"run_id":123,"run_attempt":2,"head_sha":"@pr_head_sha@",
 "head_branch":"phase/07-test","name":"@name@","labels":["@runner@"],"status":"completed",
@@ -315,6 +315,16 @@ string(REPLACE "ubuntu-26.04" "ubuntu-26.04-test" changed_workflow "${changed_wo
 file(WRITE "${input_root}/.github/workflows/ci.yml" "${changed_workflow}")
 timing_case(changed_workflow "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/.github/workflows/ci.yml" "${input_root}/.github/workflows/ci.yml")
+file(READ "${input_root}/tests/retroarch/action.yml" changed_action)
+string(REPLACE "MODE=game-capture" "MODE=game-capture-test" changed_action "${changed_action}")
+file(WRITE "${input_root}/tests/retroarch/action.yml" "${changed_action}")
+timing_case(changed_host_action "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
+file(COPY_FILE "${ROOT}/tests/retroarch/action.yml" "${input_root}/tests/retroarch/action.yml")
+file(READ "${input_root}/tests/retroarch/action.yml" cosmetic_action)
+string(REPLACE "name: RetroArch host integration" "name: Renamed host integration" cosmetic_action "${cosmetic_action}")
+file(WRITE "${input_root}/tests/retroarch/action.yml" "# Cosmetic metadata edit\n${cosmetic_action}")
+timing_case(cosmetic_host_action "${good_pages}" pass true "${input_root}" "${quality_file}" false)
+file(COPY_FILE "${ROOT}/tests/retroarch/action.yml" "${input_root}/tests/retroarch/action.yml")
 file(APPEND "${input_root}/pins.txt" "fixture-pin test abcdef0\n")
 timing_case(changed_pins "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/pins.txt" "${input_root}/pins.txt")
@@ -328,7 +338,7 @@ file(WRITE "${input_root}/tests/cmake/lessons_unique.cmake" "${changed_lessons}"
 timing_case(changed_bracket_comment "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/tests/cmake/lessons_unique.cmake" "${input_root}/tests/cmake/lessons_unique.cmake")
 string(JSON missing_job REMOVE "${good_pages}" 0 jobs 15)
-string(JSON missing_job SET "${missing_job}" 0 total_count 22)
+string(JSON missing_job SET "${missing_job}" 0 total_count 21)
 timing_case(missing_required_job "${missing_job}" "required job" true "${input_root}" "${quality_file}" false)
 string(JSON stale_job SET "${good_pages}" 0 jobs 0 run_attempt 1)
 string(JSON stale_job SET "${stale_job}" 0 jobs 0 head_sha "\"0000000000000000000000000000000000000000\"")
@@ -344,7 +354,7 @@ extract_block(QUALITY_CI_ROLLUP_BEGIN QUALITY_CI_ROLLUP_END rollup_block)
 extract_block(QUALITY_CI_TIMING_BEGIN QUALITY_CI_TIMING_END live_timing_block)
 file(READ "${ROOT}/.github/workflows/ci.yml" ci_workflow)
 file(READ "${ROOT}/.github/workflows/release.yml" release_workflow)
-foreach(required_text "needs: [changes, hygiene, title, gpu-reference, openbios, build, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]" "actions: read\n      contents: read" "ref: \${{ github.sha }}" "persist-credentials: false" "if: github.event_name == 'pull_request' && needs.changes.outputs.heavy == 'true' && !inputs.ref" "GITHUB_PR_HEAD_SHA: \${{ github.event.pull_request.head.sha }}" "CI_RELEASE_INPUTS: \${{ needs.changes.outputs.release_inputs }}" "attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" "scripts/ci-critical-path.sh")
+foreach(required_text "needs: [changes, hygiene, title, gpu-reference, openbios, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]" "actions: read\n      contents: read" "ref: \${{ github.sha }}" "persist-credentials: false" "if: github.event_name == 'pull_request' && needs.changes.outputs.heavy == 'true' && !inputs.ref" "GITHUB_PR_HEAD_SHA: \${{ github.event.pull_request.head.sha }}" "CI_RELEASE_INPUTS: \${{ needs.changes.outputs.release_inputs }}" "attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" "scripts/ci-critical-path.sh")
   string(FIND "${ci_workflow}" "${required_text}" found)
   if(found EQUAL -1)
     message(FATAL_ERROR "quality_controls: production CI workflow lost ${required_text}")
