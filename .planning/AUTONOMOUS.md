@@ -1,4 +1,4 @@
-# Autonomous runs for milestone v2.0 — The whole library
+# Autonomous runs for milestone v3.0 — Prove a game plays
 
 The owner authorized autonomous work through milestone v2.0, starting at Phase 7, with each phase shipped before
 the next and the milestone audit, completion and cleanup at the end (AGENTS.md rule 9). This file holds the
@@ -47,6 +47,8 @@ checks as well; diagnose background failures before considering any foreground c
 - Record what was automated in the phase's verification report so no later step revisits it.
 
 ## CI, ship and release steps: look for cheap speed-ups
+
+The owner reaffirmed on 2026-12-01 that this is standing practice across CI and release runs, even when an individual plan does not repeat it.
 
 For every CI run, inspect it while it is in progress and again after it finishes. For every ship or release step,
 inspect the required CI and release-pipeline runs as part of the same work. Look for evidence-backed wins in

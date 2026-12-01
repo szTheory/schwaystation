@@ -987,6 +987,26 @@ schway_add_test(NAME fixtures.disc.media_normalize
     "${PROJECT_SOURCE_DIR}/tools/gen_disc.py"
   LABELS fixtures portable TIMEOUT 10)
 
+# Fault prevented: per-host media generation drifting from the frozen historical bytes.
+set(schway__media_parity_runner "$ENV{SCHWAYSTATION_MEDIA_PARITY_RUNNER}")
+if(WIN32)
+  set(schway__media_encoder_suffix ".exe")
+else()
+  set(schway__media_encoder_suffix "")
+endif()
+schway_add_test(NAME fixtures.disc.media_reproducible
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/fixtures/media_generator.py"
+    "${PROJECT_SOURCE_DIR}/tools/gen_disc.py" --reproduce
+    --encoder "${PROJECT_BINARY_DIR}/phase18-media-tools/bin/psxavenc${schway__media_encoder_suffix}"
+    --baseline "${PROJECT_SOURCE_DIR}/tests/built/media-expected.txt"
+    --work-root "${PROJECT_SOURCE_DIR}/build/phase18-media-parity"
+    --receipt "${PROJECT_SOURCE_DIR}/build/phase18-media-parity/parity.json"
+    --parity-runner "${schway__media_parity_runner}"
+  LABELS fixtures portable TIMEOUT 1200 COST 300)
+if(NOT schway__media_parity_runner STREQUAL "ubuntu-26.04")
+  set_tests_properties(fixtures.disc.media_reproducible PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 # Fault prevented: stale architecture objects being reused from a matching-looking FFmpeg source tree.
 schway_add_test(NAME fixtures.media_toolchain.identity_cache
   COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"

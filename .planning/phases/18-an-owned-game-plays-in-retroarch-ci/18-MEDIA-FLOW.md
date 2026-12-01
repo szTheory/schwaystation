@@ -247,3 +247,39 @@ The x86_64 encoder check exited zero with FFmpeg 8.0.3 and encoder fingerprint `
 The retained `--reproduce` command above exited zero after two independent generations and fixture configure/builds. Both A and B produced XA=7056 frames, CD-DA=4704 frames and STR=1 frame; both built the six fixture targets independently. All 73 historical rows matched byte-for-byte between A and B and matched the unchanged historical baseline. The six newly playable paths have no historical row and matched between A and B. Receipt `build/phase18-media-parity/parity.json` reports `a_equals_b`, `a_equals_baseline`, `b_equals_baseline`, and `playable_guest_a_b_equal` true. Its baseline fingerprint is `e1e2c98db39a3484e7ac9f5c36f2c9631bb3c3bc6c5a22f8142f49b36d6f7139`; final source fingerprint is `961aa96ec95fc4614ebb352c2895ca172240cd26a8900562a0ee2c5f39c6244b`.
 
 The cache regression is registered as `fixtures.media_toolchain.identity_cache` in the sorted fixture inventory. Its first CMake configure correctly rejected the missing inventory row; after the row was added, `cmake --preset ci` exited zero and `ctest --test-dir build/ci -R '^fixtures.media_toolchain.identity_cache$' --output-on-failure` exited zero (1/1). `LC_ALL=C sort -c tests/fixtures/inventory.txt` also exited zero. The separate `--verify-receipt` command exited zero after recomputing provenance, source/configuration/encoder fingerprints and A/B contents. `python3 tests/fixtures/media_generator.py tools/gen_disc.py` exited zero with 9/9 checks, and `git diff --check origin/main` exited zero. This is the final Plan 03 local parity result; earlier failed candidates and the stale-fingerprint receipt above remain diagnostic history only. The authenticated artifact and full receipt remain in the task-owned `build/phase18-media-parity/` tree for Plan 04 to revalidate before hosted routing changes.
+
+## Plan 04 source-created CI inputs (2026-12-01)
+
+The Plan 03 receipt was revalidated before any Plan 04 routing edit. Its command was:
+
+```sh
+python3 tests/fixtures/media_generator.py tools/gen_disc.py --verify-receipt \
+  --encoder build/phase18-media-tools/bin/psxavenc \
+  --baseline tests/built/media-expected.txt \
+  --work-root build/phase18-media-parity \
+  --receipt build/phase18-media-parity/parity.json
+```
+
+It exited 0. Plan 04 then added a frozen-media hash comparison and the `fixtures.disc.media_reproducible` CTest. Those tracked inputs change the receipt's source fingerprint, so the final Plan 04 record below uses a fresh A/B run and receipt after those edits.
+
+| Job | Firmware source | Media source and destination |
+|---|---|---|
+| `openbios` | Builds pinned nugget OpenBIOS with the pinned GCC, checks both expected digests, and saves only `openbios.bin` and `openbios-fast.bin` under one exact cache key. | None. |
+| `build` × 6 | Restores only the current repository/run/attempt/source/pin key, copies the two checked ROMs to `build/<preset>/openbios/`, then checks both digests again. | `tools/build-fixture-media.sh` builds pinned x86_64 FFmpeg 8.0.3/psxavenc, generates into `build/<preset>/disc-media/`, checks the LGPL-only encoder identity, all four frozen media hashes and authored source counts. Linux ARM installs the x86_64 cross compiler and qemu-user and uses the explicit `/usr/x86_64-linux-gnu` QEMU sysroot. Windows x64 and ARM use the image NASM/YASM when present or the SHA-pinned official NASM 3.02 archive. |
+| `asan`, both `be32` shards, `wasm32` | Restores, copies to that job's CMake binary directory and rechecks both ROMs. | Each runs the same helper into its own job-local `build/<job>/disc-media/` before any CMake configure. |
+| `retroarch` | Restores, copies to `build/ci/openbios/` and rechecks both ROMs. | Builds and verifies its own media in `build/ci/disc-media/`; builds the RetroArch guests and owned discs locally. |
+
+Only the Linux x64 build leg imports the authenticated historical text artifact, using the workflow token and the build job's `actions: read` permission. It runs `fixtures.disc.media_reproducible` without a skip code. The other five matrix legs run the same registered CTest, whose runner gate exits 77 before import or A/B build and whose CTest property records the expected skip. All six still run the media generator and compare their four generated media files against the frozen hashes before configure.
+
+Media, guest images, screenshots, BSV movies and raw RetroArch logs remain in per-job build storage. Product archives, named hash files and existing text test reports retain their existing narrow artifact routes. The fixture guest artifact and RetroArch capture/log artifacts have been removed. `act pull_request --dryrun` checks only route expansion: it does not establish the hosted macOS DMG/Metal runtime, Windows/ARM tool execution, Actions cache service, historical artifact permission or byte equality. The first changed-head hosted run must record CTest `Passed` on `ubuntu-26.04` and `Skipped` on the other five matrix legs; no JUnit artifact is added solely for that observation.
+
+
+The generic JUnit inventory gate still runs on each platform. It permits a skip only for the exact media-parity test name on non-parity build lanes, BE32 and WASI; the Ubuntu x64 build check receives no allowlist. The existing workflow route regression now asserts that `matrix.runner != 'ubuntu-26.04'` guards the allowlist, so an unconditional exception cannot pass the gate.
+
+## Plan 04 local validation (2026-12-01)
+
+The fresh parity reproduction exited 0 in 44 seconds, with `a_equals_b`, `a_equals_baseline`, `b_equals_baseline` and `playable_guest_a_b_equal` true across all 73 historical rows. `--verify-receipt` exited 0 with baseline fingerprint `e1e2c98db39a3484e7ac9f5c36f2c9631bb3c3bc6c5a22f8142f49b36d6f7139`, encoder fingerprint `9582aa6c68baf5ec9cbfe2ba995c6b7536c9bf163e5170b47da3babd8790f913`, and current source fingerprint `f81430f662a12590bec01a41e97d96e9f15487c886af5b5b14dea226360cecc1`. The earlier pre-edit A/B tree was retained temporarily during this refresh; only the current receipt is needed for the next phase.
+
+`python3 tests/fixtures/media_generator.py tools/gen_disc.py` passed 10/10 checks. `tools/build-fixture-media.sh build/phase18-media-tools build/ci/disc-media` reused the already verified pinned FFmpeg closure, exited 0 in under one second, and generated XA=7056, CD-DA=4704 and STR=1 source units. The four generated media hashes match `tests/built/media-expected.txt`. The `ci` preset configured and built the fixture, owned-disc and playable-disc targets successfully. The focused CTest selector passed 10 tests and reported the assigned parity test as one intentional skip (11 selected; 49.24 seconds total).
+
+`cmake --workflow --preset hygiene` passed all 24 tests in 53.07 seconds. After tightening the skip-condition regression, `policy.gate_budget` and `policy.media_registration` passed again. The repository-check inventory is exactly 4,703 lines, within the Phase 18 ceiling; action-pin, timeout, sorted-inventory, route, JUnit skip, output-path traversal and `git diff --check origin/main` preflights passed. `act pull_request --dryrun` exited 0 with explicit task-scoped cache and matrix platform mappings. It verifies workflow routing only; no hosted build, Actions cache service, historical artifact permission or cross-platform media execution has run in Plan 04. The required six-lane `Passed`/`Skipped` log evidence is deferred to Plan 05's first changed-head run.

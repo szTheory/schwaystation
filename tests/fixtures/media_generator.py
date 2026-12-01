@@ -418,6 +418,7 @@ SOURCE_FINGERPRINT_PATHS = (
     "cmake/LegacyDiscFixtures.cmake", "cmake/PBPFixtures.cmake", "cmake/CHDFixtures.cmake",
     "cmake/PlayableFixture.cmake", "tests/fixtures/tests.cmake",
     "tests/fixtures/inventory.txt", "tests/fixtures/manifest.txt",
+    "tools/build-fixture-media.sh",
     "tools/gen_disc.py", "tools/gen_ecm.py", "tools/gen_ccd.py", "tools/gen_pbp.py",
     "tests/fixtures/media_generator.py",
 )
@@ -740,6 +741,38 @@ def verify_media_output(media_root, generator_script):
             "str_frames": int(coverage_match.group(3))}
 
 
+def verify_generated_media(media_root, generator_script, baseline_path):
+    media_root = pathlib.Path(media_root)
+    baseline_path = pathlib.Path(baseline_path)
+    try:
+        baseline_text = baseline_path.read_text(encoding="ascii")
+    except (OSError, UnicodeDecodeError) as error:
+        raise MediaVerificationError(f"frozen media baseline could not be read: {error}") from error
+    _, expected_hashes = parse_baseline_text(baseline_text)
+    coverage = verify_media_output(media_root, generator_script)
+    expected_media = {path: digest for path, digest in expected_hashes.items() if path.startswith("media/")}
+    if set(expected_media) != {"media/cdda.wav", "media/media.sha256", "media/movie.str", "media/xa.xa"}:
+        raise MediaVerificationError("frozen baseline media inventory is incomplete")
+    actual_hashes = compare_generated_media_files(media_root, expected_media)
+    return {"coverage": coverage, "media_hashes": actual_hashes}
+
+
+def compare_generated_media_files(media_root, expected_media):
+    media_root = pathlib.Path(media_root)
+    actual_hashes = {}
+    for relative, expected in sorted(expected_media.items()):
+        path = media_root / pathlib.PurePosixPath(relative).name
+        if not path.is_file():
+            raise MediaVerificationError(f"generated media file is missing: {relative}")
+        actual = sha256_bytes(path.read_bytes())
+        if actual != expected:
+            raise MediaVerificationError(
+                f"generated media digest differs from frozen baseline: {relative}: expected={expected}, actual={actual}"
+            )
+        actual_hashes[relative] = actual
+    return actual_hashes
+
+
 def build_fixture_tree(letter, media_root, work_root):
     native_root = pathlib.Path(work_root) / letter / "native"
     native_root.mkdir(parents=True, exist_ok=False)
@@ -1000,6 +1033,25 @@ class MediaNormalizationTests(unittest.TestCase):
         rows = "\n".join(f"fixture {path} sha256 {'0' * 64}" for path in HISTORICAL_FIXTURE_PATHS)
         return render_baseline(identity, rows).decode("ascii")
 
+    def test_generated_media_hashes_match_frozen_rows(self):
+        scratch = DEFAULT_WORK_ROOT / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="media-hashes-", dir=scratch) as temporary:
+            root = pathlib.Path(temporary)
+            payloads = {
+                "media/cdda.wav": b"cdda",
+                "media/media.sha256": b"manifest",
+                "media/movie.str": b"movie",
+                "media/xa.xa": b"xa",
+            }
+            for relative, payload in payloads.items():
+                (root / pathlib.PurePosixPath(relative).name).write_bytes(payload)
+            expected = {name: sha256_bytes(payload) for name, payload in payloads.items()}
+            self.assertEqual(compare_generated_media_files(root, expected), expected)
+            (root / "movie.str").write_bytes(b"changed")
+            with self.assertRaisesRegex(MediaVerificationError, "frozen baseline: media/movie[.]str"):
+                compare_generated_media_files(root, expected)
+
     def test_normalization_canonicalizes_padding_edc_and_preserves_payload(self):
         source = bytes(make_sector(0, False) + make_sector(1, True))
         variant = bytearray(source)
@@ -1156,6 +1208,7 @@ if __name__ == "__main__":
     parser.add_argument("--reproduce", action="store_true")
     parser.add_argument("--verify-receipt", action="store_true")
     parser.add_argument("--check-encoder", action="store_true")
+    parser.add_argument("--verify-generated-media", action="store_true")
     parser.add_argument("--historical-run", type=int)
     parser.add_argument("--historical-artifact")
     parser.add_argument("--historical-head")
@@ -1163,12 +1216,15 @@ if __name__ == "__main__":
     parser.add_argument("--work-root", type=pathlib.Path, default=DEFAULT_WORK_ROOT)
     parser.add_argument("--receipt", type=pathlib.Path, default=DEFAULT_WORK_ROOT / "parity.json")
     parser.add_argument("--encoder", type=pathlib.Path)
+    parser.add_argument("--media-root", type=pathlib.Path)
+    parser.add_argument("--parity-runner")
     options = parser.parse_args(sys.argv[2:])
-    selected = sum((options.import_baseline, options.reproduce, options.verify_receipt, options.check_encoder))
+    selected = sum((options.import_baseline, options.reproduce, options.verify_receipt,
+                    options.check_encoder, options.verify_generated_media))
     if selected == 0:
         unittest.main(argv=[sys.argv[0]], verbosity=1)
     elif selected != 1:
-        parser.error("choose only one of --import-baseline, --reproduce, --verify-receipt or --check-encoder")
+        parser.error("choose only one media operation")
     elif options.import_baseline:
         if (options.historical_run != HISTORICAL_RUN or options.historical_artifact != HISTORICAL_ARTIFACT or
                 options.historical_head != HISTORICAL_HEAD or options.encoder is not None):
@@ -1184,11 +1240,22 @@ if __name__ == "__main__":
             check_encoder(options.encoder)
         except MediaVerificationError as error:
             parser.error(str(error))
+    elif options.verify_generated_media:
+        if options.media_root is None or options.encoder is not None:
+            parser.error("--verify-generated-media requires --media-root and does not accept --encoder")
+        try:
+            print(json.dumps(verify_generated_media(options.media_root, generator_path, options.baseline),
+                             sort_keys=True))
+        except MediaVerificationError as error:
+            parser.error(str(error))
     else:
         if options.encoder is None:
             parser.error("--encoder is required for media reproduction and receipt verification")
         try:
             if options.reproduce:
+                if options.parity_runner is not None and options.parity_runner != "ubuntu-26.04":
+                    print("SKIP: full media parity is assigned to ubuntu-26.04")
+                    raise SystemExit(77)
                 reproduce_media(options.encoder, options.baseline, options.work_root, options.receipt)
             else:
                 verify_media_receipt(options.encoder, options.baseline, options.work_root, options.receipt)

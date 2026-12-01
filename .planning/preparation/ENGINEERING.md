@@ -2,7 +2,7 @@
 title: "Engineering: C rules, tests, CI, release, repo settings and quality loops"
 summary: "Build, test, CI, release, repository, triage, performance, portability and documentation decisions for schwaystation, with the initial engineering research preserved and current Phase 7 workflow and quality evidence linked where it supersedes the original hypotheses."
 read_when: "Before creating or changing CMake files, presets, tests, workflows, repository settings, the release pipeline, quality gates or engineering docs."
-updated: 2026-11-19
+updated: 2026-12-01
 ---
 
 # Engineering: C rules, tests, CI, release, repo settings and quality loops
@@ -140,7 +140,7 @@ Workflows: `ci.yml` (required), `nightly.yml`, `release.yml`, `triage.yml` (week
 | `changes` | ubuntu x64 | `heavy=false` for a complete planning-only path list, or only for a release App PR after fresh REST identity/refs agree, pagination is complete and stable, and the exact three modified paths are `.release-please-manifest.json`, `CHANGELOG.md`, `version.txt`; uncertainty → heavy | never |
 | `hygiene`, `title` | ubuntu x64 | preset `hygiene`; live PR title and body via `gh pr view` | `title`: not a PR |
 | `gpu-reference` | ubuntu x64 | selected pinned GPU oracle cases with an exact JUnit inventory | light |
-| `openbios` | ubuntu x64 | builds and digest-checks run-local OpenBIOS and disc-media artifacts consumed by build jobs | light |
+| `openbios` | ubuntu x64 | builds and digest-checks OpenBIOS for an exact-run cache; each consumer builds and verifies its own media | light |
 | `build` × 6 | section 1 | `ci`/`ci-msvc`; archive check; hashes + commit identity; state-size producer on Linux x64; README install line and flipped-byte control on macOS arm64 | light |
 | `asan`, `nofp` × 2, `be32`, `wasm32`, `hash-equality` | ubuntu | presets of the same names; WASI measures the linked runner module; `hash-equality` compares eight byte-identical hashes (six legs + `be32` + `wasm32`) | light |
 | `retroarch` | macos-15 | RetroArch from the pinned DMG runs the built core with the test card; screenshot equals the runner's frame pixel for pixel, with its negative control; ≤ 300 lines in total (HOSTS-AND-INTEGRATION) | light |

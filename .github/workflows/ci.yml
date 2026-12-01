@@ -75,7 +75,7 @@ jobs:
           set -eu
           cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
           cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
-          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4694 -P tests/cmake/line_budget.cmake
+          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4703 -P tests/cmake/line_budget.cmake
           for inventory in tests/inventory/*.txt tests/disc/inventory.txt tests/fuzz/inventory.txt tests/release/inventory.txt; do
             LC_ALL=C sort -cu "$inventory"
           done
@@ -259,18 +259,22 @@ jobs:
           cmake -DJUNIT=build/gpu-reference/junit.xml -DINVENTORY=tests/inventory/nightly.txt
           -DLABELS=gpu -P tests/cmake/check_junit.cmake
 
-  # Build once in this run, then hand the digest-checked image to every build
-  # consumer through a short-retention Actions artifact (never a cache).
+  # Build once in this run, then hand the digest-checked ROMs to consumers
+  # through an exact-run/attempt cache key with no cross-run fallback.
   openbios:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # Same producer completed in 28 s with Azure mirror; AWS mirror stalled past 10 min; [run 45145713601](https://github.com/szTheory/schwaystation/actions/runs/45145713601), [run 45153046547](https://github.com/szTheory/schwaystation/actions/runs/45153046547), provisional
+    outputs:
+      source_sha: ${{ steps.identity.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
+      - id: identity
+        run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Build and verify pinned OpenBIOS
         env:
           OPENBIOS_PIN: 9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9
@@ -301,37 +305,13 @@ jobs:
           cmake "-DOPENBIOS_INPUT=$source_dir/openbios/openbios.bin" \
             -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
           cp "$source_dir/openbios/openbios.bin" build/openbios/openbios-fast.bin
-      - name: Build pinned media encoder and generate owned media
-        run: |
-          set -eu
-          grep -Eq '^[[:space:]]*URIs:[[:space:]].*mirror[+]file:/etc/apt/apt-mirrors[.]txt([[:space:]]|$)' /etc/apt/sources.list.d/ubuntu.sources
-          printf '%s\t%s\n' \
-            'http://azure.archive.ubuntu.com/ubuntu/' priority:1 \
-            'https://archive.ubuntu.com/ubuntu/' priority:2 \
-            'https://security.ubuntu.com/ubuntu/' priority:3 \
-            | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
-          test "$(sed -n '1p' /etc/apt/apt-mirrors.txt)" = "$(printf '%s\t%s' 'http://azure.archive.ubuntu.com/ubuntu/' priority:1)"
-          test "$(sed -n '2p' /etc/apt/apt-mirrors.txt)" = "$(printf '%s\t%s' 'https://archive.ubuntu.com/ubuntu/' priority:2)"
-          test "$(sed -n '3p' /etc/apt/apt-mirrors.txt)" = "$(printf '%s\t%s' 'https://security.ubuntu.com/ubuntu/' priority:3)"
-          cat /etc/apt/apt-mirrors.txt
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libavformat-dev libavcodec-dev \
-            libavutil-dev libswresample-dev libswscale-dev
-          cmake -DOUTPUT="$GITHUB_WORKSPACE/build/psxavenc" \
-            -DBUILD_ROOT="$GITHUB_WORKSPACE/build/pins/psxavenc" -P cmake/Psxavenc.cmake
-          python3 tools/gen_disc.py --output-dir build/disc-media --encoder build/psxavenc/psxavenc
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          name: openbios-handoff
-          path: build/openbios/
-          retention-days: 1
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: disc-media-handoff
-          path: build/disc-media/
-          retention-days: 1
-          if-no-files-found: error
+          path: |
+            build/openbios/openbios.bin
+            build/openbios/openbios-fast.bin
+          enableCrossOsArchive: true
+          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.identity.outputs.sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
 
   # The image has git and jq; configure finds them.
   hygiene:
@@ -372,6 +352,9 @@ jobs:
   build:
     needs: [changes, openbios]
     if: needs.changes.outputs.heavy == 'true'
+    permissions:
+      contents: read
+      actions: read
     name: build (${{ matrix.os }}-${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30  # 2 x 872 s = 30 min (2 samples); slowest build matrix leg macos-x64; [run 44307395327](https://github.com/szTheory/schwaystation/actions/runs/44307395327), provisional
@@ -385,6 +368,8 @@ jobs:
           - { runner: macos-15-intel, preset: ci, os: macos, arch: x64 }
           - { runner: windows-2025, preset: ci-msvc, os: windows, arch: x64 }
           - { runner: windows-11-arm, preset: ci-msvc, os: windows, arch: arm64 }
+    env:
+      SCHWAYSTATION_MEDIA_PARITY_RUNNER: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -415,14 +400,22 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: openbios-cache
         with:
-          name: openbios-handoff
-          path: build/${{ matrix.preset }}/openbios
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: disc-media-handoff
-          path: build/${{ matrix.preset }}/disc-media
+          path: |
+            build/openbios/openbios.bin
+            build/openbios/openbios-fast.bin
+          enableCrossOsArchive: true
+          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+      - name: Require this run's OpenBIOS cache
+        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        run: exit 1
+      - name: Copy OpenBIOS into this build tree
+        run: |
+          mkdir -p "build/${{ matrix.preset }}/openbios"
+          cp build/openbios/openbios.bin "build/${{ matrix.preset }}/openbios/openbios.bin"
+          cp build/openbios/openbios-fast.bin "build/${{ matrix.preset }}/openbios/openbios-fast.bin"
       - name: Verify run-local OpenBIOS before consumers
         run: |
           cmake -DOPENBIOS_INPUT=build/${{ matrix.preset }}/openbios/openbios.bin \
@@ -439,6 +432,17 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
             ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
+      - name: Build and verify x86_64 fixture media
+        run: tools/build-fixture-media.sh "build/${{ matrix.preset }}/phase18-media-tools" "build/${{ matrix.preset }}/disc-media"
+      - name: Import immutable historical media hashes
+        if: matrix.runner == 'ubuntu-26.04'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 tests/fixtures/media_generator.py tools/gen_disc.py --import-baseline
+          --historical-run 46444103198 --historical-artifact hashes-linux-x64
+          --historical-head 18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5
+          --baseline tests/built/media-expected.txt --work-root build/phase18-media-parity
       - name: Stable state size preflight
         if: matrix.os == 'linux' && matrix.arch == 'x64'
         env:
@@ -471,7 +475,8 @@ jobs:
       - name: Every test ran
         run: >-
           cmake -DJUNIT=build/${{ matrix.preset }}/junit.xml -DINVENTORY=tests/inventory/ci.txt
-          -DEXCLUDE=release -P tests/cmake/check_junit.cmake
+          -DEXCLUDE=release ${{ matrix.runner != 'ubuntu-26.04' && '-DALLOW_SKIPPED=fixtures.disc.media_reproducible' || '' }}
+          -P tests/cmake/check_junit.cmake
       - name: Every release test ran
         run: >-
           cmake -DJUNIT=build/${{ matrix.preset }}/junit-release.xml -DINVENTORY=tests/inventory/ci.txt
@@ -514,16 +519,6 @@ jobs:
           name: hashes-${{ matrix.os }}-${{ matrix.arch }}
           path: build/${{ matrix.preset }}/hashes.txt
           if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.os == 'macos' && matrix.arch == 'arm64'
-        with:
-          name: pad-counter-fixture
-          path: |
-            build/${{ matrix.preset }}/fixtures/pad_counter.exe
-            build/${{ matrix.preset }}/fixtures/spu_tone.exe
-            build/${{ matrix.preset }}/fixtures/memcard_roundtrip.exe
-          retention-days: 1
-          if-no-files-found: error
 
   asan:
     needs: [changes, openbios]
@@ -535,19 +530,29 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: openbios-cache
         with:
-          name: openbios-handoff
-          path: build/asan/openbios
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: disc-media-handoff
-          path: build/asan/disc-media
+          path: |
+            build/openbios/openbios.bin
+            build/openbios/openbios-fast.bin
+          enableCrossOsArchive: true
+          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+      - name: Require this run's OpenBIOS cache
+        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        run: exit 1
+      - name: Copy OpenBIOS into this build tree
+        run: |
+          mkdir -p build/asan/openbios
+          cp build/openbios/openbios.bin build/asan/openbios/openbios.bin
+          cp build/openbios/openbios-fast.bin build/asan/openbios/openbios-fast.bin
       - name: Verify run-local OpenBIOS before consumers
         run: |
           cmake -DOPENBIOS_INPUT=build/asan/openbios/openbios.bin -DEXPECTED_FILE=tests/built/expected.txt -P cmake/OpenBIOS.cmake
           cmake -DOPENBIOS_INPUT=build/asan/openbios/openbios-fast.bin -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
       # clang-21 is on the image; its sanitizer runtimes may not be.
+      - name: Build and verify x86_64 fixture media
+        run: tools/build-fixture-media.sh "build/asan/phase18-media-tools" "build/asan/disc-media"
       - name: Sanitizer runtime
         run: dpkg -s libclang-rt-21-dev > /dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y libclang-rt-21-dev; }
       # Keep the fixture-only encoder outside sanitizer instrumentation; the CHD reader and tests remain instrumented.
@@ -624,18 +629,28 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: openbios-cache
         with:
-          name: openbios-handoff
-          path: build/be32/openbios
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: disc-media-handoff
-          path: build/be32/disc-media
+          path: |
+            build/openbios/openbios.bin
+            build/openbios/openbios-fast.bin
+          enableCrossOsArchive: true
+          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+      - name: Require this run's OpenBIOS cache
+        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        run: exit 1
+      - name: Copy OpenBIOS into this build tree
+        run: |
+          mkdir -p build/be32/openbios
+          cp build/openbios/openbios.bin build/be32/openbios/openbios.bin
+          cp build/openbios/openbios-fast.bin build/be32/openbios/openbios-fast.bin
       - name: Verify run-local OpenBIOS before consumers
         run: |
           cmake -DOPENBIOS_INPUT=build/be32/openbios/openbios.bin -DEXPECTED_FILE=tests/built/expected.txt -P cmake/OpenBIOS.cmake
           cmake -DOPENBIOS_INPUT=build/be32/openbios/openbios-fast.bin -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
+      - name: Build and verify x86_64 fixture media
+        run: tools/build-fixture-media.sh "build/be32/phase18-media-tools" "build/be32/disc-media"
       - name: Build and copy native CHD fixture generator
         run: |
           set -eu
@@ -711,7 +726,7 @@ jobs:
             printf '%s\n' '</testsuites>'
           } > junit/merged.xml
           # QUALITY_BE32_JUNIT_MERGE_END
-          cmake -DJUNIT=junit/merged.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -P tests/cmake/check_junit.cmake
+          cmake -DJUNIT=junit/merged.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -DALLOW_SKIPPED=fixtures.disc.media_reproducible -P tests/cmake/check_junit.cmake
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: hashes-*
@@ -732,18 +747,28 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || '' }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: openbios-cache
         with:
-          name: openbios-handoff
-          path: build/wasm32/openbios
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: disc-media-handoff
-          path: build/wasm32/disc-media
+          path: |
+            build/openbios/openbios.bin
+            build/openbios/openbios-fast.bin
+          enableCrossOsArchive: true
+          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+      - name: Require this run's OpenBIOS cache
+        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        run: exit 1
+      - name: Copy OpenBIOS into this build tree
+        run: |
+          mkdir -p build/wasm32/openbios
+          cp build/openbios/openbios.bin build/wasm32/openbios/openbios.bin
+          cp build/openbios/openbios-fast.bin build/wasm32/openbios/openbios-fast.bin
       - name: Verify run-local OpenBIOS before consumers
         run: |
           cmake -DOPENBIOS_INPUT=build/wasm32/openbios/openbios.bin -DEXPECTED_FILE=tests/built/expected.txt -P cmake/OpenBIOS.cmake
           cmake -DOPENBIOS_INPUT=build/wasm32/openbios/openbios-fast.bin -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
+      - name: Build and verify x86_64 fixture media
+        run: tools/build-fixture-media.sh "build/wasm32/phase18-media-tools" "build/wasm32/disc-media"
       - name: WASI sysroot and runtime
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends wasi-libc libclang-rt-21-dev-wasm32
@@ -787,7 +812,7 @@ jobs:
       - name: Every test ran
         run: >-
           cmake -DJUNIT=build/wasm32/junit.xml -DINVENTORY=tests/inventory/wasm32.txt
-          -DLABELS=portable -P tests/cmake/check_junit.cmake
+          -DLABELS=portable -DALLOW_SKIPPED=fixtures.disc.media_reproducible -P tests/cmake/check_junit.cmake
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hashes-wasm32
@@ -799,7 +824,7 @@ jobs:
   # equals the runner's same-frame PNG pixel for pixel. A hosted CI step runs on macOS.
   # The runner's frame number stays equal to RetroArch's frame count; if a
   # run ever shows a fixed one-frame offset, read the frame counter in the
-  # uploaded screenshot and pin the runner's number here with a comment
+  # captured screenshot and pin the runner's number here with a comment
   # saying so. A range of frames is never accepted.
   retroarch:
     needs: [changes, build, openbios]
@@ -816,30 +841,44 @@ jobs:
         with:
           name: archives-macos-arm64
           path: build/archives
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: openbios-cache
         with:
-          name: pad-counter-fixture
-          path: build/fixtures
-      - name: Required RetroArch guests exist
-        run: test -s build/fixtures/pad_counter.exe && test -s build/fixtures/spu_tone.exe && test -s build/fixtures/memcard_roundtrip.exe
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: openbios-handoff
-          path: build/ci/openbios
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: disc-media-handoff
-          path: build/ci/disc-media
+          path: |
+            build/openbios/openbios.bin
+            build/openbios/openbios-fast.bin
+          enableCrossOsArchive: true
+          key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+      - name: Require this run's OpenBIOS cache
+        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        run: exit 1
+      - name: Copy OpenBIOS into this build tree
+        run: |
+          mkdir -p build/ci/openbios
+          cp build/openbios/openbios.bin build/ci/openbios/openbios.bin
+          cp build/openbios/openbios-fast.bin build/ci/openbios/openbios-fast.bin
+      - name: Verify run-local OpenBIOS before consumers
+        run: |
+          cmake -DOPENBIOS_INPUT=build/ci/openbios/openbios.bin -DEXPECTED_FILE=tests/built/expected.txt -P cmake/OpenBIOS.cmake
+          cmake -DOPENBIOS_INPUT=build/ci/openbios/openbios-fast.bin -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
+      - name: Build and verify x86_64 fixture media
+        run: tools/build-fixture-media.sh "build/ci/phase18-media-tools" "build/ci/disc-media"
       - name: Core and runner from the build
         run: |
           unzip -q build/archives/schwaystation-libretro-macos-arm64.zip -d build/libretro
           unzip -q build/archives/schwaystation-runner-macos-arm64.zip -d build/runner
-      - name: Build the owned disc with checked media
+      - name: Build RetroArch guests and owned game locally
         env:
           SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/ci/disc-media
         run: |
+          set -eu
           cmake --preset ci
-          cmake --build --preset ci --target schwaystation-disc-fixtures
+          cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures schwaystation-playable-fixture
+          test -s build/ci/fixtures/pad_counter.exe
+          test -s build/ci/fixtures/spu_tone.exe
+          test -s build/ci/fixtures/memcard_roundtrip.exe
+          test -s build/ci/fixtures/disc_boot.bin
+          test -s build/ci/fixtures/playable/playable.bin
       # fetch-pin.sh checks the DMG's SHA-256 before anything opens it.
       - name: RetroArch 1.22.2 from the pinned DMG
         run: |
@@ -855,7 +894,7 @@ jobs:
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
           -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
           -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-cards"
-          "-DSHOT=$PWD/build/frames/cards" -DPROBE_CONTENT=build/fixtures/memcard_roundtrip.exe
+          "-DSHOT=$PWD/build/frames/cards" -DPROBE_CONTENT=build/ci/fixtures/memcard_roundtrip.exe
           -DMODE=cards -DFRAMES=120 -DVERIFY=tests/retroarch/verify.py -P tests/retroarch/run_retroarch.cmake
       - name: RetroArch runs the core with no content
         run: >-
@@ -879,23 +918,23 @@ jobs:
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
           -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
           -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-replay"
-          "-DSHOT=$PWD/build/frames/replay" -DPROBE_CONTENT=build/fixtures/pad_counter.exe -DFRAMES=60
+          "-DSHOT=$PWD/build/frames/replay" -DPROBE_CONTENT=build/ci/fixtures/pad_counter.exe -DFRAMES=60
           -DVERIFY=tests/retroarch/verify.py -P tests/retroarch/run_retroarch.cmake
       - name: Boot spu_tone.exe under the stub
         run: >-
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
           -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
           -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-spu-tone"
-          "-DSHOT=$PWD/build/frames/spu-tone" -DPROBE_CONTENT=build/fixtures/spu_tone.exe -DFRAMES=60
+          "-DSHOT=$PWD/build/frames/spu-tone" -DPROBE_CONTENT=build/ci/fixtures/spu_tone.exe -DFRAMES=60
           -DVERIFY=tests/retroarch/verify.py -P tests/retroarch/run_retroarch.cmake
       - name: Both RetroArch frames equal their runner references
         working-directory: build/frames
         run: |
           printf '%s\n' '1 p1=digital:.:128,128,128,128 p2=.' \
             '60 p1=digital:X:128,128,128,128 p2=.' > pad-counter.inputs
-          ../runner/bin/schwaystation-run --exe ../fixtures/pad_counter.exe --frames 59 \
+          ../runner/bin/schwaystation-run --exe ../ci/fixtures/pad_counter.exe --frames 59 \
             --inputs pad-counter.inputs --png 59:runner59.png
-          ../runner/bin/schwaystation-run --exe ../fixtures/pad_counter.exe --frames 60 \
+          ../runner/bin/schwaystation-run --exe ../ci/fixtures/pad_counter.exe --frames 60 \
             --inputs pad-counter.inputs --png 60:runner60.png
           test -d ../ra-replay/system && test -z "$(find ../ra-replay/system -mindepth 1 -print -quit)"
           for f in runner59 runner60 replay.59 replay.60; do
@@ -908,8 +947,8 @@ jobs:
       - name: Tone video frames equal the runner
         working-directory: build/frames
         run: |
-          ../runner/bin/schwaystation-run --exe ../fixtures/spu_tone.exe --frames 59 --png 59:spu-tone-runner59.png
-          ../runner/bin/schwaystation-run --exe ../fixtures/spu_tone.exe --frames 60 --png 60:spu-tone-runner60.png
+          ../runner/bin/schwaystation-run --exe ../ci/fixtures/spu_tone.exe --frames 59 --png 59:spu-tone-runner59.png
+          ../runner/bin/schwaystation-run --exe ../ci/fixtures/spu_tone.exe --frames 60 --png 60:spu-tone-runner60.png
           test -d ../ra-spu-tone/system && test -z "$(find ../ra-spu-tone/system -mindepth 1 -print -quit)"
           for f in spu-tone-runner59 spu-tone-runner60 spu-tone.59 spu-tone.60; do
             sips --deleteColorManagementProperties "$f.png" > /dev/null
@@ -936,37 +975,7 @@ jobs:
           done
           # The owned disc guest exposes its 16x16 native RGB24 frame here.
           python3 ../../tests/retroarch/verify.py compare disc-runner.bmp disc.bmp 16 16
-      - name: RetroArch logs
-        if: failure()
-        run: cat build/ra/*.log build/ra-replay/*.log build/ra-spu-tone/*.log build/ra-disc/*.log build/ra-cards/*.log || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: retroarch-replay-probe
-          path: |
-            build/ra-replay/probe.bsv
-            build/ra-replay/*.log
-            build/ra-replay/probe.cross.bsv
-            build/ra-spu-tone/*.log
-            build/ra-disc/*.log
-            build/ra-cards/*.log
-          retention-days: 1
-          if-no-files-found: ignore
-      # Captures from both comparisons aid diagnosis.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: retroarch-frames
-          path: build/frames/*.png
-          retention-days: 1
-          if-no-files-found: ignore
 
-  # Cachegrind instructions per frame of the test card and gpu_motion: the
-  # pull request's head commit against its merge base with the base branch,
-  # the base measured twice. The merge commit's first parent is not used: it
-  # is the base branch tip, which also counts commits that landed after the
-  # branch point. Direct runs only (a nested call passes ref). Manual runs
-  # measure only when control_ref supplies a comparison commit.
   perf:
     needs: changes
     if: ${{ !inputs.ref && needs.changes.outputs.heavy == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.control_ref != '')) }}

@@ -23,6 +23,9 @@ recurring fault it prevents. No CI test requires the owner's BIOS or disc. Phase
 SEED-007. The repository-check inventory (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) is 4,694 lines
 at milestone start; Phase 17's absolute ceiling is 4,694 and ratchets down to the measured total at ship. Any
 later phase that needs a repository-check change declares its absolute per-phase ceiling here before Plan 1.
+Phase 18's measured starting inventory remains 4,694 lines. Its absolute ceiling is 4,703 lines, allowing the
+net nine-line change to `tests/cmake/check_junit.cmake` for the exact-name media-parity skip exception required
+by the six-lane CTest route; all other skipped tests remain failures.
 
 ## v1 Requirements
 

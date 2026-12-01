@@ -1,4 +1,4 @@
-# cmake -DJUNIT=<junit.xml> -DINVENTORY=<tests/inventory/x.txt> [-DLABELS=<re>] [-DEXCLUDE=<re>] -P check_junit.cmake
+# cmake -DJUNIT=<junit.xml> -DINVENTORY=<tests/inventory/x.txt> [-DLABELS=<re>] [-DEXCLUDE=<re>] [-DALLOW_SKIPPED=<name;name>] -P check_junit.cmake
 # Fault prevented: a test that silently did not run; every selected name whose
 # labels match LABELS and not EXCLUDE must run exactly once, with no failure.
 foreach(var JUNIT INVENTORY)
@@ -21,7 +21,16 @@ foreach(case IN LISTS cases)
   string(REGEX MATCH "^name=\"([^\"]*)\"" unused "${case}")
   set(name "${CMAKE_MATCH_1}")
   list(APPEND ran "${name}")
-  if(NOT case MATCHES "^[^>]*status=\"run\"" OR case MATCHES "<(failure|error|skipped)")
+  set(allowed_skip FALSE)
+  if(case MATCHES "<skipped([ />])" AND NOT case MATCHES "<(failure|error)")
+    foreach(allowed_name IN LISTS ALLOW_SKIPPED)
+      if(name STREQUAL allowed_name)
+        set(allowed_skip TRUE)
+      endif()
+    endforeach()
+  endif()
+  if((NOT case MATCHES "^[^>]*status=\"run\"" AND NOT allowed_skip)
+      OR case MATCHES "<(failure|error)")
     string(APPEND bad "\n  ${name}: failed, errored or did not run")
   endif()
 endforeach()
