@@ -124,6 +124,9 @@ else()
   target_compile_options(psxavenc PRIVATE -ffast-math)
 endif()
 target_link_libraries(psxavenc PRIVATE FixtureMedia::all)
+if(PSXAVENC_LINUX_ARM_CROSS)
+  set_target_properties(psxavenc PROPERTIES OUTPUT_NAME psxavenc-x86_64)
+endif()
 set_target_properties(psxavenc PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${PSXAVENC_OUTPUT_DIR}"
   BUILD_RPATH "${PSXAVENC_BUILD_ROOT}/ffmpeg/install/lib")
@@ -132,10 +135,59 @@ foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
 endforeach()
 ]=])
   set(schway__native_generator_args)
+  set(schway__linux_arm_cross FALSE)
+  if(NOT CMAKE_HOST_WIN32)
+    # CMake script mode has no CMAKE_HOST_SYSTEM_PROCESSOR until project();
+    # query Unix host architecture directly for the Linux ARM cross path.
+    execute_process(COMMAND uname -m RESULT_VARIABLE schway__uname_rc
+      OUTPUT_VARIABLE schway__host_arch OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT schway__uname_rc EQUAL 0 OR schway__host_arch STREQUAL "")
+      message(FATAL_ERROR "psxavenc: cannot identify the Unix host architecture")
+    endif()
+    string(TOLOWER "${schway__host_arch}" schway__host_arch)
+  endif()
+  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND schway__host_arch MATCHES "^(arm64|aarch64)$")
+    set(schway__linux_arm_cross TRUE)
+    list(APPEND schway__native_generator_args
+      "-DCMAKE_TOOLCHAIN_FILE=${schway__project_root}/cmake/FixtureMediaLinuxX86_64.cmake"
+      -DPSXAVENC_LINUX_ARM_CROSS=ON)
+  elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+    # CMake script mode does not populate CMAKE_HOST_SYSTEM_PROCESSOR before
+    # project(), so select x86_64 for every macOS host instead of guessing.
+    list(APPEND schway__native_generator_args -DCMAKE_OSX_ARCHITECTURES=x86_64)
+  endif()
   if(CMAKE_HOST_WIN32)
     # Build an x64 host utility on both Windows x64 and Windows on Arm; the
     # latter executes this tool through the runner's existing x64 support.
-    list(APPEND schway__native_generator_args -G "Visual Studio 17 2022" -A x64)
+    find_program(schway__vswhere NAMES vswhere.exe
+      PATHS "$ENV{ProgramFiles(x86)}/Microsoft Visual Studio/Installer" NO_DEFAULT_PATH)
+    if(NOT schway__vswhere)
+      message(FATAL_ERROR "psxavenc: Visual Studio discovery tool is missing")
+    endif()
+    execute_process(COMMAND "${schway__vswhere}" -latest -products "*" -property installationVersion
+      RESULT_VARIABLE schway__vswhere_rc OUTPUT_VARIABLE schway__vs_version
+      OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT schway__vswhere_rc EQUAL 0 OR NOT schway__vs_version MATCHES "^[0-9]+[.]")
+      message(FATAL_ERROR "psxavenc: cannot identify the selected Visual Studio version")
+    endif()
+    string(REGEX MATCH "^[0-9]+" schway__vs_major "${schway__vs_version}")
+    if(schway__vs_major STREQUAL "17")
+      set(schway__vs_generator "Visual Studio 17 2022")
+    elseif(schway__vs_major STREQUAL "18")
+      if(CMAKE_VERSION VERSION_LESS "4.2")
+        message(FATAL_ERROR "psxavenc: Visual Studio 18 requires CMake 4.2 or newer")
+      endif()
+      set(schway__vs_generator "Visual Studio 18 2026")
+    else()
+      message(FATAL_ERROR "psxavenc: unsupported Visual Studio major version '${schway__vs_major}'")
+    endif()
+    execute_process(COMMAND "${CMAKE_COMMAND}" --help
+      RESULT_VARIABLE schway__cmake_help_rc OUTPUT_VARIABLE schway__cmake_help)
+    string(FIND "${schway__cmake_help}" "${schway__vs_generator}" schway__vs_generator_position)
+    if(NOT schway__cmake_help_rc EQUAL 0 OR schway__vs_generator_position EQUAL -1)
+      message(FATAL_ERROR "psxavenc: installed CMake does not support '${schway__vs_generator}'")
+    endif()
+    list(APPEND schway__native_generator_args -G "${schway__vs_generator}" -A x64)
   endif()
   execute_process(COMMAND "${CMAKE_COMMAND}" -S "${schway__psxavenc_project}" -B "${BUILD_ROOT}/build"
       ${schway__native_generator_args}
@@ -149,8 +201,31 @@ endforeach()
   endif()
   execute_process(COMMAND "${CMAKE_COMMAND}" --build "${BUILD_ROOT}/build" --config Release --parallel 2
     RESULT_VARIABLE schway__psxavenc_rc)
-  if(NOT schway__psxavenc_rc EQUAL 0 OR NOT EXISTS "${OUTPUT}/psxavenc${EXECUTABLE_SUFFIX}")
+  if(NOT schway__psxavenc_rc EQUAL 0)
     message(FATAL_ERROR "psxavenc: build failed (${schway__psxavenc_rc})")
+  endif()
+  if(schway__linux_arm_cross)
+    if(NOT EXISTS "${OUTPUT}/psxavenc-x86_64")
+      message(FATAL_ERROR "psxavenc: cross-built x86_64 executable is missing")
+    endif()
+  elseif(NOT EXISTS "${OUTPUT}/psxavenc${EXECUTABLE_SUFFIX}")
+    message(FATAL_ERROR "psxavenc: built executable is missing")
+  endif()
+  if(schway__linux_arm_cross)
+    find_program(schway__qemu_x86_64 NAMES qemu-x86_64 REQUIRED)
+    set(schway__linux_sysroot "/usr/x86_64-linux-gnu")
+    if(NOT IS_DIRECTORY "${schway__linux_sysroot}")
+      message(FATAL_ERROR "psxavenc: x86_64 Linux sysroot is missing: ${schway__linux_sysroot}")
+    endif()
+    foreach(path_value IN ITEMS schway__qemu_x86_64 schway__linux_sysroot)
+      string(REPLACE "'" "'\\''" ${path_value}_quoted "${${path_value}}")
+    endforeach()
+    set(schway__real_encoder "${OUTPUT}/psxavenc-x86_64")
+    string(REPLACE "'" "'\\''" schway__real_encoder_quoted "${schway__real_encoder}")
+    file(WRITE "${OUTPUT}/psxavenc"
+      "#!/bin/sh\nexec '${schway__qemu_x86_64_quoted}' -L '${schway__linux_sysroot_quoted}' '${schway__real_encoder_quoted}' \"$@\"\n")
+    file(CHMOD "${OUTPUT}/psxavenc" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
+      GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
   endif()
   if(CMAKE_HOST_WIN32)
     file(GLOB schway__ffmpeg_runtime_libraries "${BUILD_ROOT}/ffmpeg/install/bin/*.dll")

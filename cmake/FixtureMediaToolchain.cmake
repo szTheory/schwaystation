@@ -1,6 +1,6 @@
 # Build and expose the pinned native FFmpeg closure used only by psxavenc.
-# The helper is intentionally called from a host-native CMake project: a
-# cross-configured emulator build must never cross-compile its media producer.
+# The helper runs from a host-native CMake process with an explicit x86_64
+# utility target; the emulator's own cross target must not select this tool.
 
 function(schway__fixture_media_dependencies)
   cmake_parse_arguments(ARG "" "BUILD_ROOT;PROJECT_ROOT" "" ${ARGN})
@@ -90,8 +90,8 @@ function(schway__fixture_media_dependencies)
     --disable-network
     --disable-doc
     --disable-debug
-    --disable-asm
-    --disable-runtime-cpudetect
+    --enable-asm
+    --enable-runtime-cpudetect
     --disable-hwaccels
     --enable-shared
     --disable-static
@@ -104,8 +104,21 @@ function(schway__fixture_media_dependencies)
     --enable-ffprobe)
 
   set(platform_options)
+  set(media_launcher)
+  set(media_launcher_args)
+  set(media_target_arch x86_64)
+  set(media_linux_arm_cross FALSE)
   if(CMAKE_HOST_WIN32)
-    list(APPEND platform_options --toolchain=msvc)
+    if(NOT CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64|ARM64|arm64)$")
+      message(FATAL_ERROR "fixture media: unsupported Windows host architecture '${CMAKE_HOST_SYSTEM_PROCESSOR}'")
+    endif()
+    list(APPEND platform_options --toolchain=msvc --target-os=win64)
+    list(APPEND platform_options "--arch=${media_target_arch}")
+    find_program(media_x86_assembler NAMES nasm nasm.exe yasm yasm.exe)
+    if(NOT media_x86_assembler)
+      message(FATAL_ERROR "fixture media: x86 assembly requires NASM or YASM on PATH")
+    endif()
+    list(APPEND platform_options "--x86asmexe=${media_x86_assembler}")
     if(NOT CMAKE_C_COMPILER)
       message(FATAL_ERROR "fixture media: the host-native CMake project did not identify a C compiler")
     endif()
@@ -122,21 +135,39 @@ function(schway__fixture_media_dependencies)
       set(strict_flags "-fno-fast-math -ffp-contract=off")
     endif()
     string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" host_arch)
-    if(host_arch MATCHES "^(amd64|x64)$")
+    if(host_arch MATCHES "^(amd64|x64|x86_64)$")
       set(host_arch x86_64)
-    elseif(host_arch STREQUAL "arm64" AND NOT CMAKE_HOST_APPLE)
-      set(host_arch aarch64)
+    elseif(host_arch MATCHES "^(arm64|aarch64)$")
+      set(host_arch arm64)
+    else()
+      message(FATAL_ERROR "fixture media: unsupported host architecture '${CMAKE_HOST_SYSTEM_PROCESSOR}'")
     endif()
-    if(host_arch STREQUAL "")
-      message(FATAL_ERROR "fixture media: unsupported native host architecture '${CMAKE_HOST_SYSTEM_PROCESSOR}'")
+    list(APPEND platform_options "--target-os=${target_os}" "--arch=${media_target_arch}" --disable-x86asm)
+    if(CMAKE_HOST_APPLE AND host_arch STREQUAL "arm64")
+      set(media_arch_flags "-arch x86_64")
+      string(APPEND strict_flags " ${media_arch_flags}")
+      list(APPEND platform_options "--extra-ldflags=${media_arch_flags}")
+    elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND host_arch STREQUAL "arm64")
+      set(media_linux_arm_cross TRUE)
+      set(media_sysroot "/usr/x86_64-linux-gnu")
+      if(NOT IS_DIRECTORY "${media_sysroot}")
+        message(FATAL_ERROR "fixture media: x86_64 Linux sysroot is missing: ${media_sysroot}")
+      endif()
+      find_program(media_cross_compiler NAMES x86_64-linux-gnu-gcc REQUIRED)
+      find_program(media_launcher NAMES qemu-x86_64 REQUIRED)
+      set(media_launcher_args "-L;${media_sysroot}")
+      list(APPEND platform_options --enable-cross-compile
+        "--cross-prefix=x86_64-linux-gnu-" "--cc=${media_cross_compiler}"
+        "--sysroot=${media_sysroot}")
     endif()
-    list(APPEND platform_options "--target-os=${target_os}" "--arch=${host_arch}")
     find_program(media_make NAMES gmake make REQUIRED)
     set(configure_shell "")
     if(NOT CMAKE_C_COMPILER)
       message(FATAL_ERROR "fixture media: the host-native CMake project did not identify a C compiler")
     endif()
-    list(APPEND platform_options "--cc=${CMAKE_C_COMPILER}")
+    if(NOT media_linux_arm_cross)
+      list(APPEND platform_options "--cc=${CMAKE_C_COMPILER}")
+    endif()
   endif()
 
   set(configure_options ${common_options} ${platform_options}
@@ -145,6 +176,15 @@ function(schway__fixture_media_dependencies)
   string(APPEND identity "install-prefix=${prefix}\n")
   string(APPEND identity "host=${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_HOST_SYSTEM_PROCESSOR}\n")
   string(APPEND identity "compiler=${CMAKE_C_COMPILER}\ncompiler-id=${CMAKE_C_COMPILER_ID}\ncompiler-version=${CMAKE_C_COMPILER_VERSION}\n")
+  if(CMAKE_HOST_WIN32)
+    string(APPEND identity "cmake-generator=${CMAKE_GENERATOR}\ncmake-generator-platform=${CMAKE_GENERATOR_PLATFORM}\n")
+  endif()
+  string(APPEND identity "target-arch=${media_target_arch}\n")
+  string(APPEND identity "runtime-launcher=${media_launcher}\nruntime-launcher-args=${media_launcher_args}\n")
+  if(DEFINED media_cross_compiler)
+    string(APPEND identity "cross-compiler=${media_cross_compiler}\nsysroot=${media_sysroot}\n")
+  endif()
+  string(APPEND identity "x86-assembler=${media_x86_assembler}\n")
   string(APPEND identity "target-flags=${platform_options}\nstrict-flags=${strict_flags}\n")
   string(APPEND identity "configure-options=${common_options}\n")
   set(identity_file "${build_root}/configuration.identity")
@@ -170,7 +210,7 @@ function(schway__fixture_media_dependencies)
           endif()
         else()
           find_library(existing_library NAMES "${library}" "lib${library}"
-            PATHS "${prefix}/lib" NO_DEFAULT_PATH)
+            PATHS "${prefix}/lib" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
           if(NOT existing_library)
             set(install_valid FALSE)
           endif()
@@ -228,17 +268,32 @@ function(schway__fixture_media_dependencies)
   foreach(required_macro IN ITEMS
       "#define CONFIG_GPL 0" "#define CONFIG_NONFREE 0" "#define CONFIG_VERSION3 0"
       "#define CONFIG_AVFORMAT 1" "#define CONFIG_AVCODEC 1" "#define CONFIG_AVUTIL 1"
-      "#define CONFIG_SWRESAMPLE 1" "#define CONFIG_SWSCALE 1")
+      "#define CONFIG_SWRESAMPLE 1" "#define CONFIG_SWSCALE 1"
+      "#define CONFIG_RUNTIME_CPUDETECT 1")
     string(FIND "${config_header}" "${required_macro}" macro_position)
     if(macro_position EQUAL -1)
       message(FATAL_ERROR "fixture media: generated FFmpeg configuration is missing '${required_macro}'")
     endif()
   endforeach()
+  if(CMAKE_HOST_WIN32)
+    string(FIND "${config_header}" "#define HAVE_X86ASM 1" selected_impl_position)
+    if(selected_impl_position EQUAL -1)
+      message(FATAL_ERROR "fixture media: Windows x86_64 FFmpeg requires HAVE_X86ASM=1")
+    endif()
+  else()
+    string(FIND "${config_header}" "#define HAVE_X86ASM 0" disabled_asm_position)
+    string(FIND "${config_header}" "#define HAVE_SSE2_INLINE 1" sse2_inline_position)
+    if(disabled_asm_position EQUAL -1 OR sse2_inline_position EQUAL -1)
+      message(FATAL_ERROR "fixture media: Unix x86_64 FFmpeg requires x86asm disabled and HAVE_SSE2_INLINE=1")
+    endif()
+  endif()
 
   set(version_args -version)
-  execute_process(COMMAND "${prefix}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
+  execute_process(COMMAND ${media_launcher} ${media_launcher_args}
+    "${prefix}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
     RESULT_VARIABLE ffmpeg_result OUTPUT_VARIABLE ffmpeg_version ERROR_VARIABLE ffmpeg_error)
-  execute_process(COMMAND "${prefix}/bin/ffprobe${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
+  execute_process(COMMAND ${media_launcher} ${media_launcher_args}
+    "${prefix}/bin/ffprobe${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
     RESULT_VARIABLE ffprobe_result OUTPUT_VARIABLE ffprobe_version ERROR_VARIABLE ffprobe_error)
   if(NOT ffmpeg_result EQUAL 0 OR NOT ffprobe_result EQUAL 0
       OR NOT ffmpeg_version MATCHES "^ffmpeg version 8[.]0[.]3")
@@ -246,7 +301,7 @@ function(schway__fixture_media_dependencies)
   endif()
   foreach(required_config IN ITEMS
       "--disable-gpl" "--disable-nonfree" "--disable-version3" "--disable-autodetect"
-      "--disable-network" "--disable-asm" "--disable-runtime-cpudetect" "--disable-hwaccels"
+      "--disable-network" "--enable-asm" "--enable-runtime-cpudetect" "--disable-hwaccels"
       "--enable-shared" "--disable-static")
     string(FIND "${ffmpeg_version}" "${required_config}" config_position)
     if(config_position EQUAL -1)
@@ -270,7 +325,7 @@ function(schway__fixture_media_dependencies)
       set(library_implib "${import_library}")
     else()
       find_library(found_library NAMES "${library}" "lib${library}"
-        PATHS "${prefix}/lib" NO_DEFAULT_PATH)
+        PATHS "${prefix}/lib" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
       if(NOT found_library)
         message(FATAL_ERROR "fixture media: installed ${library} is missing from the pinned prefix")
       endif()

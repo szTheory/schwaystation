@@ -41,7 +41,7 @@ The generator writes `cdda.wav`, `movie.str`, `xa.xa`, and `media.sha256`; it re
 | macOS arm64 | CMake, Apple Clang, `curl`, and Xcode `make`; compile both FFmpeg and psxavenc with `-arch x86_64`, then execute through Rosetta. |
 | macOS x86-64 | CMake, Apple Clang, `curl`, and Xcode `make`; build the same x86_64 inline-SSE2 configuration natively. |
 | Windows x64 | Visual Studio 2022 C tools, MSYS2 `sh`/`make`, CMake, and `curl`; the helper uses the MSVC toolchain and stages the pinned DLL closure beside the encoder. |
-| Windows arm64 | The same native x64 utility and MSVC x64 toolchain, executed through the existing Windows-on-Arm x64 support. |
+| Windows arm64 | Visual Studio 2026 C tools, MSYS2 `sh`/`make`, CMake 4.2+, and `curl`; the same x64 utility runs through the existing Windows-on-Arm compatibility support. |
 
 The Linux, macOS and Windows commands share the archive, LGPL closure and x86_64 target. Linux ARM uses an explicit cross compiler and QEMU launcher; macOS ARM uses Rosetta; Windows ARM uses the Visual Studio x64 target. Cross-compiled emulator targets do not compile the media tool as the console-target architecture.
 
@@ -56,7 +56,15 @@ The current CI media-producer matrix uses these six hosted runner labels. Unix u
 | `windows-2025` | x64 | [Windows Server 2025](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md) |
 | `windows-11-arm` | arm64 | [Windows 11 Arm64](https://github.com/actions/runner-images/blob/main/images/windows/Windows11-VS2026-Arm64-Readme.md) |
 
-The label-to-image mapping is maintained in the [official runner-images inventory](https://github.com/actions/runner-images/blob/main/README.md).
+The label-to-image mapping is maintained in the [official runner-images inventory](https://github.com/actions/runner-images/blob/main/README.md). The Windows ARM image currently provides Visual Studio 2026 and CMake 4.5.1, so its nested project uses CMake's separate `Visual Studio 18 2026` generator; the Windows x64 image uses Visual Studio 2022 and `Visual Studio 17 2022`. The helper asks `vswhere` for the selected installation, verifies that CMake advertises that generator, and keeps `-A x64` for both. CMake added the VS2026 generator in 4.2 ([official generator documentation](https://cmake.org/cmake/help/latest/generator/Visual%20Studio%2018%202026.html)).
+
+## Plan 09 macOS ARM smoke
+
+The first target build exposed that CMake script mode reports `Darwin` but leaves `CMAKE_HOST_SYSTEM_PROCESSOR` empty before the nested project is configured. The initial `cmake -DOUTPUT=build/phase18-media-tools/target-smoke/bin -DBUILD_ROOT=build/phase18-media-tools/target-smoke/encoder -P cmake/Psxavenc.cmake` therefore configured the nested psxavenc target as arm64 and exited 1 at link time against x86_64 FFmpeg libraries. The script now uses `uname -m` for Unix cross-host detection and explicitly selects `CMAKE_OSX_ARCHITECTURES=x86_64` for every macOS host, whose media target is x86_64.
+
+On this macOS ARM host, the corrected CMake command above exited 0. `lipo -archs build/phase18-media-tools/target-smoke/bin/psxavenc` exited 0 and reported `x86_64`. `python3 tests/fixtures/media_generator.py tools/gen_disc.py` exited 0 (8 checks), and the read-only encoder check `python3 tests/fixtures/media_generator.py tools/gen_disc.py --check-encoder --encoder build/phase18-media-tools/target-smoke/bin/psxavenc` exited 0; its report identified FFmpeg 8.0.3, encoder fingerprint `c65421736ab6e324cc8a426218c74cc83f474b02e65577902ca4109e64159ea3`, and the expected psxavenc help-probe exit status 1. Generating and checking one-frame media exited 0 with XA=7056, CD-DA=4704 and STR=1 frame. The `movie.str` SHA-256 was `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, equal to the frozen single-frame historical value. `git diff --check origin/main` exited 0.
+
+This confirms the local macOS ARM Rosetta route and one-frame media output. It does not establish Linux ARM QEMU, Windows ARM compatibility or all six hosted-runner outputs; Plan 04's hosted media job must show every label and the frozen media checks, and Plan 03 still owns the fresh complete 73-row A/B receipt and its verification.
 
 Plan 04's separate cheap workflow preflight found 64 pinned action references and 26 timeout declarations; both checks exited zero. `act pull_request --dryrun` first failed because its default cache path was outside the writable workspace; rerunning with the task cache `/private/tmp/schwaystation-phase18-actdryrun` exited zero and mapped all six runner labels. The temporary cache was removed and verified absent. This establishes workflow routing only, not native hosted-runner tool availability or media parity.
 
