@@ -73,7 +73,8 @@ case "$host_system" in
     case "$host_arch" in
       aarch64|arm64)
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends gcc-x86-64-linux-gnu qemu-user
+        sudo apt-get install -y --no-install-recommends \
+          gcc-x86-64-linux-gnu libc6-dev-amd64-cross qemu-user
         ;;
       x86_64|amd64) ;;
       *) echo "fixture media: unsupported Linux host architecture $host_arch" >&2; exit 1 ;;
@@ -91,21 +92,20 @@ esac
 encoder="$tool_root/bin/psxavenc$suffix"
 ffmpeg_prefix="$tool_root/encoder/ffmpeg/install"
 mkdir -p "$tool_root/bin" "$media_root"
-cmake "-DOUTPUT=$tool_root/bin" "-DBUILD_ROOT=$tool_root/encoder" \
-  "-DEXECUTABLE_SUFFIX=$suffix" -P cmake/Psxavenc.cmake
-
 case "$host_system" in
   Darwin)
     export DYLD_LIBRARY_PATH="$PWD/$ffmpeg_prefix/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
     ;;
   Linux)
-    case "$host_arch" in
-      aarch64|arm64) ;;
-      *) export LD_LIBRARY_PATH="$PWD/$ffmpeg_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
-    esac
+    export LD_LIBRARY_PATH="$PWD/$ffmpeg_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     ;;
   MINGW*|MSYS*|CYGWIN*) export PATH="$PWD/$ffmpeg_prefix/bin:$PATH" ;;
 esac
+
+# The nested CMake configure runs FFmpeg immediately to verify its runtime
+# closure, so the platform loader path must be set before invoking it.
+cmake "-DOUTPUT=$tool_root/bin" "-DBUILD_ROOT=$tool_root/encoder" \
+  "-DEXECUTABLE_SUFFIX=$suffix" -P cmake/Psxavenc.cmake
 
 python3 tests/fixtures/media_generator.py tools/gen_disc.py --check-encoder --encoder "$encoder"
 python3 tools/gen_disc.py --output-dir "$media_root" --encoder "$encoder"

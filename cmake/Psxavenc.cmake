@@ -160,7 +160,9 @@ endforeach()
     # Build an x64 host utility on both Windows x64 and Windows on Arm; the
     # latter executes this tool through the runner's existing x64 support.
     find_program(schway__vswhere NAMES vswhere.exe
-      PATHS "$ENV{ProgramFiles(x86)}/Microsoft Visual Studio/Installer" NO_DEFAULT_PATH)
+      PATHS
+        "C:/Program Files (x86)/Microsoft Visual Studio/Installer"
+        "$ENV{ProgramFiles}/Microsoft Visual Studio/Installer")
     if(NOT schway__vswhere)
       message(FATAL_ERROR "psxavenc: Visual Studio discovery tool is missing")
     endif()

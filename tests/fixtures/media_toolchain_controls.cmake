@@ -3,6 +3,32 @@ if(NOT DEFINED PROJECT_ROOT OR NOT DEFINED TEST_ROOT)
 endif()
 
 include("${PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake")
+file(READ "${PROJECT_ROOT}/cmake/Psxavenc.cmake" psxavenc_script)
+string(FIND "${psxavenc_script}" [==[$ENV{ProgramFiles(x86)}]==] invalid_vswhere_environment)
+if(NOT invalid_vswhere_environment EQUAL -1)
+  message(FATAL_ERROR "Windows Visual Studio discovery must not use an invalid CMake environment variable")
+endif()
+string(FIND "${psxavenc_script}" "C:/Program Files (x86)/Microsoft Visual Studio/Installer" vswhere_path)
+if(vswhere_path EQUAL -1)
+  message(FATAL_ERROR "Windows Visual Studio discovery must include the hosted runner's installer path")
+endif()
+
+file(READ "${PROJECT_ROOT}/tools/build-fixture-media.sh" fixture_media_script)
+string(FIND "${fixture_media_script}" "libc6-dev-amd64-cross" cross_libc_development)
+if(cross_libc_development EQUAL -1)
+  message(FATAL_ERROR "Linux ARM x86_64 cross-linking must install its cross libc startup files")
+endif()
+string(FIND "${fixture_media_script}" "cmake \"-DOUTPUT=$tool_root/bin\"" media_tool_configure)
+foreach(runtime_setting IN ITEMS
+    "export LD_LIBRARY_PATH="
+    "export DYLD_LIBRARY_PATH="
+    "export PATH=\"$PWD/$ffmpeg_prefix/bin:$PATH\"")
+  string(FIND "${fixture_media_script}" "${runtime_setting}" runtime_path)
+  if(runtime_path EQUAL -1 OR runtime_path GREATER media_tool_configure)
+    message(FATAL_ERROR "fixture media platform loader path must be set before the FFmpeg runtime check")
+  endif()
+endforeach()
+
 file(REMOVE_RECURSE "${TEST_ROOT}")
 set(source_dir "${TEST_ROOT}/source/ffmpeg-8.0.3")
 set(extract_marker "${TEST_ROOT}/source/archive-sha256")

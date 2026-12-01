@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T19:23:10Z"
+last_updated: "2026-12-01T19:42:26Z"
 last_activity: 2026-12-01
-last_activity_desc: Phase 18 Plan 05 local validation passed; preparing changed-head RetroArch CI
-state_head: 191acf5e
+last_activity_desc: Fixed media-tool portability defects found in the first hosted run; preparing corrected head
+state_head: 8f164ef2
 progress:
   total_phases: 3
   completed_phases: 1
@@ -80,6 +80,27 @@ measurement. `act pull_request --dryrun -W .github/workflows/ci.yml` exited 0 an
 title and required-aggregate routing because its synthetic event did not resolve the heavy-job outputs; it did
 not exercise the platform matrix or RetroArch. Its task-scoped cache was removed. Plan 05 remains active; the
 actual pinned-app capture still requires the changed-head hosted run.
+
+### Phase 18 Plan 05 first hosted run and portability repair (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. PR #52's title was corrected from the invalid
+`test(18):` scope to `test(phase18):`; the corrected-title run passed `title`. CI run
+[46726496675](https://github.com/szTheory/schwaystation/actions/runs/46726496675) exposed three shared setup
+defects before host capture: the media builder exported FFmpeg loader paths only after nested CMake had already
+run the FFmpeg version probe; Linux ARM's no-recommends package install omitted `libc6-dev-amd64-cross`, leaving
+`Scrt1.o` and `crti.o` unavailable; and Windows CMake could not parse `$ENV{ProgramFiles(x86)}`. ASan, BE32,
+WASM, the Linux build lanes, and Nightly fuzz all failed on the missing FFmpeg runtime library. The Nightly run
+[46726182757](https://github.com/szTheory/schwaystation/actions/runs/46726182757) completed failed after 5m35s;
+it provided no distinct failure beyond the same fixture-media setup defect. The Intel macOS build was still in
+the same long FFmpeg build when these failures were diagnosed.
+
+The worktree now exports platform loader paths before CMake runs its version probe, explicitly installs the
+cross libc development package, and searches standard Visual Studio installer paths without invalid CMake
+environment-variable syntax. The existing fixture media toolchain CTest now guards these setup conditions.
+Local `fixtures.media_toolchain.identity_cache` CTest passed; `bash -n tools/build-fixture-media.sh` and
+`git diff --check` passed; pinned local FFmpeg and FFprobe both returned success with the matching macOS loader
+path. Fresh focused source review found no actionable issue. The corrected changes need one new hosted CI run; Plan 05 remains
+active until the pinned RetroArch capture is proven.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 
