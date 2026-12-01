@@ -4,17 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
+current_plan: 2
 status: executing
-stopped_at: Phase 18 execution begins at Plan 18-01
-last_updated: "2026-12-01T03:56:31.236Z"
-last_activity: 2026-11-30
-last_activity_desc: "Phase 17 shipped as PR #50"
-state_head: 256a975d437d6408c48d3c0e7a36b70001831fba
+stopped_at: Completed 18-01-PLAN.md; runtime Codex, model GPT-6 Luna
+last_updated: "2026-12-01T05:06:29.168Z"
+last_activity: 2026-12-01
+last_activity_desc: "Plan 18-01 completed; ready for Plan 18-02"
+state_head: 1ec034c7b8d9181422f830c6c6a14d1f4c76c76a
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 30
-  completed_plans: 22
+  completed_plans: 23
   percent: 33
 ---
 
@@ -30,9 +31,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 18 (An owned game plays in RetroArch CI) — READY TO EXECUTE
-Plan: 18-01 of 8 — establish the CMake/inventory tracer and preserve the counted host oracle
-Status: Executing
-Last activity: 2026-11-30 -- Phase 18 plan set passed independent review
+Current Plan: 2
+Total Plans in Phase: 8
+Plan 18-02: build the dedicated playable guest/disc and canonical runner references
+Status: Ready to execute
+Last activity: 2026-12-01 -- Plan 18-01 completed; Codex/GPT-6 Luna, 68 minutes
 
 ### Phase 18 plan completion and independent review (2026-11-30)
 
@@ -2211,6 +2214,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 17 P19 | 33min | 2 tasks | 2 files |
 | Phase 17 P21 | 52min | 2 tasks | 9 files |
 | Phase 17 P22 | 93min | 3 tasks | 9 files |
+| Phase 18 P01 | 68m | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -2723,6 +2727,7 @@ Recent decisions affecting current work:
 - [Phase 17]: Require exact broad/media selectors, merge both JUnit reports through the unchanged inventory checker, and publish BE32 hashes from broad only.
 - [Phase 17]: Retained the reviewed broad/media topology after exact PR run 46444103198 measured 2,485 seconds, inside the unchanged interval and 1,685 seconds below matched control.
 - [Phase 17]: Refreshed only the measured workload fingerprint and completed TODO-052 after artifact, input, tool, JUnit, route, comparator, and independent review checks; Phase 17 closure remains for fresh verification.
+- [Phase 18]: Keep PLAY-01 and PLAY-02 incomplete until dedicated gameplay and actual-host/runner parity are proven.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2981,8 +2986,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-01T03:56:31.082Z
-Stopped at: Phase 18 execution begins at Plan 18-01
+Last session: 2026-12-01T05:06:29.085Z
+Stopped at: Completed 18-01-PLAN.md; runtime Codex, model GPT-6 Luna
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.

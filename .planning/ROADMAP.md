@@ -97,10 +97,10 @@ Plans:
   1. The hosted RetroArch job loads the generated, self-authored bootable disc through the normal OpenBIOS handoff and disc-access path and reaches interactive homebrew gameplay in one bounded session.
   2. Scripted controller input changes gameplay during that session, the picture changes over time and audible output is present; a boot screen or separate subsystem checks cannot satisfy the integrated result.
   3. Repeating the same guest and input sequence produces the same named video and audio results, and the RetroArch results agree with the runner's reference for that guest and those inputs.
-**Plans**: 0/8 plans executed across 7 waves; CMake/inventory tracer first, independent guest/media-tool slices in parallel, then policy-compliant CI, actual capture, input mapping, parity and reviewed verification.
+**Plans**: 1/8 plans executed across 7 waves; CMake/inventory tracer first, independent guest/media-tool slices in parallel, then policy-compliant CI, actual capture, input mapping, parity and reviewed verification.
 Plans:
 **Wave 1**
-- [ ] 18-01-PLAN.md — Establish the CMake/inventory tracer and preserve the counted host oracle
+- [x] 18-01-PLAN.md — Establish the CMake/inventory tracer and preserve the counted host oracle
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 18-02-PLAN.md — Build the dedicated playable guest/disc and canonical runner references
@@ -162,7 +162,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
-| 18. An owned game plays in RetroArch CI | 0/8 | Planned     | - |
+| 18. An owned game plays in RetroArch CI | 1/8 | In Progress | - |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
