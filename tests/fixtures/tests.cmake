@@ -6,6 +6,11 @@
 # the selected inventory includes the fixtures directory.
 set(schway__pad_counter_no_press_hash "83358471dc7807f9a7b070097835835ff27fa73a3db1f8ad468e3ef5208317b1")
 set(schway__pad_counter_one_press_hash "cfcae1a726602580ac1741eb597c951cd3977f8f96a8df6be30c9ea50d9543b4")
+if(CMAKE_SCRIPT_MODE_FILE AND CASE MATCHES "^playable_(direct|controls)$")
+  get_filename_component(playable_helper "${CMAKE_CURRENT_LIST_DIR}/../../cmake/PlayableFixture.cmake" ABSOLUTE)
+  include("${playable_helper}")
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE)
   if(CASE STREQUAL "disc_normal_boot")
     foreach(var RUN BIOS EXPECTED_FILE DISC BOUND OUT)
@@ -654,6 +659,7 @@ schway__fixture(memcard_roundtrip.exe memcard_roundtrip.asm)
 schway__fixture(pocketstation_storage.exe pocketstation_storage.asm)
 set(schway__fixture_extra ${schway__fixture_src}/spu_blocks.inc)
 schway__fixture(spu_tone.exe spu_tone.asm)
+schway__fixture(playable.exe playable.asm)
 set(schway__fixture_extra "")
 foreach(row IN ITEMS
     "10|0|10" "8|1|8" "7|64|7" "5|2|5" "4|3|4" "10|0|5" "8|1|2" "4|3|1")
@@ -677,6 +683,7 @@ schway__fixture(stub.bin stub/stub.asm)
 get_property(schway__fixture_outputs GLOBAL PROPERTY SCHWAY__FIXTURE_OUTPUTS)
 add_custom_target(schwaystation-fixtures ALL DEPENDS ${schway__fixture_outputs})
 include(${PROJECT_SOURCE_DIR}/cmake/DiscFixtures.cmake)
+include(${PROJECT_SOURCE_DIR}/cmake/PlayableFixture.cmake)
 
 if(NOT schway__include_fixture_tests)
   return()
@@ -692,6 +699,7 @@ schway_add_test(NAME fixtures.hello.header
 # Fault prevented: a probe report that disagrees with the image's own bytes:
 # a header field, the size or the achievement-hash MD5 read wrongly.
 string(REPLACE ";" "$<SEMICOLON>" schway__probe_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+schway__playable_register_tests()
 schway_add_test(NAME fixtures.probe.hello
   COMMAND ${CMAKE_COMMAND} -DCASE=probe -DFILE=${SCHWAYSTATION_FIXTURES_DIR}/hello.exe
     -DRUN=$<TARGET_FILE:schwaystation-run> "-DEMULATOR=${schway__probe_emulator}"

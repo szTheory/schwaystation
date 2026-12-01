@@ -5,6 +5,8 @@ tests/fixtures/src/gpu_motion.asm	schwaystation first-party fixture	-	MIT	c9af05
 tests/fixtures/src/memcard_roundtrip.asm	schwaystation first-party fixture	-	MIT	9c8e9f07c963e3cb8c56a90fc56df8046ecb36f80f71e244d73c3da0a22ee8c0	-
 tests/fixtures/src/pocketstation_storage.asm	schwaystation first-party fixture	-	MIT	0bb48452d9222a57e8a0779d816164e075f9f37cb23b4a4008d4e79d7005459e	-
 tests/fixtures/src/pad_counter.asm	schwaystation first-party fixture	-	MIT	8520b66e145ae33ae44b7a30c0c4886adc97f32a1afe7cce90032f107ffb3057	-
+tests/fixtures/playable.inputs	schwaystation first-party fixture	-	MIT	d52e4c9bce35bde1093f9a3c9070b9dceec968b4b2f3bf53632407ae01ca4ef7	-
+tests/fixtures/src/playable.asm	schwaystation first-party fixture	-	MIT	eef175537f91de56e8af773529cb727366eb62df50be6c16375deb64b6701533	-
 tests/fixtures/src/unbuilt.asm	schwaystation first-party fixture	-	MIT	9d73c6dedc765baf8720ee3feaea80ba49253fe37806ff4603780c8e372f39b2	-
 tests/fixtures/src/spu_blocks.inc	schwaystation first-party fixture	-	MIT	e19b56c175af6d3e42776ac9e10ad039abcd9a41572217016246c41fa1807f5a	-
 tests/fixtures/src/spu_tone.asm	schwaystation first-party fixture	-	MIT	7e463379e683d35d4fe1472d7e50d40a2312ac4d0978dee12e23a0cc2026c772	-
