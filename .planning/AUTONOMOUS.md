@@ -169,11 +169,13 @@ Phase 4 API/state/behavior revision 4 is unreleased and is completed across its 
 The owner explicitly approved raising the Phase 4 repository-check ceiling to 2,700 lines after
 reviewing the complete 2,633-line library and host-claim proposal, including all counted control helpers.
 This supersedes older Phase 4 plan text naming 1,850 or 2,300. Preserve every named check and honest counting.
-The owner approved replacing the RetroArch harness's 300-line ceiling with a 600-line ceiling: Phase 18's
-measured implementation estimate is 400–480 lines, and 600 provides 25% iteration headroom. Keep all host-test
-logic under `tests/retroarch/`; do not relocate or minify it. Review the measured total at milestone ship and
-ratchet the ceiling to that implementation's actual need. Plan 04-26 may resume from its verified patch without
-another budget question within its cap.
+On 2026-12-01, the owner rejected a fixed line ceiling for the RetroArch harness after reviewing the 300-line
+cap and the proposed 1,000-line replacement. Neither threshold had evidence that it prevented a specific defect;
+the sibling's 10k-line harness is a reason to review for sprawl, not to block required checks at an estimated
+count. Keep all real-host logic under `tests/retroarch/`, retain every assertion, and review changes for
+duplication, cohesion and maintainability. Do not minify or relocate code to satisfy a count, and do not add a
+fixed LOC gate unless measured evidence ties its threshold to a recurring fault.
+Plan 04-26 may resume from its verified patch without another budget question within its cap.
 The owner also renewed permission to apply measured low-hanging efficiency improvements while preserving
 coverage. Count the entire shipping gate and its negative/self-test helpers in resource proposals; the
 earlier prototype sample omitted a 164-line registered-control helper.

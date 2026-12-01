@@ -42,7 +42,7 @@ persistence preflight before the longer portable suite.
 | `dev` | A Debug build passes, for day-to-day work. | `ci` | all but `release` |
 | `ci` | The workflow above. Every Linux and macOS leg runs it. | `ci` | all but `release` |
 | `ci-msvc` | The same with MSVC and the static C runtime. | `ci` | all but `release` |
-| `hygiene` | The repository is clean: tree scan, BIOS and executable bytes, the integer-only text scan, titles, the publish script, the workflow's timeouts and action pins, and the gate-line and end-to-end budgets. | `hygiene` | `hygiene` |
+| `hygiene` | The repository is clean: tree scan, BIOS and executable bytes, the integer-only text scan, titles, the publish script, the workflow's timeouts and action pins, and the repository-check line budget. | `hygiene` | `hygiene` |
 | `asan` | No memory or undefined-behaviour fault, with clang-21's AddressSanitizer and UndefinedBehaviorSanitizer; any finding stops the test. | `ci` | all but `abi` and `release`, whose binary-shape checks the instrumentation changes |
 | `fuzz` | The executable loader and twelve parser campaigns, built with clang-21, AddressSanitizer and UndefinedBehaviorSanitizer. Configure and build only: the nightly job runs the binaries. | `asan` | none |
 | `nofp` | The core uses no floating point: GCC's `-mgeneral-regs-only` rejects any floating-point type in it. | `nofp` | `abi` |
@@ -581,20 +581,21 @@ its size. Run it by hand with `cmake -DROOT=. -P tests/cmake/budgets.cmake`.
 
 **Gate code.** Repository-check code is CMake `-P` scripts or POSIX sh. `policy.gate_budget` counts every line of
 `scripts/*.sh`, `tests/cmake/*.cmake` and `.githooks/*`. Phase 7 ratcheted the ceiling to its measured 3,901 lines;
-Phase 16 raised the current approved ceiling to 4,694 lines. `policy.e2e_budget` keeps all `tests/retroarch/*`
-at or below 600 lines; the Phase 18 planning baseline is 300. The 600-line ceiling matches the measured
-400–480-line implementation estimate plus 25% iteration headroom. Run the existing count preflight from the repo root:
+Phase 16 raised the current approved ceiling to 4,694 lines. Real-host RetroArch test logic stays under
+`tests/retroarch/` and receives ordinary code review for duplication, cohesion and maintainability. Its line
+count is not a quality gate because no evidence ties a fixed threshold to a specific recurring fault. Run the
+repository-check count preflight from the repo root:
 
 ```sh
 cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4703 -P tests/cmake/line_budget.cmake
-cmake -DROOT=. -DPATTERNS=tests/retroarch/* -DLIMIT=600 -P tests/cmake/line_budget.cmake
 ```
 
 A gate that does not fit replaces or folds an older one. Gate logic stays in the counted files; it is not moved
 into `tests/<dir>/tests.cmake`, `cmake/` or workflow YAML to fit.
 
-**End-to-end code.** Everything under `tests/retroarch` stays within 600 lines in total; `policy.e2e_budget`
-counts them with the same script, `tests/cmake/line_budget.cmake`.
+**End-to-end code.** Keep all RetroArch host-test logic under `tests/retroarch/`. Review each change for clear
+responsibilities, duplicate parsing or validation, and maintainable control flow while preserving all named
+predicates. Do not split files or compress code solely to meet a line count.
 
 ## Performance
 

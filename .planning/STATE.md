@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T17:57:59Z"
+last_updated: "2026-12-01T19:23:10Z"
 last_activity: 2026-12-01
-last_activity_desc: Replaced the blocking 300-line RetroArch cap with a measured 600-line ceiling and resumed Phase 18 Plan 05
-state_head: e94eff9292fd1aec01c96ed471434d1560a0fd6b
+last_activity_desc: Phase 18 Plan 05 local validation passed; preparing changed-head RetroArch CI
+state_head: 191acf5e
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 resumed under the owner-approved measured 600-line ceiling
-Last activity: 2026-12-01 -- revised the Phase 18 harness budget and resumed Plan 05
+Status: Plan 18-04 complete; Plan 18-05 resumed with no fixed host-test LOC ceiling
+Last activity: 2026-12-01 -- removed the unsupported Phase 18 host-test LOC gate and resumed Plan 05
 
 ### Phase 17 release reconciliation (2026-12-01)
 
@@ -63,19 +63,23 @@ directory. No current design proves the full plan fits those constraints, so no 
 started. The next step requires an owner decision on the accounting boundary or another concrete in-place design
 that retains every acceptance check; the full milestone scope remains open.
 
-### Phase 18 host-test budget update (2026-12-01)
+### Phase 18 host-test LOC policy correction (2026-12-01)
 
-Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The owner asked whether the exact 300-line cap
-prevents a measured fault or only adds ceremony and directed us to follow the recommendation. The cap had a
-useful intent—bound the host harness after a sibling grew beyond 10k lines—but no measured basis for exactly
-300 and no slack for this phase's required coverage. Plan 05's capture estimate is 341–346 lines, and Plans
-05–07 are estimated at 400–480 lines after in-place consolidation. The owner-approved ceiling is now 600 lines
-(the 480-line upper estimate plus 25% iteration headroom). All old and new assertions remain counted under
-`tests/retroarch/`; no logic is minified or moved. The CTest budget and its 601-line negative control, current
-requirements, AGENTS.md, AUTONOMOUS.md, Phase 18 plans, roadmap and test documentation are updated. The direct
-600-line preflight, `cmake --preset hygiene`, the positive and negative `policy.e2e_budget` CTests (2/2),
-`cmake --preset ci` configuration and `scripts/hygiene.sh` all exited 0. Plan 05 now proceeds to implement and
-test the actual audio capture before its bounded hosted measurement.
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The owner challenged both the original
+300-line cap and the proposed 1,000-line replacement. Neither threshold had evidence tying it to prevention of
+a specific fault; the sibling's 10k-line harness is a review signal, not support for a numeric cutoff. Removed
+`policy.e2e_budget` and its negative control, and updated the current instructions, requirements, engineering
+reference, plans and test documentation. All host predicates remain under `tests/retroarch/`, with normal
+review for duplication, cohesion and maintainability; no code was minified or relocated. The fresh focused source
+review closed the FFprobe field-order, cancellation, and route-wiring findings. The `disc_registration` CMake
+workflow check and RetroArch parser CTest passed; the synthetic 1,500-frame FFV1/PCM CMake capture exercised
+stream validation, extraction and parsers successfully. `cmake --workflow --preset hygiene` passed 22/22 in
+160.59 seconds; `hygiene.tree` took 160.58 seconds, compared with 59.24 seconds on the prior run. This single
+slow local scan is recorded for comparison; no scanner rewrite or timeout increase is justified by one variable
+measurement. `act pull_request --dryrun -W .github/workflows/ci.yml` exited 0 and checked only changes, hygiene,
+title and required-aggregate routing because its synthetic event did not resolve the heavy-job outputs; it did
+not exercise the platform matrix or RetroArch. Its task-scoped cache was removed. Plan 05 remains active; the
+actual pinned-app capture still requires the changed-head hosted run.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

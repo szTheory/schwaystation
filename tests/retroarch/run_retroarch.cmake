@@ -4,11 +4,101 @@ foreach(var RETROARCH CORE INFO TEMPLATE RA_DIR FRAMES SHOT)
     message(FATAL_ERROR "run_retroarch: -D${var} is required")
   endif()
 endforeach()
+if(MODE STREQUAL "game-capture")
+  foreach(var VERIFY SYSTEM_BIOS CONTENT REFERENCE_PCM)
+    if("${${var}}" STREQUAL "")
+      message(FATAL_ERROR "run_retroarch: MODE=game-capture requires -D${var}")
+    endif()
+  endforeach()
+  foreach(path SYSTEM_BIOS CONTENT REFERENCE_PCM VERIFY)
+    if(NOT EXISTS "${${path}}")
+      message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
+    endif()
+  endforeach()
+elseif(MODE STREQUAL "game-av-capture")
+  foreach(var VERIFY SYSTEM_BIOS CONTENT REFERENCE_PCM FFMPEG FFPROBE)
+    if("${${var}}" STREQUAL "")
+      message(FATAL_ERROR "run_retroarch: MODE=game-av-capture requires -D${var}")
+    endif()
+  endforeach()
+  foreach(path SYSTEM_BIOS CONTENT REFERENCE_PCM VERIFY FFMPEG FFPROBE)
+    if(NOT EXISTS "${${path}}")
+      message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
+    endif()
+  endforeach()
+elseif(MODE STREQUAL "game-ffmpeg-wav-capture")
+  foreach(var VERIFY SYSTEM_BIOS CONTENT REFERENCE_PCM)
+    if("${${var}}" STREQUAL "")
+      message(FATAL_ERROR "run_retroarch: MODE=game-ffmpeg-wav-capture requires -D${var}")
+    endif()
+  endforeach()
+  foreach(path SYSTEM_BIOS CONTENT REFERENCE_PCM VERIFY)
+    if(NOT EXISTS "${${path}}")
+      message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
+    endif()
+  endforeach()
+endif()
 file(REMOVE_RECURSE "${RA_DIR}")
 foreach(sub home assets cache cores info logs playlists saves shots states system)
   file(MAKE_DIRECTORY "${RA_DIR}/${sub}")
 endforeach()
+set(AUDIO_ENABLE false)
+set(GAME_AUDIO_CONFIG "")
+if(MODE STREQUAL "game-capture")
+  set(AUDIO_ENABLE true)
+  set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
+audio_sync = "false"
+audio_rate_control = "false"
+audio_dsp_plugin = ""
+audio_mixer_enable = "false"
+audio_mixer_mute_enable = "false"
+record_driver = "wav"
+]=])
+  set(AUDIO_FILE "${RA_DIR}/game.wav")
+elseif(MODE STREQUAL "game-av-capture")
+  set(AUDIO_ENABLE true)
+  set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
+audio_sync = "false"
+audio_rate_control = "false"
+audio_dsp_plugin = ""
+audio_mixer_enable = "false"
+audio_mixer_mute_enable = "false"
+record_driver = "ffmpeg"
+]=])
+  set(AUDIO_FILE "${RA_DIR}/game.mkv")
+  set(RECORD_CONFIG "${RA_DIR}/record.cfg")
+  file(WRITE "${RECORD_CONFIG}" [=[format = matroska
+vcodec = ffv1
+acodec = pcm_s16le
+pix_fmt = bgr0
+sample_rate = 44100
+frame_drop_ratio = 1
+scale_factor = 1
+threads = 1
+]=])
+elseif(MODE STREQUAL "game-ffmpeg-wav-capture")
+  set(AUDIO_ENABLE true)
+  set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
+audio_sync = "false"
+audio_rate_control = "false"
+audio_dsp_plugin = ""
+audio_mixer_enable = "false"
+audio_mixer_mute_enable = "false"
+record_driver = "ffmpeg"
+]=])
+  set(AUDIO_FILE "${RA_DIR}/game-ffmpeg.wav")
+  set(RECORD_CONFIG "${RA_DIR}/record-wav.cfg")
+  file(WRITE "${RECORD_CONFIG}" [=[format = wav
+acodec = pcm_s16le
+sample_rate = 44100
+]=])
+endif()
 configure_file("${TEMPLATE}" "${RA_DIR}/test.cfg" @ONLY)
+if(AUDIO_ENABLE)
+  file(READ "${RA_DIR}/test.cfg" test_config)
+  string(REPLACE "audio_enable = \"false\"" "audio_enable = \"true\"" test_config "${test_config}")
+  file(WRITE "${RA_DIR}/test.cfg" "${test_config}")
+endif()
 file(COPY "${INFO}" DESTINATION "${RA_DIR}/info")
 if(NOT "${PROBE_CONTENT}" STREQUAL "")
   file(WRITE "${RA_DIR}/retroarch-core-options.cfg" "schwaystation_analog_mode = \"digital\"\n")
@@ -22,7 +112,14 @@ if(NOT "${PROBE_CONTENT}" STREQUAL "" AND NOT EXISTS "${PROBE_CONTENT}")
   message(FATAL_ERROR "run_retroarch: PROBE_CONTENT does not exist")
 endif()
 set(modes run)
-if(MODE STREQUAL "cards")
+if(MODE MATCHES "^game(-av|-ffmpeg-wav)?-capture$" OR MODE STREQUAL "game-ffmpeg-wav-capture")
+  set(modes game)
+  set(recording_args --record "${AUDIO_FILE}")
+  if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game-ffmpeg-wav-capture")
+    list(APPEND recording_args --recordconfig "${RECORD_CONFIG}")
+  endif()
+  file(REMOVE "${AUDIO_FILE}")
+elseif(MODE STREQUAL "cards")
   set(cards "${RA_DIR}/saves/memcard_roundtrip.srm" "${RA_DIR}/saves/memcard_roundtrip.1.mcr")
   if(EXISTS "${RA_DIR}/saves/memcard_roundtrip.srm" OR EXISTS "${RA_DIR}/saves/memcard_roundtrip.1.mcr")
     message(FATAL_ERROR "Card test started with preseeded saves")
@@ -58,7 +155,7 @@ foreach(mode IN LISTS modes)
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env "HOME=${RA_DIR}/home" "CFFIXED_USER_HOME=${RA_DIR}/home"
       "${RETROARCH}" --verbose --config "${RA_DIR}/test.cfg" -L "${CORE}"
-      ${movie_args} "--max-frames=${frames}" --max-frames-ss "--max-frames-ss-path=${run_shot}" ${content_args}
+      ${movie_args} ${recording_args} "--max-frames=${frames}" --max-frames-ss "--max-frames-ss-path=${run_shot}" ${content_args}
     RESULT_VARIABLE result OUTPUT_VARIABLE log ERROR_VARIABLE log TIMEOUT 50)
   string(SUBSTRING "${log}" 0 8192 log)
   file(WRITE "${RA_DIR}/${mode}.log" "${log}")
@@ -89,6 +186,128 @@ foreach(mode IN LISTS modes)
     endif()
   endif()
 endforeach()
+if(MODE STREQUAL "game-capture" OR MODE STREQUAL "game-ffmpeg-wav-capture")
+  if(NOT EXISTS "${AUDIO_FILE}")
+    message(FATAL_ERROR "RetroArch game audio recording produced no WAV file")
+  endif()
+  file(SIZE "${REFERENCE_PCM}" expected_audio_bytes)
+  math(EXPR max_audio_bytes "${FRAMES} * 887 * 4 + 4096")
+  if(expected_audio_bytes LESS 4 OR expected_audio_bytes GREATER max_audio_bytes OR
+     NOT expected_audio_bytes MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "runner PCM reference size ${expected_audio_bytes} is outside the bounded game-frame contract")
+  endif()
+  execute_process(COMMAND python3 "${VERIFY}" capture-audio "${AUDIO_FILE}"
+      "${expected_audio_bytes}" "${max_audio_bytes}"
+    RESULT_VARIABLE verify_result OUTPUT_VARIABLE verify_output ERROR_VARIABLE verify_error)
+  if(NOT verify_result STREQUAL "0")
+    message(FATAL_ERROR "RetroArch game audio failed strict PCM capture validation (${verify_result}): ${verify_output}${verify_error}")
+  endif()
+  string(STRIP "${verify_output}${verify_error}" verify_output)
+  message(STATUS "${verify_output}")
+elseif(MODE STREQUAL "game-av-capture")
+  if(NOT EXISTS "${AUDIO_FILE}")
+    message(FATAL_ERROR "RetroArch FFmpeg game recording produced no Matroska file")
+  endif()
+  file(SIZE "${REFERENCE_PCM}" expected_audio_bytes)
+  math(EXPR max_audio_bytes "${FRAMES} * 887 * 4 + 4096")
+  math(EXPR max_container_bytes "${FRAMES} * 256 * 240 * 4 + ${max_audio_bytes} + 1048576")
+  file(SIZE "${AUDIO_FILE}" container_bytes)
+  if(container_bytes LESS 1024 OR container_bytes GREATER max_container_bytes)
+    message(FATAL_ERROR "RetroArch Matroska size ${container_bytes} is outside the bounded game capture contract")
+  endif()
+  get_filename_component(ffmpeg_bin_dir "${FFMPEG}" DIRECTORY)
+  get_filename_component(ffmpeg_prefix "${ffmpeg_bin_dir}" DIRECTORY)
+  set(ffmpeg_lib_dir "${ffmpeg_prefix}/lib")
+  if(APPLE)
+    set(media_env "DYLD_LIBRARY_PATH=${ffmpeg_lib_dir}")
+  elseif(WIN32)
+    set(media_env "PATH=${ffmpeg_bin_dir};$ENV{PATH}")
+  else()
+    set(media_env "LD_LIBRARY_PATH=${ffmpeg_lib_dir}")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFPROBE}"
+      -v error -show_entries format=format_name -of default=noprint_wrappers=1:nokey=1 "${AUDIO_FILE}"
+    RESULT_VARIABLE format_result OUTPUT_VARIABLE format_output ERROR_VARIABLE format_error)
+  string(STRIP "${format_output}" format_output)
+  if(NOT format_result STREQUAL "0" OR NOT format_output MATCHES "^matroska")
+    message(FATAL_ERROR "Pinned FFprobe rejected the finalized Matroska recording (${format_result}): ${format_output}${format_error}")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFPROBE}"
+      -v error -count_frames
+      -show_entries stream=codec_type,codec_name,pix_fmt,width,height,nb_read_frames,sample_rate,channels,bits_per_sample
+      -of json "${AUDIO_FILE}"
+    RESULT_VARIABLE streams_result OUTPUT_VARIABLE streams_output ERROR_VARIABLE streams_error)
+  if(NOT streams_result STREQUAL "0")
+    message(FATAL_ERROR "Pinned FFprobe rejected the Matroska streams (${streams_result}): ${streams_error}")
+  endif()
+  string(JSON stream_count ERROR_VARIABLE streams_json_error LENGTH "${streams_output}" streams)
+  if(streams_json_error OR NOT stream_count EQUAL 2)
+    message(FATAL_ERROR "Pinned FFprobe did not report exactly two streams (${streams_json_error}): ${streams_output}")
+  endif()
+  string(JSON first_stream_type ERROR_VARIABLE first_stream_error GET "${streams_output}" streams 0 codec_type)
+  string(JSON second_stream_type ERROR_VARIABLE second_stream_error GET "${streams_output}" streams 1 codec_type)
+  if(first_stream_error OR second_stream_error OR
+     NOT ((first_stream_type STREQUAL "video" AND second_stream_type STREQUAL "audio") OR
+          (first_stream_type STREQUAL "audio" AND second_stream_type STREQUAL "video")))
+    message(FATAL_ERROR "Pinned FFprobe did not report one video and one audio stream: ${streams_output}")
+  endif()
+  if(first_stream_type STREQUAL "video")
+    set(video_index 0)
+    set(audio_index 1)
+  else()
+    set(video_index 1)
+    set(audio_index 0)
+  endif()
+  string(JSON video_codec GET "${streams_output}" streams ${video_index} codec_name)
+  string(JSON video_pixel_format GET "${streams_output}" streams ${video_index} pix_fmt)
+  string(JSON video_width GET "${streams_output}" streams ${video_index} width)
+  string(JSON video_height GET "${streams_output}" streams ${video_index} height)
+  string(JSON video_frames GET "${streams_output}" streams ${video_index} nb_read_frames)
+  if(NOT video_codec STREQUAL "ffv1" OR NOT video_pixel_format STREQUAL "bgr0" OR
+     NOT video_width STREQUAL "256" OR NOT video_height STREQUAL "240" OR
+     NOT video_frames STREQUAL "${FRAMES}")
+    message(FATAL_ERROR "Pinned FFprobe video contract differed: ${streams_output}")
+  endif()
+  set(video_output "codec=${video_codec},pix_fmt=${video_pixel_format},width=${video_width},height=${video_height},frames=${video_frames}")
+  string(JSON audio_codec GET "${streams_output}" streams ${audio_index} codec_name)
+  string(JSON audio_rate GET "${streams_output}" streams ${audio_index} sample_rate)
+  string(JSON audio_channels GET "${streams_output}" streams ${audio_index} channels)
+  string(JSON audio_bits GET "${streams_output}" streams ${audio_index} bits_per_sample)
+  if(NOT audio_codec STREQUAL "pcm_s16le" OR NOT audio_rate STREQUAL "44100" OR
+     NOT audio_channels STREQUAL "2" OR NOT audio_bits STREQUAL "16")
+    message(FATAL_ERROR "Pinned FFprobe audio contract differed: ${streams_output}")
+  endif()
+  set(audio_output "codec=${audio_codec},rate=${audio_rate},channels=${audio_channels},bits=${audio_bits}")
+  set(raw_pcm "${RA_DIR}/game.pcm")
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
+      -hide_banner -v error -i "${AUDIO_FILE}" -map 0:a:0 -c:a copy -f s16le "${raw_pcm}"
+    RESULT_VARIABLE extract_audio_result OUTPUT_VARIABLE extract_audio_output ERROR_VARIABLE extract_audio_error)
+  if(NOT extract_audio_result STREQUAL "0")
+    message(FATAL_ERROR "Pinned FFmpeg could not extract unchanged PCM (${extract_audio_result}): ${extract_audio_output}${extract_audio_error}")
+  endif()
+  execute_process(COMMAND python3 "${VERIFY}" capture-pcm "${raw_pcm}"
+      "${expected_audio_bytes}" "${max_audio_bytes}"
+    RESULT_VARIABLE pcm_result OUTPUT_VARIABLE pcm_output ERROR_VARIABLE pcm_error)
+  if(NOT pcm_result STREQUAL "0")
+    message(FATAL_ERROR "RetroArch Matroska PCM failed exact native validation (${pcm_result}): ${pcm_output}${pcm_error}")
+  endif()
+  foreach(frame IN ITEMS 600 1200)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
+        -hide_banner -v error -i "${AUDIO_FILE}" -map 0:v:0 "-vf" "select=eq(n\\,${frame})"
+        -vsync 0 -frames:v 1 -y "${SHOT}.${frame}.bmp"
+      RESULT_VARIABLE frame_result OUTPUT_VARIABLE frame_output ERROR_VARIABLE frame_error)
+    if(NOT frame_result STREQUAL "0" OR NOT EXISTS "${SHOT}.${frame}.bmp")
+      message(FATAL_ERROR "Pinned FFmpeg could not decode captured video frame ${frame} (${frame_result}): ${frame_output}${frame_error}")
+    endif()
+  endforeach()
+  execute_process(COMMAND python3 "${VERIFY}" distinct "${SHOT}.600.bmp" "${SHOT}.1200.bmp"
+    RESULT_VARIABLE distinct_result OUTPUT_VARIABLE distinct_output ERROR_VARIABLE distinct_error)
+  if(NOT distinct_result STREQUAL "0")
+    message(FATAL_ERROR "RetroArch game capture frames were not valid and distinct: ${distinct_output}${distinct_error}")
+  endif()
+  string(STRIP "${pcm_output}${distinct_output}" capture_summary)
+  message(STATUS "${capture_summary}; video=${video_output}; audio=${audio_output}")
+endif()
 if(NOT MODE STREQUAL "cards" AND NOT "${PROBE_CONTENT}" STREQUAL "" AND NOT EXISTS "${RA_DIR}/probe.bsv")
   message(FATAL_ERROR "RetroArch created no replay file")
 endif()

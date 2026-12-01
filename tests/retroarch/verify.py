@@ -3,6 +3,7 @@ import struct
 import sys
 import tempfile
 import io
+import hashlib
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -10,6 +11,7 @@ BMP_LIMIT = MOVIE_LIMIT = 16 * 1024 * 1024
 DIM_LIMIT = 16384
 CHECKPOINT_LIMIT = 64 * 1024 * 1024
 MOVIE_FRAMES, RECORD_SIZE = 59, 264
+PCM_RATE, PCM_CHANNELS, PCM_BITS, PCM_ALIGN = 44100, 2, 16, 4
 
 def require(ok, message):
     if not ok:
@@ -137,6 +139,103 @@ def expect_rejection(action, reason):
     else:
         raise ValueError(f"accepted malformed input; expected {reason}")
 
+def pcm_capture(path, expected_bytes, max_bytes):
+    path = Path(path)
+    size = path.stat().st_size
+    require(44 <= size <= max_bytes, f"WAV size {size} is outside 44..{max_bytes}")
+    data = path.read_bytes()
+    require(len(data) == size and data[:4] == b"RIFF" and data[8:12] == b"WAVE", "not a bounded RIFF/WAVE file")
+    riff_size = struct.unpack_from("<I", data, 4)[0]
+    require(riff_size + 8 == len(data), "RIFF size does not match exact file length")
+    pos, fmt, pcm = 12, None, None
+    while pos < len(data):
+        require(pos + 8 <= len(data), "truncated WAV chunk header")
+        tag, chunk_size = data[pos:pos + 4], struct.unpack_from("<I", data, pos + 4)[0]
+        start, end = pos + 8, pos + 8 + chunk_size
+        require(end <= len(data), "WAV chunk exceeds file bounds")
+        padded_end = end + (chunk_size & 1)
+        require(padded_end <= len(data), "truncated WAV chunk padding")
+        if tag == b"fmt ":
+            require(fmt is None and chunk_size == 16, "unsupported WAV format chunk")
+            fmt = struct.unpack_from("<HHIIHH", data, start)
+        elif tag == b"data":
+            require(pcm is None, "multiple WAV data chunks")
+            pcm = data[start:end]
+        pos = padded_end
+    require(pos == len(data) and fmt is not None and pcm is not None, "WAV format or data chunk is missing")
+    tag, channels, rate, byte_rate, align, bits = fmt
+    require(tag == 1, "WAV format is not signed PCM")
+    require(channels == PCM_CHANNELS, f"WAV channel count is {channels}, expected {PCM_CHANNELS}")
+    require(rate == PCM_RATE, f"WAV rate is {rate}, expected {PCM_RATE}")
+    require(bits == PCM_BITS, f"WAV sample depth is {bits}, expected {PCM_BITS}")
+    require(align == PCM_ALIGN and byte_rate == PCM_RATE * PCM_ALIGN, "WAV byte rate or block alignment is invalid")
+    require(expected_bytes > 0 and expected_bytes % PCM_ALIGN == 0, "runner PCM reference size is invalid")
+    require(len(pcm) == expected_bytes, f"WAV PCM size is {len(pcm)}, expected {expected_bytes}")
+    require(any(sample != 0 for (sample,) in struct.iter_unpack("<h", pcm)), "WAV PCM is silent")
+    return {"samples": len(pcm) // PCM_ALIGN, "bytes": len(pcm), "sha256": hashlib.sha256(pcm).hexdigest()}
+
+def capture_audio(path, expected_bytes, max_bytes):
+    result = pcm_capture(path, int(expected_bytes), int(max_bytes))
+    print(f"audio pcm rate={PCM_RATE} channels={PCM_CHANNELS} bits={PCM_BITS} samples={result['samples']} bytes={result['bytes']} sha256={result['sha256']} nonzero=yes")
+    return 0
+
+def raw_pcm_capture(path, expected_bytes, max_bytes):
+    path = Path(path)
+    size = path.stat().st_size
+    require(4 <= expected_bytes <= max_bytes and expected_bytes % PCM_ALIGN == 0, "runner PCM reference size is invalid")
+    require(size == expected_bytes and size <= max_bytes, f"raw PCM size is {size}, expected {expected_bytes} within {max_bytes}")
+    data = path.read_bytes()
+    require(len(data) == size and any(sample != 0 for (sample,) in struct.iter_unpack("<h", data)), "raw PCM is truncated or silent")
+    print(f"audio pcm rate={PCM_RATE} channels={PCM_CHANNELS} bits={PCM_BITS} samples={size // PCM_ALIGN} bytes={size} sha256={hashlib.sha256(data).hexdigest()} nonzero=yes")
+    return 0
+
+def audio_wav(payload, rate=PCM_RATE, channels=PCM_CHANNELS, bits=PCM_BITS, fmt_tag=1, junk=False):
+    align = channels * (bits // 8)
+    fmt = struct.pack("<HHIIHH", fmt_tag, channels, rate, rate * align, align, bits)
+    chunks = b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    if junk:
+        chunks += b"JUNK" + struct.pack("<I", 1) + b"x\0"
+    chunks += b"data" + struct.pack("<I", len(payload)) + payload
+    return b"RIFF" + struct.pack("<I", len(chunks) + 4) + b"WAVE" + chunks
+
+def audio_self_test():
+    pcm = struct.pack("<4h", -1, 1, 0, 7)
+    valid = audio_wav(pcm, junk=True)
+    with tempfile.TemporaryDirectory(prefix="schway-retroarch-wav-") as directory:
+        path = Path(directory) / "capture.wav"
+        path.write_bytes(valid)
+        result = pcm_capture(path, len(pcm), 1024)
+        require(result["samples"] == 2 and result["bytes"] == len(pcm), "valid WAV sample count differs")
+        def rejects(data, reason, expected=len(pcm), maximum=1024):
+            path.write_bytes(data)
+            expect_rejection(lambda: pcm_capture(path, expected, maximum), reason)
+        rejects(valid[:-1], "RIFF size does not match exact file length")
+        truncated = bytearray(valid[:-1])
+        struct.pack_into("<I", truncated, 4, len(truncated) - 8)
+        rejects(truncated, "WAV chunk exceeds file bounds")
+        stale = bytearray(valid)
+        struct.pack_into("<I", stale, len(stale) - len(pcm) - 4, len(pcm) + 2)
+        rejects(stale, "WAV chunk exceeds file bounds")
+        rejects(audio_wav(pcm, fmt_tag=3), "WAV format is not signed PCM")
+        rejects(audio_wav(pcm, channels=1), "WAV channel count")
+        rejects(audio_wav(pcm, rate=48000), "WAV rate")
+        rejects(audio_wav(b"1234", bits=8), "WAV sample depth")
+        rejects(audio_wav(bytes(len(pcm))), "WAV PCM is silent")
+        rejects(valid, "WAV PCM size", expected=len(pcm) + 4)
+        rejects(valid, "WAV size", maximum=43)
+    print("RetroArch WAV capture self-test passed")
+    with tempfile.TemporaryDirectory(prefix="schway-retroarch-pcm-") as directory:
+        path = Path(directory) / "capture.pcm"
+        path.write_bytes(pcm)
+        raw_pcm_capture(path, len(pcm), 1024)
+        path.write_bytes(bytes(len(pcm)))
+        expect_rejection(lambda: raw_pcm_capture(path, len(pcm), 1024), "raw PCM is truncated or silent")
+        path.write_bytes(pcm[:-2])
+        expect_rejection(lambda: raw_pcm_capture(path, len(pcm), 1024), "raw PCM size")
+        path.write_bytes(pcm)
+        expect_rejection(lambda: raw_pcm_capture(path, len(pcm), 4), "runner PCM reference size")
+    print("RetroArch raw PCM capture self-test passed")
+
 def self_test():
     with tempfile.TemporaryDirectory(prefix="schway-retroarch-self-test-") as directory:
         movie = Path(directory) / "movie.bsv"
@@ -159,13 +258,16 @@ def self_test():
                 output.truncate(size)
             expect_rejection(lambda: patch_movie(movie, movie), "BSV size is outside the bound")
     print("RetroArch parser self-test passed")
+    audio_self_test()
 
 def main(args):
-    usage = "usage: verify.py self-test|compare|pixel-control|dimension-control|distinct|patch ..."
+    usage = "usage: verify.py self-test|compare|pixel-control|dimension-control|distinct|patch|capture-audio|capture-pcm ..."
     commands = {
         "self-test": (0, lambda a: self_test()), "compare": (4, lambda a: compare(a[0], a[1], (int(a[2]), int(a[3])))),
         "pixel-control": (3, lambda a: pixel_control(a[0], *map(int, a[1:]))), "dimension-control": (3, lambda a: dimension_control(a[0], *map(int, a[1:]))),
-        "distinct": (2, lambda a: distinct(a[0], a[1])), "patch": (2, lambda a: patch_movie(a[0], a[1]))}
+        "distinct": (2, lambda a: distinct(a[0], a[1])), "patch": (2, lambda a: patch_movie(a[0], a[1])),
+        "capture-audio": (3, lambda a: capture_audio(a[0], *map(int, a[1:]))),
+        "capture-pcm": (3, lambda a: raw_pcm_capture(a[0], *map(int, a[1:])))}
     require(bool(args) and args[0] in commands and len(args[1:]) == commands[args[0]][0], usage)
     return commands[args[0]][1](args[1:]) or 0
 

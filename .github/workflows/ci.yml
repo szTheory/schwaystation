@@ -873,12 +873,16 @@ jobs:
         run: |
           set -eu
           cmake --preset ci
-          cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures schwaystation-playable-fixture
+          cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures schwaystation-playable-fixture schwaystation-run-test
           test -s build/ci/fixtures/pad_counter.exe
           test -s build/ci/fixtures/spu_tone.exe
           test -s build/ci/fixtures/memcard_roundtrip.exe
           test -s build/ci/fixtures/disc_boot.bin
           test -s build/ci/fixtures/playable/playable.bin
+          mkdir -p build/ci/retroarch
+          build/ci/tests/schwaystation-run-test --region ntsc-u --bios build/ci/openbios/openbios.bin \
+            --disc build/ci/fixtures/playable/playable.cue --boot full --frames 1500 --hash-audio \
+            --test-audio-file build/ci/retroarch/game-reference.pcm
       # fetch-pin.sh checks the DMG's SHA-256 before anything opens it.
       - name: RetroArch 1.22.2 from the pinned DMG
         run: |
@@ -889,6 +893,50 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/RetroArch.app/Contents/Info.plist)
           echo "RetroArch $version"
           test "$version" = 1.22.2
+      - name: RetroArch captures the actual game's audio with WAV
+        id: game_wav
+        continue-on-error: true
+        run: >-
+          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
+          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
+          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-audio"
+          "-DSHOT=$PWD/build/frames/game-audio" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
+          -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
+          -DVERIFY=tests/retroarch/verify.py -DMODE=game-capture -DFRAMES=1500
+          -P tests/retroarch/run_retroarch.cmake
+      - name: Use the pinned app's FFmpeg WAV route if needed
+        id: game_ffmpeg_wav
+        if: ${{ !cancelled() && steps.game_wav.outcome != 'success' }}
+        run: >-
+          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
+          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
+          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-ffmpeg-wav"
+          "-DSHOT=$PWD/build/frames/game-ffmpeg-wav" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
+          -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
+          -DVERIFY=tests/retroarch/verify.py -DMODE=game-ffmpeg-wav-capture -DFRAMES=1500
+          -P tests/retroarch/run_retroarch.cmake
+      - name: RetroArch captures lossless game video and audio
+        id: game_av
+        if: ${{ !cancelled() }}
+        run: >-
+          cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
+          -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
+          -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av"
+          "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
+          -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
+          -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
+          -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe
+          -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500
+          -P tests/retroarch/run_retroarch.cmake
+      - name: Require a finalized native-audio route and unified capture
+        if: ${{ !cancelled() }}
+        env:
+          WAV_OUTCOME: ${{ steps.game_wav.outcome }}
+          FFMPEG_WAV_OUTCOME: ${{ steps.game_ffmpeg_wav.outcome }}
+          AV_OUTCOME: ${{ steps.game_av.outcome }}
+        run: |
+          test "$WAV_OUTCOME" = success || test "$FFMPEG_WAV_OUTCOME" = success
+          test "$AV_OUTCOME" = success
       - name: RetroArch saves and resumes both cards
         run: >-
           cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
