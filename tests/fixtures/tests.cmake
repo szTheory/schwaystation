@@ -7,7 +7,88 @@
 set(schway__pad_counter_no_press_hash "83358471dc7807f9a7b070097835835ff27fa73a3db1f8ad468e3ef5208317b1")
 set(schway__pad_counter_one_press_hash "cfcae1a726602580ac1741eb597c951cd3977f8f96a8df6be30c9ea50d9543b4")
 if(CMAKE_SCRIPT_MODE_FILE)
-  if(CASE STREQUAL "header")
+  if(CASE STREQUAL "disc_normal_boot")
+    foreach(var RUN BIOS EXPECTED_FILE DISC BOUND OUT)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "normal disc boot requires ${var}")
+      endif()
+    endforeach()
+    if(NOT EXISTS "${BIOS}" OR IS_DIRECTORY "${BIOS}")
+      if("$ENV{CI}" STREQUAL "true")
+        message(FATAL_ERROR "normal disc boot requires this run's checked OpenBIOS handoff")
+      endif()
+      message("normal disc boot: not-applicable without a checked OpenBIOS handoff")
+      return()
+    endif()
+    if(NOT EXISTS "${DISC}" OR IS_DIRECTORY "${DISC}")
+      message(FATAL_ERROR "normal disc boot requires the generated disc_boot cue")
+    endif()
+    if(NOT EXISTS "${EXPECTED_FILE}" OR IS_DIRECTORY "${EXPECTED_FILE}")
+      message(FATAL_ERROR "normal disc boot requires the checked OpenBIOS digest")
+    endif()
+    file(SIZE "${BIOS}" bios_size)
+    file(SHA256 "${BIOS}" bios_digest)
+    file(READ "${EXPECTED_FILE}" expected_bios_digest)
+    string(STRIP "${expected_bios_digest}" expected_bios_digest)
+    if(NOT bios_size EQUAL 524288 OR NOT bios_digest STREQUAL expected_bios_digest)
+      message(FATAL_ERROR "normal disc boot refused unchecked OpenBIOS input")
+    endif()
+
+    string(REPLACE "|" ";" EMULATOR "${EMULATOR}")
+    set(args --region ntsc-u --bios "${BIOS}" --disc "${DISC}" --boot full
+      --frames "${BOUND}" --stop-on mailbox --hash --hash-audio)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" ${args}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    set(output "${out}${err}")
+    string(REPEAT "[0-9a-f]" 64 digest_pattern)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "normal OpenBIOS disc boot ${args}: exit ${rc}\n${output}")
+    endif()
+    if(NOT output MATCHES "(^|\n)bios flags=loaded status=unknown region=unknown sha256=${expected_bios_digest}(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox SWMB status=00 records=8(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox 0001=424f4f54(\n|$)")
+      message(FATAL_ERROR "normal OpenBIOS disc boot did not reach the existing guest mailbox:\n${output}")
+    endif()
+    string(REGEX MATCH "(^|\n)frame ([0-9]+) sha256 (${digest_pattern})(\n|$)" first_frame "${output}")
+    string(REGEX MATCH "(^|\n)audio sha256 (${digest_pattern})(\n|$)" first_audio "${output}")
+    if(first_frame STREQUAL "" OR first_audio STREQUAL "")
+      message(FATAL_ERROR "normal OpenBIOS guest omitted its bounded frame or native audio digest:\n${output}")
+    endif()
+    string(REGEX MATCH "(^|\n)frame ([0-9]+) sha256 (${digest_pattern})(\n|$)" first_frame "${output}")
+    set(done_frame "${CMAKE_MATCH_2}")
+    set(first_frame_hash "${CMAKE_MATCH_3}")
+    string(REGEX MATCH "(^|\n)audio sha256 (${digest_pattern})(\n|$)" first_audio "${output}")
+    set(first_audio_hash "${CMAKE_MATCH_2}")
+    if(done_frame LESS 1 OR done_frame GREATER BOUND)
+      message(FATAL_ERROR "normal OpenBIOS guest completed at frame ${done_frame}, outside 1..${BOUND}")
+    endif()
+
+    file(MAKE_DIRECTORY "${OUT}")
+    set(png "${OUT}/disc-normal-boot.png")
+    file(REMOVE "${png}")
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --bios "${BIOS}"
+      --disc "${DISC}" --boot full --frames "${done_frame}" --stop-on mailbox
+      --png "${done_frame}:${png}" --hash --hash-audio
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    set(output "${out}${err}")
+    if(NOT rc STREQUAL "0" OR
+       NOT output MATCHES "(^|\n)frame ${done_frame} sha256 ${first_frame_hash}(\n|$)" OR
+       NOT output MATCHES "(^|\n)audio sha256 ${first_audio_hash}(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox SWMB status=00 records=8(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox 0001=424f4f54(\n|$)")
+      message(FATAL_ERROR "normal OpenBIOS disc boot did not reach the requested guest frame ${done_frame}: ${rc}\n${output}")
+    endif()
+    if(NOT EXISTS "${png}")
+      message(FATAL_ERROR "normal OpenBIOS guest did not write frame ${done_frame} PNG")
+    endif()
+    file(SIZE "${png}" png_size)
+    file(READ "${png}" png_signature HEX LIMIT 8)
+    string(TOLOWER "${png_signature}" png_signature)
+    if(png_size LESS 32 OR NOT png_signature STREQUAL "89504e470d0a1a0a")
+      message(FATAL_ERROR "normal OpenBIOS guest frame ${done_frame} is not a valid PNG")
+    endif()
+    message("normal OpenBIOS disc guest reached its sealed mailbox at frame ${done_frame}; frame and native audio digests and PNG verified")
+  elseif(CASE STREQUAL "header")
     # The magic, the size in whole sectors and the load size at 1Ch, from the bytes alone.
     file(SIZE "${FILE}" size)
     file(READ "${FILE}" head HEX LIMIT 32)
@@ -906,6 +987,21 @@ schway_add_test(NAME fixtures.disc.probe
   COMMAND ${CMAKE_COMMAND} "-DCMD=${schway__disc_probe_cmd}" -DCODE=0 -DREGEX=format=disc
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: full OpenBIOS disc handoff failing before the existing
+# disc_boot guest seals its mailbox, or the runner stopping before its named A/V frame.
+set(schway__normal_boot_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+string(REPLACE ";" "|" schway__normal_boot_emulator "${schway__normal_boot_emulator}")
+schway_add_test(NAME fixtures.disc.normal_boot
+  COMMAND ${CMAKE_COMMAND} -DCASE=disc_normal_boot
+    "-DRUN=$<TARGET_FILE:schwaystation-run>"
+    "-DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios.bin"
+    "-DEXPECTED_FILE=${PROJECT_SOURCE_DIR}/tests/built/expected.txt"
+    "-DDISC=${PROJECT_BINARY_DIR}/fixtures/disc_boot.cue"
+    -DBOUND=900 -DOUT=${PROJECT_BINARY_DIR}/tests/normal-disc-boot
+    "-DEMULATOR=${schway__normal_boot_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable runner TIMEOUT 180)
 
 # The stub kernel in the core, white-box: the test sees src/ to read the committed array.
 add_executable(schwaystation-test-boot ${CMAKE_CURRENT_LIST_DIR}/boot_tests.c)
