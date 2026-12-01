@@ -97,7 +97,16 @@ Plans:
   1. The hosted RetroArch job loads the generated, self-authored bootable disc through the normal OpenBIOS handoff and disc-access path and reaches interactive homebrew gameplay in one bounded session.
   2. Scripted controller input changes gameplay during that session, the picture changes over time and audible output is present; a boot screen or separate subsystem checks cannot satisfy the integrated result.
   3. Repeating the same guest and input sequence produces the same named video and audio results, and the RetroArch results agree with the runner's reference for that guest and those inputs.
-**Plans**: TBD
+**Plans**: 8 plans across 7 waves; CMake/inventory tracer first, independent guest/media-tool slices in parallel, then policy-compliant CI, actual capture, input mapping, parity and reviewed verification.
+Plans:
+- [ ] 18-01-PLAN.md — Establish the CMake/inventory tracer and preserve the counted host oracle
+- [ ] 18-02-PLAN.md — Build the dedicated playable guest/disc and canonical runner references
+- [ ] 18-03-PLAN.md — Reproduce existing media locally on every consumer host
+- [ ] 18-04-PLAN.md — Replace binary handoffs with permitted build-storage and exact-run firmware flow
+- [ ] 18-05-PLAN.md — Prove actual pinned-app audio capture and clean finalization early
+- [ ] 18-06-PLAN.md — Derive canonical BSV events and measure disc startup/frame/sample alignment
+- [ ] 18-07-PLAN.md — Require complete repeated game sessions and exact runner video/audio parity
+- [ ] 18-08-PLAN.md — Review source before final local/hosted checks and record measured playability
 
 ### Phase 19: One retail game plays locally
 
