@@ -91,9 +91,9 @@ armips 62adab4ef30d https://github.com/Kingcom/armips/archive/62adab4ef30da765f5
 # Build-only disc media tools. mkpsxiso's source archive contains gitlinks, so its required
 # permissive submodules are pinned and fetched separately; FLAC is disabled (mkpsxiso is the only target).
 # psxavenc is built per native consumer against the pinned LGPL-only FFmpeg closure below.
-# FFmpeg archive SHA-256 is measured from the official release URL; signed n7.1.1 tag object
-# a1328e68877e12ab5a6e5d92a84aefa566783ea5 resolves to source commit db69d06eeeab4f46da15030a80d539efb4503ca8.
-ffmpeg-fixture-7.1.1 7.1.1 https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz 733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1
+# FFmpeg archive SHA-256 is measured from the official release URL; signed n8.0.3 tag object
+# 3b9813e76f3d2a6663de825ccebbef3968d7a576 resolves to source commit 8ae0b34901ba60a802f183ee75a250a9fc3e09a5.
+ffmpeg-fixture-8.0.3 8.0.3 https://ffmpeg.org/releases/ffmpeg-8.0.3.tar.xz 6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818
 libchdr 47d794151b2b64f6aba60304e6480f4f5a2bc24b https://api.github.com/repos/rtissera/libchdr/tarball/47d794151b2b64f6aba60304e6480f4f5a2bc24b d2f1756ba5dced374ea1288943fecee92fcab2351ea99add5c726e42d3561957
 libchdman-rs 7f71bdf3d4099dc38bded49c6745e453005d6e41 https://github.com/danifunker/libchdman-rs/archive/7f71bdf3d4099dc38bded49c6745e453005d6e41.tar.gz 7346f16486f114af808c6b361228ce9c816156bfd910c8ca8f7727a21d2b6a89
 mkpsxiso 54fb1644ed8741223583e2dcda358b75a205e214 https://github.com/Lameguy64/mkpsxiso/archive/refs/tags/v2.30.tar.gz b44778180d239a586c13762322a1f4b9692c787db8772790ddd2fa255a75d9e0
