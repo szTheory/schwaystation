@@ -6,11 +6,11 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-stopped_at: Plan 18-04 complete; Plan 18-05 is next and carries the first changed-head hosted evidence
-last_updated: "2026-12-01T16:26:48Z"
+stopped_at: Phase 18 Plan 05 awaits resolution of the measured host-harness budget conflict
+last_updated: "2026-12-01T17:34:30Z"
 last_activity: 2026-12-01
-last_activity_desc: Plan 18-04 per-consumer routes, fresh parity receipt and local checks passed
-state_head: 8a198f159f41048651f32c6469d7892d7d83f31c
+last_activity_desc: Verified Phase 17 release and measured the Phase 18 Plan 05 budget conflict before CI
+state_head: e94eff9292fd1aec01c96ed471434d1560a0fd6b
 progress:
   total_phases: 3
   completed_phases: 1
@@ -34,8 +34,35 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 is next
-Last activity: 2026-12-01 -- Plan 18-04 fresh A/B parity, local media route, focused CTest and hygiene passed
+Status: Plan 18-04 complete; Plan 18-05 needs a budget-policy resolution before implementation
+Last activity: 2026-12-01 -- verified v0.17.0 release and assessed the Phase 18 harness budget
+
+### Phase 17 release reconciliation (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. Rechecked the remote before continuing the
+milestone: [Phase 17 PR #50](https://github.com/szTheory/schwaystation/pull/50) is merged, and required CI run
+[46474198337](https://github.com/szTheory/schwaystation/actions/runs/46474198337) passed on head
+`f327447bba8b8eafc86330c54b70b58c022bb38e`. Release PR
+[#51](https://github.com/szTheory/schwaystation/pull/51) is merged with its required CI check passing. Release
+workflow [46484122193](https://github.com/szTheory/schwaystation/actions/runs/46484122193) passed on
+`73c9bbfa8a853367d9b8170af0db0dd38488d4ad`; post-merge CI
+[46484122094](https://github.com/szTheory/schwaystation/actions/runs/46484122094) also passed. `v0.17.0` is
+published with 19 release assets. The release workflow's BE32 broad/media jobs were the critical path at about
+49 minutes each; the main push CI ran only hygiene and routing checks, so it duplicated no heavy release work.
+The release and current-main checks are complete; Phase 18 is the active phase.
+
+### Phase 18 Plan 05 harness-budget assessment (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The approved `tests/retroarch/*` gate starts at
+300 lines (`run_retroarch.cmake` 94, `verify.py` 176, `test.cfg.in` 30); the unchanged gate command
+`cmake -DROOT=. '-DPATTERNS=tests/retroarch/*' -DLIMIT=300 -P tests/cmake/line_budget.cmake` passed at 300.
+An uncommitted additive Plan 05 draft measured 431 lines and was discarded; the worktree is restored to the
+baseline. Independent review estimated that a single FFmpeg A/V route would still be about 341–346 lines for
+Plan 05 and 400–480 across Plans 05–07 after the available in-place refactors. The Phase 18 CONTEXT D-05 and
+RESEARCH resolution explicitly prohibit increasing the cap or moving host-oracle helpers outside the counted
+directory. No current design proves the full plan fits those constraints, so no feature code or hosted CI has
+started. The next step requires an owner decision on the accounting boundary or another concrete in-place design
+that retains every acceptance check; the full milestone scope remains open.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 
