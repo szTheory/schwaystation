@@ -54,3 +54,15 @@ _Initial review: 2026-12-01T21:41:34Z_
 _Focused re-reviews: 2026-12-01_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_
+
+## Corrective changes reviewed (2026-12-01)
+
+The reviewer rechecked the post-CI fixes in `cmake/FixtureMediaToolchain.cmake`,
+`tests/fixtures/media_toolchain_controls.cmake`, `libretro/libretro.c`, `tests/libretro/host.c`,
+`docs/libretro.md`, and `tests/retroarch/run_retroarch.cmake`. Passing GNU Make's selected `SHELL` on the
+command line fixes the failed Windows configure route; the explicit `openbios.bin` choice and per-capture
+options match the staged checked BIOS and preserve full-boot behavior. The test assertion update matches the
+advertised BIOS options. **No findings.** This review does not establish the hosted Windows build or actual
+RetroArch capture; both remain required on the corrected head.
+
+Reviewer: focused `gsd-code-reviewer` agent, gpt-6-luna xhigh.

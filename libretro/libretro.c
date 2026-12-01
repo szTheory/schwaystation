@@ -567,6 +567,7 @@ static struct retro_core_option_v2_definition lr_option_defs[] = {
      NULL,
      NULL,
      {{"none", "Built-in test card"},
+      {"openbios.bin", "OpenBIOS"},
       {"scph5500.bin", "SCPH-5500"},
       {"scph5501.bin", "SCPH-5501"},
       {"scph5502.bin", "SCPH-5502"},

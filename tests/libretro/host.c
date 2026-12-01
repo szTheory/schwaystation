@@ -417,8 +417,8 @@ static const char *expected_valid_extensions(void)
 #endif
 }
 
-/* The version 2 definitions (L7747) must expose separate board and region
-   choices plus the no-content BIOS option. */
+/* The version 2 definitions (L7747) expose separate board and region
+   choices plus the no-content and checked OpenBIOS choices. */
 static void check_options_v2(const struct retro_core_options_v2 *o)
 {
     const struct retro_core_option_v2_definition *d = o != NULL ? o->definitions : NULL;
@@ -444,10 +444,11 @@ static void check_options_v2(const struct retro_core_options_v2 *o)
     check_string("BIOS option key", d[2].key, "schwaystation_bios");
     check_string("BIOS option default", d[2].default_value, "none");
     check_string("BIOS option value 0", d[2].values[0].value, "none");
-    check_string("BIOS option value 1", d[2].values[1].value, "scph5500.bin");
-    check_string("BIOS option value 2", d[2].values[2].value, "scph5501.bin");
-    check_string("BIOS option value 3", d[2].values[3].value, "scph5502.bin");
-    CHECK(d[2].values[4].value == NULL);
+    check_string("BIOS option value 1", d[2].values[1].value, "openbios.bin");
+    check_string("BIOS option value 2", d[2].values[2].value, "scph5500.bin");
+    check_string("BIOS option value 3", d[2].values[3].value, "scph5501.bin");
+    check_string("BIOS option value 4", d[2].values[4].value, "scph5502.bin");
+    CHECK(d[2].values[5].value == NULL);
     check_string("boot option key", d[3].key, "schwaystation_boot");
     check_string("boot option default", d[3].default_value, "full");
     check_string("boot option full", d[3].values[0].value, "full");
@@ -495,7 +496,7 @@ static void check_variables(const struct retro_variable *v)
     check_string("BIOS variable key", v[2].key, "schwaystation_bios");
     check_string("BIOS variable value",
                  v[2].value,
-                 "BIOS for discs and no-content runs; none|scph5500.bin|scph5501.bin|scph5502.bin");
+                 "BIOS for discs and no-content runs; none|openbios.bin|scph5500.bin|scph5501.bin|scph5502.bin");
     check_string("boot variable key", v[3].key, "schwaystation_boot");
     check_string("boot variable value", v[3].value, "Boot (reload content); full|fast");
     check_string("analog mode variable key", v[4].key, "schwaystation_analog_mode");

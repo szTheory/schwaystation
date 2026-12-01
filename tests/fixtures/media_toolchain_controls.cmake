@@ -49,7 +49,7 @@ endforeach()
 foreach(make_route IN ITEMS
     [=[find_program(configure_shell NAMES sh.exe bash.exe
       PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)]=]
-    [=[set(media_make_command "${CMAKE_COMMAND}" -E env "SHELL=${configure_shell}" "${media_make}")]=]
+    [=[set(media_make_command "${media_make}" "SHELL=${configure_shell}")]=]
     [=[COMMAND ${media_make_command} -j2]=]
     [=[COMMAND ${media_make_command} install]=])
   string(FIND "${fixture_media_toolchain}" "${make_route}" make_route_position)

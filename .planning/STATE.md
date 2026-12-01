@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T22:12:06Z"
+last_updated: "2026-12-01T23:03:39Z"
 last_activity: 2026-12-01
-last_activity_desc: Moved RetroArch into the macOS ARM package lane, refreshed the exact workload fingerprint, and canceled the stale CI tail
-state_head: dd272331
+last_activity_desc: Diagnosed Plan 05 RetroArch BIOS and Windows fixture failures, reviewed both fixes, and passed focused local preflight
+state_head: f07dfd5c
 progress:
   total_phases: 3
   completed_phases: 1
@@ -50,18 +50,14 @@ published with 19 release assets. The release workflow's BE32 broad/media jobs w
 49 minutes each; the main push CI ran only hygiene and routing checks, so it duplicated no heavy release work.
 The release and current-main checks are complete; Phase 18 is the active phase.
 
-### Phase 18 Plan 05 harness-budget assessment before resolution (2026-12-01)
+### Phase 18 Plan 05 harness-budget assessment before resolution (historical; superseded)
 
-Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The approved `tests/retroarch/*` gate starts at
-300 lines (`run_retroarch.cmake` 94, `verify.py` 176, `test.cfg.in` 30); the unchanged gate command
-`cmake -DROOT=. '-DPATTERNS=tests/retroarch/*' -DLIMIT=300 -P tests/cmake/line_budget.cmake` passed at 300.
-An uncommitted additive Plan 05 draft measured 431 lines and was discarded; the worktree is restored to the
-baseline. Independent review estimated that a single FFmpeg A/V route would still be about 341–346 lines for
-Plan 05 and 400–480 across Plans 05–07 after the available in-place refactors. The Phase 18 CONTEXT D-05 and
-RESEARCH resolution explicitly prohibit increasing the cap or moving host-oracle helpers outside the counted
-directory. No current design proves the full plan fits those constraints, so no feature code or hosted CI has
-started. The next step requires an owner decision on the accounting boundary or another concrete in-place design
-that retains every acceptance check; the full milestone scope remains open.
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. This section records the brief assessment
+before the owner correction. An uncommitted Plan 05 draft was discarded while the 300-line ceiling was still
+being treated as active, and draft estimates were compared with it. The owner then rejected both the 300-line
+cap and the proposed 1,000-line replacement because neither threshold prevented a demonstrated recurring
+fault. No owner decision is pending: Phase 18 D-05 and DEC.70 require all checks under `tests/retroarch/` with
+normal maintainability review and no fixed LOC gate absent evidence of a recurring fault.
 
 ### Phase 18 host-test LOC policy correction (2026-12-01)
 
@@ -209,6 +205,30 @@ second measured critical-path bounds are unchanged. The numeric producer is host
 CI run must compare its actual timing with those bounds and prove the pinned RetroArch capture before Plan 05
 can complete. `act pull_request --dryrun -W .github/workflows/ci.yml` with explicit per-runner mappings exited
 0; it performed routing validation only, created no containers, and its task-scoped cache was removed.
+
+### Phase 18 Plan 05 failed host run, corrective review and local preflight (2026-12-01)
+
+Runtime/model: Codex / GPT-6; focused reviewer gpt-6-luna xhigh. CI run
+[46758205697](https://github.com/szTheory/schwaystation/actions/runs/46758205697) on head `f07dfd5c` did not
+produce capture evidence. The macOS ARM job packaged the core and launched pinned RetroArch 1.22.2, but all
+three actual-game capture modes failed to load content: `none` selects `openbios-fast.bin`, while this session
+provided only the full OpenBIOS image. The Windows x64 and ARM64 lanes also failed during FFmpeg fixture setup
+because the selected configure shell was not preserved through GNU Make. The run was stopped after these
+defects were isolated; it consumed 7,706 runner-seconds (128.4 runner-minutes) over 19m25s wall time. The
+required aggregate did not produce a complete critical-path measurement, so no quality-bound comparison is
+claimed. Separate Nightly run
+[46758205412](https://github.com/szTheory/schwaystation/actions/runs/46758205412) passed in 1,497 runner-seconds.
+
+The reviewed local correction adds an explicit `openbios.bin` core option and selects full BIOS boot for game
+captures; Windows now passes `SHELL` as a GNU Make command-line variable. Focused reviewer found no blockers.
+The first local target build accidentally re-ran pinned psxavenc configuration for 276.6 seconds because
+`SCHWAYSTATION_DISC_MEDIA_DIR` was omitted. Existing generated media is valid, and the rerun now reuses it:
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` exited 0 (1.2s),
+`cmake --build build/ci --target schwaystation-test-libretro-host --parallel 2` exited 0 (no work), and the
+focused libretro, fixture-parser and media-toolchain CTest selector exited 0 (6/6, 1.67s). Local source review,
+the exact repository-check budget and `git diff --check` remain clean. Hosted capture, Windows verification and
+the hosted quality producer are pending on the corrected head. Full failure and follow-up predicates are in
+`18-CAPTURE-EVIDENCE.md`.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

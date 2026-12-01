@@ -269,7 +269,7 @@ function(schway__fixture_media_dependencies)
     endif()
     set(media_make_command "${media_make}")
     if(CMAKE_HOST_WIN32)
-      set(media_make_command "${CMAKE_COMMAND}" -E env "SHELL=${configure_shell}" "${media_make}")
+      set(media_make_command "${media_make}" "SHELL=${configure_shell}")
     endif()
     execute_process(
       COMMAND ${media_make_command} -j2

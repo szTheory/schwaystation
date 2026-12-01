@@ -65,7 +65,11 @@ status: complete
 
 # Phase 18 Plan 01: An Owned Game Plays in RetroArch CI Summary
 
-**A normal-OpenBIOS disc tracer and an exact 300-line RetroArch host contract now gate the fixtures inventory.**
+**A normal-OpenBIOS disc tracer and the preserved RetroArch host contract now gate the fixtures inventory.**
+
+> Historical budget note: this plan was executed while a 300-line ceiling was in force. That fixed ceiling was
+> later removed under Phase 18 D-05 and DEC.70 because no threshold was tied to a recurring fault. The recorded
+> check below is historical evidence only; current work has no fixed RetroArch harness line limit.
 
 ## Performance
 

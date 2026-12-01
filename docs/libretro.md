@@ -14,9 +14,10 @@ to the playlist. A raw track file such as `.bin` is opened through its cue sheet
 format limits and unsupported layouts.
 
 Disc content boots through a BIOS in RetroArch's system directory. With the BIOS option set to `none`, the core looks
-for `openbios-fast.bin` there; the checked OpenBIOS artifact is used by CI and is not included in release packages.
-The BIOS option can instead name `scph5500.bin`, `scph5501.bin`, or `scph5502.bin` in the same directory. PS-EXE
-content uses the built-in stub and does not need a BIOS. With no content, `none` keeps the built-in test card.
+for `openbios-fast.bin` there. Select `openbios.bin` to use the full checked OpenBIOS ROM; the checked OpenBIOS
+artifacts are used by CI and are not included in release packages. The BIOS option can instead name `scph5500.bin`,
+`scph5501.bin`, or `scph5502.bin` in the same directory. PS-EXE content uses the built-in stub and does not need a
+BIOS. With no content, `none` keeps the built-in test card.
 
 `Boot (reload content)` defaults to `full`, which follows the BIOS shell. `fast` skips the shell only when the selected
 content is a supported disc with a valid `SYSTEM.CNF` boot executable and the selected BIOS file is available. A
