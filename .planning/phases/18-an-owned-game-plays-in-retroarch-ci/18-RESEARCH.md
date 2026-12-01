@@ -189,7 +189,7 @@ These lines reproduce the existing `pad_counter` example schedule and illustrate
 
 **What:** Prefer the pinned RetroArch built-in recording path for the same actual game run, finalize on normal bounded shutdown, validate bounded RIFF chunks/PCM format, hash only raw PCM bytes, require at least one nonzero PCM sample, and retain only digest and predicate status. Python `wave` supports uncompressed PCM and exposes format/frame metadata and raw `readframes()` bytes. [CITED: https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_wav.c; https://github.com/libretro/RetroArch/blob/v1.22.2/record/record_driver.c; https://docs.python.org/3/library/wave.html]
 
-**Source caveat:** Pinned source registers `record_wav`; its writer passes the callback's PCM bytes to the file write path, and its finalizer patches RIFF/data lengths then closes the file. Recording initialization supplies two channels and the core sample rate; recording deinit invokes the finalizer but ignores its boolean result. The WAV header uses 5-byte arrays for tags that are four-character RIFF/WAVE chunk IDs and assigns the u32 `bps` field via a 16-bit swap helper. These are source-observed details; the inference that they may create an invalid container is not a measured DMG capture result. A real capture, normal-shutdown finalization, and parser check are required before relying on this path. [CITED: https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_wav.c; https://github.com/libretro/RetroArch/blob/v1.22.2/record/record_driver.c; https://github.com/libretro/RetroArch/blob/v1.22.2/audio/audio_driver.c]
+**Source caveat:** Pinned source registers `record_wav`; its writer passes the callback's PCM bytes to the file write path, and its finalizer patches RIFF/data lengths then closes the file. Recording initialization supplies two channels and the core sample rate; recording deinit invokes the finalizer but ignores its boolean result. The WAV header uses 5-byte arrays for tags that are four-character RIFF/WAVE chunk IDs and assigns the u32 `bps` field via a 16-bit swap helper. [ASSUMED] These source details may yield an invalid RIFF container, but that is an inference, not a measured DMG capture result. A real capture, normal-shutdown finalization, and parser check are required before relying on this path. [CITED: https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_wav.c; https://github.com/libretro/RetroArch/blob/v1.22.2/record/record_driver.c; https://github.com/libretro/RetroArch/blob/v1.22.2/audio/audio_driver.c]
 
 ## Don't Hand-Roll
 
@@ -266,9 +266,10 @@ This illustrates the Python standard-library PCM read path; the implementation s
 | # | Claim | Section | Risk if wrong |
 |---|---|---|---|
 | A1 | [ASSUMED] The built-in recorder in the pinned macOS DMG is enabled and produces a usable WAV when configured through CLI/config in this job. | Summary; Pattern 3 | High: the preferred audio capture path may need a materially different implementation. This must be proven by a bounded capture; source registration alone is not enough. |
-| A2 | [ASSUMED] A small assembly guest can start its loop promptly enough after normal OpenBIOS CD boot for two repeat runs inside the current five-minute RetroArch job. | Pattern 1; Common Pitfalls | Medium: startup frame bound and CI timing might require job-flow adjustments. |
+| A2 | [ASSUMED] A small assembly guest can start its loop promptly enough after normal OpenBIOS CD boot for two repeat runs inside the current five-minute RetroArch job; the current workflow states `timeout-minutes: 5`. | Pattern 1; Common Pitfalls | Medium: startup frame bound and CI timing might require job-flow adjustments. [VERIFIED: .github/workflows/ci.yml:808-810] |
 | A3 | [ASSUMED] The existing 300-line real-host harness can be refactored to include the integrated BSV, WAV and game assertions while preserving every check. | Summary; Common Pitfalls | High: if infeasible, planning needs a requirement-compatible reduction/fold of existing checks or an explicit scope decision; the cap cannot be evaded or raised. |
 | A4 | [ASSUMED] The existing cross-job workflow can be reconciled with D-05's artifact restriction without using uploaded binary artifacts for Phase 18 outputs. | Summary; Common Pitfalls | High: current workflow depends on cross-job artifact handoffs. |
+| A5 | [ASSUMED] The source-observed WAV header widths/swap may cause malformed RIFF/WAVE structure. | Pattern 3 | High: this would invalidate parsing and hash comparison of the preferred capture path; only a pinned-DMG capture and parser can resolve it. |
 
 ## Open Questions
 
@@ -315,18 +316,16 @@ This illustrates the Python standard-library PCM read path; the implementation s
 
 - Repository source of truth: `.planning/ROADMAP.md`, `.planning/REQUIREMENTS.md`, `18-CONTEXT.md`, `AGENTS.md`, `.planning/AUTONOMOUS.md`, `.planning/LESSONS.md`, `.planning/preparation/README.md`, `.planning/preparation/DECISIONS.md`, `.planning/preparation/CONFORMANCE.md`, `.planning/preparation/PSXDEV-EXTRACTS.md`, `.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md`, `.planning/preparation/HOSTS-AND-INTEGRATION.md`, `.planning/preparation/ENGINEERING.md`, `ASSET_POLICY.md`, `PROVENANCE.md` — phase contract, settled choices, fixtures, host and asset policies.
 - Local implementation: `tests/fixtures/`, `cmake/DiscFixtures.cmake`, `runner/`, `tests/retroarch/`, `.github/workflows/ci.yml`, `pins.txt`, `docs/testing.md` — build, input, replay, comparison, pins, CI and budget behavior.
+### Secondary (MEDIUM confidence)
+
 - RetroArch v1.22.2 BSV implementation: https://github.com/libretro/RetroArch/blob/v1.22.2/input/bsv/bsvmovie.h and https://github.com/libretro/RetroArch/blob/v1.22.2/input/bsv/bsvmovie.c — replay header and input event format.
 - RetroArch v1.22.2 WAV implementation: https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_wav.c and https://github.com/libretro/RetroArch/blob/v1.22.2/record/record_driver.c — header, callbacks, registration and finalization paths.
 - Python `wave` official documentation: https://docs.python.org/3/library/wave.html — PCM-only parser behavior and frame APIs.
 - RetroArch v1.22.2 manual: https://github.com/libretro/RetroArch/blob/v1.22.2/docs/retroarch.6 — command-line movie capture/playback options.
 
-### Secondary (MEDIUM confidence)
-
-- None relied upon. External behavior claims above were checked against pinned upstream source/docs; unmeasured runtime behavior remains in Assumptions Log.
-
 ### Tertiary (LOW confidence)
 
-- None relied upon.
+- None relied upon. External behavior claims above were checked against pinned upstream source/docs; unmeasured runtime behavior remains in Assumptions Log.
 
 ## Metadata
 
