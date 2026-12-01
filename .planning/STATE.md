@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Plan 18-09 completed; Plan 18-03 ready for execution
-last_updated: "2026-12-01T14:29:57.000Z"
+stopped_at: Plan 18-03 complete; Plan 18-04 ready for execution
+last_updated: "2026-12-01T14:57:01.000Z"
 last_activity: 2026-12-01
-last_activity_desc: "Plan 18-09 complete; macOS ARM x86_64 media smoke passed and Plan 18-03 is next"
-state_head: cf6f30a1396932c88e1867e4234fb5839d16b0a5
+last_activity_desc: "Plan 18-03 parity receipt verified; Plan 18-04 is next"
+state_head: 6b060b5fb6e904e49693682d53bfcb0f87b142e0
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 31
-  completed_plans: 25
+  completed_plans: 26
   percent: 33
 ---
 
@@ -31,15 +31,21 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 9
-Plan 18-03: import the immutable media baseline and verify fresh A/B parity
-Status: Plan 18-09 complete; ready for Plan 18-03 execution
-Last activity: 2026-12-01 -- macOS ARM x86_64 media smoke passed
+Plan 18-04: revalidate media parity and route owned CI media generation
+Status: Plan 18-03 complete; ready for Plan 18-04 execution
+Last activity: 2026-12-01 -- Plan 18-03 A/B parity and receipt passed
 
 ### Phase 18 Plan 09 execution (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. The independent `gsd-code-reviewer` completed two passes, with the final report clean. Plan 09 implementation is committed as `cf6f30a1`. The first script-mode Rosetta build exposed that `CMAKE_HOST_SYSTEM_PROCESSOR` is empty before `project()`; Unix host detection now uses `uname -m`, and macOS explicitly selects the x86_64 utility target. The corrected build and `lipo -archs` exited 0 and reported x86_64. One-frame media generation and checking exited 0; `movie.str` matched frozen SHA-256 `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`. The helper's final mutation suite passed 9/9, `--check-encoder` passed against FFmpeg 8.0.3, and `git diff --check origin/main` exited 0. Review found and fixed the Linux ARM duplicate compiler override and the Windows ARM VS2026/VS2022 generator mismatch; it also prompted direct compiler and x64 generator mutations. One intermediate test run failed because test fixtures lacked the newly required compiler identity; after correction the final run passed. Linux ARM QEMU, Windows x64/ARM hosted routes and six-runner output parity remain hosted-only; Plan 18-03 is next for the fresh immutable 73-row A/B receipt. No owner setup or hardware action is required.
+
+### Phase 18 Plan 03 historical media parity (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent review covered the FFmpeg cache reset and its registered regression test and found no findings. Plan 03's two task commits are `7e3c1d0e` and `6b060b5f`; elapsed wall time was about 19 minutes. The first FFmpeg build exited 1 because stale ARM64 objects remained inside the source tree after the target changed. The helper now requires the pinned archive marker, configured `config.h`, and exact target/configuration identity before cache reuse; otherwise it removes the source/install/build and re-extracts from the already SHA-verified archive. The reviewed x86_64 Rosetta retry exited 0. The first CMake configure after registering `fixtures.media_toolchain.identity_cache` rejected its missing sorted inventory entry; after adding the row, `cmake --preset ci` exited 0 and its targeted CTest passed 1/1. The cache control accepts a matching x86_64 identity and rejects stale ARM64 identity and absent configuration.
+
+The authenticated historical artifact from [CI run 46444103198](https://github.com/szTheory/schwaystation/actions/runs/46444103198) contains only a text hash file. GitHub verified its run/head/attempt/job/artifact identities and SHA-256; the immutable committed projection has 73 rows. Final `--reproduce` exited 0 with two independent media and fixture builds; A=B=baseline across all historical rows, and the six new playable paths matched A/B. `--verify-receipt` exited 0 with final source fingerprint `961aa96ec95fc4614ebb352c2895ca172240cd26a8900562a0ee2c5f39c6244b`; the media generator suite passed 9/9, inventory sorting and `git diff --check` passed. The final receipt and A/B trees stay in build storage for Plan 04 to revalidate. The earlier receipt is preserved under `build/phase18-media-parity/attempts/attempt-before-cache-identity-regression/`. No hosted run or owner-hardware action was needed; Plan 18-04 is ready.
 
 ### Phase 18 cross-architecture media-tool plan amendment (2026-12-01)
 
