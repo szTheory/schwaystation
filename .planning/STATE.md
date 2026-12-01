@@ -4,16 +4,16 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-status: planning
-stopped_at: Phase 18 context gathered
-last_updated: "2026-12-01T02:01:17.486Z"
+status: executing
+stopped_at: Phase 18 execution begins at Plan 18-01
+last_updated: "2026-12-01T03:56:31.236Z"
 last_activity: 2026-11-30
 last_activity_desc: "Phase 17 shipped as PR #50"
-state_head: a290e5b0f9edaea49d523e9aa65d0d12ea03749c
+state_head: 256a975d437d6408c48d3c0e7a36b70001831fba
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 22
+  total_plans: 30
   completed_plans: 22
   percent: 33
 ---
@@ -29,14 +29,18 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-Phase: 18 — An owned game plays in RetroArch CI
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-30 -- Phase 17 shipped as PR #50
+Phase: 18 (An owned game plays in RetroArch CI) — READY TO EXECUTE
+Plan: 18-01 of 8 — establish the CMake/inventory tracer and preserve the counted host oracle
+Status: Executing
+Last activity: 2026-11-30 -- Phase 18 plan set passed independent review
+
+### Phase 18 plan completion and independent review (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; orchestrator and planner model IDs unavailable; independent `gsd-plan-checker` used gpt-6-luna xhigh. The eight-plan set spans seven dependency waves. The checker required three focused revisions; the final independent review passed without blockers or warnings. The plans preserve the existing 300-line real-host cap and all five context decisions. Before CI handoff changes, Plan 18-03 must reproduce two independent media builds and match an attributed pre-phase hash artifact; Plan 18-04 rechecks its receipt. Actual RetroArch recording/finalization, video/audio capture, BSV startup mapping and the final harness size remain explicit acceptance-blocking runtime checks. No product implementation, tests or hosted CI ran during planning. Plans are committed at `256a975d`; execution begins with Plan 18-01.
 
 ### Phase 18 discussion (2026-11-30)
 
-Runtime/model: Codex/OpenGSD 1.23.0; orchestrator model ID unavailable. Three `gsd-advisor-researcher` agents used gpt-6-luna xhigh for the game-fixture boundary, RetroArch audio capture, and replay-parity contract. The owner authorized following the best-supported recommendations without routine questions. The resulting context and decision log are committed as `a290e5b0`; the existing probe stays separate, one runner input schedule drives both hosts, and the integrated RetroArch test remains within the existing 300-line cap. All 28 lexical todo matches were reviewed and deferred as out of scope. No tests or hosted runs were needed for this planning step. Phase 18 planning is next.
+Runtime/model: Codex/OpenGSD 1.23.0; orchestrator model ID unavailable. Three `gsd-advisor-researcher` agents used gpt-6-luna xhigh for the game-fixture boundary, RetroArch audio capture, and replay-parity contract. The owner authorized following the best-supported recommendations without routine questions. The resulting context and decision log are committed as `a290e5b0`; the existing probe stays separate, one runner input schedule drives both hosts, and the integrated RetroArch test remains within the existing 300-line cap. All 28 lexical todo matches were reviewed and deferred as out of scope. No tests or hosted runs were needed for this planning step.
 
 ### Phase 17 completion transition (2026-11-30)
 
@@ -2977,9 +2981,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-01T02:01:17.416Z
-Stopped at: Phase 18 context gathered
-Resume file: .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-CONTEXT.md
+Last session: 2026-12-01T03:56:31.082Z
+Stopped at: Phase 18 execution begins at Plan 18-01
+Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 
