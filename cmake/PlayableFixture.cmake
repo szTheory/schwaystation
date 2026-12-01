@@ -1,4 +1,28 @@
 # The playable fixture's runner assertions and generated normal-boot disc.
+function(schway__playable_check_pcm pcm_file expected_hash pcm_mode out_pairs)
+  if(NOT EXISTS "${pcm_file}" OR IS_DIRECTORY "${pcm_file}")
+    message(FATAL_ERROR "playable PCM capture is missing: ${pcm_file}")
+  endif()
+  file(SIZE "${pcm_file}" pcm_bytes)
+  math(EXPR pcm_remainder "${pcm_bytes} % 4")
+  if(pcm_bytes EQUAL 0 OR NOT pcm_remainder EQUAL 0)
+    message(FATAL_ERROR "playable PCM capture has invalid byte length ${pcm_bytes}")
+  endif()
+  file(SHA256 "${pcm_file}" captured_pcm_hash)
+  if(NOT captured_pcm_hash STREQUAL expected_hash)
+    message(FATAL_ERROR "playable PCM capture digest does not match --hash-audio: ${pcm_file}")
+  endif()
+  file(READ "${pcm_file}" pcm_hex HEX)
+  if(pcm_mode STREQUAL "nonzero" AND NOT pcm_hex MATCHES "[1-9a-fA-F]")
+    message(FATAL_ERROR "playable guest PCM contains only zero samples: ${pcm_file}")
+  elseif(pcm_mode STREQUAL "zero" AND pcm_hex MATCHES "[1-9a-fA-F]")
+    message(FATAL_ERROR "playable silent control PCM contains nonzero samples: ${pcm_file}")
+  endif()
+  unset(pcm_hex)
+  math(EXPR stereo_pairs "${pcm_bytes} / 4")
+  set(${out_pairs} "${stereo_pairs}" PARENT_SCOPE)
+endfunction()
+
 if(CMAKE_SCRIPT_MODE_FILE)
   if(CASE STREQUAL "playable_direct" OR CASE STREQUAL "playable_controls")
     foreach(var RUN IMAGE INPUTS OUT)
@@ -8,7 +32,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
     endforeach()
     string(REPLACE "|" ";" EMULATOR "${EMULATOR}")
     string(REPEAT "[0-9a-f]" 64 playable_digest_pattern)
+    file(MAKE_DIRECTORY "${OUT}")
+    set(playable_silent_pcm "${OUT}/silent.pcm")
     execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --frames 901 --hash-audio
+        --test-audio-file "${playable_silent_pcm}"
       RESULT_VARIABLE silent_rc OUTPUT_VARIABLE silent_output ERROR_VARIABLE silent_error)
     if(NOT silent_rc STREQUAL "0")
       message(FATAL_ERROR "could not establish the silent PCM control: ${silent_rc}\n${silent_output}${silent_error}")
@@ -18,6 +45,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "silent PCM control omitted its audio digest:\n${silent_output}")
     endif()
     set(playable_silent_hash "${CMAKE_MATCH_1}")
+    schway__playable_check_pcm("${playable_silent_pcm}" "${playable_silent_hash}" zero playable_silent_pairs)
 
     function(schway__playable_run input_file expected_edges out_signature out_audio_hash)
       file(STRINGS "${input_file}" input_lines)
@@ -79,8 +107,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
         set(direction_hex "00000001")
       endif()
 
+      get_filename_component(input_stem "${input_file}" NAME_WE)
+      set(playable_pcm "${OUT}/${input_stem}.pcm")
       execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --exe "${IMAGE}" --inputs "${input_file}"
-          --frames 902 --stop-on mailbox --hash --hash-audio
+          --frames 902 --stop-on mailbox --hash --hash-audio --test-audio-file "${playable_pcm}"
         RESULT_VARIABLE rc OUTPUT_VARIABLE output ERROR_VARIABLE error)
       if(NOT rc STREQUAL "0")
         message(FATAL_ERROR "playable runner ${input_file}: exit ${rc}\n${output}${error}")
@@ -109,6 +139,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
       set(audio_hash "${CMAKE_MATCH_1}")
       if(frame_line STREQUAL "" OR audio_line STREQUAL "")
         message(FATAL_ERROR "playable guest omitted its frame or native PCM digest:\n${output}")
+      endif()
+      schway__playable_check_pcm("${playable_pcm}" "${audio_hash}" nonzero playable_pcm_pairs)
+      if(NOT playable_pcm_pairs EQUAL playable_silent_pairs)
+        message(FATAL_ERROR "playable PCM capture length differs from the same-frame silent control")
       endif()
       if(audio_hash STREQUAL playable_silent_hash)
         message(FATAL_ERROR "playable guest produced silent PCM for ${input_file}")
@@ -258,9 +292,12 @@ EVENT = 10
       set(pitch_hex "00001180")
     endif()
     set(playable_bound 1500)
+    file(MAKE_DIRECTORY "${OUT}")
+    set(playable_pcm "${OUT}/playable.pcm")
     set(playable_command ${EMULATOR} "${RUN}" --region ntsc-u --bios "${BIOS}"
       --disc "${DISC}" --boot full --frames ${playable_bound}
-      --inputs "${INPUTS}" --stop-on mailbox --hash --hash-audio)
+      --inputs "${INPUTS}" --stop-on mailbox --hash --hash-audio
+      --test-audio-file "${playable_pcm}")
     execute_process(COMMAND ${playable_command}
       RESULT_VARIABLE rc OUTPUT_VARIABLE output ERROR_VARIABLE error)
     string(APPEND output "${error}")
@@ -294,25 +331,35 @@ EVENT = 10
     if(frame_line STREQUAL "" OR audio_line STREQUAL "")
       message(FATAL_ERROR "playable normal-ROM guest omitted its frame or PCM digest:\n${output}")
     endif()
+    schway__playable_check_pcm("${playable_pcm}" "${audio_hash}" nonzero playable_stereo_pairs)
     math(EXPR startup_frames "${total_frames} - 901")
     math(EXPR game_entry_frame "${startup_frames} + 1")
-    if(startup_frames LESS 0 OR startup_frames GREATER_EQUAL first_cross_frame)
+    if(startup_frames LESS 0 OR game_entry_frame GREATER_EQUAL first_cross_frame)
       message(FATAL_ERROR "playable game entry at host frame ${game_entry_frame} is not before the first scheduled Cross at ${first_cross_frame}")
     endif()
-    execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --frames "${total_frames}" --hash-audio
-      RESULT_VARIABLE silent_rc OUTPUT_VARIABLE silent_output ERROR_VARIABLE silent_error)
-    if(NOT silent_rc STREQUAL "0")
-      message(FATAL_ERROR "could not establish same-length silent PCM reference: ${silent_rc}\n${silent_output}${silent_error}")
+    set(playable_bios_control_pcm "${OUT}/bios-control.pcm")
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --bios "${BIOS}"
+        --frames "${total_frames}" --hash-audio
+        --test-audio-file "${playable_bios_control_pcm}"
+      RESULT_VARIABLE control_rc OUTPUT_VARIABLE control_output ERROR_VARIABLE control_error)
+    if(NOT control_rc STREQUAL "0")
+      message(FATAL_ERROR "could not establish same-BIOS PCM control: ${control_rc}\n${control_output}${control_error}")
     endif()
-    string(REGEX MATCH "audio sha256 (${playable_digest_pattern})" silent_line "${silent_output}")
-    set(silent_audio_hash "${CMAKE_MATCH_1}")
-    if(silent_line STREQUAL "" OR audio_hash STREQUAL silent_audio_hash)
-      message(FATAL_ERROR "playable normal-ROM guest produced silent PCM or lacked the silent control hash")
+    string(REGEX MATCH "audio sha256 (${playable_digest_pattern})" control_line "${control_output}")
+    set(bios_control_hash "${CMAKE_MATCH_1}")
+    schway__playable_check_pcm("${playable_bios_control_pcm}" "${bios_control_hash}" any playable_bios_control_pairs)
+    if(NOT playable_stereo_pairs EQUAL playable_bios_control_pairs)
+      message(FATAL_ERROR "playable normal-disc PCM length differs from same-BIOS control")
     endif()
-    file(MAKE_DIRECTORY "${OUT}")
+    if(control_line STREQUAL "" OR audio_hash STREQUAL bios_control_hash)
+      message(FATAL_ERROR "playable normal-ROM guest audio matches the BIOS-only control")
+    endif()
     file(WRITE "${OUT}/reference.txt"
       "startup_frames ${startup_frames}\ngame_entry_frame ${game_entry_frame}\n"
-      "game_frames 900\nhost_frames ${total_frames}\nframe_sha256 ${frame_hash}\naudio_sha256 ${audio_hash}\n")
+      "game_frames 900\nhost_frames ${total_frames}\nnative_stereo_pairs ${playable_stereo_pairs}\n"
+      "bios_control_stereo_pairs ${playable_bios_control_pairs}\n"
+      "frame_sha256 ${frame_hash}\naudio_sha256 ${audio_hash}\n"
+      "bios_control_audio_sha256 ${bios_control_hash}\n")
     if(CASE STREQUAL "playable_repeat")
       execute_process(COMMAND ${playable_command}
         RESULT_VARIABLE repeat_rc OUTPUT_VARIABLE repeat_output ERROR_VARIABLE repeat_error)
@@ -372,6 +419,7 @@ function(schway__playable_register_tests)
     string(REPLACE "|" ";" fields "${row}")
     list(GET fields 0 case)
     list(GET fields 1 timeout)
+    # Fault prevented: the owned guest ignores controls, fails normal disc boot, or changes its frame/audio reference.
     schway_add_test(NAME fixtures.playable.${case}
       COMMAND ${CMAKE_COMMAND} -DCASE=playable_${case}
         -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
@@ -380,7 +428,7 @@ function(schway__playable_register_tests)
         -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios.bin
         -DDISC=${PROJECT_BINARY_DIR}/fixtures/playable/playable.cue
         -DEXPECTED_FILE=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
-        -DRUN=$<TARGET_FILE:schwaystation-run> "-DEMULATOR=${schway__probe_emulator}"
+        -DRUN=$<TARGET_FILE:schwaystation-run-test> "-DEMULATOR=${schway__probe_emulator}"
         -P ${PROJECT_SOURCE_DIR}/cmake/PlayableFixture.cmake
       LABELS fixtures portable TIMEOUT ${timeout})
   endforeach()

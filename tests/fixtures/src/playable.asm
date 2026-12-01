@@ -15,6 +15,7 @@
 mailbox_header 16, 0
 
 .org PC0
+playable_entry:
   mtc0 zero, sr
   nop
   nop
@@ -61,6 +62,7 @@ mailbox_header 16, 0
   sw t0, 0x814(s0)
 
   ; Upload two authored 16-byte BRR blocks to SPU RAM at address 1000h.
+playable_sound:
   sh zero, 0x1AA(s1)                   ; transfer stop
   li t0, 4
   sh t0, 0x1AC(s1)                     ; one bank, capture rings enabled
@@ -117,6 +119,7 @@ wait_sample_fifo:
 
   sw zero, 0x070(s0)                   ; start the game from a clean VBlank status
 frame_wait:
+playable_frame:
   lw t0, 0x070(s0)
   nop
   andi t0, t0, 1
@@ -145,6 +148,7 @@ marker_later_snapshot:
   sw s7, 0(t0)
 
 poll_controller:
+playable_poll:
   li a0, 0x01
   li a1, 1
   jal sio_exchange
@@ -197,6 +201,7 @@ update_pitch:
   sh t0, 0x004(s1)                     ; each score raises the authored tone pitch
 
 draw_frame:
+playable_draw:
   ; The red player, green moving marker and yellow score bar use only flat geometry.
   li a0, 0x600000FF
   move a1, s5
@@ -226,6 +231,7 @@ draw_frame:
   nop
 
 publish_mailbox:
+playable_mailbox:
   li t0, MB_BASE
   li t1, 0x00010001                     ; record 1: valid game-entry signature
   sw t1, MB_RECORDS(t0)
