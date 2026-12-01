@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-current_plan: 2
+current_plan: 9
 status: executing
-stopped_at: Completed 18-01-PLAN.md; runtime Codex, model GPT-6 Luna
-last_updated: "2026-12-01T05:06:29.168Z"
+stopped_at: Plan 18-02 completed; Plan 18-09 ready for execution
+last_updated: "2026-12-01T13:23:57.000Z"
 last_activity: 2026-12-01
-last_activity_desc: "Plan 18-01 completed; ready for Plan 18-02"
-state_head: 1ec034c7b8d9181422f830c6c6a14d1f4c76c76a
+last_activity_desc: "Plan 18-02 complete; Phase 18 plan amended for x86_64 cross-architecture media parity"
+state_head: b654bac36c112c1597a5b7e2d9ede36e44062bb2
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 30
-  completed_plans: 23
+  total_plans: 31
+  completed_plans: 24
   percent: 33
 ---
 
@@ -30,12 +30,16 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-Phase: 18 (An owned game plays in RetroArch CI) — READY TO EXECUTE
-Current Plan: 2
-Total Plans in Phase: 8
-Plan 18-02: build the dedicated playable guest/disc and canonical runner references
-Status: Ready to execute
-Last activity: 2026-12-01 -- Plan 18-01 completed; Codex/GPT-6 Luna, 68 minutes
+Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
+Current Plan: 9
+Total Plans in Phase: 9
+Plan 18-09: make the pinned media tool target x86_64 across all CI hosts
+Status: Independent plan check passed; ready for Plan 18-09 execution
+Last activity: 2026-12-01 -- Plan 18-02 completed; cross-architecture media parity gap identified
+
+### Phase 18 cross-architecture media-tool plan amendment (2026-12-01)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated cross-platform research and planning used GPT-6 Luna xhigh; independent plan checker returned no remaining issues; root orchestrator model ID unavailable. Plan 18-02 is complete at `b654bac3`. The preserved Rosetta A/B receipt records 73/73 rows with A=B=baseline, but its command exited 1 in receipt reporting; it is diagnostic evidence only. Plan 18-09 now has a self-contained one-frame smoke against the attributed frozen movie digest, while Plan 18-03 retains the complete live-verified 73-row import/A-B receipt. Plan 18-04 explicitly prevents the Linux-x64 CTest from being skipped, marks the other five legs skipped before import/build, and adds only `actions: read` to the build matrix for historical artifact retrieval. The independent check confirmed the plan graph and cross-platform routes; local checks validated all 19 command bodies, all five context decisions, the failure-direction gate and `git diff --check`. This planning update made no product-source change or hosted request; Plan 18-09 execution is next.
 
 ### Phase 18 plan completion and independent review (2026-11-30)
 

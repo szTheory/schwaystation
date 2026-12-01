@@ -1,6 +1,6 @@
 # Owned media producer and consumer contract
 
-The fixture media producer is the pinned `psxavenc` utility, built on the host that will run it. `cmake/FixtureMediaToolchain.cmake` supplies that build with the pinned FFmpeg 8.0.3 source closure. FFmpeg is a build-only dependency: it is not linked into `schwaystation`, `schwaystation-run`, or `schwaystation_libretro`, and its bytes are not packaged. Cross builds must run the native host tool before configuring the cross build.
+The fixture media producer is the pinned `psxavenc` utility and FFmpeg 8.0.3 closure, explicitly targeted to x86_64 so FFmpeg selects the transform path that matches the frozen historical media. x64 hosts run it directly; macOS ARM uses Rosetta; Linux ARM uses a named QEMU x86_64 sysroot launcher; Windows ARM builds and runs the existing x64 tool path under OS compatibility. FFmpeg is build-only: it is not linked into `schwaystation`, `schwaystation-run`, or `schwaystation_libretro`, and its bytes are not packaged. Cross-compiled emulator jobs build and launch this host-side utility before configuring the emulator target.
 
 ## Source and configuration identity
 
@@ -10,10 +10,11 @@ The fixture media producer is the pinned `psxavenc` utility, built on the host t
 | FFmpeg archive | `https://ffmpeg.org/releases/ffmpeg-8.0.3.tar.xz`, SHA-256 `6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818` |
 | Official 8.0.3 library versions | `libavformat 62.3.103`, `libavcodec 62.11.103`, `libavutil 60.8.103`, `libswresample 6.1.103`, `libswscale 9.1.103` |
 | Encoder source | `psxavenc` commit `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`, archive digest retained in `pins.txt` |
-| Configure policy | `--disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-network --disable-doc --disable-debug --disable-asm --disable-runtime-cpudetect --disable-hwaccels --enable-shared --disable-static --enable-avformat --enable-avcodec --enable-avutil --enable-swresample --enable-swscale --enable-ffmpeg --enable-ffprobe` |
+| Configure policy | `--disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-network --disable-doc --disable-debug --enable-asm --enable-runtime-cpudetect --disable-hwaccels --enable-shared --disable-static --enable-avformat --enable-avcodec --enable-avutil --enable-swresample --enable-swscale --enable-ffmpeg --enable-ffprobe` |
 | Host compiler flags | FFmpeg receives `-fno-fast-math -ffp-contract=off` on Unix; MSVC receives `/fp:strict` |
+| x86 transform | Unix disables x86 assembly and requires `HAVE_SSE2_INLINE=1`; Windows uses x86 assembly and requires `HAVE_X86ASM=1`; all six hosts target x86_64 |
 
-The helper downloads only the public release archive, with a 15-second connection timeout and a 120-second transfer timeout, then checks the pinned SHA-256 before extraction. It verifies the FFmpeg license macros, headers, five shared libraries, command-line tools, and runtime version before exposing imported targets. It rejects a different installed version rather than selecting it from the host.
+The helper downloads only the public release archive, with a 15-second connection timeout and a 120-second transfer timeout, then checks the pinned SHA-256 before extraction. It verifies the FFmpeg license macros, headers, five shared libraries, command-line tools, target architecture, launcher and runtime version before exposing imported targets. It rejects a different installed version rather than selecting it from the host.
 
 The native configure/build command is:
 
@@ -33,14 +34,31 @@ python3 tools/gen_disc.py \
 
 The generator writes `cdda.wav`, `movie.str`, `xa.xa`, and `media.sha256`; it removes its temporary WAV/PPM inputs, normalizes XA coding/padding/EDC, and checks the authored source coverage. On Windows, pass `-DEXECUTABLE_SUFFIX=.exe`, provide Visual Studio 2022 C tools plus MSYS2 `sh` and `make` on `PATH`, and use `psxavenc.exe`. The script selects the x64 Visual Studio generator so Windows on Arm can use the existing x64 execution support.
 
-| Consumer host | Native media tool path |
+| Consumer host | x86_64 media tool build and launch path |
 | --- | --- |
-| Linux x86-64 / arm64 | CMake, native C compiler, `curl`, POSIX shell, and `make`; FFmpeg is built for the host architecture. |
-| macOS arm64 / x86-64 | CMake, Apple Clang, `curl`, and Xcode `make`; FFmpeg is built for the host architecture. |
+| Linux x86-64 | CMake, host GCC, `curl`, POSIX shell, and `make`; FFmpeg and `psxavenc` target x86_64 with inline SSE2. |
+| Linux arm64 | Install `gcc-x86-64-linux-gnu` and `qemu-user`; cross-build for x86_64 and launch FFmpeg, ffprobe and psxavenc with `qemu-x86_64 -L /usr/x86_64-linux-gnu`. |
+| macOS arm64 | CMake, Apple Clang, `curl`, and Xcode `make`; compile both FFmpeg and psxavenc with `-arch x86_64`, then execute through Rosetta. |
+| macOS x86-64 | CMake, Apple Clang, `curl`, and Xcode `make`; build the same x86_64 inline-SSE2 configuration natively. |
 | Windows x64 | Visual Studio 2022 C tools, MSYS2 `sh`/`make`, CMake, and `curl`; the helper uses the MSVC toolchain and stages the pinned DLL closure beside the encoder. |
 | Windows arm64 | The same native x64 utility and MSVC x64 toolchain, executed through the existing Windows-on-Arm x64 support. |
 
-The Linux, macOS and Windows commands share the archive, configure policy and digest checks. Only host compiler, target architecture, platform toolchain, and the build-only install prefix vary. Cross-compiled emulator targets do not cross-compile `psxavenc` or FFmpeg.
+The Linux, macOS and Windows commands share the archive, LGPL closure and x86_64 target. Linux ARM uses an explicit cross compiler and QEMU launcher; macOS ARM uses Rosetta; Windows ARM uses the Visual Studio x64 target. Cross-compiled emulator targets do not compile the media tool as the console-target architecture.
+
+The current CI media-producer matrix uses these six hosted runner labels. Unix uses x86_64 inline SSE2 with x86asm explicitly disabled; Windows uses the x86_64 NASM/YASM route and fails closed if the assembler or runtime is missing. Plan 04 verifies or provisions NASM/YASM on both Windows labels and installs the x86_64 compiler plus QEMU on Ubuntu ARM.
+
+| CI runner label | Architecture | Official runner image |
+| --- | --- | --- |
+| `ubuntu-26.04` | x64 | [Ubuntu 26.04](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md) |
+| `ubuntu-26.04-arm` | arm64 | [Ubuntu 26.04 Arm64](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Arm64-Readme.md) |
+| `macos-15` | arm64 | [macOS 15 Arm64](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md) |
+| `macos-15-intel` | x64 | [macOS 15 Intel](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md) |
+| `windows-2025` | x64 | [Windows Server 2025](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md) |
+| `windows-11-arm` | arm64 | [Windows 11 Arm64](https://github.com/actions/runner-images/blob/main/images/windows/Windows11-VS2026-Arm64-Readme.md) |
+
+The label-to-image mapping is maintained in the [official runner-images inventory](https://github.com/actions/runner-images/blob/main/README.md).
+
+Plan 04's separate cheap workflow preflight found 64 pinned action references and 26 timeout declarations; both checks exited zero. `act pull_request --dryrun` first failed because its default cache path was outside the writable workspace; rerunning with the task cache `/private/tmp/schwaystation-phase18-actdryrun` exited zero and mapped all six runner labels. The temporary cache was removed and verified absent. This establishes workflow routing only, not native hosted-runner tool availability or media parity.
 
 ## Frozen historical producer
 
@@ -92,4 +110,120 @@ It exited 2 at the historical digest comparison, before writing a receipt. A and
 
 The historical producer used Ubuntu's FFmpeg `8.0.1-3ubuntu2` package family; the first candidate used FFmpeg source release 7.1.1. The version difference is consistent with the STR output change. The historical baseline was not changed. The selected compatibility candidate is official FFmpeg 8.0.3 on the same 8.0 branch as the historical producer, using the same LGPL-only configure flags. FFmpeg lists security fixes in 8.0.2 and 8.0.3 that are absent from 8.0.1, so the older 8.0.1 release is not the candidate; see the [official security list](https://ffmpeg.org/security.html) and [release page](https://ffmpeg.org/download.html). FFmpeg's [license guidance](https://ffmpeg.org/legal.html) states LGPL-2.1-or-later is the default and its checklist requires disabling GPL/nonfree options and using shared linking. FFmpeg remains build-only. No parity claim or receipt is allowed until one final 8.0.3 A/B run compares every legacy row exactly to the frozen baseline.
 
-The first failed A/native build omitted `schwaystation-pbp-fixtures`; the target preflight confirmed it is an explicit target, and the corrected A/B command included it. During a later incremental A completion check, CMake noticed Plan02's new `tests/fixtures/playable.xml` and reconfigured successfully. That check was run without `SCHWAYSTATION_DISC_MEDIA_DIR`, so CMake used its native media-generation path and built the pinned 7.1.1 closure again inside A/native; the incremental command exited zero. This reconfigured tree is not the final A/B receipt evidence. The final comparison must wait for Plan02's source-ready boundary and set `SCHWAYSTATION_DISC_MEDIA_DIR` independently for A and B so neither build selects a hidden media/toolchain path.
+## Final 8.0.3 A/B comparison
+
+After Plan02 committed its playable fixture source and all four selectors passed, the final candidate command was:
+
+```sh
+python3 tests/fixtures/media_generator.py tools/gen_disc.py \
+  --reproduce --encoder build/phase18-media-tools/bin/psxavenc \
+  --baseline tests/built/media-expected.txt \
+  --work-root build/phase18-media-parity \
+  --receipt build/phase18-media-parity/parity.json
+```
+
+It exited 2 at the frozen historical digest comparison. Both independent 150-target fixture builds configured and built successfully with `SCHWAYSTATION_DISC_MEDIA_DIR` set to their own A/B media directory; the target closure included `schwaystation-pbp-fixtures` and `schwaystation-playable-fixture`. Each generated the expected `XA=7056`, `CD-DA=4704`, and `STR=1` media coverage. The comparator found all 73 historical A/B fixture byte sets identical: 60 rows also matched the immutable baseline, while 13 differed. `media/cdda.wav` and `media/xa.xa` match the baseline; `media/movie.str` and its manifest/downstream disc outputs differ. The complete mismatching rows are:
+
+| Historical path | Frozen historical SHA-256 | Identical A/B SHA-256 with FFmpeg 8.0.3 |
+| --- | --- | --- |
+| `disc_boot.bin` | `954aca85d2f7a002397fa0aba9b7a022cf95420b59b24febb20a8276a1b28c67` | `9122fe48e05bdd9d86889d5b70b40d890d09bab3927aab7ce692d5956a7b3b8c` |
+| `disc_boot.chd` | `d4c275273cedf2676a27a791ea2cb9f5067d865a89dc41867c8e414ec3685653` | `29c8d9982269da1665441e215d6cf2a6e09e9f7ddae1a7882b79de971f0cdef2` |
+| `disc_boot_legacy.img` | `6f2d2bba02e1aee35d4e700c6c6521616cf917c06697a822ca00950bbda87529` | `9395bef8b5d8696bdfdb68c5e7fc2e8183b4c51cdda5743eef95aa41e9a08fbd` |
+| `disc_boot_legacy_ccd.manifest` | `8989311a4187fdef83a12bd13ff42ed2818591ad925c5e6647450046d18c1a03` | `1c7a3b8d382056bbb0d1794277bba1e672f94ccf0ec9c3b20cbe5df1c294c5bb` |
+| `disc_boot_legacy_ecm.manifest` | `5942ba4726e000cf11e767de5d217bc2d735b64855e71e06876d7c292c45fdcd` | `cc9e39690f4fdfc740fa609d7a42bb1911d3115c27e99087cf2cd64b5f067a40` |
+| `disc_boot_legacy_literal.ecm` | `e926f9c1c9063aefa45cc5fd68e30265b7d2b8a4de484d7fe5bbc9dd8961ebed` | `c638742531ab18753c3ef5b8b04830a8f0f1b62ee2598b78341f27cbe2e72e1c` |
+| `disc_boot_legacy_modeled.ecm` | `cb1856393c1a6c356bcbbeae2b4b6dae9939ef9521e58ad96d1e2781ad0abe7d` | `cca2849430e22495c640edb9e67d12b4a01f40d072bb1960460c8b2fd1367c63` |
+| `disc_boot_pbp.bin` | `d58823abadf3f9aea0f2d4fbc1dbb86fbce8bea0bbe8e54907d1938ad3586ec2` | `a31c34b9b65b14f4b9969da86dfe330c3a102a79022f7594ef74fd8d2a5bbaed` |
+| `disc_boot_pbp_source.bin` | `d58823abadf3f9aea0f2d4fbc1dbb86fbce8bea0bbe8e54907d1938ad3586ec2` | `a31c34b9b65b14f4b9969da86dfe330c3a102a79022f7594ef74fd8d2a5bbaed` |
+| `disc_boot_playlist.bin` | `b5f54269aceaa4b2da2a31d093537c072076f72e2715f28e4a6a42bfbd63e5a5` | `e0e1fa900340aa299544bffff6c1e943595ce0187999b31200aa58e370be345e` |
+| `media/media.sha256` | `ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8` | `f17d6025b6fc4e37e293f8e76347d45741bd834aa8602b5c04f5731ac8384703` |
+| `media/movie.str` | `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48` | `980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b` |
+| `schwaystation-disc_boot.pbp` | `79e22cc08a4302c86819634567d836d5394780eb222fffd9a0aeae26bb8622ab` | `5208554d45f6d8db8244f0926c3d85078b96f3f4a59a9a2d03f845c4502b84bd` |
+
+The six new playable guest/disc paths are outside the historical baseline and were byte-identical between A and B:
+
+| New playable path | Identical A/B SHA-256 |
+| --- | --- |
+| `playable.exe` | `5bfc633e8913a0e2c8f3afdda4e0fceb52ea2bed8b00918be908202465ff12b7` |
+| `playable/PLAY.EXE` | `5bfc633e8913a0e2c8f3afdda4e0fceb52ea2bed8b00918be908202465ff12b7` |
+| `playable/SYSTEM.CNF` | `2d10c55b0ed0d98398c786d70c318e6fab56763d2d224560e785cb47e91795c9` |
+| `playable/playable.bin` | `2f71a5ef4f7238b8bd7dca4552600923da8f20da4180add5e0fceb1038fd056e` |
+| `playable/playable.cue` | `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92` |
+| `playable/playable.xml` | `d9184ee03c2a2964b95d721c9eda71547e691a7f27da2c23336d3c413ae3a166` |
+
+The A/B command waited for both configure/build subprocesses and then exited 2 from the comparator; the process session ended and no `parity.json` was created. The immutable historical hashes and original Ubuntu package header remain unchanged. The 8.0.3 result is reproducible, but it is not historical-byte parity and cannot be handed to Plan 04 as a passing receipt.
+
+The first failed A/native build omitted `schwaystation-pbp-fixtures`; the target preflight confirmed it is an explicit target, and the final A/B command included both that target and `schwaystation-playable-fixture`. During an earlier incremental A completion check, CMake noticed Plan02's new `tests/fixtures/playable.xml` and reconfigured successfully. That check was run without `SCHWAYSTATION_DISC_MEDIA_DIR`, so CMake used its native media-generation path and built the pinned 7.1.1 closure again inside A/native; the incremental command exited zero. That stale tree was removed before the final run. The final 8.0.3 A/B command used an explicit `SCHWAYSTATION_DISC_MEDIA_DIR` for each build and did not rebuild or select a hidden FFmpeg toolchain; its 13 frozen-row mismatches remain a parity failure.
+
+The failed no-ASM/no-runtime-dispatch A/B trees and their configure/build logs were preserved at `build/phase18-media-parity/attempts/attempt-noasm-8.0.3/{A,B}` before any later reproduction. The `historical/` import remains unchanged.
+
+## Producer-configuration diagnostic
+
+To separate source-version effects from the historical producer configuration, one synthetic PPM was encoded with the official upstream FFmpeg 8.0.1 source on Ubuntu 26.04.1 x86_64, GCC 15.2.0 (`x86_64-linux-gnu`), CMake 4.2.3 and NASM 3.01. The FFmpeg archive SHA-256 was `05ee0b03119b45c0bdb4df654b96802e909e0a752f72e4fe3794f487229e5a41`; the detached signature SHA-256 was `54ab4020bb4eb280444da74d7aabc282acf6e8500cf6feaefd9821373fa9e72c` and verified with release key fingerprint `FCF986EA15E6E293A5644F10B4322F04D67658D8`. The archive was re-hashed before extraction. A native ARM64 GNU tar 1.34 extraction into a task-named Docker volume succeeded; the extracted `configure` SHA-256 was `c4a99785591813c43258e080d86688de8cd0a4782f1d197d25aa5851411c7f00`.
+
+The bounded x86_64 FFmpeg configure command exited zero in 36 seconds with `--disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-network --disable-doc --disable-debug --disable-hwaccels --enable-asm --enable-runtime-cpudetect --enable-shared --disable-static --enable-avformat --enable-avcodec --enable-avutil --enable-swresample --enable-swscale --enable-ffmpeg --enable-ffprobe --target-os=linux --arch=x86_64 --cc=gcc`. Configure reported `License: LGPL version 2.1 or later`; generated macros had GPL, nonfree and version3 disabled, runtime CPU dispatch enabled and x86 ASM enabled. `make -j2` exited zero in 654 seconds and `make install` exited zero in 2 seconds. The first post-install `ffmpeg -version` check exited 127 because it omitted the custom prefix from `LD_LIBRARY_PATH`; the corrected runtime command with `LD_LIBRARY_PATH=$FFMPEG_PREFIX/lib` passed and reported 8.0.1. No library rebuild was needed for that verifier correction.
+
+The pinned `psxavenc` source was compiled in CMake Release mode with `-O3 -DNDEBUG -ffast-math`; configure and build exited zero in 2 and 3 seconds. The generated PPM SHA-256 was `ab135901408f7b6f286b8d320e8cc89d7e0991bd85936a394c9180fa9b9c1ed3`. Its single `movie.str` output SHA-256 was `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, an exact match to the frozen historical row and different from the 8.0.3 candidate output `980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b`. The encoder-measurement container exited zero at 2026-12-01T10:23:43Z, with no child process remaining.
+
+This is a one-input producer diagnostic, not 73-row parity and not evidence for Ubuntu's patched 8.0.1 source package. It shows that the historical synthetic STR bytes can be reproduced with upstream FFmpeg 8.0.1 on x86_64 when ASM/runtime dispatch and the historical `psxavenc` Release/-ffast-math build are used. The baseline, expected hashes and receipt state were not changed. The next gated candidate check keeps the official 8.0.3 pin and strict floating-point policy, enables ASM/runtime dispatch in the FFmpeg closure on native ARM64, and compares one synthetic STR to the historical hash before considering another full A/B run.
+
+## 8.0.3 ASM/runtime-dispatch ARM64 single-input gate
+
+The retained 8.0.3 pin was then built on the native macOS ARM64 host in the isolated `build/phase18-media-tools/asm-runtime-probe` tree using `cmake -DOUTPUT=build/phase18-media-tools/asm-runtime-probe/bin -DBUILD_ROOT=build/phase18-media-tools/asm-runtime-probe/encoder -P cmake/Psxavenc.cmake`; it exited zero. The configuration identity records archive SHA `6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818`, tag `n8.0.3`, source commit `8ae0b34901ba60a802f183ee75a250a9fc3e09a5`, host `Darwin-arm64`, AppleClang `21.0.0.21000101`, target `--target-os=darwin --arch=arm64`, and strict FFmpeg flags `-fno-fast-math -ffp-contract=off`. Configure reported LGPL 2.1-or-later; the actual `config.h` has `HAVE_ARMV8=1`, `HAVE_NEON=1`, `CONFIG_RUNTIME_CPUDETECT=1`, and GPL/nonfree/version3 all zero. FFmpeg reports 8.0.3 and the pinned library versions. The pinned psxavenc was built in Release mode with its existing `-ffast-math` encoder flag; `otool -L` showed all five libraries resolve under this isolated install prefix.
+
+The single generated PPM again measured SHA-256 `ab135901408f7b6f286b8d320e8cc89d7e0991bd85936a394c9180fa9b9c1ed3`. The ARM64 `movie.str` SHA-256 is `1731aa31a63d3269293174a296040a83ea7ce3d94409c4e3250f67d8e7be39c6`, which differs from both the frozen historical hash `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48` and the prior no-ASM 8.0.3 x86 candidate hash `980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b`. This single-input mismatch blocks another full A/B run. No receipt was written and no historical value was changed.
+
+## 8.0.3 ASM/runtime-dispatch x86_64 single-input gate
+
+To separate the ARM64 result from the release/configuration choice, the same pinned upstream FFmpeg 8.0.3 archive was verified against SHA-256 `6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818`, streamed into the task-named Docker build volume, and built in the isolated `schwaystation-phase18-ffmpeg-803-x86-probe` container. The host environment was Ubuntu 26.04.1 x86_64, GCC 15.2.0 (`x86_64-linux-gnu`), NASM 3.01, CMake 4.2.3 and Make 4.4.1. The extracted `configure` script SHA-256 was `495e6d5433f0c151f54d2eaac03489d2627b6d576d8493739a7e4856455bd832`.
+
+The bounded FFmpeg configure used the same LGPL-only component set as the native helper, `--enable-asm --enable-runtime-cpudetect`, `--target-os=linux --arch=x86_64 --cc=gcc --x86asmexe=/usr/bin/nasm`, and strict flags `-fno-fast-math -ffp-contract=off`; it exited zero in 37 seconds. Configure reported LGPL 2.1-or-later. The generated configuration header confirmed `HAVE_X86ASM=1`, `CONFIG_RUNTIME_CPUDETECT=1`, and GPL/nonfree/version3 all zero. The build commands and statuses were `make -j2` (exit 0, 782 seconds) and `make install` (exit 0, 3 seconds). The runtime probe reported FFmpeg 8.0.3 with library versions `62.3.103`, `62.11.103`, `60.8.103`, `6.1.103`, and `9.1.103`. The pinned `psxavenc` CMake Release configure/build exited zero in 1 and 3 seconds; its compiler command included `-O3 -DNDEBUG -ffast-math` and linked all five FFmpeg libraries from the isolated install prefix.
+
+The FFmpeg configure command was `./configure --disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-network --disable-doc --disable-debug --disable-hwaccels --enable-asm --enable-runtime-cpudetect --enable-shared --disable-static --enable-avformat --enable-avcodec --enable-avutil --enable-swresample --enable-swscale --enable-ffmpeg --enable-ffprobe --target-os=linux --arch=x86_64 --cc=gcc --x86asmexe=/usr/bin/nasm --prefix="$FFMPEG_PREFIX" --extra-cflags='-fno-fast-math -ffp-contract=off'`. The pinned encoder was configured with `cmake -S /probe/project -B "$PSXAVENC_BUILD" -DPSXAVENC_SOURCE_DIR="$PSXAVENC_SOURCE" -DPSXAVENC_GENERATED_DIR="$PSXAVENC_GENERATED" -DPSXAVENC_OUTPUT_DIR="$PSXAVENC_OUTPUT" -DPSXAVENC_FFMPEG_PREFIX="$FFMPEG_PREFIX" -DCMAKE_BUILD_TYPE=Release`; its bounded build command was `cmake --build "$PSXAVENC_BUILD" --config Release --parallel 2 --verbose`. Both exited zero. The one-input encode command was `LD_LIBRARY_PATH="$FFMPEG_PREFIX/lib" "$PSXAVENC_OUTPUT/psxavenc" -q -t strv -v v2 -s 16x16 /probe/fixture/frame.ppm /probe/fixture/movie-8.0.3-x86.str`; it exited zero.
+
+The one generated PPM had SHA-256 `ab135901408f7b6f286b8d320e8cc89d7e0991bd85936a394c9180fa9b9c1ed3`. The resulting `movie.str` SHA-256 was `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, matching the frozen historical STR hash. The container exited zero at `2026-12-01T10:58:26Z`; the bounded build and encoder command completed, and no child process remained. This is a one-input diagnostic only. Together with the mismatching ARM64 output, it shows this configuration does not yet establish cross-architecture identical bytes, so no full A/B run or parity receipt was produced.
+
+## Fixed-point encoder prototype result
+
+A separate disposable copy of the pinned `psxavenc` source was used to evaluate whether its existing fixed-point DCT path could remove the host-dependent output difference. The prototype enabled the existing `dct_scale_table`, `transform_dct_block`, and corresponding call site in `psxavenc/mdec.c` (prototype file SHA-256 `c2ae00bc348f55919807464c7cdac965efbbce8c5df5d1cf0e3dc0badf8c6878`). On the same generated PPM SHA-256 `ab135901408f7b6f286b8d320e8cc89d7e0991bd85936a394c9180fa9b9c1ed3`, the CMake Release configure exited zero in 13.6 seconds, the build exited zero, and one PPM encode exited zero. The resulting `movie.str` SHA-256 was `c844b64da5b31e8308dfabe4cb74f608c5187fafe979639b554f5f29f44c190f`, not the historical `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`. This prototype is a negative result; it does not alter the pinned encoder source or justify a source patch.
+
+## 8.0.3 x86_64/ARM64 transform-stage comparison
+
+The earlier x86 probe's disposable toolchain and outputs had been removed before this comparison was requested, so the pinned source closure was rehydrated in a new task-named x86_64 Ubuntu 26.04 container and Docker volume. The archive was re-hashed immediately before extraction (`6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818`); host `xz -dc` streamed it through native ARM64 Ubuntu GNU tar into the task volume, and the pipeline exited zero. The extracted `configure` script hash was `495e6d5433f0c151f54d2eaac03489d2627b6d576d8493739a7e4856455bd832`. The x86 image package setup used `apt-get update` and `apt-get install -y gcc make binutils libc6-dev ca-certificates cmake curl gnupg nasm pkg-config python3`; both commands exited zero. Tool identities were Ubuntu 26.04.1 x86_64, GCC 15.2.0 (`x86_64-linux-gnu`), NASM 3.01, CMake 4.2.3, and GNU Make 4.4.1.
+
+The x86 FFmpeg configure used the same LGPL-only options and strict floating-point flags documented above, plus `--target-os=linux --arch=x86_64 --cc=gcc --x86asmexe=/usr/bin/nasm`. It exited zero in 37 seconds and reported LGPL 2.1-or-later. The config header had `HAVE_X86ASM=1`, `CONFIG_RUNTIME_CPUDETECT=1`, `CONFIG_GPL=0`, `CONFIG_NONFREE=0`, and `CONFIG_VERSION3=0`. The bounded commands `make -j2` (exit 0, 699 seconds with a 1,200-second timeout) and `make install` (exit 0, 16 seconds) completed. `ffmpeg -version` reported 8.0.3 and pkg-config reported the pinned library versions `62.3.103`, `62.11.103`, `60.8.103`, `6.1.103`, and `9.1.103`.
+
+Two disposable copies of the pinned `psxavenc` source were instrumented with `SCHWAYSTATION_PHASE18_DIAGNOSTICS`; the production source and build roots were not changed. The capture writes the exact contiguous NV21 bytes immediately after `sws_scale` and writes each 64-element `int16_t` block immediately after `AVDCT->fdct`. The ARM copy was built with AppleClang `21.0.0.21000101` against the retained ARM64 FFmpeg 8.0.3 ASM/runtime closure; CMake configure/build exited zero. The x86 copy was built in Release mode against the newly built x86 FFmpeg closure; CMake configure exited zero in 8 seconds and build exited zero in 18 seconds. The same generated 16x16 PPM (SHA-256 `ab135901408f7b6f286b8d320e8cc89d7e0991bd85936a394c9180fa9b9c1ed3`) was encoded once on each host. Both encode commands exited zero; x86 `movie.str` matched the frozen historical hash `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, while ARM64 produced `1731aa31a63d3269293174a296040a83ea7ce3d94409c4e3250f67d8e7be39c6`.
+
+The ARM diagnostic encoder used this isolated Release build command pair (both exit 0): `env PKG_CONFIG_PATH=$PWD/build/phase18-media-tools/asm-runtime-probe/encoder/ffmpeg/install/lib/pkgconfig timeout --signal=TERM --kill-after=10 180 cmake -S build/phase18-x86-intermediate-probe/arm -B build/phase18-x86-intermediate-probe/arm/build -DPSXAVENC_SOURCE_DIR=$PWD/build/phase18-x86-intermediate-probe/arm/source/psxavenc -DPSXAVENC_GENERATED_DIR=$PWD/build/phase18-x86-intermediate-probe/arm -DPSXAVENC_OUTPUT_DIR=$PWD/build/phase18-x86-intermediate-probe/arm/bin -DCMAKE_BUILD_TYPE=Release`, then `timeout --signal=TERM --kill-after=10 180 cmake --build build/phase18-x86-intermediate-probe/arm/build --config Release --parallel 2 --verbose`. The x86 diagnostic encoder used `PKG_CONFIG_PATH=/tmp/phase18-x86-intermediate-probe/install/lib/pkgconfig timeout --signal=TERM --kill-after=10 120 cmake -S /probe/x86 -B /tmp/phase18-x86-intermediate-probe/psxavenc/build -DPSXAVENC_SOURCE_DIR=/probe/x86/source/psxavenc -DPSXAVENC_GENERATED_DIR=/probe/x86 -DPSXAVENC_OUTPUT_DIR=/tmp/phase18-x86-intermediate-probe/psxavenc/bin -DCMAKE_BUILD_TYPE=Release` (exit 0, 8 seconds), then `timeout --signal=TERM --kill-after=10 180 cmake --build /tmp/phase18-x86-intermediate-probe/psxavenc/build --config Release --parallel 2 --verbose` (exit 0, 18 seconds). Both copies received `-O3 -DNDEBUG -ffast-math` and the temporary diagnostic define.
+
+The ARM one-frame command was `env DYLD_LIBRARY_PATH=$PWD/build/phase18-media-tools/asm-runtime-probe/encoder/ffmpeg/install/lib SCHWAYSTATION_PHASE18_DIAG_DIR=$PWD/build/phase18-x86-intermediate-probe/arm/diag timeout --signal=TERM --kill-after=10 120 build/phase18-x86-intermediate-probe/arm/bin/psxavenc -q -t strv -v v2 -s 16x16 build/phase18-x86-intermediate-probe/frame.ppm build/phase18-x86-intermediate-probe/arm/movie.str` (exit 0). The x86 command was `LD_LIBRARY_PATH=/tmp/phase18-x86-intermediate-probe/install/lib SCHWAYSTATION_PHASE18_DIAG_DIR=/probe/x86/diag timeout --signal=TERM --kill-after=10 120 /tmp/phase18-x86-intermediate-probe/psxavenc/bin/psxavenc -q -t strv -v v2 -s 16x16 /probe/frame.ppm /probe/x86/movie.str` (exit 0). `cmp -s` returned zero for NV21 and one for each FDCT block; `cmp -l | wc -l` reported the differing-byte counts in the table.
+
+The intermediate byte comparison is decisive: the two 384-byte NV21 files were byte-identical (`cmp` exit 0, SHA-256 `ffad9bd19e2c59d318c086c408706ee82b209bf923d072a72dfdf6d63bc5695e`). All six 128-byte FDCT arrays differed:
+
+| Block order | x86_64 FDCT SHA-256 | ARM64 FDCT SHA-256 | Differing bytes |
+| --- | --- | --- | ---: |
+| Cr | `ab518d11d614f42e24a8ba3e31cc7a793e0f86bb441beabaea1d52a6ebb5ac7b` | `0a2b15a1aa72c61ebac3fa15372ed16751f108a804e1491b2870a7e66376016c` | 28 |
+| Cb | `9829d956916f51fda26646f4898aaa0543020610484ba8fc109f51c1c6f82634` | `005f02cb48826f945e91b48d6037385f930411d029fd07930d4f5fac2de86bf4` | 28 |
+| Y1 | `25aa5ff1fe9cdc7b1d4e0bd9cc057538fb8ff7ce2184629a32862f330cd4b3f8` | `3015c0cd27d10a01b3bb0338c15408b1265f63bfb6f5734863081eb9b410e432` | 20 |
+| Y2 | `b6ec754ec89046ffb421c8d6502ac5904227095a2930f1cf4895d6e01f275878` | `c5b20753f876667bae0ac249d25cff38da860b68a43d9d54dea40700b3bae8b3` | 25 |
+| Y3 | `e7562f5be81317b4a2114c6b6f4dcff66d722037133cf59559e130bd7e36c078` | `b47b66cc8a09c5c7bcf8ce40dbc13e480c0e3c7abb973fa997510b4d1969ff51` | 30 |
+| Y4 | `31a6ad73aa8b15cbbd6db2b81ef41a539eec65a4f1066193c69241424d7ee97b` | `f5f3afd58dfcf8bc83368341ec2afccd404ba4c6fb19063a810e21fe57e310e6` | 20 |
+
+Thus RGB-to-NV21 conversion is not the mismatch source for this frame; the first differing data is the FFmpeg AVDCT transform. Read-only inspection of pinned FFmpeg 8.0.3 dispatch code showed x86 selects `ff_fdct_sse2` ([x86 dispatcher](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/libavcodec/x86/fdctdsp_init.c), [AP-922 transform](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/libavcodec/x86/fdct.c)); ARM64 selects `ff_fdct_neon` ([ARM64 dispatcher](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/libavcodec/aarch64/fdctdsp_init_aarch64.c), [NEON/IJG transform](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/libavcodec/aarch64/fdctdsp_neon.S)). The generic scalar output is also different. FFmpeg's LGPL transform source cannot be copied into this project under its permissive-seed rule. The disposable fixed-point MDEC prototype also failed to reproduce the historical hash, so it is not a ready replacement. The next candidate is an x86_64 media tool build and execution under Rosetta/QEMU on ARM hosts, to preserve the historical x86 FDCT output without copying FFmpeg code; no result is claimed yet. Once that candidate matches the six x86 coefficient arrays and the historical single-frame STR hash on each ARM host, full A/B can be reconsidered. No production encoder change, full A/B rerun, parity receipt, or historical hash update was made. The x86 build process exited successfully before cleanup; no build child remained. After recording the hashes and commands, the task-named x86 container and extraction containers, task Docker volume, and diagnostic scratch tree were removed; preexisting Ubuntu base images were left intact.
+
+
+## macOS ARM Rosetta parity attempt
+
+A disposable x86_64 FFmpeg 8.0.3/psxavenc build on the macOS ARM host used Rosetta and the inline SSE2 transform (`HAVE_SSE2_INLINE=1`, `--arch=x86_64`, `--disable-x86asm`). The full command used the same 73-row immutable baseline and independent A/B fixture builds as Plan 03:
+
+```sh
+DYLD_LIBRARY_PATH=build/phase18-media-tools/rosetta-probe/install/lib \
+  python3 tests/fixtures/media_generator.py tools/gen_disc.py \
+  --reproduce --encoder build/phase18-media-tools/rosetta-probe/bin/psxavenc \
+  --baseline tests/built/media-expected.txt \
+  --work-root build/phase18-media-parity \
+  --receipt build/phase18-media-parity/parity.json
+```
+
+The written receipt reported 73 expected rows and `a_equals_b`, `a_equals_baseline`, and `b_equals_baseline` all true. The subprocess exited 1 after writing it because final JSON reporting combined a relative receipt path with the absolute repository root. The path handling is fixed in `tests/fixtures/media_generator.py`. A later receipt-verification attempt exited 2 because the source fingerprint no longer matched. Preserve the A/B trees and receipt under `build/phase18-media-parity/attempts/attempt-rosetta-before-helper-fingerprint/` as diagnostic evidence only; this is not a clean command pass or final receipt. Plan 09 verifies the reusable x86_64 path, and Plan 03 must produce a fresh zero-exit A/B receipt plus zero-exit `--verify-receipt` after source edits stabilize.
