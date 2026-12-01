@@ -432,8 +432,22 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
             ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
+      - name: Select x64 MSVC tools for fixture media
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64_x64 && set" |
+            ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
       - name: Build and verify x86_64 fixture media
         run: tools/build-fixture-media.sh "build/${{ matrix.preset }}/phase18-media-tools" "build/${{ matrix.preset }}/disc-media"
+      - name: Restore native MSVC tools for fixture tests
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64 && set" |
+            ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
       - name: Import immutable historical media hashes
         if: matrix.runner == 'ubuntu-26.04'
         env:
@@ -469,6 +483,7 @@ jobs:
           cmake --build build/${{ matrix.preset }} --target schwaystation-legacy-disc-fixtures
       - name: Build, test, package
         env:
+          GH_TOKEN: ${{ github.token }}
           COMPAT_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
           SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/${{ matrix.preset }}/disc-media
         run: cmake --workflow --preset ${{ matrix.preset }}

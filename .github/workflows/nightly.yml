@@ -170,7 +170,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.nightly_full == 'true' || needs.changes.outputs.pbp_only == 'true') }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 18  # 12 of 13 61 s campaigns reached the 15-minute limit; 18 min covers the final cheat campaign plus 2 min margin; [run 45885388337](https://github.com/szTheory/schwaystation/actions/runs/45885388337), provisional
+    timeout-minutes: 23  # run 46738787946 reached 18 min after 10/13 campaigns; 23 min fits the last 3 x 61 s plus 2 min margin, provisional
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

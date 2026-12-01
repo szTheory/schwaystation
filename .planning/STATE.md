@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T20:30:32Z"
+last_updated: "2026-12-01T20:55:12Z"
 last_activity: 2026-12-01
-last_activity_desc: Repaired the repository-check budget miss caught before the heavy CI matrix and revalidated the corrected preflight
-state_head: a3b9b2fe
+last_activity_desc: Corrected Windows and Linux fixture-media setup from hosted logs and measured the Nightly timeout allowance
+state_head: f09238d4
 progress:
   total_phases: 3
   completed_phases: 1
@@ -149,6 +149,34 @@ read-only review. The review confirmed approved absence passes, unapproved absen
 still fail. `git diff --check` passed. No product matrix or fuzz campaign ran on the failed head. Before the next
 push, the exact changed-head preflight, including this budget check, is green; the required hosted matrix still
 needs to prove the media setup and actual RetroArch capture.
+
+### Phase 18 Plan 05 third hosted run diagnosis and media repair (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact model ID unavailable. CI run
+[46738787885](https://github.com/szTheory/schwaystation/actions/runs/46738787885) on PR #52 head
+`f09238d430ff9e4370dd5d82a13281b12b87a812` passed the cheap source/inventory preflight, hygiene, title, both
+no-float lanes, OpenBIOS, perf and GPU checks. Four matrix legs exposed distinct integration faults: Windows ARM
+selected an x64 compiler while the environment carried native ARM64 libraries; Windows x64's FFmpeg build failed
+without its captured build logs being printed; Linux x64's fixture-parity test had no `GH_TOKEN`; and Linux ARM's
+fixture verifier rejected the recorded `cross-root` field because it reads `sysroot`. macOS ARM passed. At
+20:51 UTC the failed CI run was still consuming BE32 media, ASan, BE32 broad and macOS x64 runner time, so the
+reviewed successor head will supersede this stale matrix instead of waiting on its long tail.
+
+The workflow now selects the ARM64-hosted x64 MSVC environment only for fixture-media construction, then restores
+native ARM64 before core tests; the package/test step gets a narrowly scoped GitHub read token. FFmpeg configure,
+build and install failures now print bounded log tails so the Windows x64 failure is diagnosable on the next
+attempt. Linux ARM now records the sysroot under the same identity key that its verifier checks, with a
+regression control. Local `cmake --preset ci` passed, focused
+`fixtures.media_toolchain.identity_cache` CTest passed 1/1, the exact cheap CI preflight passed at 4,702/4,703
+repository-check lines, and `git diff --check` passed. `act pull_request --dryrun` remains routing-only and did
+not exercise Windows or the platform matrix.
+
+Nightly run [46738787946](https://github.com/szTheory/schwaystation/actions/runs/46738787946) passed its four
+benchmark jobs and full vector job. Its 18-minute fuzz-job timeout interrupted the 11th of 13 61-second
+campaigns after ten completed; the final `sbi` campaign was terminated, with `ppf` and `cheat` not started. Setup
+took about seven minutes. Raised the provisional timeout to 23 minutes, enough for the remaining three campaigns
+plus two minutes of measured margin; this adds allowance and preserves every campaign. Plan 05 remains active:
+no actual pinned-RetroArch capture has been proven yet.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

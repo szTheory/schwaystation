@@ -13,6 +13,13 @@ if(vswhere_path EQUAL -1)
   message(FATAL_ERROR "Windows Visual Studio discovery must include the hosted runner's installer path")
 endif()
 file(READ "${PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake" fixture_media_toolchain)
+file(READ "${PROJECT_ROOT}/.github/workflows/ci.yml" ci_workflow)
+string(FIND "${ci_workflow}" [=[name: Build, test, package
+        env:
+          GH_TOKEN: ${{ github.token }}]=] test_job_token)
+if(test_job_token EQUAL -1)
+  message(FATAL_ERROR "the Linux fixture-parity CTest needs its job-scoped read-only GitHub token")
+endif()
 string(FIND "${fixture_media_toolchain}" [=[--cc=${media_compiler_name}]=] compiler_name_selection)
 string(FIND "${fixture_media_toolchain}" [=[set(configure_path_arg "PATH=${media_compiler_dir};$ENV{PATH}")]=] configure_path_prepend)
 string(FIND "${fixture_media_toolchain}" [=["${configure_path_arg}" ${configure_command}]=] configure_path_use)
@@ -23,6 +30,22 @@ if(compiler_name_selection EQUAL -1 OR configure_path_prepend EQUAL -1 OR config
     OR windows_runtime_path EQUAL -1 OR linux_runtime_path EQUAL -1 OR macos_runtime_path EQUAL -1)
   message(FATAL_ERROR "Windows FFmpeg configure must pass the selected MSVC compiler by its command name")
 endif()
+string(FIND "${ci_workflow}" "name: Select x64 MSVC tools for fixture media" x64_msvc_environment)
+string(FIND "${ci_workflow}" "vcvarsall.bat`\" arm64_x64 && set" x64_msvc_target)
+string(FIND "${ci_workflow}" "name: Build and verify x86_64 fixture media" media_build_step)
+string(FIND "${ci_workflow}" "name: Restore native MSVC tools for fixture tests" native_msvc_environment)
+string(FIND "${ci_workflow}" "vcvarsall.bat`\" arm64 && set" native_msvc_target)
+if(x64_msvc_environment EQUAL -1 OR x64_msvc_target EQUAL -1 OR media_build_step EQUAL -1
+    OR native_msvc_environment EQUAL -1 OR native_msvc_target EQUAL -1
+    OR NOT x64_msvc_environment LESS media_build_step OR NOT x64_msvc_target LESS media_build_step
+    OR NOT media_build_step LESS native_msvc_environment)
+  message(FATAL_ERROR "Windows ARM fixture media must build with x64-target libraries and restore native ARM64 tools before tests")
+endif()
+foreach(diagnostic IN ITEMS configure_detail_tail build_error_tail install_error_tail)
+  if(NOT "${fixture_media_toolchain}" MATCHES "${diagnostic}")
+    message(FATAL_ERROR "fixture media failures must print bounded ${diagnostic} diagnostics")
+  endif()
+endforeach()
 
 set(simulated_path_assignment "PATH=compiler dir;existing one;existing two")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${simulated_path_assignment}"
@@ -40,6 +63,10 @@ if(linux_cross_toolchain MATCHES "(^|\n)set\\(CMAKE_SYSROOT"
 endif()
 if(fixture_media_toolchain MATCHES "--sysroot=\\$\\{media_cross_root\\}")
   message(FATAL_ERROR "Linux x86_64 fixture media must use the cross compiler's default sysroot")
+endif()
+string(FIND "${fixture_media_toolchain}" [=[sysroot=${media_cross_root}\n]=] sysroot_identity)
+if(sysroot_identity EQUAL -1)
+  message(FATAL_ERROR "Linux ARM media identity must record the sysroot under the key used by its verifier")
 endif()
 
 set(log_path "${TEST_ROOT}/configure.log")
