@@ -97,7 +97,7 @@ Plans:
   1. The hosted RetroArch job loads the generated, self-authored bootable disc through the normal OpenBIOS handoff and disc-access path and reaches interactive homebrew gameplay in one bounded session.
   2. Scripted controller input changes gameplay during that session, the picture changes over time and audible output is present; a boot screen or separate subsystem checks cannot satisfy the integrated result.
   3. Repeating the same guest and input sequence produces the same named video and audio results, and the RetroArch results agree with the runner's reference for that guest and those inputs.
-**Plans**: 2/9 plans executed across 9 waves; CMake/inventory tracer and owned guest source are complete. The added cross-architecture media-tool plan must make the x86_64 FDCT path executable before Plan 03 records historical-byte parity, then CI routing, actual capture, input mapping, parity and reviewed verification follow.
+**Plans**: 4/9 plans executed across 9 waves; CMake/inventory tracer and owned guest source are complete. The added cross-architecture media-tool plan must make the x86_64 FDCT path executable before Plan 03 records historical-byte parity, then CI routing, actual capture, input mapping, parity and reviewed verification follow.
 Plans:
 **Wave 1**
 - [x] 18-01-PLAN.md — Establish the CMake/inventory tracer and preserve the counted host oracle
@@ -106,10 +106,10 @@ Plans:
 - [x] 18-02-PLAN.md — Build the dedicated playable guest/disc and canonical runner references
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 18-09-PLAN.md — Make pinned fixture-media tools use the same x86_64 transform on every CI host
+- [x] 18-09-PLAN.md — Make pinned fixture-media tools use the same x86_64 transform on every CI host
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 18-03-PLAN.md — Reproduce existing media locally and verify the frozen historical byte contract
+- [x] 18-03-PLAN.md — Reproduce existing media locally and verify the frozen historical byte contract
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 18-04-PLAN.md — Replace binary handoffs with permitted build-storage and exact-run firmware flow
@@ -167,7 +167,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
-| 18. An owned game plays in RetroArch CI | 1/8 | In Progress | - |
+| 18. An owned game plays in RetroArch CI | 4/9 | In Progress | - |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
