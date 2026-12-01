@@ -1,5 +1,5 @@
 # Build-only pinned psxavenc. Include mode adds a native target for local builds;
-# script mode builds it on the Ubuntu media producer and writes to OUTPUT.
+# script mode builds it on the host and writes to OUTPUT.
 if(CMAKE_SCRIPT_MODE_FILE)
   get_filename_component(schway__project_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
   if(NOT DEFINED EXECUTABLE_SUFFIX)
@@ -14,6 +14,8 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "psxavenc: -D${var} is required")
     endif()
   endforeach()
+  get_filename_component(OUTPUT "${OUTPUT}" ABSOLUTE)
+  get_filename_component(BUILD_ROOT "${BUILD_ROOT}" ABSOLUTE)
 else()
   set(schway__project_root "${PROJECT_SOURCE_DIR}")
 endif()
@@ -101,8 +103,10 @@ cmake_minimum_required(VERSION 3.25)
 project(psxavenc LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswresample libswscale)
+include("${PSXAVENC_PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake")
+schway__fixture_media_dependencies(
+  BUILD_ROOT "${PSXAVENC_BUILD_ROOT}/ffmpeg"
+  PROJECT_ROOT "${PSXAVENC_PROJECT_ROOT}")
 add_executable(psxavenc
   "${PSXAVENC_SOURCE_DIR}/libpsxav/adpcm.c"
   "${PSXAVENC_SOURCE_DIR}/libpsxav/cdrom.c"
@@ -119,18 +123,26 @@ if(MSVC)
 else()
   target_compile_options(psxavenc PRIVATE -ffast-math)
 endif()
-target_link_libraries(psxavenc PRIVATE PkgConfig::FFMPEG)
-if(NOT MSVC)
-  target_link_libraries(psxavenc PRIVATE m)
-endif()
-set_target_properties(psxavenc PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PSXAVENC_OUTPUT_DIR}")
+target_link_libraries(psxavenc PRIVATE FixtureMedia::all)
+set_target_properties(psxavenc PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${PSXAVENC_OUTPUT_DIR}"
+  BUILD_RPATH "${PSXAVENC_BUILD_ROOT}/ffmpeg/install/lib")
 foreach(config DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
   set_property(TARGET psxavenc PROPERTY "RUNTIME_OUTPUT_DIRECTORY_${config}" "${PSXAVENC_OUTPUT_DIR}")
 endforeach()
 ]=])
+  set(schway__native_generator_args)
+  if(CMAKE_HOST_WIN32)
+    # Build an x64 host utility on both Windows x64 and Windows on Arm; the
+    # latter executes this tool through the runner's existing x64 support.
+    list(APPEND schway__native_generator_args -G "Visual Studio 17 2022" -A x64)
+  endif()
   execute_process(COMMAND "${CMAKE_COMMAND}" -S "${schway__psxavenc_project}" -B "${BUILD_ROOT}/build"
+      ${schway__native_generator_args}
       "-DPSXAVENC_SOURCE_DIR=${schway__psxavenc_source}" "-DPSXAVENC_OUTPUT_DIR=${OUTPUT}"
       "-DPSXAVENC_GENERATED_DIR=${schway__psxavenc_generated}"
+      "-DPSXAVENC_PROJECT_ROOT=${schway__project_root}"
+      "-DPSXAVENC_BUILD_ROOT=${BUILD_ROOT}"
       -DCMAKE_BUILD_TYPE=Release RESULT_VARIABLE schway__psxavenc_rc)
   if(NOT schway__psxavenc_rc EQUAL 0)
     message(FATAL_ERROR "psxavenc: CMake configure failed (${schway__psxavenc_rc})")
@@ -140,11 +152,20 @@ endforeach()
   if(NOT schway__psxavenc_rc EQUAL 0 OR NOT EXISTS "${OUTPUT}/psxavenc${EXECUTABLE_SUFFIX}")
     message(FATAL_ERROR "psxavenc: build failed (${schway__psxavenc_rc})")
   endif()
+  if(CMAKE_HOST_WIN32)
+    file(GLOB schway__ffmpeg_runtime_libraries "${BUILD_ROOT}/ffmpeg/install/bin/*.dll")
+    if(NOT schway__ffmpeg_runtime_libraries)
+      message(FATAL_ERROR "psxavenc: FFmpeg runtime DLL closure is missing")
+    endif()
+    file(COPY ${schway__ffmpeg_runtime_libraries} DESTINATION "${OUTPUT}")
+  endif()
   return()
 endif()
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswresample libswscale)
+include("${schway__project_root}/cmake/FixtureMediaToolchain.cmake")
+schway__fixture_media_dependencies(
+  BUILD_ROOT "${PROJECT_BINARY_DIR}/pins/ffmpeg"
+  PROJECT_ROOT "${schway__project_root}")
 add_executable(schwaystation-psxavenc EXCLUDE_FROM_ALL
   "${schway__psxavenc_source}/libpsxav/adpcm.c"
   "${schway__psxavenc_source}/libpsxav/cdrom.c"
@@ -162,9 +183,7 @@ if(MSVC)
 else()
   target_compile_options(schwaystation-psxavenc PRIVATE -ffast-math)
 endif()
-target_link_libraries(schwaystation-psxavenc PRIVATE PkgConfig::FFMPEG)
-if(NOT MSVC)
-  target_link_libraries(schwaystation-psxavenc PRIVATE m)
-endif()
+target_link_libraries(schwaystation-psxavenc PRIVATE FixtureMedia::all)
 set_target_properties(schwaystation-psxavenc PROPERTIES
-  OUTPUT_NAME psxavenc RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/pins/psxavenc-bin")
+  OUTPUT_NAME psxavenc RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/pins/psxavenc-bin"
+  BUILD_RPATH "${PROJECT_BINARY_DIR}/pins/ffmpeg/install/lib")

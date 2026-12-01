@@ -66,6 +66,7 @@ requires. `[PV.NN]` IDs resolve in section 10.
 | libretro/libretro-database `12c21cf79f1e` [PV.16] | `LICENSE`: CC BY-SA 4.0 | `dat/System.dat` L498 to L519 (20 PS1 BIOS rows plus the PSP and PS3 images), `metadat/redump/Sony - PlayStation.dat` header | digests as facts (ASSET_POLICY 4); the pinned DAT is counted locally and only its aggregate totals and sparse ledger rows are retained, with attribution; no bulk redistribution |
 | psx-spx/psx-spx.github.io `6d7d1bc106a7` (`stable`) [PV.17] | no licence; README: not clean-room, relies on fair use | n/a | facts in our own words with a citation; paraphrase only (section 7) |
 | spicyjpeg/psxavenc `bdc24e897ed0` [PV.18] | Zlib | repository metadata | as a tool for fixture XA and STR streams; output is ours |
+| FFmpeg `n7.1.1` signed tag object `a1328e68877e12ab5a6e5d92a84aefa566783ea5`, source commit `db69d06eeeab4f46da15030a80d539efb4503ca8` [PV.22] | LGPL-2.1-or-later; GPL-covered parts are optional | official release archive SHA-256 `733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1`; built with GPL, nonfree and version-3 features disabled | native build-only dependency for psxavenc; the libraries and executable are never linked into a shipped target or release archive |
 | danifunker/libchdman-rs `7f71bdf3d4099dc38bded49c6745e453005d6e41` [PV.20] | root `LICENSE`: BSD-3-Clause; MAME CHD sources carry per-file BSD-3-Clause/public-domain headers; bundled codec notices are enumerated in `.planning/phases/09-chd-disc-images/09-GENERATOR-AUDIT.md` | exact source archive SHA-256 `7346f16486f114af808c6b361228ce9c816156bfd910c8ca8f7727a21d2b6a89`; embedded MAME base commit `f34f02505e32c1993c6a782b6814232cbfc74e36`; build-only C/C++ fixture tool, no Rust/Cargo or prebuilt archive |
 
 ## 3. How the audit was done
@@ -136,9 +137,11 @@ SHA-256, and kept under build storage only; its MPL-2.0 runtime bytes are not re
 The disc-fixture build uses mkpsxiso v2.30 at the source and submodule pins in `pins.txt` only as a
 build tool (GPL-2; excluded from source deliverables and release archives). Its build-only dependencies
 are tinyxml2 (Zlib), miniaudio (public domain/MIT), ghc/filesystem (Boost), and ThreadPool (Zlib), each
-at its pinned commit. psxavenc at its pinned commit is Zlib and is also build-only. Their notices and
-license files stay under ignored `build/` storage; committed fixture recipes and media samples are
-first-party.
+at its pinned commit. psxavenc at its pinned commit is Zlib and is also build-only. The pinned FFmpeg
+7.1.1 closure is native-only, dynamically linked, and configured with GPL, nonfree, and version-3
+features disabled. Neither FFmpeg nor psxavenc is linked into a deliverable or release archive. Their
+notices and license files stay under ignored `build/` storage; committed fixture recipes and media
+samples are first-party.
 
 **(c) Release archives.** From the first release, the library, runner and libretro zips each hold `LICENSE` and
 `THIRD-PARTY-NOTICES.md` at the root. In phase 1 the check is `release.archive_contents` (CMake `-P`), run by
@@ -241,3 +244,4 @@ claim; the asset policy handles that side by keeping firmware and game bytes out
 | PV.18 | T1 | github.com/spicyjpeg/psxavenc licence field | `bdc24e897ed0` | Zlib tool |
 | PV.19 | T1 | github.com/simias/psx-guide tree; simias/psx-hardware-tests tree; PeterLemon/PSX README; psx.amidog.se download pages; redump.org/downloads | `a89043ea499a`; `f9569e7c8aac`; `6d20c132aba0`; accessed 2026-10-19 | unlicensed list |
 | PV.21 | T1 | github.com/richgel999/miniz `LICENSE`, `miniz_tinfl.c`, `miniz_tinfl.h`, `miniz_common.h`, `miniz.h` at the exact pin; GitHub commits API | `77d0dce8627735138c51770d1799a1ef48f2117d`; verified 2026-11-21 | MIT grant and admitted modular inflater hashes; excluded header has conflicting stale wording |
+| PV.22 | T1 | ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz; github.com/FFmpeg/FFmpeg tag `n7.1.1` and signed tag object `a1328e68877e12ab5a6e5d92a84aefa566783ea5`; FFmpeg license page | archive SHA-256 `733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1`; tag verified 2026-12-01; source commit `db69d06eeeab4f46da15030a80d539efb4503ca8` | build-only FFmpeg 7.1.1 pin and LGPL-only configure requirements |
