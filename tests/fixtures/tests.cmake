@@ -6,7 +6,7 @@
 # the selected inventory includes the fixtures directory.
 set(schway__pad_counter_no_press_hash "83358471dc7807f9a7b070097835835ff27fa73a3db1f8ad468e3ef5208317b1")
 set(schway__pad_counter_one_press_hash "cfcae1a726602580ac1741eb597c951cd3977f8f96a8df6be30c9ea50d9543b4")
-if(CMAKE_SCRIPT_MODE_FILE AND CASE MATCHES "^playable_(direct|controls)$")
+if(CMAKE_SCRIPT_MODE_FILE AND CASE MATCHES "^playable_(direct|controls|disc|repeat)$")
   get_filename_component(playable_helper "${CMAKE_CURRENT_LIST_DIR}/../../cmake/PlayableFixture.cmake" ABSOLUTE)
   include("${playable_helper}")
   return()

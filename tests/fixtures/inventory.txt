@@ -45,6 +45,8 @@ fixtures.pad_counter.movies	fixtures,portable
 fixtures.pad_counter.press60	fixtures,portable
 fixtures.playable.controls	fixtures,portable
 fixtures.playable.direct	fixtures,portable
+fixtures.playable.disc	fixtures,portable
+fixtures.playable.repeat	fixtures,portable
 fixtures.pocketstation_storage	fixtures,portable
 fixtures.probe.hello	fixtures,portable
 fixtures.retroarch.parsers	fixtures,portable
