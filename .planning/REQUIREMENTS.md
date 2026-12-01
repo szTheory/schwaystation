@@ -18,8 +18,10 @@ owner's BIOS through the normal RetroArch content path. One retail title pass do
 for other titles or clear the libretro experimental marker.
 
 Every behavior change has a gating check in `cmake --workflow --preset ci`. Determinism remains integer-only and
-instance-owned. Real-host RetroArch test code stays at or below 300 lines total, and each retained check names the
-recurring fault it prevents. No CI test requires the owner's BIOS or disc. Phase 17 starts with mandatory
+instance-owned. Real-host RetroArch test code stays within the current 600-line total ceiling, based on the
+Phase 18 estimate of 400–480 lines plus 25% iteration headroom; each retained check names the recurring fault it
+prevents. Keep host-test logic under `tests/retroarch/` and review the measured total at milestone ship. No CI test
+requires the owner's BIOS or disc. Phase 17 starts with mandatory
 SEED-007. The repository-check inventory (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) is 4,694 lines
 at milestone start; Phase 17's absolute ceiling is 4,694 and ratchets down to the measured total at ship. Any
 later phase that needs a repository-check change declares its absolute per-phase ceiling here before Plan 1.

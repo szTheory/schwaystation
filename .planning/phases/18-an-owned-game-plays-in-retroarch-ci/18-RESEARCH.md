@@ -4,6 +4,12 @@
 **Domain:** Self-authored PS-EXE/disc fixtures, OpenBIOS boot, deterministic runner inputs, RetroArch BSV replay and A/V comparison
 **Confidence:** MEDIUM
 
+**Budget update (2026-12-01):** The owner reviewed the line cap after the Plan 05 route was measured. The baseline
+is 300 lines, Plan 05 alone is estimated at 341–346 after in-place consolidation, and Plans 05–07 are estimated
+at 400–480. Keep the sibling-derived guard against unbounded host-test growth, but use a 600-line ceiling
+(480 lines plus 25% iteration headroom). Retain all assertions and keep all host logic counted under
+`tests/retroarch/`; do not minify or relocate it. This supersedes the original D-05 300-line/no-increase clause.
+
 <user_constraints>
 ## User Constraints (from CONTEXT.md)
 
@@ -20,7 +26,7 @@
 - **D-04:** Prefer RetroArch 1.22.2's built-in WAV recording path for audio captured from the actual integrated game session. Verify recorder availability and clean finalization; parse WAV chunks and compare/hash the raw PCM payload, not container metadata, and require nonzero audio samples. Retain only the digest and predicate result; generated recordings stay in build storage.
 
 #### Asset, CI, and test budgets
-- **D-05:** Commit self-authored source and manifest entries only. Build the disc and other binary outputs in CI build storage, never upload them as artifacts, and use OpenBIOS without a Sony BIOS. Keep real-host RetroArch test code at or below its existing 300-line cap; the current three files already total 300 lines, so plan any integration by fitting/refactoring within that cap while retaining existing checks. Do not raise the cap. Avoid repository-check changes unless they prevent a named recurring fault; if a change under `scripts/*.sh`, `tests/cmake/*.cmake`, or `.githooks/*` is required, declare Phase 18's absolute line ceiling in `REQUIREMENTS.md` before Plan 1.
+- **D-05 (revised 2026-12-01):** Commit self-authored source and manifest entries only. Build the disc and other binary outputs in CI build storage, never upload them as artifacts, and use OpenBIOS without a Sony BIOS. Keep all real-host RetroArch test code under `tests/retroarch/` and within the 600-line ceiling derived from the estimated Phase 18 scope plus 25% iteration headroom; retain all checks and do not minify or relocate logic. Review and ratchet the measured total at milestone ship. Avoid repository-check changes unless they prevent a named recurring fault; if a change under `scripts/*.sh`, `tests/cmake/*.cmake`, or `.githooks/*` is required, declare Phase 18's absolute line ceiling in `REQUIREMENTS.md` before Plan 1.
 
 ### the agent's Discretion
 - Choose the smallest game loop, graphics, sound, and thresholds that visibly and audibly demonstrate the acceptance criteria; keep all claims tied to measured predicates.
@@ -49,11 +55,11 @@
 
 Build a new assembly guest and bootable disc through the existing fixture pipeline; do not repurpose `disc_boot`, whose current role is a focused CD-ROM/MDEC test. The smallest credible game should combine patterns already present in the repository: digital-pad polling and input-triggered pixel changes from `pad_counter.asm`, per-vblank moving pixels from `gpu_motion.asm`, and the authored SPU setup/sample pattern from `spu_tone.asm`. Keep its guest, `SYSTEM.CNF`, XML and media sources owned and listed; the assembler, OpenBIOS and generated disc outputs remain build products. [VERIFIED: tests/fixtures/src/pad_counter.asm:1-5,46-100; tests/fixtures/src/gpu_motion.asm:1-5,57-73; tests/fixtures/src/spu_tone.asm:1-4,23-100; ASSET_POLICY.md:38-44,65-71]
 
-The hard integration work is host orchestration, not another emulator dependency. `schwaystation-run` already accepts a disc and frame-indexed `.inputs` file and exposes frame/audio outputs, while the current RetroArch harness records and edits BSV for a direct-EXE probe and separately boots `disc_boot`. The new proof must join these paths in one bounded, repeatable, normal OpenBIOS disc run, derive host input from the canonical schedule, account for the BSV startup offset, and compare named video and raw PCM outputs. The current three files under `tests/retroarch/` consume the full 300-line allowance, so any solution must compress/refactor within those counted files while preserving existing checks. [VERIFIED: runner/main.c:159-179,2254-2311; tests/retroarch/run_retroarch.cmake:24-64; docs/testing.md:575-589,739-760]
+The hard integration work is host orchestration, not another emulator dependency. `schwaystation-run` already accepts a disc and frame-indexed `.inputs` file and exposes frame/audio outputs, while the current RetroArch harness records and edits BSV for a direct-EXE probe and separately boots `disc_boot`. The new proof must join these paths in one bounded, repeatable, normal OpenBIOS disc run, derive host input from the canonical schedule, account for the BSV startup offset, and compare named video and raw PCM outputs. The current three files under `tests/retroarch/` consume the full 300-line baseline; the revised 600-line ceiling accommodates the measured additions while preserving all checks in the counted files. [VERIFIED: runner/main.c:159-179,2254-2311; tests/retroarch/run_retroarch.cmake:24-64; revised docs/testing.md:585-598,739-760]
 
 One research risk remains open: the pinned RetroArch source contains a built-in `record_wav` driver and a finalization path, but source presence alone does not establish that the shipped macOS app has usable recording enabled or that the emitted file is valid RIFF/WAVE. Source review also exposes a suspicious header-width implementation. The first implementation check should be a bounded capture/finalization/parser proof in the hosted job, with the D-04 fallback decision left explicit if that evidence fails. Separately, D-05's no-artifact rule conflicts with current cross-job Actions artifact handoffs for OpenBIOS/media and fixture executables; planning must reconcile the flow without uploading this phase's guest/disc/recording. [CITED: https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_wav.c] [VERIFIED: .github/workflows/ci.yml:323-331,418-425,505-526,804-831; ASSET_POLICY.md:65-71]
 
-**Primary recommendation:** Add an independent `game` fixture/disc, derive RetroArch replay inputs from one `.inputs` schedule, and make the integrated real-host check produce two identical named A/V results that match runner references; plan the 300-line refactor and CI artifact-policy resolution as explicit dependencies.
+**Primary recommendation:** Add an independent `game` fixture/disc, derive RetroArch replay inputs from one `.inputs` schedule, and make the integrated real-host check produce two identical named A/V results that match runner references; implement within the revised 600-line counted budget and resolve the CI artifact-policy flow.
 
 ## Architectural Responsibility Map
 
@@ -108,8 +114,7 @@ No npm/pip/cargo package installation is planned. Reuse pinned fixture tools and
 - Commit only owned, manifest-listed fixtures; no Sony BIOS, commercial disc data, generated executable, generated disc image, recording, or screenshot should be committed. [VERIFIED: AGENTS.md:28-31; ASSET_POLICY.md:17-44,65-71]
 - Do not include personal paths, e-mail addresses, or names; commits use GitHub noreply identity and the repository hygiene hook. [VERIFIED: AGENTS.md:28-31]
 - Every behavior change must have a `cmake --workflow --preset ci` test. Keep the README short and user-facing; test/CI detail belongs in `docs/`. [VERIFIED: AGENTS.md:37-39]
-- Keep the three `tests/retroarch/*` files at or under 300 lines in total, preserve current checks, and keep gate logic in counted files rather than moving it elsewhere. The budget source states verbatim: [VERIFIED: AGENTS.md:47-54; docs/testing.md:575-589]
-  > `policy.e2e_budget` keeps all `tests/retroarch/*` at or below 300 lines; the current total is 300.
+- Original planning constraint (2026-11-30): keep all `tests/retroarch/*` at or under 300 lines and preserve current checks. This was superseded on 2026-12-01 by the measured 600-line ceiling recorded above. Host logic remains counted in this directory and no checks are dropped. [VERIFIED: original AGENTS.md:47-54; docs/testing.md:575-589; revised Phase 18 D-05]
 - Avoid adding gates not named by a requirement. Plan 1 creates the CMake skeleton and per-directory inventories; later plans parallelize only when inventories and headers are independent; split work estimated over 30 minutes. [VERIFIED: AGENTS.md:47-54,80-82]
 - Keep source style small and plain; authored hardware comments explain what the hardware does and cite a document or preparation section. Do not put planning IDs or other emulator identifiers in source, test names, or user docs. [VERIFIED: AGENTS.md:138-147]
 - Use automation for repeatable verification, not owner manual checks. When a one-off check has no recurring value, record its command and exit status; checks valuable for recurring regression belong in CI. [VERIFIED: AGENTS.md:40-46]
@@ -151,7 +156,7 @@ tests/fixtures/
 ├── <owned-game>.cnf            # boot executable path on the generated disc
 └── <owned-game>.xml            # image layout
 tests/retroarch/
-├── run_retroarch.cmake         # bounded host invocation (within existing 300-line total)
+├── run_retroarch.cmake         # bounded host invocation (within the counted 600-line total)
 ├── verify.py                   # counted BSV, image, and PCM predicates
 └── test.cfg.in                 # host config; enable recording only for integrated run
 ```
@@ -160,7 +165,7 @@ Names above are illustrative; preserve existing directories and add manifest ent
 
 ### Fixture and inventory integration
 
-`tests/fixtures/tests.cmake` defines the existing `schway__fixture` builder, calls it for `pad_counter.exe`, `spu_tone.exe` and other guests, then includes `cmake/DiscFixtures.cmake`; the per-directory inventory is `tests/fixtures/inventory.txt`, and `tests/inventory/ci.txt` selects the `fixtures` directory. Add the new fixture test name in sorted inventory order if CTest coverage is registered. The hosted `retroarch` job is a standalone workflow job and is not a `tests/inventory/ci.txt` directory; its test code is governed separately by the 300-line budget. Keep an inventory check as part of the CI validation rather than inventing a second selector. [VERIFIED: tests/fixtures/tests.cmake:536-598; tests/fixtures/inventory.txt:1-5; tests/inventory/ci.txt:1-14; tests/cmake/inventory.cmake:1-34; .github/workflows/ci.yml:797-805]
+`tests/fixtures/tests.cmake` defines the existing `schway__fixture` builder, calls it for `pad_counter.exe`, `spu_tone.exe` and other guests, then includes `cmake/DiscFixtures.cmake`; the per-directory inventory is `tests/fixtures/inventory.txt`, and `tests/inventory/ci.txt` selects the `fixtures` directory. Add the new fixture test name in sorted inventory order if CTest coverage is registered. The hosted `retroarch` job is a standalone workflow job and is not a `tests/inventory/ci.txt` directory; its test code is governed separately by the current 600-line budget. Keep an inventory check as part of the CI validation rather than inventing a second selector. [VERIFIED: tests/fixtures/tests.cmake:536-598; tests/fixtures/inventory.txt:1-5; tests/inventory/ci.txt:1-14; tests/cmake/inventory.cmake:1-34; .github/workflows/ci.yml:797-805]
 
 ### Pattern 1: Small authored interactive guest
 
@@ -218,7 +223,7 @@ These lines reproduce the existing `pad_counter` example schedule and illustrate
 
 ### Pitfall 4: Moving code to get under the real-host cap
 
-**What goes wrong:** The apparent `tests/retroarch` line count fits while test logic is moved to another path. **Why:** The existing budget explicitly counts only all files under `tests/retroarch/*`, and the project says counted gate logic must stay within the counted path. **How to avoid:** Keep all real-host test code within its existing counted files, measure the total before/after, retain every current check, and refactor/fold rather than relocate. **Warning signs:** A new helper outside `tests/retroarch`, or total exceeds 300 even temporarily. [VERIFIED: docs/testing.md:575-589; AGENTS.md:47-54]
+**What goes wrong:** The apparent `tests/retroarch` line count fits while test logic is moved to another path. **Why:** The budget explicitly counts all files under `tests/retroarch/*`, and the project keeps host gate logic in that counted path. **How to avoid:** Keep all real-host test code within its counted files, measure the total before/after, retain every current check, and refactor/fold rather than relocate. **Warning signs:** A new helper outside `tests/retroarch`, or total exceeds the revised 600-line ceiling. [VERIFIED: docs/testing.md:585-598; revised AGENTS.md:47-54]
 
 ### Pitfall 5: Uploading generated guest evidence as CI handoff
 
@@ -267,7 +272,7 @@ This illustrates the Python standard-library PCM read path; the implementation s
 |---|---|---|---|
 | A1 | [ASSUMED] The built-in recorder in the pinned macOS DMG is enabled and produces a usable WAV when configured through CLI/config in this job. | Summary; Pattern 3 | High: the preferred audio capture path may need a materially different implementation. This must be proven by a bounded capture; source registration alone is not enough. |
 | A2 | [ASSUMED] A small assembly guest can start its loop promptly enough after normal OpenBIOS CD boot for two repeat runs inside the current five-minute RetroArch job; the current workflow states `timeout-minutes: 5`. | Pattern 1; Common Pitfalls | Medium: startup frame bound and CI timing might require job-flow adjustments. [VERIFIED: .github/workflows/ci.yml:808-810] |
-| A3 | [ASSUMED] The existing 300-line real-host harness can be refactored to include the integrated BSV, WAV and game assertions while preserving every check. | Summary; Common Pitfalls | High: if infeasible, planning needs a requirement-compatible reduction/fold of existing checks or an explicit scope decision; the cap cannot be evaded or raised. |
+| A3 | [INVALIDATED 2026-12-01] The original 300-line cap could fit the integrated BSV, WAV and game assertions after refactoring. | Budget update above | The measured 400–480 line scope exceeds that cap; owner-approved ceiling is now 600, with every check retained and counted. |
 | A4 | [ASSUMED] The existing cross-job workflow can be reconciled with D-05's artifact restriction without using uploaded binary artifacts for Phase 18 outputs. | Summary; Common Pitfalls | High: current workflow depends on cross-job artifact handoffs. |
 | A5 | [ASSUMED] The source-observed WAV header widths/swap may cause malformed RIFF/WAVE structure. | Pattern 3 | High: this would invalidate parsing and hash comparison of the preferred capture path; only a pinned-DMG capture and parser can resolve it. |
 
@@ -294,10 +299,10 @@ All four questions below are resolved as planning decisions, not runtime finding
    - Recommendation: resolve as an explicit plan dependency before adding game outputs. Keep generated game/disc/audio outputs local to the RetroArch job; don't silently widen the artifact policy or omit the existing required host checks.
 
 4. **Can the real-host implementation fit the total line cap while preserving old checks?**
-   - **RESOLVED — planning route:** Plan 18-01 inventories all old assertions and consolidates repetition in the existing counted files; Plans 18-05/06/07 carry their parser/capture/mapping controls in those same files and run the existing <=300-line gate before each hosted probe. No helper relocation, statement minification, deleted assertion or increased cap is permitted. The final measured count is unknown; an over-budget implementation cannot pass or advance until a bounded in-scope refactor meets the unchanged cap and all old assertions. No repository-check file change is planned, so no new ceiling is declared.
-   - What we know: the three counted files already total 300 lines, and the gate disallows moving logic outside the counted directory. [VERIFIED: docs/testing.md:575-589]
-   - What's unclear: the implementation's measured minimum after consolidating current repetitive invocation and parser code.
-   - Recommendation: Plan 1 should establish an exact line inventory and identify within-file folds before parallel implementation; keep all existing assertions. If a needed repository gate changes, D-05 requires its absolute Phase 18 ceiling in REQUIREMENTS before Plan 1. [VERIFIED: AGENTS.md:47-54; D-05 in CONTEXT.md]
+   - **RESOLVED — owner-approved budget update:** Keep all host code counted under `tests/retroarch/` and retain every assertion. Set the current ceiling to 600 lines, based on the 400–480 line Plans 05–07 estimate plus 25% iteration headroom; the test gate rejects 601 lines. Do not minify or relocate code to satisfy the ceiling. Record the actual count at milestone ship and ratchet to that measured need.
+   - What we know: the baseline is 300 lines; measured estimates put Plan 05 at 341–346 and Plans 05–07 at 400–480 lines after available in-place consolidation. [VERIFIED: Plan 05 sizing review, 2026-12-01]
+   - What's unclear: the final implementation's exact counted total until Plans 05–07 land.
+   - Recommendation: keep all existing assertions under the revised 600-line ceiling, which adds 25% headroom over the high estimate; record the actual count and ratchet at milestone ship. [VERIFIED: owner-approved D-05 update in CONTEXT.md]
 
 ## Environment Availability
 

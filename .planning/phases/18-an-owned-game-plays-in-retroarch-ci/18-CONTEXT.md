@@ -24,7 +24,7 @@ This phase proves one integrated hosted RetroArch session for a self-authored, g
 - **D-04:** Prefer RetroArch 1.22.2's built-in WAV recording path for audio captured from the actual integrated game session. Verify recorder availability and clean finalization; parse WAV chunks and compare/hash the raw PCM payload, not container metadata, and require nonzero audio samples. Retain only the digest and predicate result; generated recordings stay in build storage.
 
 ### Asset, CI, and test budgets
-- **D-05:** Commit self-authored source and manifest entries only. Build the disc and other binary outputs in CI build storage, never upload them as artifacts, and use OpenBIOS without a Sony BIOS. Keep real-host RetroArch test code at or below its existing 300-line cap; the current three files already total 300 lines, so plan any integration by fitting/refactoring within that cap while retaining existing checks. Do not raise the cap. Avoid repository-check changes unless they prevent a named recurring fault; if a change under `scripts/*.sh`, `tests/cmake/*.cmake`, or `.githooks/*` is required, declare Phase 18's absolute line ceiling in `REQUIREMENTS.md` before Plan 1.
+- **D-05 (revised 2026-12-01):** Commit self-authored source and manifest entries only. Build the disc and other binary outputs in CI build storage, never upload them as artifacts, and use OpenBIOS without a Sony BIOS. Keep all host-test logic under `tests/retroarch/` and below the 600-line ceiling. The budget derives from the 400–480 lines required by the integrated capture/replay plan plus 25% iteration headroom; retain existing checks and do not relocate or minify logic. Review and ratchet the actual count at milestone ship. Avoid repository-check changes unless they prevent a named recurring fault; if a change under `scripts/*.sh`, `tests/cmake/*.cmake`, or `.githooks/*` is required, declare Phase 18's absolute line ceiling in `REQUIREMENTS.md` before Plan 1.
 
 ### the agent's Discretion
 - Choose the smallest game loop, graphics, sound, and thresholds that visibly and audibly demonstrate the acceptance criteria; keep all claims tied to measured predicates.
@@ -43,7 +43,7 @@ This phase proves one integrated hosted RetroArch session for a self-authored, g
 - `.planning/ROADMAP.md` §Phase 18 — goal, success criteria, dependencies, and execution constraints.
 - `.planning/REQUIREMENTS.md` — PLAY-01 and PLAY-02, milestone asset policy, and test budgets.
 - `.planning/PROJECT.md` — three deliverables, deterministic bounded core, licensing, CI, and style rules.
-- `AGENTS.md` — repository constraints, phase/release flow, validation, and 300-line real-host budget.
+- `AGENTS.md` — repository constraints, phase/release flow, validation, and current 600-line real-host budget.
 - `.planning/AUTONOMOUS.md` — authorized milestone boundary, fan-out/recommendation policy, and automation-first verification.
 - `.planning/LESSONS.md` — phase discussion and test/CI lessons; read by each downstream workflow.
 
@@ -80,7 +80,7 @@ This phase proves one integrated hosted RetroArch session for a self-authored, g
 ### Established Patterns
 - Fixture sources are self-authored, listed in `tests/fixtures/manifest.txt`, rebuilt on each CI leg, and compared through the existing fixture/hash path.
 - RetroArch runs headlessly with the pinned macOS build and existing configuration template; the host test invokes bounded frame runs and Python predicates.
-- The `policy.e2e_budget` CTest counts every file under `tests/retroarch/*`, with a strict maximum of 300 lines. Current files total exactly 300.
+- The `policy.e2e_budget` CTest counts every file under `tests/retroarch/*`, with a strict maximum of 600 lines. The planning baseline is 300 lines.
 
 ### Integration Points
 - Add the integrated guest and generated disc through the existing fixture build and inventory path, then load that disc in `.github/workflows/ci.yml`'s RetroArch job.

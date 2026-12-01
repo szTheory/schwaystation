@@ -6,10 +6,9 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-stopped_at: Phase 18 Plan 05 awaits resolution of the measured host-harness budget conflict
-last_updated: "2026-12-01T17:34:30Z"
+last_updated: "2026-12-01T17:57:59Z"
 last_activity: 2026-12-01
-last_activity_desc: Verified Phase 17 release and measured the Phase 18 Plan 05 budget conflict before CI
+last_activity_desc: Replaced the blocking 300-line RetroArch cap with a measured 600-line ceiling and resumed Phase 18 Plan 05
 state_head: e94eff9292fd1aec01c96ed471434d1560a0fd6b
 progress:
   total_phases: 3
@@ -34,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 needs a budget-policy resolution before implementation
-Last activity: 2026-12-01 -- verified v0.17.0 release and assessed the Phase 18 harness budget
+Status: Plan 18-04 complete; Plan 18-05 resumed under the owner-approved measured 600-line ceiling
+Last activity: 2026-12-01 -- revised the Phase 18 harness budget and resumed Plan 05
 
 ### Phase 17 release reconciliation (2026-12-01)
 
@@ -51,7 +50,7 @@ published with 19 release assets. The release workflow's BE32 broad/media jobs w
 49 minutes each; the main push CI ran only hygiene and routing checks, so it duplicated no heavy release work.
 The release and current-main checks are complete; Phase 18 is the active phase.
 
-### Phase 18 Plan 05 harness-budget assessment (2026-12-01)
+### Phase 18 Plan 05 harness-budget assessment before resolution (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The approved `tests/retroarch/*` gate starts at
 300 lines (`run_retroarch.cmake` 94, `verify.py` 176, `test.cfg.in` 30); the unchanged gate command
@@ -63,6 +62,20 @@ RESEARCH resolution explicitly prohibit increasing the cap or moving host-oracle
 directory. No current design proves the full plan fits those constraints, so no feature code or hosted CI has
 started. The next step requires an owner decision on the accounting boundary or another concrete in-place design
 that retains every acceptance check; the full milestone scope remains open.
+
+### Phase 18 host-test budget update (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The owner asked whether the exact 300-line cap
+prevents a measured fault or only adds ceremony and directed us to follow the recommendation. The cap had a
+useful intent—bound the host harness after a sibling grew beyond 10k lines—but no measured basis for exactly
+300 and no slack for this phase's required coverage. Plan 05's capture estimate is 341–346 lines, and Plans
+05–07 are estimated at 400–480 lines after in-place consolidation. The owner-approved ceiling is now 600 lines
+(the 480-line upper estimate plus 25% iteration headroom). All old and new assertions remain counted under
+`tests/retroarch/`; no logic is minified or moved. The CTest budget and its 601-line negative control, current
+requirements, AGENTS.md, AUTONOMOUS.md, Phase 18 plans, roadmap and test documentation are updated. The direct
+600-line preflight, `cmake --preset hygiene`, the positive and negative `policy.e2e_budget` CTests (2/2),
+`cmake --preset ci` configuration and `scripts/hygiene.sh` all exited 0. Plan 05 now proceeds to implement and
+test the actual audio capture before its bounded hosted measurement.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

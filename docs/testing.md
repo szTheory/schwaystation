@@ -582,17 +582,18 @@ its size. Run it by hand with `cmake -DROOT=. -P tests/cmake/budgets.cmake`.
 **Gate code.** Repository-check code is CMake `-P` scripts or POSIX sh. `policy.gate_budget` counts every line of
 `scripts/*.sh`, `tests/cmake/*.cmake` and `.githooks/*`. Phase 7 ratcheted the ceiling to its measured 3,901 lines;
 Phase 16 raised the current approved ceiling to 4,694 lines. `policy.e2e_budget` keeps all `tests/retroarch/*`
-at or below 300 lines; the current total is 300. Run the existing count preflight from the repo root:
+at or below 600 lines; the Phase 18 planning baseline is 300. The 600-line ceiling matches the measured
+400–480-line implementation estimate plus 25% iteration headroom. Run the existing count preflight from the repo root:
 
 ```sh
 cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4703 -P tests/cmake/line_budget.cmake
-cmake -DROOT=. -DPATTERNS=tests/retroarch/* -DLIMIT=300 -P tests/cmake/line_budget.cmake
+cmake -DROOT=. -DPATTERNS=tests/retroarch/* -DLIMIT=600 -P tests/cmake/line_budget.cmake
 ```
 
 A gate that does not fit replaces or folds an older one. Gate logic stays in the counted files; it is not moved
 into `tests/<dir>/tests.cmake`, `cmake/` or workflow YAML to fit.
 
-**End-to-end code.** Everything under `tests/retroarch` stays within 300 lines in total; `policy.e2e_budget`
+**End-to-end code.** Everything under `tests/retroarch` stays within 600 lines in total; `policy.e2e_budget`
 counts them with the same script, `tests/cmake/line_budget.cmake`.
 
 ## Performance
