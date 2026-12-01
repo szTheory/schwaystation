@@ -12,6 +12,45 @@ string(FIND "${psxavenc_script}" "C:/Program Files (x86)/Microsoft Visual Studio
 if(vswhere_path EQUAL -1)
   message(FATAL_ERROR "Windows Visual Studio discovery must include the hosted runner's installer path")
 endif()
+file(READ "${PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake" fixture_media_toolchain)
+string(FIND "${fixture_media_toolchain}" [=[--cc=${media_compiler_name}]=] compiler_name_selection)
+string(FIND "${fixture_media_toolchain}" [=[set(configure_path_arg "PATH=${media_compiler_dir};$ENV{PATH}")]=] configure_path_prepend)
+string(FIND "${fixture_media_toolchain}" [=["${configure_path_arg}" ${configure_command}]=] configure_path_use)
+string(FIND "${fixture_media_toolchain}" [=[set(media_runtime_environment "PATH=${prefix}/bin;$ENV{PATH}")]=] windows_runtime_path)
+string(FIND "${fixture_media_toolchain}" [=[set(media_runtime_environment "LD_LIBRARY_PATH=${prefix}/lib:$ENV{LD_LIBRARY_PATH}")]=] linux_runtime_path)
+string(FIND "${fixture_media_toolchain}" [=[set(media_runtime_environment "DYLD_LIBRARY_PATH=${prefix}/lib:$ENV{DYLD_LIBRARY_PATH}")]=] macos_runtime_path)
+if(compiler_name_selection EQUAL -1 OR configure_path_prepend EQUAL -1 OR configure_path_use EQUAL -1
+    OR windows_runtime_path EQUAL -1 OR linux_runtime_path EQUAL -1 OR macos_runtime_path EQUAL -1)
+  message(FATAL_ERROR "Windows FFmpeg configure must pass the selected MSVC compiler by its command name")
+endif()
+
+set(simulated_path_assignment "PATH=compiler dir;existing one;existing two")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${simulated_path_assignment}"
+  "${CMAKE_COMMAND}" -E environment RESULT_VARIABLE path_environment_result
+  OUTPUT_VARIABLE path_environment_output ERROR_VARIABLE path_environment_error)
+if(NOT path_environment_result EQUAL 0
+    OR NOT path_environment_output MATCHES "(^|\n)PATH=compiler dir;existing one;existing two(\n|$)")
+  message(FATAL_ERROR "Windows PATH must reach cmake -E env as one assignment argument: ${path_environment_output}${path_environment_error}")
+endif()
+
+file(READ "${PROJECT_ROOT}/cmake/FixtureMediaLinuxX86_64.cmake" linux_cross_toolchain)
+if(linux_cross_toolchain MATCHES "(^|\n)set\\(CMAKE_SYSROOT"
+    OR NOT linux_cross_toolchain MATCHES "CMAKE_FIND_ROOT_PATH \"\\$\\{media_x86_64_root\\}\"")
+  message(FATAL_ERROR "Linux x86_64 cross configuration must use find-root paths without applying them as a compiler sysroot")
+endif()
+if(fixture_media_toolchain MATCHES "--sysroot=\\$\\{media_cross_root\\}")
+  message(FATAL_ERROR "Linux x86_64 fixture media must use the cross compiler's default sysroot")
+endif()
+
+set(log_path "${TEST_ROOT}/configure.log")
+file(MAKE_DIRECTORY "${TEST_ROOT}")
+file(WRITE "${log_path}" "early diagnostic\n")
+string(REPEAT "x" 5000 log_padding)
+file(APPEND "${log_path}" "${log_padding}\nfinal diagnostic\n")
+schway__fixture_media_log_tail(log_tail "${log_path}")
+if(log_tail MATCHES "early diagnostic" OR NOT log_tail MATCHES "final diagnostic")
+  message(FATAL_ERROR "fixture media configure diagnostics must report a bounded log tail")
+endif()
 
 file(READ "${PROJECT_ROOT}/tools/build-fixture-media.sh" fixture_media_script)
 string(FIND "${fixture_media_script}" "libc6-dev-amd64-cross" cross_libc_development)

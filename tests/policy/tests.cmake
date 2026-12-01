@@ -45,6 +45,13 @@ schway_add_test(NAME policy.no_skip.self_test
     "-DREGEX=CMakeLists.txt:1: ${policy_rule}" -P ${policy_scripts}/expect_fail.cmake
   LABELS policy TIMEOUT 10)
 
+# Fault prevented: a lane accepting an absent test that remains required elsewhere.
+schway_add_test(NAME policy.check_junit.absent
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    "-DTEST_ROOT=${PROJECT_BINARY_DIR}/policy/check-junit-absent"
+    -P ${CMAKE_CURRENT_LIST_DIR}/../cmake/check_junit_controls.cmake
+  LABELS policy TIMEOUT 10)
+
 # Fault prevented: a test that passes on matching text while its command failed.
 # exit_one.cmake prints the match and fails; the driver runs it under the same
 # wrapper schway_add_test uses for PASS_REGEX (CODE 0), and the outer wrapper

@@ -17,6 +17,20 @@ function(schway__fixture_media_cache_identity_matches output source_dir extract_
   set("${output}" "${cache_matches}" PARENT_SCOPE)
 endfunction()
 
+function(schway__fixture_media_log_tail output path)
+  if(NOT EXISTS "${path}")
+    set("${output}" "" PARENT_SCOPE)
+    return()
+  endif()
+  file(READ "${path}" contents)
+  string(LENGTH "${contents}" contents_length)
+  if(contents_length GREATER 4096)
+    math(EXPR contents_start "${contents_length} - 4096")
+    string(SUBSTRING "${contents}" ${contents_start} 4096 contents)
+  endif()
+  set("${output}" "${contents}" PARENT_SCOPE)
+endfunction()
+
 function(schway__fixture_media_dependencies)
   cmake_parse_arguments(ARG "" "BUILD_ROOT;PROJECT_ROOT" "" ${ARGN})
   foreach(var BUILD_ROOT PROJECT_ROOT)
@@ -118,7 +132,12 @@ function(schway__fixture_media_dependencies)
     if(NOT CMAKE_C_COMPILER)
       message(FATAL_ERROR "fixture media: the host-native CMake project did not identify a C compiler")
     endif()
-    list(APPEND platform_options "--cc=${CMAKE_C_COMPILER}")
+    get_filename_component(media_compiler_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    get_filename_component(media_compiler_name "${CMAKE_C_COMPILER}" NAME)
+    if(NOT media_compiler_name STREQUAL "cl.exe" OR NOT IS_DIRECTORY "${media_compiler_dir}")
+      message(FATAL_ERROR "fixture media: the selected MSVC compiler path is invalid: ${CMAKE_C_COMPILER}")
+    endif()
+    list(APPEND platform_options "--cc=${media_compiler_name}")
     set(strict_flags "/fp:strict")
     find_program(configure_shell NAMES sh bash REQUIRED)
     find_program(media_make NAMES make gmake REQUIRED)
@@ -145,16 +164,15 @@ function(schway__fixture_media_dependencies)
       list(APPEND platform_options "--extra-ldflags=${media_arch_flags}")
     elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND host_arch STREQUAL "arm64")
       set(media_linux_arm_cross TRUE)
-      set(media_sysroot "/usr/x86_64-linux-gnu")
-      if(NOT IS_DIRECTORY "${media_sysroot}")
-        message(FATAL_ERROR "fixture media: x86_64 Linux sysroot is missing: ${media_sysroot}")
+      set(media_cross_root "/usr/x86_64-linux-gnu")
+      if(NOT IS_DIRECTORY "${media_cross_root}")
+        message(FATAL_ERROR "fixture media: x86_64 Linux cross root is missing: ${media_cross_root}")
       endif()
       find_program(media_cross_compiler NAMES x86_64-linux-gnu-gcc REQUIRED)
       find_program(media_launcher NAMES qemu-x86_64 REQUIRED)
-      set(media_launcher_args "-L;${media_sysroot}")
+      set(media_launcher_args "-L;${media_cross_root}")
       list(APPEND platform_options --enable-cross-compile
-        "--cross-prefix=x86_64-linux-gnu-" "--cc=${media_cross_compiler}"
-        "--sysroot=${media_sysroot}")
+        "--cross-prefix=x86_64-linux-gnu-" "--cc=${media_cross_compiler}")
     endif()
     find_program(media_make NAMES gmake make REQUIRED)
     set(configure_shell "")
@@ -178,7 +196,7 @@ function(schway__fixture_media_dependencies)
   string(APPEND identity "target-arch=${media_target_arch}\n")
   string(APPEND identity "runtime-launcher=${media_launcher}\nruntime-launcher-args=${media_launcher_args}\n")
   if(DEFINED media_cross_compiler)
-    string(APPEND identity "cross-compiler=${media_cross_compiler}\nsysroot=${media_sysroot}\n")
+    string(APPEND identity "cross-compiler=${media_cross_compiler}\ncross-root=${media_cross_root}\n")
   endif()
   string(APPEND identity "x86-assembler=${media_x86_assembler}\n")
   string(APPEND identity "target-flags=${platform_options}\nstrict-flags=${strict_flags}\n")
@@ -230,16 +248,22 @@ function(schway__fixture_media_dependencies)
     set(configure_command "${source_dir}/configure")
     if(CMAKE_HOST_WIN32)
       set(configure_command "${configure_shell};${source_dir}/configure")
+      set(configure_path_arg "PATH=${media_compiler_dir};$ENV{PATH}")
+    else()
+      set(configure_path_arg "PATH=$ENV{PATH}")
     endif()
+    set(configure_environment --unset=CFLAGS --unset=CXXFLAGS --unset=LDFLAGS)
     execute_process(
-      COMMAND "${CMAKE_COMMAND}" -E env --unset=CFLAGS --unset=CXXFLAGS --unset=LDFLAGS
-        ${configure_command} ${configure_options}
+      COMMAND "${CMAKE_COMMAND}" -E env ${configure_environment}
+        "${configure_path_arg}" ${configure_command} ${configure_options}
       WORKING_DIRECTORY "${source_dir}"
       RESULT_VARIABLE configure_result
       OUTPUT_FILE "${build_root}/configure.log"
       ERROR_FILE "${build_root}/configure.err")
     if(NOT configure_result EQUAL 0)
-      message(FATAL_ERROR "fixture media: FFmpeg configure failed (${configure_result}); see ${build_root}/configure.log and configure.err")
+      schway__fixture_media_log_tail(configure_log_tail "${build_root}/configure.log")
+      schway__fixture_media_log_tail(configure_error_tail "${build_root}/configure.err")
+      message(FATAL_ERROR "fixture media: FFmpeg configure failed (${configure_result})\nconfigure stdout (last 4096 characters):\n${configure_log_tail}\nconfigure stderr (last 4096 characters):\n${configure_error_tail}")
     endif()
     execute_process(
       COMMAND "${media_make}" -j2
@@ -267,6 +291,13 @@ function(schway__fixture_media_dependencies)
   if(NOT EXISTS "${source_dir}/config.h")
     message(FATAL_ERROR "fixture media: FFmpeg configuration header is missing")
   endif()
+  if(CMAKE_HOST_WIN32)
+    set(media_runtime_environment "PATH=${prefix}/bin;$ENV{PATH}")
+  elseif(CMAKE_HOST_APPLE)
+    set(media_runtime_environment "DYLD_LIBRARY_PATH=${prefix}/lib:$ENV{DYLD_LIBRARY_PATH}")
+  else()
+    set(media_runtime_environment "LD_LIBRARY_PATH=${prefix}/lib:$ENV{LD_LIBRARY_PATH}")
+  endif()
   file(READ "${source_dir}/config.h" config_header)
   foreach(required_macro IN ITEMS
       "#define CONFIG_GPL 0" "#define CONFIG_NONFREE 0" "#define CONFIG_VERSION3 0"
@@ -292,10 +323,12 @@ function(schway__fixture_media_dependencies)
   endif()
 
   set(version_args -version)
-  execute_process(COMMAND ${media_launcher} ${media_launcher_args}
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_runtime_environment}"
+    ${media_launcher} ${media_launcher_args}
     "${prefix}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
     RESULT_VARIABLE ffmpeg_result OUTPUT_VARIABLE ffmpeg_version ERROR_VARIABLE ffmpeg_error)
-  execute_process(COMMAND ${media_launcher} ${media_launcher_args}
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_runtime_environment}"
+    ${media_launcher} ${media_launcher_args}
     "${prefix}/bin/ffprobe${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
     RESULT_VARIABLE ffprobe_result OUTPUT_VARIABLE ffprobe_version ERROR_VARIABLE ffprobe_error)
   if(NOT ffmpeg_result EQUAL 0 OR NOT ffprobe_result EQUAL 0

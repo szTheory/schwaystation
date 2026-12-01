@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T19:42:26Z"
+last_updated: "2026-12-01T20:21:15Z"
 last_activity: 2026-12-01
-last_activity_desc: Fixed media-tool portability defects found in the first hosted run; preparing corrected head
-state_head: 8f164ef2
+last_activity_desc: Corrected media-tool CI failures on the reviewed head; running the final local preflight before the next hosted attempt
+state_head: b53d60dc
 progress:
   total_phases: 3
   completed_phases: 1
@@ -101,6 +101,35 @@ Local `fixtures.media_toolchain.identity_cache` CTest passed; `bash -n tools/bui
 `git diff --check` passed; pinned local FFmpeg and FFprobe both returned success with the matching macOS loader
 path. Fresh focused source review found no actionable issue. The corrected changes need one new hosted CI run; Plan 05 remains
 active until the pinned RetroArch capture is proven.
+
+### Phase 18 Plan 05 second hosted run and corrected CI setup (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. PR #52 head `b53d60dc49024637c8f10d52d682071b87d4184d`
+failed CI run [46729443878](https://github.com/szTheory/schwaystation/actions/runs/46729443878) after 36 minutes
+and Nightly [46729443911](https://github.com/szTheory/schwaystation/actions/runs/46729443911) after 6 minutes.
+The six-platform build, ASan, WASM, BE32 broad, and RetroArch jobs failed; BE32 media passed after 26 minutes
+in its test step. The earlier CI failures showed three independent fixture setup faults: cross libc files were
+searched below the compiler sysroot twice on Linux ARM; Windows FFmpeg configure did not reliably expose the
+selected `cl.exe` through `PATH`; and FFmpeg/FFprobe launched directly from CMake lacked the pinned library
+runtime path. The direct media-parity test also used a skip code on non-x64 runners and received an empty
+runner value on other lanes. RetroArch failed downstream because a macOS archive was absent, so it did not
+produce capture evidence. Nightly fuzz failed on the same FFmpeg runtime-path setup; vectors and all four bench
+lanes passed.
+
+The current reviewed changes remove the cross compiler's duplicate `CMAKE_SYSROOT`/explicit `--sysroot`, pass
+Windows `PATH` as one quoted environment argument with `cl.exe` first, include bounded configure-log tails,
+and set the pinned runtime loader path for FFmpeg and FFprobe when CMake launches them. The parity test now
+registers only on `ubuntu-26.04`; other lanes prove it is absent through exact inventory handling, and JUnit
+explicitly permits absence only on those routes while continuing to reject skips and every other missing test.
+Local `cmake --preset ci` passed; the parity runner configuration registered the one intended test and the
+default configuration registered none. `fixtures.media_toolchain.identity_cache`, `ci.classify_policy`,
+`policy.no_skip` and `policy.check_junit.absent` passed 4/4 after the final read-only source review; shell syntax
+and `git diff --check` passed. A direct CMake `Psxavenc.cmake` build passed, and the complete local fixture-media
+producer exited 0 with its expected coverage and baseline hashes. The changed-head `act pull_request --dryrun`
+exited 0 for workflow routing; hosted platform, artifact and RetroArch checks remain necessary. The CI critical
+path was BE32 media at 35 minutes total, with no duplicate required job identified; removing required platform
+coverage or that shard would weaken the gate. No hosted RetroArch capture is proven yet; push the reviewed repair
+and continue Plan 05 on its new CI run.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

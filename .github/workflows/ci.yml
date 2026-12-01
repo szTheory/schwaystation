@@ -475,7 +475,7 @@ jobs:
       - name: Every test ran
         run: >-
           cmake -DJUNIT=build/${{ matrix.preset }}/junit.xml -DINVENTORY=tests/inventory/ci.txt
-          -DEXCLUDE=release ${{ matrix.runner != 'ubuntu-26.04' && '-DALLOW_SKIPPED=fixtures.disc.media_reproducible' || '' }}
+          -DEXCLUDE=release ${{ matrix.runner != 'ubuntu-26.04' && '-DALLOW_ABSENT=fixtures.disc.media_reproducible' || '' }}
           -P tests/cmake/check_junit.cmake
       - name: Every release test ran
         run: >-
@@ -726,7 +726,7 @@ jobs:
             printf '%s\n' '</testsuites>'
           } > junit/merged.xml
           # QUALITY_BE32_JUNIT_MERGE_END
-          cmake -DJUNIT=junit/merged.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -DALLOW_SKIPPED=fixtures.disc.media_reproducible -P tests/cmake/check_junit.cmake
+          cmake -DJUNIT=junit/merged.xml -DINVENTORY=tests/inventory/ci.txt -DLABELS=portable -DALLOW_ABSENT=fixtures.disc.media_reproducible -P tests/cmake/check_junit.cmake
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: hashes-*
@@ -812,7 +812,7 @@ jobs:
       - name: Every test ran
         run: >-
           cmake -DJUNIT=build/wasm32/junit.xml -DINVENTORY=tests/inventory/wasm32.txt
-          -DLABELS=portable -DALLOW_SKIPPED=fixtures.disc.media_reproducible -P tests/cmake/check_junit.cmake
+          -DLABELS=portable -DALLOW_ABSENT=fixtures.disc.media_reproducible -P tests/cmake/check_junit.cmake
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hashes-wasm32
