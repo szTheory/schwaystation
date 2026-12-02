@@ -273,6 +273,17 @@ and Linux, preserves the existing `awk` parsing and pipeline behavior, and adds 
 existing `policy.quality_metrics` check requires a lowercase hexadecimal fingerprint. No tests were run during
 review.
 
+## Focused addendum: Windows timestamp newline normalization (2026-12-02)
+
+**Scope:** Validation of the active `CI required` start time in `scripts/ci-critical-path.sh` after the Windows
+preflight reported `invalid current gate start time` for a valid timestamp fixture.
+
+**Result: approved; no findings.** The new POSIX parameter expansion removes exactly one terminal CR produced
+by Windows newline translation, while the existing anchored UTC regex continues to reject embedded CRs,
+multiple trailing CRs and other malformed values. `printf '\r'` and the parameter expansion are valid in macOS
+`/bin/sh` and Git Bash. The change replaces one counted line and does not change the repository-check budget. No
+tests were run during review.
+
 ## Focused addendum: Windows timing-test diagnostic and preflight (2026-12-02)
 
 **Scope:** The failure-only captured-output message in `tests/cmake/quality_controls.cmake` and the

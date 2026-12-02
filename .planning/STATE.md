@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T15:35:21Z"
+last_updated: "2026-12-02T15:47:55Z"
 last_activity: 2026-12-02
-last_activity_desc: Windows preflight exposed GNU checksum path escaping; the hash-from-stdin fix passed local focused checks and is ready to push
-state_head: de5cc8db
+last_activity_desc: Windows preflight exposed jq timestamp newline translation; the one-CR fix passed local focused checks and is ready to push
+state_head: 69b4659b
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after the Windows fingerprint correction
-Last activity: 2026-12-02 -- Windows preflight exposed checksum filename escaping on de5cc8db
+Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after the Windows jq newline correction
+Last activity: 2026-12-02 -- Windows preflight exposed jq timestamp newline translation on 69b4659b
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -196,9 +196,35 @@ emulator, fixture or fuzz inputs. It used 279 aggregate runner-seconds.
 After the stdin-hash correction, `sh -n scripts/ci-critical-path.sh`, the exact 4,721-line budget,
 `git diff --check`, and focused `policy.quality_metrics` passed locally; the focused test passed 1/1 in 71.67
 seconds. The Windows workflow preflight, its wiring assertion and Act dry-run had already passed locally on the
-same workflow diff. The Act task cache was removed and its dry-run created no containers. Next: commit and push
-the checksum correction on PR #52, watch both Windows preflights first, then let the full required matrix finish
-if they pass.
+same workflow diff. The Act task cache was removed and its dry-run created no containers. The checksum fix was
+pushed as `69b4659b`; the next preflight exposed a separate Windows timestamp-output issue, documented below.
+
+### Phase 18 Plan 05 Windows jq timestamp-newline correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Focused read-only diagnosis and review used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+CI run [46917006398](https://github.com/szTheory/schwaystation/actions/runs/46917006398) on head
+`69b4659bfdd2af027f67662e5a8cab9bcbcc306b` passed the fingerprint extraction and failed later in
+`policy.quality_metrics`' `required_match` control at `scripts/ci-critical-path.sh:70`: `invalid current gate
+start time`. The fixture contains a valid fixed ISO timestamp. The likely cause is CRLF stdout translation from
+Windows `jq -r`; the nearby job-time stream already removes CR before parsing, but this separate timestamp
+read did not. This is an inference because the test reports only the generic failing value.
+
+The correction removes exactly one trailing CR from `ci_started` using POSIX parameter expansion, then keeps
+the anchored UTC regex unchanged. Embedded CRs, multiple trailing CRs and other malformed timestamps remain
+rejected. Independent review approved the change. Local `sh -n scripts/ci-critical-path.sh`, the exact
+4,721-line budget, `git diff --check`, and focused `policy.quality_metrics` passed; the focused test passed 1/1
+in 54.53 seconds. The Windows x64 preflight failed after 19.24 seconds and the job ended after 228 seconds,
+about 6.2 minutes earlier than the prior 599-second full-workflow failure. The run used 3,743 aggregate
+runner-seconds; CI required produced no final critical-path metric. Windows ARM64 was canceled before its
+preflight, and no new RetroArch host integration completed. Nightly
+[46917006431](https://github.com/szTheory/schwaystation/actions/runs/46917006431) was canceled after its
+classifier because the changed files still contained no emulator, fixture or fuzz inputs; it used 279 runner-
+seconds.
+
+Next: commit and push this timestamp correction on PR #52. If both Windows preflights pass, allow the full
+required matrix and current-head RetroArch capture to finish.
 
 ### Phase 17 release reconciliation (2026-12-01)
 
