@@ -12,7 +12,7 @@ The fixture media producer is the pinned `psxavenc` utility and FFmpeg 8.0.3 clo
 | Encoder source | `psxavenc` commit `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`, archive digest retained in `pins.txt` |
 | Configure policy | LGPL-only shared build: `--disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-everything --disable-network --disable-doc --disable-debug --enable-asm --enable-runtime-cpudetect --disable-hwaccels --enable-shared --disable-static`; libraries/tools: `--enable-avformat --enable-avcodec --enable-avutil --enable-avfilter --enable-swresample --enable-swscale --enable-ffmpeg --enable-ffprobe`; producer/capture components: `--enable-protocol=file --enable-demuxer=image2,matroska,wav --enable-decoder=ffv1,pcm_s16le,ppm --enable-encoder=bmp --enable-filter=scale,select --enable-muxer=image2,pcm_s16le` |
 | Host compiler flags | FFmpeg receives `-fno-fast-math -ffp-contract=off` on Unix and `/fp:precise` on MSVC |
-| x86 transform | Unix disables x86 assembly and requires `HAVE_SSE2_INLINE=1`; Windows uses x86 assembly and requires `HAVE_X86ASM=1`; all six hosts target x86_64 |
+| x86 transform | Unix and Windows disable x86 assembly and require `HAVE_X86ASM=0`; Unix additionally requires `HAVE_SSE2_INLINE=1`; all six hosts target x86_64 |
 
 The helper downloads only the public release archive, with a 15-second connection timeout and a 120-second transfer timeout, then checks the pinned SHA-256 before extraction. It verifies the FFmpeg license macros, headers, five shared libraries, command-line tools, target architecture, launcher and runtime version before exposing imported targets. It rejects a different installed version rather than selecting it from the host.
 
@@ -47,7 +47,13 @@ The generator writes `cdda.wav`, `movie.str`, `xa.xa`, and `media.sha256`; it re
 
 The Linux, macOS and Windows commands share the archive, LGPL closure and x86_64 target. Linux ARM uses an explicit cross compiler and QEMU launcher; macOS ARM uses Rosetta; Windows ARM uses the Visual Studio x64 target. Cross-compiled emulator targets do not compile the media tool as the console-target architecture.
 
-The current CI media-producer matrix uses these six hosted runner labels. Unix uses x86_64 inline SSE2 with x86asm explicitly disabled; Windows uses the x86_64 NASM/YASM route and fails closed if the assembler or runtime is missing. Plan 04 verifies or provisions NASM/YASM on both Windows labels and installs the x86_64 compiler plus QEMU on Ubuntu ARM.
+The current CI media-producer matrix uses these six hosted runner labels. Unix uses x86_64 inline SSE2 with x86asm explicitly disabled; Windows uses the same no-x86asm route and its x64 Visual Studio target. Linux ARM installs the x86_64 compiler plus QEMU.
+
+## Windows parity follow-up — 2026-12-02
+
+Hosted run [46814234920](https://github.com/szTheory/schwaystation/actions/runs/46814234920) showed both Windows media producers emitting manifest SHA-256 `f17d6025b6fc4e37e293f8e76347d45741bd834aa8602b5c04f5731ac8384703`, while the Unix producers matched the frozen `ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`. That run printed only the manifest digest, so it did not establish which media file differed. The relevant configuration delta was that Windows enabled x86 assembly while all Unix producers disabled it.
+
+The current source disables standalone x86asm on Windows and removes the unused NASM download and pin. This does not assert the same inline-SSE2 capability as Unix; the MSVC configuration is checked only for `HAVE_X86ASM=0`. The exact `media/media.sha256` baseline and per-file hashes remain unchanged. The next Windows run reports expected and actual manifest rows if any difference remains; hosted x64 and ARM64 evidence is still required before parity can be claimed. Windows continues to use `/fp:precise` and the Visual Studio x64 target.
 
 | CI runner label | Architecture | Official runner image |
 | --- | --- | --- |

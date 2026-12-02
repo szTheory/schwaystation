@@ -380,3 +380,51 @@ PCM. Plan 05 remains incomplete until that hosted run succeeds.
 
 Plan 05 remains incomplete until a changed-head hosted run confirms the Windows C11 preflight, both Windows
 media builds, exact native PCM, and distinct RetroArch frames 600 and 1200.
+
+## Eighth hosted attempt: Windows media mismatch and static game frames
+
+- PR: [#52](https://github.com/szTheory/schwaystation/pull/52), head
+  `1380eba8d8f60232cdf2362373db046396c187ae`.
+- CI: [run 46814234920](https://github.com/szTheory/schwaystation/actions/runs/46814234920), completed as
+  cancelled after the independent failure categories were established.
+- Windows x64 and ARM64 passed the MSVC C11 compatibility preflight, built the pinned encoder, and reported
+  complete XA/CD-DA/STR source coverage. Both emitted manifest SHA-256
+  `f17d6025b6fc4e37e293f8e76347d45741bd834aa8602b5c04f5731ac8384703` instead of the frozen
+  `ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`. The previous error exposed only the
+  aggregate manifest digest. The next source version prints the expected and actual media rows so the exact
+  output difference is visible without uploading media.
+- The macOS ARM64 RetroArch 1.22.2 job ran 1,500 frames and passed Matroska finalization, stream metadata and
+  exact native PCM comparison. Frames 600 and 1200 were identical; the last PNG was 310 bytes. The port-1
+  digital device setting was already present in the generated game config, so this run disproves the earlier
+  hypothesis that adding that setting alone was sufficient. Inspection found that the authored game used
+  unbounded serial receive and ACK waits. The guest now bounds each wait and continues drawing when no
+  controller responds; its normal-disc regression checks mailbox completion, zero Cross edges and non-silent
+  game PCM.
+- macOS x64 stopped at a pinned archive download because the runner could not resolve the upstream hostname;
+  this is not evidence of a code failure and still needs a hosted retry. Linux x64/ARM64, macOS ARM64 media,
+  WASI, ASAN, no-FP, GPU-reference, performance, OpenBIOS, hygiene, title/classifier and route checks passed
+  where reached. The result did not satisfy the required aggregate.
+- The run consumed 6,845 runner-seconds (about 114.1 unweighted runner-minutes) between 05:02:54 and 05:24:43
+  UTC (21m49s wall time). The full critical-path report did not finish, so this is not a CI quality-metric or
+  billing comparison. The `be32 (media)` and `be32 (broad)` tails, each at 1,273 runner-seconds, were canceled
+  after the media and RetroArch failures were conclusive. No required assertion or platform was removed.
+- `ctest --test-dir build/ci -R '^fixtures[.]playable[.]disc$' --output-on-failure --no-tests=error` — exit 0,
+  1/1 in 19.22 seconds, including the new no-controller full-disc boot and the existing scheduled-input proof.
+  The focused media-generator suite passed 13/13; media-toolchain controls, generated RetroArch config controls,
+  RetroArch parser self-tests, shell syntax and `git diff --check` all exited 0.
+- A one-off local run of the installed RetroArch app exited before core startup with `Subprocess aborted`; it
+  does not substitute for the pinned hosted app. Its task-specific directory under
+  `/private/tmp/schwaystation-phase18-plan05-retroarch-verify` was removed after the process exited.
+- After the host restart, `python3 -I tests/fixtures/media_generator.py tools/gen_disc.py` passed 13/13 and
+  `fixtures.disc.media_normalize` passed 1/1 with exact assertions for canonical manifest shape
+  `bytes=223,lf=3,cr=0,final_lf=True` and missing-final-LF shape
+  `bytes=222,lf=2,cr=0,final_lf=False`. Media-toolchain and RetroArch config controls, the RetroArch
+  verifier self-test, shell syntax, and `git diff --check` also passed. The full local CI/release workflow
+  passed immediately before this assertion-only refinement; the final focused checks cover the changed test.
+- `act pull_request --dryrun` exited 1 before starting jobs when Act prompted for a default runner image and
+  received EOF. It created no containers and its task-specific cache was removed. No workflow files changed in
+  this correction, so the previous successful route dry-run was not repeated.
+
+Plan 05 remains incomplete. The next changed-head run must confirm both Windows hashes (with row-level output if
+they differ), retry the macOS x64 download, and prove finalized native PCM plus distinct RetroArch frames 600
+and 1200 on the pinned macOS app.

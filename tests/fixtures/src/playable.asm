@@ -153,21 +153,31 @@ playable_poll:
   li a1, 1
   jal sio_exchange
   nop
+  beq v1, zero, controller_missing
+  nop
   li a0, 0x42
   li a1, 1
   jal sio_exchange
   nop
-  move a0, zero
-  li a1, 1
-  jal sio_exchange
+  beq v1, zero, controller_missing
   nop
   move a0, zero
   li a1, 1
   jal sio_exchange
+  nop
+  beq v1, zero, controller_missing
+  nop
+  move a0, zero
+  li a1, 1
+  jal sio_exchange
+  nop
+  beq v1, zero, controller_missing
   nop
   move a0, zero
   move a1, zero
   jal sio_exchange
+  nop
+  beq v1, zero, controller_missing
   nop
   andi t0, v0, 0x40                    ; Cross is active-low bit 6 of the high button byte
   beq t0, zero, cross_pressed
@@ -199,6 +209,11 @@ update_pitch:
   li t1, 0x1000
   addu t0, t0, t1
   sh t0, 0x004(s1)                     ; each score raises the authored tone pitch
+  b draw_frame
+  nop
+
+controller_missing:
+  move s4, zero                         ; a later connected poll may observe a fresh button edge
 
 draw_frame:
 playable_draw:
@@ -292,31 +307,57 @@ draw_rect:
   jr ra
   nop
 
-; a0 = byte to transmit, a1 = nonzero when the controller acknowledges it; v0 = received byte.
+; a0 = byte to transmit, a1 = nonzero to require ACK; v0 = byte, v1 = 1 on success or 0 on timeout.
 sio_exchange:
   sb a0, 0x040(s0)
+  li t5, 8192
 sio_rx_wait:
   lhu t0, 0x044(s0)
   nop
   andi t0, t0, 2
-  beq t0, zero, sio_rx_wait
+  bne t0, zero, sio_rx_ready
   nop
+  addiu t5, t5, -1
+  bne t5, zero, sio_rx_wait
+  nop
+  b sio_missing
+  nop
+sio_rx_ready:
   lbu v0, 0x040(s0)
   beq a1, zero, sio_done
   nop
+  li t5, 8192
 sio_ack_wait:
   lhu t0, 0x044(s0)
   nop
   andi t0, t0, 0x80
-  beq t0, zero, sio_ack_wait
+  bne t0, zero, sio_ack_ready
   nop
+  addiu t5, t5, -1
+  bne t5, zero, sio_ack_wait
+  nop
+  b sio_missing
+  nop
+sio_ack_ready:
+  li t5, 8192
 sio_release_wait:
   lhu t0, 0x044(s0)
   nop
   andi t0, t0, 0x80
-  bne t0, zero, sio_release_wait
+  beq t0, zero, sio_done
+  nop
+  addiu t5, t5, -1
+  bne t5, zero, sio_release_wait
+  nop
+  b sio_missing
   nop
 sio_done:
+  li v1, 1
+  jr ra
+  nop
+sio_missing:
+  li v0, 0xFF
+  move v1, zero
   jr ra
   nop
 

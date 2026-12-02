@@ -46,28 +46,6 @@ case "$host_system" in
     if [ -n "${GITHUB_PATH:-}" ]; then
       printf '%s\n' 'C:\msys64\usr\bin' >> "$GITHUB_PATH"
     fi
-    if ! command -v nasm >/dev/null 2>&1 && ! command -v nasm.exe >/dev/null 2>&1 \
-        && ! command -v yasm >/dev/null 2>&1 && ! command -v yasm.exe >/dev/null 2>&1; then
-      scripts/fetch-pin.sh nasm-win64-3.02 "$tool_root/pins/nasm/download" >/dev/null
-      mkdir -p "$tool_root/pins/nasm/extract"
-      python3 -m zipfile -e "$tool_root/pins/nasm/download/nasm-3.02-win64.zip" \
-        "$tool_root/pins/nasm/extract"
-      assembler_dir="$tool_root/pins/nasm/extract/nasm-3.02"
-      test -s "$assembler_dir/nasm.exe"
-      export PATH="$PWD/$assembler_dir:$PATH"
-      if [ -n "${GITHUB_PATH:-}" ]; then
-        cygpath -w "$PWD/$assembler_dir" >> "$GITHUB_PATH"
-      fi
-    fi
-    if command -v nasm >/dev/null 2>&1; then
-      nasm -v
-    elif command -v nasm.exe >/dev/null 2>&1; then
-      nasm.exe -v
-    elif command -v yasm >/dev/null 2>&1; then
-      yasm --version
-    else
-      yasm.exe --version
-    fi
     ;;
   Linux)
     case "$host_arch" in

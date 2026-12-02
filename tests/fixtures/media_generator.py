@@ -470,11 +470,12 @@ def validate_x86_media_configuration(config, config_header):
             raise MediaVerificationError("Windows media tool generator platform is not x64")
         if "--target-os=win64" not in target_flags:
             raise MediaVerificationError("Windows FFmpeg target is not explicitly win64")
-        if "#define HAVE_X86ASM 1" not in config_header:
-            raise MediaVerificationError("Windows x86_64 FFmpeg is missing selected HAVE_X86ASM=1")
-        assembler = config.get("x86-assembler", "")
-        if not assembler or pathlib.Path(assembler).name.lower() not in ("nasm", "nasm.exe", "yasm", "yasm.exe"):
-            raise MediaVerificationError("Windows x86_64 FFmpeg lacks its verified NASM/YASM route")
+        if "--disable-x86asm" not in target_flags:
+            raise MediaVerificationError("Windows x86_64 FFmpeg must disable x86asm")
+        if "#define HAVE_X86ASM 0" not in config_header:
+            raise MediaVerificationError("Windows x86_64 FFmpeg must record HAVE_X86ASM=0")
+        if config.get("x86-assembler"):
+            raise MediaVerificationError("Windows x86_64 FFmpeg must not record an unused x86 assembler")
     else:
         if "--disable-x86asm" not in target_flags:
             raise MediaVerificationError("Unix x86_64 FFmpeg must disable x86asm")
@@ -801,8 +802,37 @@ def compare_generated_media_files(media_root, expected_media):
             raise MediaVerificationError(f"generated media file is missing: {relative}")
         actual = sha256_bytes(path.read_bytes())
         if actual != expected:
+            detail = ""
+            if relative == "media/media.sha256":
+                names = ("media/cdda.wav", "media/movie.str", "media/xa.xa")
+                expected_rows = [
+                    f"{expected_media[name]}  {pathlib.PurePosixPath(name).name}"
+                    for name in names
+                ]
+                expected_manifest = ("\n".join(expected_rows) + "\n").encode("ascii")
+                line_feed = bytes((10,))
+                carriage_return = bytes((13,))
+                expected_manifest_shape = (
+                    f"bytes={len(expected_manifest)},lf={expected_manifest.count(line_feed)},"
+                    f"cr={expected_manifest.count(carriage_return)},final_lf={expected_manifest.endswith(line_feed)}"
+                )
+                try:
+                    actual_manifest = path.read_bytes()
+                    actual_rows = actual_manifest.decode("ascii").splitlines()
+                    actual_manifest_shape = (
+                        f"bytes={len(actual_manifest)},lf={actual_manifest.count(line_feed)},"
+                        f"cr={actual_manifest.count(carriage_return)},final_lf={actual_manifest.endswith(line_feed)}"
+                    )
+                except (OSError, UnicodeDecodeError):
+                    actual_rows = ["<unreadable>"]
+                    actual_manifest_shape = "<unreadable>"
+                detail = (
+                    f"; expected media rows={expected_rows!r}, actual media rows={actual_rows!r}; "
+                    f"expected manifest={expected_manifest_shape}, actual manifest={actual_manifest_shape}"
+                )
             raise MediaVerificationError(
-                f"generated media digest differs from frozen baseline: {relative}: expected={expected}, actual={actual}"
+                f"generated media digest differs from frozen baseline: {relative}: "
+                f"expected={expected}, actual={actual}{detail}"
             )
         actual_hashes[relative] = actual
     return actual_hashes
@@ -1115,6 +1145,46 @@ class MediaNormalizationTests(unittest.TestCase):
             with self.assertRaisesRegex(MediaVerificationError, "frozen baseline: media/movie[.]str"):
                 compare_generated_media_files(root, expected)
 
+    def test_media_manifest_mismatch_reports_file_hash_rows(self):
+        scratch = DEFAULT_WORK_ROOT / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="media-manifest-", dir=scratch) as temporary:
+            root = pathlib.Path(temporary)
+            payloads = {
+                "media/cdda.wav": b"cdda",
+                "media/movie.str": b"movie",
+                "media/xa.xa": b"xa",
+            }
+            for relative, payload in payloads.items():
+                (root / pathlib.PurePosixPath(relative).name).write_bytes(payload)
+            expected = {name: sha256_bytes(payload) for name, payload in payloads.items()}
+            expected_rows = [
+                f"{expected[name]}  {pathlib.PurePosixPath(name).name}"
+                for name in ("media/cdda.wav", "media/movie.str", "media/xa.xa")
+            ]
+            actual_rows = expected_rows.copy()
+            actual_rows[1] = f"{'0' * 64}  movie.str"
+            manifest_payload = ("\n".join(actual_rows) + "\n").encode("ascii")
+            (root / "media.sha256").write_bytes(manifest_payload)
+            expected["media/media.sha256"] = sha256_bytes(
+                ("\n".join(expected_rows) + "\n").encode("ascii"))
+            with self.assertRaises(MediaVerificationError) as raised:
+                compare_generated_media_files(root, expected)
+            message = str(raised.exception)
+            self.assertIn(f"expected media rows={expected_rows!r}", message)
+            self.assertIn(f"actual media rows={actual_rows!r}", message)
+            self.assertIn("expected manifest=bytes=223,lf=3,cr=0,final_lf=True", message)
+            self.assertIn("actual manifest=bytes=223,lf=3,cr=0,final_lf=True", message)
+
+            no_final_lf = "\n".join(expected_rows).encode("ascii")
+            (root / "media.sha256").write_bytes(no_final_lf)
+            with self.assertRaises(MediaVerificationError) as raised:
+                compare_generated_media_files(root, expected)
+            message = str(raised.exception)
+            self.assertIn(f"actual media rows={expected_rows!r}", message)
+            self.assertIn("expected manifest=bytes=223,lf=3,cr=0,final_lf=True", message)
+            self.assertIn("actual manifest=bytes=222,lf=2,cr=0,final_lf=False", message)
+
     def test_normalization_canonicalizes_padding_edc_and_preserves_payload(self):
         source = bytes(make_sector(0, False) + make_sector(1, True))
         variant = bytearray(source)
@@ -1221,22 +1291,24 @@ class MediaNormalizationTests(unittest.TestCase):
         with self.assertRaisesRegex(MediaVerificationError, "unexpectedly selected x86asm"):
             validate_x86_media_configuration(config, "#define HAVE_X86ASM 1\n#define HAVE_SSE2_INLINE 1\n")
 
-    def test_encoder_identity_rejects_windows_without_x86asm(self):
+    def test_encoder_identity_accepts_windows_without_x86asm(self):
         config = {
             "host": "Windows-ARM64", "target-arch": "x86_64",
-            "target-flags": "--target-os=win64;--arch=x86_64;--cc=C:/VS/cl.exe",
-            "x86-assembler": "/tools/nasm.exe",
+            "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=C:/VS/cl.exe",
             "cmake-generator": "Visual Studio 18 2026",
             "cmake-generator-platform": "x64",
         }
-        with self.assertRaisesRegex(MediaVerificationError, "missing selected HAVE_X86ASM=1"):
+        validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n")
+        with self.assertRaisesRegex(MediaVerificationError, "HAVE_X86ASM=0"):
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 1\n")
+        config["x86-assembler"] = "/tools/nasm.exe"
+        with self.assertRaisesRegex(MediaVerificationError, "unused x86 assembler"):
             validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n")
 
     def test_windows_media_identity_rejects_non_x64_generator_platform(self):
         config = {
             "host": "Windows-AMD64", "target-arch": "x86_64",
-            "target-flags": "--target-os=win64;--arch=x86_64;--cc=C:/VS/cl.exe",
-            "x86-assembler": "/tools/nasm.exe",
+            "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=C:/VS/cl.exe",
             "cmake-generator": "Visual Studio 17 2022",
             "cmake-generator-platform": "ARM64",
         }

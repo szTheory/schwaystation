@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T02:43:37Z"
+last_updated: "2026-12-02T06:03:31Z"
 last_activity: 2026-12-02
-last_activity_desc: Reviewed and locally checked bounded diagnostics for Windows FFmpeg inventory and PCM mismatch; next is a changed-head hosted run
-state_head: a65159b4
+last_activity_desc: Resumed after host restart, strengthened and passed exact media-manifest shape diagnostics; Windows parity and pinned hosted RetroArch capture remain required
+state_head: 1380eba8
 progress:
   total_phases: 3
   completed_phases: 1
@@ -426,6 +426,64 @@ this does not establish MSVC behavior. Both source-layout controls passed, and f
 The exact repository-check budget remained 4,714/4,714. The focused review and `git diff --check` passed. The
 local `cmake --workflow --preset ci` exited 0: 752/752 tests, three packages, and 8/8 release tests. Hosted
 Windows/MSVC and pinned RetroArch proof remain required before Plan 05 can complete.
+
+### Phase 18 Plan 05 eighth hosted attempt and targeted correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root model ID unavailable. PR #52 head
+`1380eba8d8f60232cdf2362373db046396c187ae` failed [CI run 46814234920](https://github.com/szTheory/schwaystation/actions/runs/46814234920),
+which completed as cancelled after its required failures were conclusive. Both Windows media producers passed
+the MSVC C11 preflight and generated complete source coverage, then emitted manifest digest
+`f17d6025b6fc4e37e293f8e76347d45741bd834aa8602b5c04f5731ac8384703` instead of frozen
+`ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`. The error did not identify which output
+row differed. All Unix producer lanes reached the expected digest. Source inspection found Windows alone enabled
+x86 assembly; the next head disables Windows x86asm and prints bounded expected/actual rows if the frozen
+manifest still differs. This aligns standalone assembly flags, not the MSVC inline-SSE2 capability; row-level
+results will determine whether another measured correction is needed. No expected hash changed; the unused
+Windows NASM pin and download were removed.
+
+The pinned macOS ARM64 capture passed finalized Matroska metadata and exact native PCM but captured identical
+frames 600 and 1200 (310-byte final PNG). The configured digital port-1 device was already present, disproving
+the prior setting-only fix. The owned guest had unbounded SIO receive/ACK loops. They are now bounded, missing
+input clears the held-button edge state and returns to drawing, and the existing normal-disc CTest now checks
+no-controller mailbox completion and non-silent PCM alongside its scheduled-input behavior. A generated-config
+preflight confirms the intended device setting before launching the capture.
+
+Run 46814234920 consumed 6,845 runner-seconds (114.1 unweighted runner-minutes) between 05:02:54 and 05:24:43
+UTC (21m49s wall time). The required aggregate/critical-path producer did not finish; no complete metric or
+billing comparison is claimed. The `be32 (media)` and `be32 (broad)` jobs, each at 1,273 runner-seconds, were
+canceled after the independent failures were conclusive. macOS x64 also encountered an upstream DNS resolution
+failure. Other relevant Linux, macOS ARM media, WASI, ASAN, no-FP, GPU-reference, performance, OpenBIOS, hygiene,
+title/classifier and route checks passed where reached. The run URL is the required hosted evidence.
+
+Local checks after the implementation changes exited 0: `python3 -I tests/fixtures/media_generator.py
+tools/gen_disc.py` (13 cases); media-toolchain and RetroArch config controls; `python3 -I
+tests/retroarch/verify.py self-test`; `sh -n tools/build-fixture-media.sh`; `cmake --preset ci`; and
+`cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures
+schwaystation-playable-fixture schwaystation-run-test`. The focused `fixtures.playable.disc` selector passed
+1/1 in 19.22 seconds, including no-controller full-disc completion and its existing scheduled-input proof.
+An installed local RetroArch app aborted before core startup (`Subprocess aborted`); the attempt does not replace
+the pinned hosted runner and its task-owned `/private/tmp/schwaystation-phase18-plan05-retroarch-verify`
+directory was removed. The focused reviewer found one stale assembler-identity edge, which was removed; the
+review then reported no remaining actionable issue. After the final source inventory edit,
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` exited 0: all 752 CI tests
+passed in 85.17 seconds, three packages were produced, and release tests passed 8/8 in 1.69 seconds. Media was
+reused from the already verified local build tree. `act pull_request --dryrun -W .github/workflows/ci.yml
+--action-cache-path /private/tmp/schwaystation-phase18-act-20261202/action-cache --cache-server-path
+/private/tmp/schwaystation-phase18-act-20261202/cache-server` exited 1 when Act requested a default runner image
+and received EOF; dryrun created no containers, and the task-specific cache directory was removed. No Docker was
+used; all command sessions ended and scratch output was removed. Plan 05 remains incomplete pending both Windows
+hashes, the transient macOS x64 network retry, exact RetroArch PCM and distinct indexed frames on the pinned
+hosted app.
+
+After the host restart, the media-generator unit suite passed 13/13 and
+`fixtures.disc.media_normalize` passed 1/1 after strengthening the diagnostic test to assert the exact
+canonical shape (`bytes=223,lf=3,cr=0,final_lf=True`) and missing-final-LF shape
+(`bytes=222,lf=2,cr=0,final_lf=False`). The media-toolchain and RetroArch config controls, RetroArch
+verifier self-test, shell syntax check, and `git diff --check` all passed. The full local CI/release workflow
+passed immediately before this assertion-only test refinement; no source behavior changed afterward.
+`act pull_request --dryrun` did not start a job because Act requested an interactive default runner image and
+received EOF; it created no containers. No workflow files changed in this source correction, so the prior
+successful routing dry-run remains applicable and was not repeated.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

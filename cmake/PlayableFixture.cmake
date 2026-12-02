@@ -293,6 +293,42 @@ EVENT = 10
     endif()
     set(playable_bound 1500)
     file(MAKE_DIRECTORY "${OUT}")
+    if(CASE STREQUAL "playable_disc")
+      set(no_controller_pcm "${OUT}/no-controller.pcm")
+      execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --bios "${BIOS}"
+          --disc "${DISC}" --boot full --frames ${playable_bound} --stop-on mailbox
+          --hash --hash-audio --test-audio-file "${no_controller_pcm}"
+        RESULT_VARIABLE no_controller_rc OUTPUT_VARIABLE no_controller_output
+        ERROR_VARIABLE no_controller_error)
+      string(APPEND no_controller_output "${no_controller_error}")
+      if(NOT no_controller_rc STREQUAL "0")
+        message(FATAL_ERROR "playable game did not stay responsive without a controller: ${no_controller_rc}\n${no_controller_output}")
+      endif()
+      foreach(line IN ITEMS
+          "mailbox SWMB status=00 records=10"
+          "mailbox 0001=504c4159"
+          "mailbox 0002=00000384"
+          "mailbox 0003=00000000"
+          "mailbox 0004=00000000"
+          "mailbox 0005=00000080"
+          "mailbox 0006=00000000"
+          "mailbox 000a=00001000")
+        string(FIND "${no_controller_output}" "${line}\n" line_position)
+        if(line_position EQUAL -1)
+          message(FATAL_ERROR "playable no-controller boot missed mailbox row '${line}':\n${no_controller_output}")
+        endif()
+      endforeach()
+      string(REPEAT "[0-9a-f]" 64 no_controller_digest_pattern)
+      string(REGEX MATCH "audio sha256 (${no_controller_digest_pattern})" no_controller_audio_line
+        "${no_controller_output}")
+      set(no_controller_audio_hash "${CMAKE_MATCH_1}")
+      if(no_controller_audio_line STREQUAL "")
+        message(FATAL_ERROR "playable no-controller boot omitted native PCM digest:\n${no_controller_output}")
+      endif()
+      schway__playable_check_pcm("${no_controller_pcm}" "${no_controller_audio_hash}" nonzero
+        no_controller_stereo_pairs)
+      message(STATUS "playable no-controller boot: 900 guest frames, non-silent PCM, bounded SIO polls")
+    endif()
     set(playable_pcm "${OUT}/playable.pcm")
     set(playable_command ${EMULATOR} "${RUN}" --region ntsc-u --bios "${BIOS}"
       --disc "${DISC}" --boot full --frames ${playable_bound}

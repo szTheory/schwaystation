@@ -19,8 +19,6 @@ retroarch-dmg 1.22.2 https://buildbot.libretro.com/stable/1.22.2/apple/osx/unive
 # GCC 12.3.0 cross compiler for the Linux-only OpenBIOS CI build; build tool only.
 gcc-mipsel-none-elf-linux 12.3.0 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/gcc-mipsel-none-elf-12.3.0-linux.zip 228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
 
-# Official NASM 3.02 Windows x64 binary (BSD-2-Clause); FFmpeg's Windows x86_64 media assembly tool.
-nasm-win64-3.02 3.02 https://www.nasm.us/pub/nasm/releasebuilds/3.02/win64/nasm-3.02-win64.zip 161d0bfaff53c2f9e9f3e69fd0672323ebabafd1268976a5cec11be92a19aee7
 
 # ps1-tests build-158 GPU clipping reference. Nightly fetches the archive with this digest;
 # only the test executable and captured PNG are used from build/nightly (fetch-only, not shipped).
