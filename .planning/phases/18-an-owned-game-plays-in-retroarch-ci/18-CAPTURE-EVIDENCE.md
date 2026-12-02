@@ -428,3 +428,38 @@ media builds, exact native PCM, and distinct RetroArch frames 600 and 1200.
 Plan 05 remains incomplete. The next changed-head run must confirm both Windows hashes (with row-level output if
 they differ), retry the macOS x64 download, and prove finalized native PCM plus distinct RetroArch frames 600
 and 1200 on the pinned macOS app.
+
+## Ninth hosted attempt: Windows STR transform mismatch and local correction
+
+- PR: [#52](https://github.com/szTheory/schwaystation/pull/52), head
+  `ce5c717c413e66790370dd0ae730ed7ba521fd5b`.
+- CI: [run 46822219304](https://github.com/szTheory/schwaystation/actions/runs/46822219304), canceled after the
+  Windows x64 media failure isolated the remaining parity issue. Its media step ran 182 seconds; FFmpeg's
+  configure phase took 176 seconds. The full required critical-path report did not finish.
+- Windows x64 produced the expected CD-DA and XA hashes but a different `movie.str` hash:
+  expected `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, actual
+  `980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b`. Pinned-source tracing found that Unix
+  enabled `HAVE_SSE2_INLINE` and used FFmpeg's SSE2 FDCT for the STR encoder, while MSVC used the scalar FDCT.
+- The reviewed candidate disables inline assembly in the shared FFmpeg configure options and requires
+  `HAVE_SSE2_INLINE=0` and `HAVE_X86ASM=0` on all producers. The frozen baseline remains unchanged. The local
+  CMake producer rebuilt FFmpeg/psxavenc with that configuration; its recorded configure identity contains
+  `--disable-inline-asm`, and its config header reports both assembly macros as zero.
+- `cmake --build --preset ci --target schwaystation-disc-media` — exit 0. The generated media verified against
+  the frozen baseline with `python3 -I tests/fixtures/media_generator.py tools/gen_disc.py
+  --verify-generated-media --media-root build/ci/disc-media` — exit 0; CD-DA, STR, XA and manifest hashes all
+  match. The media-generator unit suite passed 13/13; media-toolchain controls and the final source review
+  passed. The controls also require the local encoder output to depend on both included CMake build inputs, so
+  future local configure changes invalidate stale tool output.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` — exit 0; 752/752
+  tests passed in 90.84 seconds, three packages were generated, and release checks passed 8/8 in 1.82 seconds.
+- The failed CI run used 3,500 unweighted runner-seconds over 6m22s wall time. Nightly run
+  [46822219273](https://github.com/szTheory/schwaystation/actions/runs/46822219273) was canceled at 685
+  runner-seconds over 5m57s; vector and benchmark jobs passed, while fuzz stopped after 345 seconds. These are
+  runner-time totals, not a billing comparison. The macOS x64 download retry and integrated RetroArch capture
+  were not established on this head.
+- The successful earlier Act dry-run remains applicable because workflow files are unchanged. The attempted
+  interactive dry-run stopped before job execution and created no containers.
+
+Plan 05 remains incomplete. The next changed-head run must confirm Windows x64 and ARM64 hashes, retry the
+transient macOS x64 download, and prove finalized native PCM plus distinct RetroArch frames 600 and 1200 on the
+pinned macOS app.

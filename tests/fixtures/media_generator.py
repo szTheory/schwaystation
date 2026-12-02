@@ -82,7 +82,7 @@ HISTORICAL_PROVENANCE_KEYS = (
 EXPECTED_LGPL_OPTIONS = (
     "--disable-gpl", "--disable-nonfree", "--disable-version3", "--disable-autodetect",
     "--disable-everything", "--disable-network", "--disable-doc", "--disable-debug", "--enable-asm",
-    "--enable-runtime-cpudetect", "--disable-hwaccels", "--enable-shared",
+    "--disable-inline-asm", "--enable-runtime-cpudetect", "--disable-hwaccels", "--enable-shared",
     "--disable-static", "--enable-avformat", "--enable-avcodec", "--enable-avutil", "--enable-avfilter",
     "--enable-swresample", "--enable-swscale", "--enable-ffmpeg", "--enable-ffprobe",
     "--enable-protocol=file", "--enable-demuxer=image2,matroska,wav",
@@ -453,6 +453,7 @@ def identity_lines(path):
 
 def validate_x86_media_configuration(config, config_header):
     target_flags = config.get("target-flags", "").split(";")
+    configure_options = config.get("configure-options", "").split(";")
     if config.get("target-arch") != "x86_64" or "--arch=x86_64" not in target_flags:
         raise MediaVerificationError("FFmpeg target is not explicitly x86_64")
     host = config.get("host", "").lower()
@@ -461,6 +462,12 @@ def validate_x86_media_configuration(config, config_header):
     compiler_flags = [flag.split("=", 1)[1] for flag in target_flags if flag.startswith("--cc=")]
     if len(compiler_flags) != 1:
         raise MediaVerificationError("FFmpeg target must record exactly one compiler")
+    if "--disable-inline-asm" not in configure_options:
+        raise MediaVerificationError("FFmpeg configure options must disable inline assembly for transform parity")
+    if "#define HAVE_X86ASM 0" not in config_header:
+        raise MediaVerificationError("FFmpeg must record HAVE_X86ASM=0 for transform parity")
+    if "#define HAVE_SSE2_INLINE 0" not in config_header:
+        raise MediaVerificationError("FFmpeg must record HAVE_SSE2_INLINE=0 for transform parity")
     if linux_arm and compiler_flags[0] != config.get("cross-compiler"):
         raise MediaVerificationError("Linux ARM FFmpeg target compiler does not match its x86_64 cross compiler")
     if windows:
@@ -472,17 +479,11 @@ def validate_x86_media_configuration(config, config_header):
             raise MediaVerificationError("Windows FFmpeg target is not explicitly win64")
         if "--disable-x86asm" not in target_flags:
             raise MediaVerificationError("Windows x86_64 FFmpeg must disable x86asm")
-        if "#define HAVE_X86ASM 0" not in config_header:
-            raise MediaVerificationError("Windows x86_64 FFmpeg must record HAVE_X86ASM=0")
         if config.get("x86-assembler"):
             raise MediaVerificationError("Windows x86_64 FFmpeg must not record an unused x86 assembler")
     else:
         if "--disable-x86asm" not in target_flags:
             raise MediaVerificationError("Unix x86_64 FFmpeg must disable x86asm")
-        if "#define HAVE_SSE2_INLINE 1" not in config_header:
-            raise MediaVerificationError("Unix x86_64 FFmpeg is missing selected HAVE_SSE2_INLINE=1")
-        if "#define HAVE_X86ASM 1" in config_header:
-            raise MediaVerificationError("Unix x86_64 FFmpeg unexpectedly selected x86asm")
         if host.startswith("darwin-arm64") and "-arch x86_64" not in config.get("strict-flags", ""):
             raise MediaVerificationError("macOS ARM FFmpeg compiler flags do not select x86_64")
     if linux_arm:
@@ -1274,67 +1275,74 @@ class MediaNormalizationTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(MediaVerificationError, message):
                 validate_receipt_claims(mutated, *args)
 
-    def test_encoder_identity_rejects_arm_target_and_missing_sse2(self):
+    def test_encoder_identity_rejects_arm_target_and_unexpected_inline_asm(self):
         config = {
             "host": "Darwin-arm64", "target-arch": "x86_64",
             "target-flags": "--target-os=darwin;--arch=x86_64;--disable-x86asm;--cc=/usr/bin/cc",
+            "configure-options": "--disable-inline-asm",
             "strict-flags": "-fno-fast-math -ffp-contract=off -arch x86_64",
         }
-        header = "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n"
+        header = "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n"
         validate_x86_media_configuration(config, header)
+        missing_inline_asm_option = dict(config, **{"configure-options": ""})
+        with self.assertRaisesRegex(MediaVerificationError, "disable inline assembly"):
+            validate_x86_media_configuration(missing_inline_asm_option, header)
         native_arm = dict(config, **{"target-arch": "aarch64",
                                     "target-flags": "--target-os=darwin;--arch=aarch64;--disable-x86asm;--cc=/usr/bin/cc"})
         with self.assertRaisesRegex(MediaVerificationError, "not explicitly x86_64"):
             validate_x86_media_configuration(native_arm, header)
-        with self.assertRaisesRegex(MediaVerificationError, "HAVE_SSE2_INLINE=1"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
-        with self.assertRaisesRegex(MediaVerificationError, "unexpectedly selected x86asm"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 1\n#define HAVE_SSE2_INLINE 1\n")
+        with self.assertRaisesRegex(MediaVerificationError, "HAVE_SSE2_INLINE=0"):
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
+        with self.assertRaisesRegex(MediaVerificationError, "HAVE_X86ASM=0"):
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 1\n#define HAVE_SSE2_INLINE 0\n")
 
-    def test_encoder_identity_accepts_windows_without_x86asm(self):
+    def test_encoder_identity_accepts_windows_with_asm_disabled(self):
         config = {
             "host": "Windows-ARM64", "target-arch": "x86_64",
             "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=C:/VS/cl.exe",
+            "configure-options": "--disable-inline-asm",
             "cmake-generator": "Visual Studio 18 2026",
             "cmake-generator-platform": "x64",
         }
-        validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n")
-        with self.assertRaisesRegex(MediaVerificationError, "HAVE_X86ASM=0"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 1\n")
+        validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
+        with self.assertRaisesRegex(MediaVerificationError, "HAVE_SSE2_INLINE=0"):
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
         config["x86-assembler"] = "/tools/nasm.exe"
         with self.assertRaisesRegex(MediaVerificationError, "unused x86 assembler"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n")
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
 
     def test_windows_media_identity_rejects_non_x64_generator_platform(self):
         config = {
             "host": "Windows-AMD64", "target-arch": "x86_64",
             "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=C:/VS/cl.exe",
+            "configure-options": "--disable-inline-asm",
             "cmake-generator": "Visual Studio 17 2022",
             "cmake-generator-platform": "ARM64",
         }
         with self.assertRaisesRegex(MediaVerificationError, "generator platform is not x64"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 1\n")
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
 
     def test_encoder_identity_rejects_linux_arm_without_qemu_launcher(self):
         config = {
             "host": "Linux-aarch64", "target-arch": "x86_64",
             "target-flags": "--target-os=linux;--arch=x86_64;--disable-x86asm;--enable-cross-compile;--cross-prefix=x86_64-linux-gnu-;--cc=/usr/bin/x86_64-linux-gnu-gcc",
+            "configure-options": "--disable-inline-asm",
             "strict-flags": "-fno-fast-math -ffp-contract=off",
             "cross-compiler": "/usr/bin/x86_64-linux-gnu-gcc",
             "sysroot": "/usr/x86_64-linux-gnu",
             "runtime-launcher-args": "-L;/usr/x86_64-linux-gnu",
         }
         with self.assertRaisesRegex(MediaVerificationError, "explicit x86_64 QEMU launcher"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
         config["runtime-launcher"] = "/usr/bin/qemu-x86_64"
-        validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
+        validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
         config["target-flags"] = config["target-flags"].replace(
             "--cc=/usr/bin/x86_64-linux-gnu-gcc", "--cc=/usr/bin/gcc")
         with self.assertRaisesRegex(MediaVerificationError, "does not match its x86_64 cross compiler"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
         config["target-flags"] += ";--cc=/usr/bin/x86_64-linux-gnu-gcc"
         with self.assertRaisesRegex(MediaVerificationError, "exactly one compiler"):
-            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
+            validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 0\n")
 
 
 if __name__ == "__main__":

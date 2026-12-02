@@ -166,6 +166,7 @@ function(schway__fixture_media_dependencies)
     --disable-doc
     --disable-debug
     --enable-asm
+    --disable-inline-asm
     --enable-runtime-cpudetect
     --disable-hwaccels
     --enable-shared
@@ -401,7 +402,7 @@ function(schway__fixture_media_dependencies)
       "#define CONFIG_GPL 0" "#define CONFIG_NONFREE 0" "#define CONFIG_VERSION3 0"
       "#define CONFIG_AVFORMAT 1" "#define CONFIG_AVCODEC 1" "#define CONFIG_AVUTIL 1"
       "#define CONFIG_SWRESAMPLE 1" "#define CONFIG_SWSCALE 1"
-      "#define CONFIG_RUNTIME_CPUDETECT 1")
+      "#define CONFIG_RUNTIME_CPUDETECT 1" "#define HAVE_SSE2_INLINE 0")
     string(FIND "${config_header}" "${required_macro}" macro_position)
     if(macro_position EQUAL -1)
       message(FATAL_ERROR "fixture media: generated FFmpeg configuration is missing '${required_macro}'")
@@ -414,9 +415,8 @@ function(schway__fixture_media_dependencies)
     endif()
   else()
     string(FIND "${config_header}" "#define HAVE_X86ASM 0" disabled_asm_position)
-    string(FIND "${config_header}" "#define HAVE_SSE2_INLINE 1" sse2_inline_position)
-    if(disabled_asm_position EQUAL -1 OR sse2_inline_position EQUAL -1)
-      message(FATAL_ERROR "fixture media: Unix x86_64 FFmpeg requires x86asm disabled and HAVE_SSE2_INLINE=1")
+    if(disabled_asm_position EQUAL -1)
+      message(FATAL_ERROR "fixture media: Unix x86_64 FFmpeg requires x86asm disabled")
     endif()
   endif()
 

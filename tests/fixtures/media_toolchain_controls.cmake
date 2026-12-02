@@ -48,17 +48,26 @@ if(vswhere_path EQUAL -1)
   message(FATAL_ERROR "Windows Visual Studio discovery must include the hosted runner's installer path")
 endif()
 file(READ "${PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake" fixture_media_toolchain)
+file(READ "${PROJECT_ROOT}/cmake/DiscFixtures.cmake" fixture_disc_flow)
 file(READ "${PROJECT_ROOT}/tools/build-fixture-media.sh" fixture_media_script)
 file(READ "${PROJECT_ROOT}/pins.txt" fixture_pins)
 file(READ "${PROJECT_ROOT}/.github/workflows/ci.yml" ci_workflow)
 string(FIND "${fixture_media_toolchain}" [=[--toolchain=msvc --target-os=win64 --disable-x86asm]=]
   windows_no_x86asm_route)
+string(FIND "${fixture_media_toolchain}" "--disable-inline-asm" common_no_inline_asm_route)
+string(FIND "${fixture_media_toolchain}" "#define HAVE_SSE2_INLINE 0" inline_asm_disabled_check)
 string(FIND "${fixture_media_toolchain}" "#define HAVE_X86ASM 0" windows_disabled_asm_check)
-if(windows_no_x86asm_route EQUAL -1 OR windows_disabled_asm_check EQUAL -1
+string(FIND "${fixture_disc_flow}" [=["${PROJECT_SOURCE_DIR}/cmake/FixtureMediaToolchain.cmake"]=]
+  media_toolchain_rebuild_dependency)
+string(FIND "${fixture_disc_flow}" [=["${PROJECT_SOURCE_DIR}/cmake/PsxavencMsvc.cmake"]=]
+  msvc_compatibility_rebuild_dependency)
+if(windows_no_x86asm_route EQUAL -1 OR common_no_inline_asm_route EQUAL -1
+    OR inline_asm_disabled_check EQUAL -1 OR windows_disabled_asm_check EQUAL -1
+    OR media_toolchain_rebuild_dependency EQUAL -1 OR msvc_compatibility_rebuild_dependency EQUAL -1
     OR fixture_media_toolchain MATCHES "find_program\\(media_x86_assembler"
     OR fixture_media_script MATCHES "nasm-win64|yasm"
     OR fixture_pins MATCHES "nasm-win64")
-  message(FATAL_ERROR "Windows fixture media must share the no-x86asm FFmpeg route and must not download an unused assembler")
+  message(FATAL_ERROR "fixture media must disable platform-specific assembly and rebuild for toolchain changes")
 endif()
 string(FIND "${ci_workflow}" [=[name: Build, test, package
         env:

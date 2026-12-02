@@ -6,9 +6,9 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T06:03:31Z"
+last_updated: "2026-12-02T06:33:10Z"
 last_activity: 2026-12-02
-last_activity_desc: Resumed after host restart, strengthened and passed exact media-manifest shape diagnostics; Windows parity and pinned hosted RetroArch capture remain required
+last_activity_desc: Traced Windows movie parity to FFmpeg inline SSE2 FDCT; local scalar-path producer and full CI workflow pass, hosted proof pending
 state_head: 1380eba8
 progress:
   total_phases: 3
@@ -484,6 +484,44 @@ passed immediately before this assertion-only test refinement; no source behavio
 `act pull_request --dryrun` did not start a job because Act requested an interactive default runner image and
 received EOF; it created no containers. No workflow files changed in this source correction, so the prior
 successful routing dry-run remains applicable and was not repeated.
+
+### Phase 18 Plan 05 ninth hosted attempt and cross-host FDCT correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root runtime ID unavailable; independent `msvc_diag` and focused
+`gsd-code-reviewer` reviews. PR #52 head `ce5c717c413e66790370dd0ae730ed7ba521fd5b` failed CI
+[run 46822219304](https://github.com/szTheory/schwaystation/actions/runs/46822219304). The Windows x64 media
+producer completed its C11 preflight, built FFmpeg 8.0.3/psxavenc and generated full media coverage, but the
+frozen manifest differed: expected and actual CD-DA and XA rows matched, while `movie.str` was
+`f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48` versus
+`980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b`. The earlier no-x86asm correction
+therefore fixed assembly parity but not the MDEC transform.
+
+Pinned-source tracing identified the specific difference: PSXAVENC's STRV encoder calls FFmpeg's `AVDCT.fdct`;
+Unix's `HAVE_SSE2_INLINE=1` selected the SSE2 FDCT, while MSVC's unsupported GCC-style inline-assembly probe
+left it on the scalar FDCT. The reviewed candidate adds `--disable-inline-asm` to the shared pinned FFmpeg
+options and requires `HAVE_X86ASM=0` plus `HAVE_SSE2_INLINE=0` on every producer. The frozen hashes, media
+coverage and all platform lanes remain intact. A local rebuild with the new identity reproduced the exact
+frozen CD-DA, STR, XA and manifest hashes. The local configuration identity invalidated as intended; adding the
+included FFmpeg and MSVC CMake modules to the script-mode encoder target dependencies now ensures later local
+builds rerun when those tool inputs change.
+
+The changed-head CI run was canceled once the Windows hash failure was conclusive. It ran 6m22s wall time and
+used 3,500 unweighted runner-seconds (58.3 runner-minutes); Nightly was canceled after 5m57s and 685
+runner-seconds (11.4 runner-minutes), with its vector and bench jobs green and bounded fuzz interrupted at
+345s. These are raw runner times, not billing estimates. The required critical-path/quality report did not
+finish, so no full-route performance comparison is claimed. CI preflight, title, hygiene, perf, OpenBIOS,
+no-float and GPU-reference jobs passed; other matrix legs were stopped after the independent Windows result.
+The previous successful Act routing dry-run remains applicable because workflow files did not change; the
+later interactive dry-run attempt created no containers.
+
+The final read-only source review found no issue. Local media-generator tests passed 13/13, media-toolchain
+controls passed, and `python3 -I tests/fixtures/media_generator.py tools/gen_disc.py --verify-generated-media
+--media-root build/ci/disc-media` exited 0 with exact frozen hashes. The complete
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` workflow exited 0:
+752/752 CI tests passed in 90.84 seconds, three packages were produced, and release checks passed 8/8 in
+1.82 seconds. No hosted Windows or pinned RetroArch result is yet proven for the scalar-path candidate. Plan 05
+remains incomplete pending Windows x64/ARM64 parity, retry of the transient macOS x64 download, and exact
+native PCM plus distinct indexed game frames on pinned RetroArch.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 
