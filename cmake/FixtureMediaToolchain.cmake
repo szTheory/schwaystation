@@ -98,11 +98,13 @@ function(schway__fixture_media_preflight_clang_x64_sse2 compiler target_triple b
 #error Clang must target 64-bit x86 with SSE2 enabled
 #endif
 typedef char schway_x64_pointer_width[(sizeof(void *) == 8) ? 1 : -1];
-int schway_fixture_media_target_probe(void) { return 0; }
+int main(void) { return 0; }
 ]=])
+  # Link a console executable so CRT architecture and subsystem mismatches
+  # fail before FFmpeg's longer host-tool build begins.
   execute_process(
     COMMAND "${compiler}" /nologo /TC "/Fo${object_file}" "/Fe${executable}"
-      "/clang:--target=${target_triple}" "${source_file}"
+      "/clang:--target=${target_triple}" "${source_file}" /link /SUBSYSTEM:CONSOLE
     RESULT_VARIABLE compile_result
     OUTPUT_VARIABLE compile_output
     ERROR_VARIABLE compile_error

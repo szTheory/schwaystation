@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T07:53:39Z"
+last_updated: "2026-12-02T09:03:30Z"
 last_activity: 2026-12-02
-last_activity_desc: Windows ARM64 failure isolated to FFmpeg host link; x64 host-target repair and focused checks pass, hosted verification pending
-state_head: 8324283a
+last_activity_desc: Windows x64 and ARM64 link preflights exposed missing executable requirements; corrected probe reviewed and locally checked, hosted retest pending
+state_head: 73a83aa5
 progress:
   total_phases: 3
   completed_phases: 1
@@ -612,9 +612,31 @@ Local evidence after the repair: `python3 tests/fixtures/media_generator.py tool
 the media-toolchain CMake controls exited 0 using a unique `/private/tmp` root, which was confirmed absent;
 `git diff --check` exited 0. The previous fresh-media local workflow remains 752/752 passing, but it predates
 this Windows-only repair and cannot establish Windows CRT selection. No Windows SDK toolchain is available on
-the local Mac, and no task-owned process or Docker resource remains. Next: commit only the reviewed Plan 05
-files, push the changed head, and confirm both the Windows ARM64 producer and pinned RetroArch capture on
-hosted CI before advancing Plan 05.
+the local Mac, and no task-owned process or Docker resource remains. The reviewed code was committed as
+`73a83aa5` and pushed to PR #52; its next hosted attempt exposed two missing executable requirements, recorded
+below.
+
+### Phase 18 Plan 05 complete Windows link preflight (2026-12-02)
+
+Runtime/model: Codex / GPT-6; independent focused reviewer. PR #52 CI run
+[46836629928](https://github.com/szTheory/schwaystation/actions/runs/46836629928) reached both Windows media
+preflights, which failed before FFmpeg compilation: x64 reported `LNK1561` because the probe lacked `main`,
+and ARM64 `lld-link` required an explicit subsystem. This was a probe defect, not evidence about the FFmpeg
+CRT target. CI was canceled after 2m46s wall time and used 1,328 unweighted runner-seconds (22.1 runner-minutes);
+the longest started job was 129 seconds. The first Windows failures occurred after 55 seconds (x64) and
+77 seconds (ARM64), preventing the previous 4m50 FFmpeg build failure. This cheap preflight materially reduced
+iteration time while retaining both required architecture checks.
+
+Nightly [run 46836629906](https://github.com/szTheory/schwaystation/actions/runs/46836629906) was canceled
+after 2m24s and 441 unweighted runner-seconds (7.4 runner-minutes). The vector job and four benchmark jobs
+passed; fuzz was canceled. No complete CI gate or critical-path quality report is claimed for either run.
+
+The current correction gives the probe a real `main` and passes `/link /SUBSYSTEM:CONSOLE`, allowing both
+Microsoft LINK and ARM64 `lld-link` to form a console executable while checking the active x64 CRT libraries.
+The focused CMake control now asserts both requirements. It passed with a unique `/private/tmp` root, confirmed
+absent after completion; independent review found no blocker. The committed host-target fix remains on PR #52;
+the probe correction is uncommitted and needs its own push. Next: finish cheap diff checks, commit only the
+Plan 05 changes, push, and verify Windows x64/ARM64 frozen hashes plus the RetroArch capture on the new head.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

@@ -97,8 +97,12 @@ string(FIND "${fixture_media_toolchain}" [=[schway__fixture_media_preflight_clan
   ffmpeg_clang_target_preflight)
 string(FIND "${fixture_media_toolchain}" [=[COMMAND "${compiler}" /nologo /TC "/Fo${object_file}" "/Fe${executable}"]=]
   ffmpeg_clang_target_link_preflight)
+string(FIND "${fixture_media_toolchain}" "/link /SUBSYSTEM:CONSOLE"
+  ffmpeg_clang_target_link_subsystem)
 string(FIND "${fixture_media_toolchain}" [=[#if !defined(_M_X64) || !defined(__x86_64__) || !defined(__SSE2__)]=]
   ffmpeg_clang_target_macros)
+string(FIND "${fixture_media_toolchain}" "int main(void) { return 0; }"
+  ffmpeg_clang_target_link_entry_point)
 string(FIND "${fixture_media_toolchain}" [=["/clang:--target=${target_triple}" "${source_file}"]=]
   ffmpeg_clang_target_compile)
 string(FIND "${fixture_media_toolchain}" [=["--host-cflags=${media_clang_target_flag}"]=]
@@ -115,8 +119,9 @@ string(FIND "${fixture_media_toolchain}" [=["#define HAVE_SSE2_INLINE 1")]=] inl
 string(FIND "${fixture_media_toolchain}" [=[COMMAND ${media_make_command} -j2]=] ffmpeg_compile)
 if(nested_msvc_identity EQUAL -1 OR ffmpeg_clang_compiler EQUAL -1 OR ffmpeg_clang_target EQUAL -1
     OR ffmpeg_clang_target_preflight EQUAL -1 OR ffmpeg_clang_target_flag EQUAL -1
-    OR ffmpeg_clang_target_link_preflight EQUAL -1
-    OR ffmpeg_clang_target_macros EQUAL -1 OR ffmpeg_clang_target_compile EQUAL -1
+    OR ffmpeg_clang_target_link_preflight EQUAL -1 OR ffmpeg_clang_target_link_subsystem EQUAL -1
+    OR ffmpeg_clang_target_macros EQUAL -1 OR ffmpeg_clang_target_link_entry_point EQUAL -1
+    OR ffmpeg_clang_target_compile EQUAL -1
     OR ffmpeg_host_compile_target EQUAL -1 OR ffmpeg_host_link_target EQUAL -1
     OR NOT clang_target_flag_on_msvc_linker EQUAL -1
     OR ffmpeg_configure EQUAL -1

@@ -129,3 +129,14 @@ rejects that switch without affecting the macOS linker option. Focused media-gen
 passed before this review; Windows ARM64 hosted validation is still required.
 
 Reviewer: independent focused agent review. No edits or tests were made by the reviewer.
+
+## Focused review addendum: Complete Windows link preflight (2026-12-02)
+
+**Scope:** `cmake/FixtureMediaToolchain.cmake` and `tests/fixtures/media_toolchain_controls.cmake`, after
+CI run 46836629928 showed missing executable link requirements in the early Windows target probe.
+
+**Result: No findings.** The probe now defines `main` and passes `/SUBSYSTEM:CONSOLE` after `/link`, which
+lets clang-cl forward the subsystem requirement to either Microsoft LINK or ARM64 `lld-link`. The CMake
+control checks both additions. The focused control passed; the reviewer did not edit files or run tests.
+
+Reviewer: independent focused agent review.
