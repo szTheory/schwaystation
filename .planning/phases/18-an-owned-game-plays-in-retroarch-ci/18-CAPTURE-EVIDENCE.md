@@ -543,3 +543,63 @@ game-session A/V container, exact runner-reference PCM, and distinct indexed Ret
 Plan 05 remains incomplete pending a new hosted run with both Windows jobs green and the full required CI gate
 complete. The successful pinned A/V capture is valid partial evidence for head `919fb582`; the next changed-head
 CI must still complete all required platform and capture gates.
+
+## Hosted verification on reviewed head cb8595f8
+
+- CI run [46870683671](https://github.com/szTheory/schwaystation/actions/runs/46870683671) ran on PR #52 head
+  `cb8595f8b833441655f3679d59fe97151572c8b6`. The macOS ARM64 package and RetroArch integration job passed.
+  Its game-session command used `MODE=game-av-capture`, `FRAMES=1500`, the pinned RetroArch 1.22.2 app, full
+  OpenBIOS, the owned playable disc, pinned FFmpeg/FFprobe and the runner PCM reference; the host step exited 0
+  in 86 seconds. The step reported `AV_OUTCOME=success`, FFV1/bgr0 320x240 video with 1,500 frames, and
+  PCM s16le stereo at 44,100 Hz with 1,104,609 samples / 4,418,436 bytes, `alignment=exact-count`, nonzero
+  content, and SHA-256
+  `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. Its indexed-frame predicate reported
+  distinct frames. The job retained no capture artifact.
+- Both Windows jobs failed only `policy.compat_doc_fresh`: generated output was 10,601 bytes and the
+  CRLF-controlled output 10,694 bytes. The new `od`/`awk`/`tr` path still rejected the positive CRLF control;
+  local macOS success did not establish Windows behavior. The logs and exact job results are available at
+  [Windows x64](https://github.com/szTheory/schwaystation/actions/runs/46870683671/job/143424008111) and
+  [Windows ARM64](https://github.com/szTheory/schwaystation/actions/runs/46870683671/job/143424008193).
+- After confirming the same changed check failed on both architectures, CI was canceled at 13m46s wall time.
+  It used 6,458 aggregate runner-seconds; the longest canceled job was macOS x64 at 779 seconds, and BE32
+  media, BE32 broad and ASan had each run 777–778 seconds. These are runner-time figures, not billing totals.
+  Linux x64/ARM64, macOS ARM64 including the host capture, WASI, hygiene, GPU reference, perf, OpenBIOS and
+  both no-float lanes passed. The required-check aggregator failed before its exact-attempt timing producer,
+  so this canceled run has no valid final critical-path measurement.
+- Nightly run [46870683847](https://github.com/szTheory/schwaystation/actions/runs/46870683847) was canceled after
+  its vectors-full and four benchmark lanes passed; its fuzz job had used 506 seconds and the run used 852
+  aggregate runner-seconds. The preceding Nightly run
+  [46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047) had already passed vectors,
+  all benchmark lanes and every fuzz campaign on the same emulator/fixture source. The only intervening
+  source changes were the compatibility-doc normalizer and its controls, so the duplicate fuzz run was stopped
+  after checking the exact delta; no emulator, fixture, workflow or fuzz input changed between those heads.
+
+Plan 05 remains incomplete until a reviewed successor head passes the CRLF and negative controls on both
+Windows architectures, preserves the successful hosted A/V predicates, and completes the required CI gates.
+
+## Portable shell repair reviewed and locally verified (2026-12-02)
+
+- After review, the docs checker replaced `od`/`awk`/`tr` byte processing with a POSIX `read -r` loop. It
+  removes one CR only from complete CRLF records, rejects any remaining embedded CR, and leaves a terminal
+  unterminated record out of the normalized output so comparison rejects it. The control accepts CRLF and
+  rejects both an embedded CR and a terminal bare CR. The focused source review found no findings; see
+  `18-05-REVIEW.md`.
+- `sh -n scripts/compat-doc.sh scripts/compat-controls.sh` and `bash -n` for the same files — exit 0.
+  `sh scripts/compat-controls.sh docs "$PWD" "$task_root"` with a unique `/private/tmp` root — exit 0; the
+  root was removed and confirmed absent. The direct repository-check budget command with `-DLIMIT=4730` — exit
+  0 at exactly 4,730/4,730 lines. `cmake -DROOT=. -DCASE=disc_registration -P tests/cmake/workflows.cmake`
+  and `git diff --check` — exit 0.
+- `cmake --preset ci` — exit 0 in 0.8s. The focused
+  `ctest --test-dir build/ci -R '^(policy[.]compat_doc_fresh|policy[.]gate_budget)$' --output-on-failure
+  --no-tests=error` — exit 0, 1/1 in 0.49s. `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media"
+  cmake --workflow --preset ci` — exit 0, 752/752 tests passed in 83.07s, all three packages generated, and
+  release checks passed 8/8 in 1.76s. `cmake --workflow --preset hygiene` — exit 0, 22/22 in 51.25s.
+- `act pull_request --dryrun --strict -W .github/workflows/ci.yml` — exit 1 at Act's interactive default-image
+  prompt (EOF); it started no jobs or containers. The workflow changes only update the measured budget value,
+  and the direct workflow wiring check and full local CI/hygiene workflows passed. A prior successful Act
+  dry-run on the unchanged routing is recorded above. No Windows behavior is claimed from these local checks.
+- The local suite reused `build/ci/disc-media`; no fixture-media toolchain inputs changed. Task-owned temporary
+  roots were removed; no Docker resources or task-owned local test processes remain.
+
+The reviewed candidate is not yet hosted. Plan 05 stays incomplete until a pushed successor passes the
+Windows CRLF controls on both architectures and the required CI gates while preserving the capture above.

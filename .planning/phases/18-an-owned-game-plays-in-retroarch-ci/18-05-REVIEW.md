@@ -262,6 +262,21 @@ the validator; only compare normalized files after they have been created.
 
 No source edits were made during this re-review.
 
+## Final review addendum: shell read-line normalization
+
+**Scope:** The reviewed successor after both Windows architectures on head `cb8595f8` failed the positive CRLF
+control; current `scripts/compat-doc.sh`, `scripts/compat-controls.sh`, and the 4,730-line budget wiring.
+
+**Result: no findings.** The `read -r` loop emits only LF-terminated records, strips one CR only at the end of a
+complete record, and rejects any other CR. A final unterminated record is not emitted, so comparison rejects a
+bare terminal CR. Controls cover CRLF acceptance, embedded CR rejection and terminal bare-CR rejection. The
+exact 4,730-line ceiling is wired to CI, Nightly, hygiene and workflow controls, and the change is recorded in
+REQUIREMENTS. The reviewer ran no tests; local checks followed this review.
+
+## Current focused review
+
+No findings. The POSIX `read -r` normalizer removes only a trailing CR from complete lines; embedded CR causes failure, and an unterminated final record is omitted so `cmp` rejects it. The terminal bare-CR control covers that case. The measured increase from 4,714 to 4,730 repository-check lines is justified by the Windows CRLF failure and is wired into CI, Nightly, hygiene, and workflow tests. Tracked NUL bytes are rejected by the existing hygiene scan.
+
 ## Final focused re-review addendum: stale-doc diagnostic fallback (2026-12-02)
 
 **Scope:** The final stale-doc diagnostic fallback in `scripts/compat-doc.sh` and the complete current

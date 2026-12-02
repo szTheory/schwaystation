@@ -84,6 +84,9 @@ docs)
     grep -q '| Alpha |' "$tmp/docs.md" && grep -q '| Zulu |' "$tmp/docs.md" && grep -q 'measured fixture' "$tmp/docs.md" && grep -q 'fixtures.alpha:exit=0' "$tmp/docs.md" && grep -q '2026-11-11' "$tmp/docs.md" && awk '/\| Alpha \|/{a=NR} /\| Zulu \|/{z=NR} END{exit !(a && z && a<z)}' "$tmp/docs.md" || exit 1
     grep -Fqx '| 13407 | 0 | 0 | 13407 | 177 | 988 |' "$tmp/docs.md"
     grep -Fqx '| provider | 0 | 0 | 8 |' "$tmp/docs.md"
+    cp "$tmp/docs.md" "$tmp/docs-terminal-cr.md"
+    python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); data=p.read_bytes(); p.write_bytes(data[:-1]+b"\r")' "$tmp/docs-terminal-cr.md"
+    expect 'compatibility docs terminal CR' FALSE '' sh "$source_root/scripts/compat-doc.sh" "$tmp/ledger.csv" "$tmp/docs-terminal-cr.md" --check
     python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); data=p.read_bytes(); i=data.index(b"Generated"); p.write_bytes(data[:i]+b"\r"+data[i:])' "$tmp/docs.md"
     expect 'compatibility docs stale output' FALSE '' sh "$source_root/scripts/compat-doc.sh" "$tmp/ledger.csv" "$tmp/docs.md" --check
     for value in 'Bad,Title' 'Bad"Title'; do

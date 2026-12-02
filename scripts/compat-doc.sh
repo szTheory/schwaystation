@@ -71,9 +71,22 @@ awk -F, 'NR > 1 { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, $4, $5,
     printf '%s\n' '' '| Provider | Profile | Protection | Peripheral | Predicate | Status | Evidence | Date |' '| --- | --- | --- | --- | --- | --- | --- | --- |'
     awk -F '\t' '{ printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $6, $7, $8 }' "$prefix.features"
 } > "$prefix.generated"
+normalize_doc_lines() {
+    cr=$(printf '\r') || return 1
+    while IFS= read -r line; do
+        case "$line" in
+            *"$cr")
+                line=${line%"$cr"}
+                case "$line" in *"$cr"*) return 1;; esac
+                ;;
+            *"$cr"*) return 1 ;;
+        esac
+        printf '%s\n' "$line" || return 1
+    done < "$1" > "$2"
+}
 if [ "$mode" = write ]; then
     cp "$prefix.generated" "$output"
-elif ! (for file in "$prefix.generated" "$output"; do LC_ALL=C od -An -v -t x1 "$file" | awk '{ for (i=1; i<=NF; i++) { if (previous_cr && $i != "0a") bad=1; previous_cr = ($i == "0d") } } END { exit bad || previous_cr }' || exit 1; done) || ! LC_ALL=C tr -d '\015' < "$prefix.generated" > "$prefix.normalized" || ! LC_ALL=C tr -d '\015' < "$output" > "$prefix.current" || ! cmp -s "$prefix.normalized" "$prefix.current"; then
+elif ! normalize_doc_lines "$prefix.generated" "$prefix.normalized" || ! normalize_doc_lines "$output" "$prefix.current" || ! cmp -s "$prefix.normalized" "$prefix.current"; then
     printf 'compatibility: generated documentation is stale; generated_bytes=%s current_bytes=%s first_byte_differences=%s\n' "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" "$(if [ -f "$prefix.normalized" ] && [ -f "$prefix.current" ]; then cmp -l "$prefix.normalized" "$prefix.current"; else cmp -l "$prefix.generated" "$output"; fi 2>/dev/null | sed -n '1,8p' | tr '\n' ';')" >&2
     exit 1
 fi

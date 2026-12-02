@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T11:21:50Z"
+last_updated: "2026-12-02T12:01:26Z"
 last_activity: 2026-12-02
-last_activity_desc: Windows CRLF normalizer passed review and the full local workflow; hosted confirmation pending
-state_head: 919fb582
+last_activity_desc: POSIX CRLF repair passed local CI and hygiene; reviewed hosted retest pending
+state_head: cb8595f8
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,40 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 resumed with no fixed host-test LOC ceiling
-Last activity: 2026-12-02 -- traced Windows ARM64 media failure to FFmpeg host linking; reviewed x64 target fix, hosted verification pending
+Status: Plan 18-04 complete; Plan 18-05 awaits Windows confirmation of the portable CRLF normalizer
+Last activity: 2026-12-02 -- hosted A/V passed; repaired Windows CRLF failure, source review and local workflows passed
+
+### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent review and diagnosis used
+gpt-6-luna xhigh. Wall time from resume at 11:29:01Z through local closeout at 12:01:26Z was 32m25s,
+including the hosted run/cancellation and local suite; active time was not separately measured.
+
+CI run [46870683671](https://github.com/szTheory/schwaystation/actions/runs/46870683671) on PR #52 head
+cb8595f8b833441655f3679d59fe97151572c8b6 proved the 1,500-frame game A/V capture: FFV1/bgr0 320x240,
+nonzero PCM s16le stereo 44.1 kHz, 1,104,609 samples, exact runner-reference alignment and SHA-256
+6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49; the 86-second RetroArch host step
+reported success. Both Windows architectures failed only policy.compat_doc_fresh with generated 10,601
+bytes versus CRLF-controlled 10,694 bytes. CI was canceled after 13m46s and 6,458 runner-seconds; the
+required checker stopped before its exact-attempt critical-path measurement, so this run has no final metric.
+
+Nightly [46870683847](https://github.com/szTheory/schwaystation/actions/runs/46870683847) was canceled after its
+vectors and all four benchmark lanes passed (852 runner-seconds total; fuzz used 506 seconds). The prior full
+Nightly [46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047) had already completed
+vectors, all benchmarks and fuzz on the same emulator/fixture source; the intervening source delta was only
+the docs normalizer/control. This avoided duplicating unaffected fuzz coverage.
+
+The reviewed candidate replaces the failing byte-normalization path with a POSIX read-r line normalizer and
+adds a terminal bare-CR negative control. Its measured repository-check inventory is exactly 4,730 lines; the
+budget is declared in REQUIREMENTS and wired through CI, Nightly, hygiene and workflow checks. Independent
+review found no source findings. Direct syntax, docs controls, workflow wiring, budget and diff checks passed.
+The full local CI workflow passed 752/752 in 83.07s, generated all three packages, and passed 8/8 release
+checks in 1.76s. Hygiene passed 22/22 in 51.25s. Act's dry-run exited 1 at its interactive default-image
+prompt before starting any job; it created no containers. A prior successful route dry-run remains applicable
+because only the budget value changed in workflow routing.
+
+Plan 18-05 remains active. The reviewed local repair must be committed and pushed for a changed-head Windows
+retest plus full required CI; Plan 18-06 stays blocked on that pass. No owner hardware or title input is needed.
 
 ### Phase 17 release reconciliation (2026-12-01)
 
