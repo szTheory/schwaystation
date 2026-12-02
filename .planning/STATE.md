@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T09:03:30Z"
+last_updated: "2026-12-02T10:46:14Z"
 last_activity: 2026-12-02
-last_activity_desc: Windows x64 and ARM64 link preflights exposed missing executable requirements; corrected probe reviewed and locally checked, hosted retest pending
-state_head: 73a83aa5
+last_activity_desc: Corrected Phase 18 capture motion and Windows/docs failures; local CI is green, hosted retest pending
+state_head: 447b53e5
 progress:
   total_phases: 3
   completed_phases: 1
@@ -637,6 +637,38 @@ The focused CMake control now asserts both requirements. It passed with a unique
 absent after completion; independent review found no blocker. The committed host-target fix remains on PR #52;
 the probe correction is uncommitted and needs its own push. Next: finish cheap diff checks, commit only the
 Plan 05 changes, push, and verify Windows x64/ARM64 frozen hashes plus the RetroArch capture on the new head.
+
+### Phase 18 Plan 05 capture, Windows and documentation corrections (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused final source re-review by `gsd-code-reviewer`. On PR #52, CI
+[run 46847351608](https://github.com/szTheory/schwaystation/actions/runs/46847351608) failed in three places:
+Windows ARM64 resolved bare `cmd /c` to the MSYS executable after the media step changed `PATH`; Windows x64
+reported stale compatibility docs because the comparison was sensitive to CRLF; and the pinned macOS ARM64
+capture rendered identical frames 600 and 1200. Nightly
+[run 46847351578](https://github.com/szTheory/schwaystation/actions/runs/46847351578) passed. CI used 9,902
+unweighted runner-seconds over 34m45s wall time; Nightly used 1,286 runner-seconds. The CI aggregate failed,
+so no completed critical-path quality metric is claimed. The failing capture preserved all required assertions.
+
+The capture diagnosis was a guest-fixture bug: the moving green marker advanced but never cleared its previous
+rectangle, eventually filling the visible lane. The fixture now erases the prior 5x5 marker before drawing its
+new position; GP1 remains the correctly encoded `0x06C60260`. The Windows workflow calls the system `cmd.exe`
+by absolute path. Compatibility-doc freshness ignores only CRLF/LF differences and emits bounded byte-difference
+details on real mismatches; the control exercises CRLF while retaining stale-content checks. The identical-frame
+assertion remains strict and now reports hash, color count, nonblack pixels and dimensions. Independent final
+review found no source findings.
+
+The corrected fixture rebuilt successfully; no-input runner images at frames 600 and 1200 were distinct at
+256x240, with temporary captures removed. The six focused tests passed 6/6 in 51.34s. Workflow routing,
+documentation controls, shell syntax, parser self-tests, fixture-manifest hash and the 4,714-line repository
+budget passed. The updated `act pull_request --dryrun --strict` passed routing only; it did not execute platform
+jobs or create Docker resources. `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow
+--preset ci` exited 0: 752/752 tests passed in 79.64s, all three packages were created, and release checks
+passed 8/8 in 1.67s. No task-owned process or temporary capture/cache remains.
+
+The local workflow raises confidence but cannot establish the Windows PATH behavior, pinned RetroArch game
+capture, exact PCM match, or hosted critical path. Plan 05 remains incomplete pending a new changed-head CI run
+with both Windows media producers, final A/V container checks, matching reference PCM, and distinct indexed
+RetroArch frames 600 and 1200.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

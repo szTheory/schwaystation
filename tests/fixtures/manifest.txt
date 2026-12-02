@@ -7,7 +7,7 @@ tests/fixtures/src/pocketstation_storage.asm	schwaystation first-party fixture	-
 tests/fixtures/src/pad_counter.asm	schwaystation first-party fixture	-	MIT	8520b66e145ae33ae44b7a30c0c4886adc97f32a1afe7cce90032f107ffb3057	-
 tests/fixtures/playable.inputs	schwaystation first-party fixture	-	MIT	d52e4c9bce35bde1093f9a3c9070b9dceec968b4b2f3bf53632407ae01ca4ef7	-
 tests/fixtures/playable.xml	schwaystation first-party fixture	-	MIT	d9184ee03c2a2964b95d721c9eda71547e691a7f27da2c23336d3c413ae3a166	-
-tests/fixtures/src/playable.asm	schwaystation first-party fixture	-	MIT	d8082e39bb2d49729b853dd5fe00f059d22464ad40c9c271947d14b5d0625f96	-
+tests/fixtures/src/playable.asm	schwaystation first-party fixture	-	MIT	ddc8d7078ec5bf4a324ba3fa0272f30a58aa5a7e04103a0f158f08f26f304f98	-
 tests/fixtures/src/unbuilt.asm	schwaystation first-party fixture	-	MIT	9d73c6dedc765baf8720ee3feaea80ba49253fe37806ff4603780c8e372f39b2	-
 tests/fixtures/src/spu_blocks.inc	schwaystation first-party fixture	-	MIT	e19b56c175af6d3e42776ac9e10ad039abcd9a41572217016246c41fa1807f5a	-
 tests/fixtures/src/spu_tone.asm	schwaystation first-party fixture	-	MIT	7e463379e683d35d4fe1472d7e50d40a2312ac4d0978dee12e23a0cc2026c772	-

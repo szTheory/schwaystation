@@ -73,7 +73,7 @@ awk -F, 'NR > 1 { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, $4, $5,
 } > "$prefix.generated"
 if [ "$mode" = write ]; then
     cp "$prefix.generated" "$output"
-elif ! cmp -s "$prefix.generated" "$output"; then
-    printf '%s\n' 'compatibility: generated documentation is stale' >&2
+elif ! awk '{ sub(/\r$/, ""); print }' "$prefix.generated" > "$prefix.normalized" || ! awk '{ sub(/\r$/, ""); print }' "$output" > "$prefix.current" || ! cmp -s "$prefix.normalized" "$prefix.current"; then
+    printf 'compatibility: generated documentation is stale; generated_bytes=%s current_bytes=%s first_byte_differences=%s\n' "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" "$(cmp -l "$prefix.generated" "$output" 2>/dev/null | sed -n '1,8p' | tr '\n' ';')" >&2
     exit 1
 fi

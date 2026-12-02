@@ -463,3 +463,45 @@ and 1200 on the pinned macOS app.
 Plan 05 remains incomplete. The next changed-head run must confirm Windows x64 and ARM64 hashes, retry the
 transient macOS x64 download, and prove finalized native PCM plus distinct RetroArch frames 600 and 1200 on the
 pinned macOS app.
+
+## Corrected fixture and local preflight after run 46847351608
+
+- Tested base head: `447b53e5bb46bba0fe9bece90fa53b70f23620cf`; the corrected candidate needs a new hosted PR run.
+- CI: [run 46847351608](https://github.com/szTheory/schwaystation/actions/runs/46847351608), failed; Nightly
+  [run 46847351578](https://github.com/szTheory/schwaystation/actions/runs/46847351578), passed.
+- CI failures: Windows ARM64's bare `cmd /c` resolved to the MSYS executable after media setup amended `PATH`;
+  Windows x64's docs freshness comparison treated CRLF/LF as stale; pinned macOS ARM64 captured identical
+  pixels at frames 600 and 1200. CI used 9,902 unweighted runner-seconds over 34m45s wall time. Nightly used
+  1,286 runner-seconds. These are runner-use figures, not billing totals. CI did not finish its aggregate
+  quality producer, so no critical-path quality metric is claimed.
+- The capture failure was caused by the fixture leaving every prior green marker visible until its 61-frame
+  wrap, creating a filled trail and eventually identical images. `tests/fixtures/src/playable.asm` now clears
+  the previous 5x5 marker before drawing the next one. The intended GP1 word remains `0x06C60260` (command 06h,
+  X1=260h, X2=C60h). The source SHA-256 is
+  `ddc8d7078ec5bf4a324ba3fa0272f30a58aa5a7e04103a0f158f08f26f304f98`, matching the fixture manifest.
+- Windows setup now invokes `"$env:WINDIR\System32\cmd.exe"` directly. Compatibility-doc freshness strips
+  trailing CR for comparison only and prints bounded byte-difference diagnostics for true content changes;
+  the control generates CRLF, verifies freshness, restores LF, and retains stale-content checks. The strict
+  identical-frame assertion now includes hash, color count, nonblack pixels and dimensions in its failure.
+  Focused final source review found no findings; the Windows and pinned RetroArch behavior still need hosted
+  evidence.
+- Local fixture rebuild command
+  `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --build --preset ci --target
+  schwaystation-playable-fixture schwaystation-disc-fixtures schwaystation-run` — exit 0.
+- No-input runner captures at frames 600 and 1200, converted to BMP with `sips` and checked with
+  `python3 tests/retroarch/verify.py distinct ...` — exit 0; `256x240, frames are distinct`. The task's
+  `/private/tmp` capture directory was removed and checked absent.
+- Focused selector
+  `ctest --test-dir build/ci -R '^(fixtures[.]playable[.](direct|controls|disc|repeat)|policy[.]compat_doc_fresh|fixtures[.]retroarch[.]parsers)$' --output-on-failure --no-tests=error`
+  — exit 0, 6/6 in 51.34s. `cmake -DROOT=. -DCASE=disc_registration -P tests/cmake/workflows.cmake`,
+  `sh scripts/compat-controls.sh docs "$PWD" "$tmp_root"`, shell syntax checks, parser self-test, manifest
+  hash check, 4,714-line repository budget, and `git diff --check origin/main` — all exit 0.
+- `act pull_request --dryrun --strict -W .github/workflows/ci.yml` with temporary per-runner mappings — exit 0.
+  It checked `changes`, `hygiene`, `title` and required-job routing only, ran no platform jobs, and created no
+  Docker resources; its temporary cache was removed.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` — exit 0;
+  752/752 tests passed in 79.64s, all three packages were generated, and release checks passed 8/8 in 1.67s.
+  This is local evidence only and does not establish Windows or pinned RetroArch behavior.
+
+Plan 05 remains incomplete until a new changed-head CI run confirms both Windows media producers, the finalized
+game-session A/V container, exact runner-reference PCM, and distinct indexed RetroArch frames 600 and 1200.

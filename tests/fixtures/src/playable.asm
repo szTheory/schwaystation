@@ -46,7 +46,7 @@ playable_entry:
   ; A 256x240 display with an explicit visible range so OpenBIOS state cannot suppress VBlank.
   li t0, 0x05000000                     ; GP1(05h): display begins at VRAM origin (docs/hardware/gpu.md)
   sw t0, 0x814(s0)
-  li t0, 0x06C60260                     ; GP1(06h): 256-pixel horizontal range at divider 10 (PSX-GPU-AND-GTE.md, 4.5)
+  li t0, 0x06C60260                     ; GP1(06h): X1=260h, X2=C60h yields 256 pixels at divider 10 (PSX-GPU-AND-GTE.md, 4.5)
   sw t0, 0x814(s0)
   li t0, 0x07040010                     ; GP1(07h): NTSC Y1=16, Y2=256; 240 lines and a valid VBlank edge (PSX-GPU-AND-GTE.md, 4.5)
   sw t0, 0x814(s0)
@@ -129,6 +129,7 @@ playable_frame:
   addiu s2, s2, 1
 
   ; The green marker advances independently of controller input.
+  move t6, s7
   addiu s7, s7, 1
   slti t0, s7, 221
   bne t0, zero, marker_ready
@@ -218,6 +219,12 @@ controller_missing:
 draw_frame:
 playable_draw:
   ; The red player, green moving marker and yellow score bar use only flat geometry.
+  li a0, 0x60000000
+  move a1, t6
+  li a2, 140
+  li a3, 0x00050005
+  jal draw_rect
+  nop
   li a0, 0x600000FF
   move a1, s5
   li a2, 100

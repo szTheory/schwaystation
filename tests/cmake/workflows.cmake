@@ -60,7 +60,7 @@ function(yaml_job_has file job)
   string(REPLACE "\n" " " block "${block}")
   string(JOIN ".*" pattern ${ARGN})
   if(NOT block OR NOT block MATCHES "${pattern}" OR
-     (CASE STREQUAL "disc_registration" AND file STREQUAL ".github/workflows/ci.yml" AND NOT yaml MATCHES "cmake --build --preset asan --target schwaystation-disc-fixtures schwaystation-legacy-disc-fixtures"))
+     (CASE STREQUAL "disc_registration" AND file STREQUAL ".github/workflows/ci.yml" AND (NOT yaml MATCHES "cmake --build --preset asan --target schwaystation-disc-fixtures schwaystation-legacy-disc-fixtures" OR yaml MATCHES "[ \\t]cmd([.]exe)? /c")))
     message(FATAL_ERROR "${CASE}: ${job} in ${file} lacks ${pattern}")
   endif()
 endfunction()

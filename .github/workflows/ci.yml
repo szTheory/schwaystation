@@ -430,14 +430,14 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
+          & "$env:WINDIR\System32\cmd.exe" /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
             ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
       - name: Select x64 MSVC tools for fixture media
         if: runner.os == 'Windows' && runner.arch == 'ARM64'
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64_x64 && set" |
+          & "$env:WINDIR\System32\cmd.exe" /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64_x64 && set" |
             ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
       - name: Build and verify x86_64 fixture media
         run: tools/build-fixture-media.sh "build/${{ matrix.preset }}/phase18-media-tools" "build/${{ matrix.preset }}/disc-media"
@@ -446,7 +446,7 @@ jobs:
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64 && set" |
+          & "$env:WINDIR\System32\cmd.exe" /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64 && set" |
             ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
       - name: Import immutable historical media hashes
         if: matrix.runner == 'ubuntu-26.04'

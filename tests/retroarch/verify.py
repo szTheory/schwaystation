@@ -86,7 +86,12 @@ def dimension_control(path, width, height):
 def distinct(left, right):
     (_, lw, lh, _, _, _, _, lp), (_, rw, rh, _, _, _, _, rp) = bmp(left), bmp(right)
     require((lw, lh) == (rw, rh), "frame geometry differs")
-    require(lp != rp, "captured frames are identical")
+    if lp == rp:
+        pixels = [lp[offset:offset + 3] for offset in range(0, len(lp), 3)]
+        colors = len(set(pixels))
+        nonblack = sum(pixel != b"\0\0\0" for pixel in pixels)
+        digest = hashlib.sha256(lp).hexdigest()
+        raise ValueError(f"captured frames are identical: sha256={digest}, colors={colors}, nonblack_pixels={nonblack}, size={lw}x{lh}")
     print(f"{lw}x{lh}, frames are distinct")
 
 def patch_movie(source, destination):

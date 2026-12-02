@@ -1,32 +1,37 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-01T21:41:34Z
+reviewed: 2026-12-02T10:34:04Z
 depth: standard
-files_reviewed: 8
+files_reviewed: 13
 files_reviewed_list:
   - .github/workflows/ci.yml
   - cmake/FixtureMediaToolchain.cmake
+  - scripts/compat-controls.sh
+  - scripts/compat-doc.sh
   - scripts/ci-critical-path.sh
   - tests/cmake/quality_controls.cmake
   - tests/cmake/workflows.cmake
   - tests/fixtures/media_generator.py
+  - tests/fixtures/manifest.txt
+  - tests/fixtures/src/playable.asm
   - tests/fixtures/media_toolchain_controls.cmake
   - tests/retroarch/action.yml
+  - tests/retroarch/verify.py
 findings:
-  critical: 0
+  critical: 1
   warning: 0
   info: 0
-  total: 0
+  total: 1
   necessity: 0
-status: passed
+status: issues_found
 ---
 
 # Phase 18: Code Review Report
 
-**Reviewed:** 2026-12-01T21:41:34Z
+**Reviewed:** 2026-12-02T10:34:04Z
 **Depth:** standard
-**Files Reviewed:** 8
-**Status:** passed after focused re-review
+**Files Reviewed:** 11
+**Status:** The initial review passed; the latest focused patch review found outstanding issues.
 
 ## Summary
 
@@ -140,3 +145,70 @@ lets clang-cl forward the subsystem requirement to either Microsoft LINK or ARM6
 control checks both additions. The focused control passed; the reviewer did not edit files or run tests.
 
 Reviewer: independent focused agent review.
+
+## Focused review addendum: Hosted failure diagnostics and Windows environment restore (2026-12-02)
+
+**Scope:** `.github/workflows/ci.yml`, `scripts/compat-doc.sh`, `scripts/compat-controls.sh`,
+`tests/cmake/workflows.cmake`, and `tests/retroarch/verify.py`, relative to source head `447b53e5`.
+
+**Result: 1 blocker, 1 warning.** The Windows command now explicitly invokes `%WINDIR%\System32\cmd.exe`, so PATH shadowing is addressed in all three setup steps. Docs freshness normalizes trailing CR characters and preserves a bounded byte-difference diagnostic; the CRLF control covers that behavior. These source changes still need Windows CI to confirm PowerShell and MSYS behavior. The prior macOS capture failure remains unaddressed by this patch: it enriches the identical-frame error but preserves the same failing distinctness predicate and frame selection.
+
+### CR-01: Hosted game capture still fails the motion requirement
+
+**Severity:** BLOCKER
+**File:** `tests/retroarch/verify.py:89-94`
+**Issue:** CI run [46847351608](https://github.com/szTheory/schwaystation/actions/runs/46847351608) demonstrated that the selected capture frames are identical. This patch only reports pixel statistics for that same equality case; it still raises `ValueError` and cannot make the hosted capture pass. Plan 05 requires distinct game-session frames before it can complete.
+**Fix:** Resolve the actual video/output cause or select frame indices only after measuring them in the active game interval. Keep the distinctness assertion, then rerun the pinned RetroArch capture.
+
+### WR-01: Workflow regression guard does not require the qualified command
+
+**Severity:** WARNING
+**File:** `tests/cmake/workflows.cmake:63`
+**Issue:** The new guard rejects the exact string `cmd /c`, but the PATH-shadowing fault also occurs with a bare `cmd.exe /c`. That spelling would evade the guard even though it can resolve to the MSYS executable.
+**Fix:** Assert that each of the three `vcvarsall` calls uses the qualified `%WINDIR%\System32\cmd.exe` path, or otherwise reject both bare spellings.
+
+Reviewer: independent focused source review. No tests were run; Windows PATH/PowerShell and pinned RetroArch behavior remain hosted-only evidence.
+
+## Focused review addendum: Playable-disc capture fix and workflow guard (2026-12-02)
+
+**Scope:** `tests/fixtures/src/playable.asm`, `tests/fixtures/manifest.txt`, `tests/cmake/workflows.cmake`,
+`.github/workflows/ci.yml`, `scripts/compat-doc.sh`, `scripts/compat-controls.sh`, and
+`tests/retroarch/verify.py`, relative to source head `447b53e5`.
+
+**Result: 1 blocker, no warnings.** The marker erasure saves the old marker before incrementing `s7`, clears its 5x5 rectangle before drawing the new marker, and does not touch the frame counter, snapshots, or controller polling. Neither `draw_rect` nor `sio_exchange` uses `t6`, so the saved coordinate survives those calls. The source SHA-256 matches its manifest row. The workflow guard now rejects both bare `cmd /c` and `cmd.exe /c`; the docs comparison and CRLF control remain source-consistent. Windows runtime behavior and the pinned RetroArch capture still require hosted confirmation.
+
+The earlier capture blocker is superseded by the more specific GP1 encoding finding below: the new guest change does not currently issue the intended display-range command.
+
+### CR-02: GP1 word uses command 0Ch and the wrong X2 field
+
+**Severity:** BLOCKER
+**File:** `tests/fixtures/src/playable.asm:49`
+**Issue:** `0x0C600260` has command byte `0Ch`, X2=`600h`, and X1=`260h`; it is not GP1(06h) with X2=`C60h`. The intended encoding is `0x06C60260`: command byte `06h`, X2=`C60h`, X1=`260h`. With the display-width formula in `PSX-GPU-AND-GTE.md` §4.5, the intended range yields `((0xA00 / 10) + 2) & ~3 = 256` pixels. The current word cannot establish the intended display mode and leaves the actual capture fix unproven.
+**Fix:** Restore the correctly packed GP1 word `0x06C60260` (or construct it explicitly from the command, X2, and X1 fields) and confirm the resulting capture on the pinned RetroArch host.
+
+Reviewer: independent focused source review. No tests were run; hash equality was checked with `shasum -a 256`, and the hardware fields were verified against the cited project reference.
+
+## Focused final re-review addendum: corrected GP1 word and marker erase (2026-12-02)
+
+**Scope:** The final delta in `tests/fixtures/src/playable.asm`, `tests/fixtures/manifest.txt`,
+`tests/cmake/workflows.cmake`, `.github/workflows/ci.yml`, `scripts/compat-doc.sh`,
+`scripts/compat-controls.sh`, and `tests/retroarch/verify.py`, relative to source head `447b53e5`.
+
+**Source review result: no remaining findings.** The prior CR-02 GP1 encoding blocker is corrected: `0x06C60260`
+has command byte `06h`, X2=`C60h`, and X1=`260h`. The horizontal span is `0xA00`; at divider 10 the cited
+width formula gives `((256) + 2) & ~3 = 256` pixels. The fixture saves the marker's prior X before advancing
+it and draws a black 5x5 rectangle there before drawing the green marker at its new X. This leaves the frame
+counter, snapshot values, and controller polling sequence intact; `draw_rect` and `sio_exchange` do not clobber
+`t6`. `shasum -a 256 tests/fixtures/src/playable.asm` returned
+`ddc8d7078ec5bf4a324ba3fa0272f30a58aa5a7e04103a0f158f08f26f304f98`, matching the manifest row.
+
+The workflow guard now catches both bare `cmd /c` and `cmd.exe /c`, while all three setup commands invoke the
+quoted `%WINDIR%\System32\cmd.exe` path directly. The docs freshness check strips only trailing carriage
+returns before comparing generated and checked-in content; the control exercises CRLF input, restores its
+temporary file to LF, and retains stale-content detection. Identical-frame failures still fail as required, and
+now include the frame hash, color count, nonblack pixel count, and dimensions for diagnosis.
+
+The prior identical-frame hosted run predates this corrected fixture, so it does not establish the result on
+this head. Hosted-only evidence remains: the pinned macOS RetroArch job must show distinct indexed game frames,
+finalized A/V capture, and the required PCM comparison; Windows CI must confirm the PowerShell/MSYS environment
+restore and CRLF behavior. No tests or source edits were made during this re-review.
