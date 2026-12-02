@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T12:01:26Z"
+last_updated: "2026-12-02T12:35:44Z"
 last_activity: 2026-12-02
-last_activity_desc: POSIX CRLF repair passed local CI and hygiene; reviewed hosted retest pending
-state_head: cb8595f8
+last_activity_desc: Git CR-at-EOL comparator passed local workflows and Act routing; hosted Windows retest pending
+state_head: 7b258ba2
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits Windows confirmation of the portable CRLF normalizer
-Last activity: 2026-12-02 -- hosted A/V passed; repaired Windows CRLF failure, source review and local workflows passed
+Status: Plan 18-04 complete; Plan 18-05 awaits Windows confirmation of the Git CR-at-EOL comparator
+Last activity: 2026-12-02 -- hosted A/V passed; first CRLF repair failed Windows, replacement passed review and local workflows
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -67,6 +67,42 @@ because only the budget value changed in workflow routing.
 
 Plan 18-05 remains active. The reviewed local repair must be committed and pushed for a changed-head Windows
 retest plus full required CI; Plan 18-06 stays blocked on that pass. No owner hardware or title input is needed.
+
+### Phase 18 Plan 05 Git comparator follow-up after Windows failure (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent diagnosis and source review used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+The first CRLF candidate, commit `7b258ba288cc2c99b6a5bda8ded8f7706ff2bc43`, failed again on Windows x64 in
+CI [46877342187](https://github.com/szTheory/schwaystation/actions/runs/46877342187), job duration 8m04s. The
+failure was only `policy.compat_doc_fresh`, with generated output 10,601 bytes versus the 10,694-byte CRLF
+control. Windows ARM64 was canceled before completion. The run ended canceled after 5,625 aggregate runner-
+seconds (93.8 runner-minutes); this is runner time, not a billing figure. The required-check gate stopped before
+the exact-attempt critical-path measurement, so no final critical-path metric is available. Nightly
+[46877342146](https://github.com/szTheory/schwaystation/actions/runs/46877342146) was canceled at 331 aggregate
+runner-seconds after its classifier and one ARM benchmark lane; the prior full Nightly had already completed
+vectors, all benchmarks and fuzz on unchanged emulator, fixture and fuzz inputs.
+
+The POSIX shell line normalizer was removed. `scripts/compat-doc.sh` now delegates CR-at-line-end comparison to
+Git with external diff and textconv disabled, explicitly treating exit 0 as fresh, exit 1 as stale and larger
+codes as comparator errors. Independent Git probes accept LF/CRLF and reject embedded and terminal bare CR.
+Review found no comparator/control findings; it caught an initially misdeclared 4,717-line bound, corrected to
+the measured 4,722 lines across REQUIREMENTS, CI, Nightly, hygiene and workflow assertions. The exact ceiling is
+eight lines above the 4,714-line start, with no headroom.
+
+Local verification passed: shell syntax and `git diff --check`; `sh scripts/compat-controls.sh docs "$PWD"
+"$task_root"`; `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4722 -P
+tests/cmake/line_budget.cmake`; workflow route control `cmake -DCASE=disc_registration -DROOT="$PWD" -P
+tests/cmake/workflows.cmake`; focused `policy.compat_doc_fresh` 1/1 in 0.43s; full `cmake --workflow --preset
+ci` 752/752 in 89.59s, packages generated and release checks 8/8 in 1.55s; hygiene 22/22 in 59.80s. The docs
+control temp directory was removed and verified absent. An Act dry-run with explicit runner mappings succeeded
+for changes, hygiene, title and the required-job aggregator. The first attempt stopped at the sandboxed default
+action-cache path; the retry used a task-local XDG cache. Both attempts used `--dryrun`, started no jobs or
+containers, and their task caches were removed. No Windows behavior is claimed from local checks.
+
+Plan 18-05 remains active and Plan 18-06 cannot start until a reviewed successor head passes both Windows jobs
+and required CI. Next action: commit and push this reviewed local candidate on PR #52, then inspect the hosted
+run while it executes and after completion. No owner input is needed for this repair.
 
 ### Phase 17 release reconciliation (2026-12-01)
 

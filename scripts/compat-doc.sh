@@ -71,22 +71,14 @@ awk -F, 'NR > 1 { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, $4, $5,
     printf '%s\n' '' '| Provider | Profile | Protection | Peripheral | Predicate | Status | Evidence | Date |' '| --- | --- | --- | --- | --- | --- | --- | --- |'
     awk -F '\t' '{ printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $6, $7, $8 }' "$prefix.features"
 } > "$prefix.generated"
-normalize_doc_lines() {
-    cr=$(printf '\r') || return 1
-    while IFS= read -r line; do
-        case "$line" in
-            *"$cr")
-                line=${line%"$cr"}
-                case "$line" in *"$cr"*) return 1;; esac
-                ;;
-            *"$cr"*) return 1 ;;
-        esac
-        printf '%s\n' "$line" || return 1
-    done < "$1" > "$2"
-}
 if [ "$mode" = write ]; then
     cp "$prefix.generated" "$output"
-elif ! normalize_doc_lines "$prefix.generated" "$prefix.normalized" || ! normalize_doc_lines "$output" "$prefix.current" || ! cmp -s "$prefix.normalized" "$prefix.current"; then
-    printf 'compatibility: generated documentation is stale; generated_bytes=%s current_bytes=%s first_byte_differences=%s\n' "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" "$(if [ -f "$prefix.normalized" ] && [ -f "$prefix.current" ]; then cmp -l "$prefix.normalized" "$prefix.current"; else cmp -l "$prefix.generated" "$output"; fi 2>/dev/null | sed -n '1,8p' | tr '\n' ';')" >&2
+elif git -c core.autocrlf=false -c core.safecrlf=false diff --no-index --quiet --no-ext-diff --no-textconv --text --ignore-cr-at-eol -- "$prefix.generated" "$output"; then
+    :
+else
+    comparison=$?
+    reason='documentation comparison failed'
+    [ "$comparison" -eq 1 ] && reason='generated documentation is stale'
+    printf 'compatibility: %s; comparator_status=%s generated_bytes=%s current_bytes=%s\n' "$reason" "$comparison" "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" >&2
     exit 1
 fi

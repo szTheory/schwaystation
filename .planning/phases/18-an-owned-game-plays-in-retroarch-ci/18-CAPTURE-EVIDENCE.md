@@ -577,7 +577,7 @@ CI must still complete all required platform and capture gates.
 Plan 05 remains incomplete until a reviewed successor head passes the CRLF and negative controls on both
 Windows architectures, preserves the successful hosted A/V predicates, and completes the required CI gates.
 
-## Portable shell repair reviewed and locally verified (2026-12-02)
+## POSIX shell repair passed local checks but failed hosted Windows (2026-12-02)
 
 - After review, the docs checker replaced `od`/`awk`/`tr` byte processing with a POSIX `read -r` loop. It
   removes one CR only from complete CRLF records, rejects any remaining embedded CR, and leaves a terminal
@@ -601,5 +601,31 @@ Windows architectures, preserves the successful hosted A/V predicates, and compl
 - The local suite reused `build/ci/disc-media`; no fixture-media toolchain inputs changed. Task-owned temporary
   roots were removed; no Docker resources or task-owned local test processes remain.
 
-The reviewed candidate is not yet hosted. Plan 05 stays incomplete until a pushed successor passes the
-Windows CRLF controls on both architectures and the required CI gates while preserving the capture above.
+The subsequent hosted run disproved this candidate: Windows x64 again failed only the CRLF freshness control,
+and Windows ARM64 was canceled before completion. See run
+[46877342187](https://github.com/szTheory/schwaystation/actions/runs/46877342187). This local pass did not
+establish Windows stream behavior. The run used 5,625 aggregate runner-seconds and ended canceled; its required
+gate stopped before critical-path measurement.
+
+## Git CR-at-EOL comparison reviewed and locally verified (2026-12-02)
+
+- Replaced shell stream normalization with Git's built-in `diff --no-index --ignore-cr-at-eol` comparator,
+  disabling external diff and textconv. The script treats comparator status 0 as fresh, 1 as stale and larger
+  statuses as tool errors. The retained CRLF positive control and embedded/terminal bare-CR negative controls
+  exercise the distinction. The independent source review found no comparator or control findings; it caught
+  and prompted correction of the measured budget from 4,717 to the exact 4,722 lines.
+- `sh -n scripts/compat-doc.sh scripts/compat-controls.sh`, exact 4,722-line budget, workflow registration
+  control and `git diff --check` — exit 0. `sh scripts/compat-controls.sh docs "$PWD" "$task_root"` — exit 0;
+  the unique task root was removed and confirmed absent. The focused `policy.compat_doc_fresh` selector passed
+  1/1 in 0.43s.
+- `cmake --workflow --preset ci` — exit 0; 752/752 tests passed in 89.59s, all three packages were generated,
+  and release checks passed 8/8 in 1.55s. `cmake --workflow --preset hygiene` — exit 0, 22/22 in 59.80s.
+  Existing `build/ci/disc-media` was reused; no media tool inputs changed.
+- `act pull_request --dryrun --strict -W .github/workflows/ci.yml` with explicit mappings for all six runner
+  labels and a task-local `XDG_CACHE_HOME` — exit 0; changes, hygiene, title and required-job routing validated.
+  It ran no jobs or containers; the task cache was removed. An earlier attempt failed because Act used its
+  default action cache outside the writable workspace; that task temp directory was also removed. These local
+  checks do not establish Windows behavior.
+
+Plan 05 remains incomplete until a pushed successor passes both Windows CRLF controls and the required CI gates,
+while preserving the successful hosted A/V predicates above.

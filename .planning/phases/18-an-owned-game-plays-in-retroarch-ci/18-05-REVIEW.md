@@ -262,6 +262,38 @@ the validator; only compare normalized files after they have been created.
 
 No source edits were made during this re-review.
 
+## Final focused addendum: Git CRLF comparator and budget (2026-12-02)
+
+**Scope:** The replacement comparator in `scripts/compat-doc.sh`, the CRLF/embedded-CR/terminal-bare-CR
+controls in `scripts/compat-controls.sh`, and the 4,717-line budget wiring in `.planning/REQUIREMENTS.md`,
+`.github/workflows/{ci,nightly}.yml`, `tests/cmake/workflows.cmake`, and `tests/hygiene/tests.cmake`.
+
+**Result: 1 blocker; no comparator or control findings.** `git diff --no-index --quiet` uses status 0 for equal
+files and status 1 for differences; the script preserves that status and fails closed for both differences and
+comparator errors. `--text`, `--no-ext-diff`, `--no-textconv`, and disabled autocrlf keep the result byte-based
+apart from the requested CR-at-EOL rule. Git's xdiff implementation ignores CR only for CRLF-terminated records
+and explicitly preserves CR on an incomplete final record. Thus the positive CRLF control and both negative
+controls exercise the requested distinctions. The independent inventory count is 4,722 newline-terminated
+lines (`wc -l scripts/*.sh tests/cmake/*.cmake .githooks/*`), matching `line_budget.cmake`'s newline count; all
+active references currently limit it to 4,717. No tests were run.
+
+### CR-03: Repository-check budget is five lines below the measured inventory
+
+**Severity:** BLOCKER
+**File:** `.github/workflows/ci.yml:78`, `.github/workflows/nightly.yml:183`, `tests/hygiene/tests.cmake:9`,
+`tests/cmake/workflows.cmake:68,81`, `.planning/REQUIREMENTS.md:36`
+**Issue:** The source inventory contains 4,722 lines, but both workflow preflights and the registered hygiene
+gate enforce 4,717. The gate therefore fails on the current tree, and its workflow regression assertions and
+requirement rationale repeat the same undersized threshold.
+**Fix:** Set the active limit and the workflow-selector expectations to the measured 4,722 lines, and update the
+requirement's exact-total rationale. Keep the same file patterns and measurement method.
+
+No source edits or tests were made during this review.
+
+**Resolution (2026-12-02):** CR-03 is resolved in the current tree. CI, Nightly, the hygiene budget gate,
+both workflow-selector assertions, and REQUIREMENTS now consistently use the measured 4,722-line inventory.
+No tests were run for this confirmation.
+
 ## Final review addendum: shell read-line normalization
 
 **Scope:** The reviewed successor after both Windows architectures on head `cb8595f8` failed the positive CRLF

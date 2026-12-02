@@ -29,11 +29,12 @@ Phase 18's measured starting inventory remains 4,694 lines. Its absolute ceiling
 net nine-line change to `tests/cmake/check_junit.cmake` for the exact-name media-parity skip exception required
 by the six-lane CTest route; all other skipped tests remain failures. Plan 05's measured timing-fingerprint
 controls require 11 additional repository-check lines to test workflow changes, functional composite-action
-changes, and metadata-only action edits independently. The Windows jobs on reviewed head `cb8595f8` still
-failed the positive CRLF control in both architectures. Replace the non-portable byte-normalization path with a
-POSIX shell line normalizer and add a terminal bare-CR negative control. These evidence-backed fixes add 16
-repository-check lines; the active absolute ceiling is 4,730 lines, the exact measured total, with no extra
-headroom. Ratchet it to the measured total at ship.
+changes, and metadata-only action edits independently. Both Windows jobs failed the positive CRLF control on
+reviewed head `cb8595f8`; the POSIX read-loop repair also failed on hosted Windows head `7b258ba2`. Use Git's
+`--ignore-cr-at-eol` comparator for the CRLF-specific byte comparison, retain the embedded and terminal bare-CR
+negative controls, and record the hosted result before proceeding. This keeps the evidence-backed repository-
+check inventory at exactly 4,722 lines (eight lines above the 4,714-line start) with no extra headroom. Ratchet
+it to the measured total at ship.
 
 ## v1 Requirements
 
