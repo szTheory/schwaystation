@@ -48,6 +48,20 @@ if(compiler_name_selection EQUAL -1 OR configure_path_prepend EQUAL -1 OR config
     OR windows_runtime_path EQUAL -1 OR linux_runtime_path EQUAL -1 OR macos_runtime_path EQUAL -1)
   message(FATAL_ERROR "Windows FFmpeg configure must pass the selected MSVC compiler by its command name")
 endif()
+string(FIND "${fixture_media_toolchain}" [=[set(import_library_directory "${prefix}/lib")
+  if(WIN32)
+    # FFmpeg's MSVC configure defaults SHLIBDIR to bindir, so its DLL import
+    # libraries are installed beside the DLLs rather than under lib/.
+    set(import_library_directory "${prefix}/bin")
+  endif()]=] import_library_directory_selection)
+string(REGEX MATCHALL [=[file\(GLOB import_libraries "\$\{import_library_directory\}/\$\{library\}\*\.lib"\)]=]
+  import_library_globs "${fixture_media_toolchain}")
+list(LENGTH import_library_globs import_library_glob_count)
+string(FIND "${fixture_media_toolchain}" [=[set(FIXTURE_MEDIA_LIBRARY_DIR "${import_library_directory}" PARENT_SCOPE)]=] imported_library_dir_output)
+if(import_library_directory_selection EQUAL -1 OR NOT import_library_glob_count EQUAL 2
+    OR imported_library_dir_output EQUAL -1)
+  message(FATAL_ERROR "Windows FFmpeg import libraries must be found beside the DLLs and the cache must reuse that install")
+endif()
 string(FIND "${ci_workflow}" "name: Select x64 MSVC tools for fixture media" x64_msvc_environment)
 string(FIND "${ci_workflow}" "vcvarsall.bat`\" arm64_x64 && set" x64_msvc_target)
 string(FIND "${ci_workflow}" "name: Build and verify x86_64 fixture media" media_build_step)

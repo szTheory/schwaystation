@@ -255,3 +255,30 @@ RetroArch game-session Matroska, exact runner-reference PCM window and indexed f
 Plan 05 remains incomplete. The next changed-head run must resolve the Windows FFmpeg inventory and prove the
 exact actual-session PCM comparison. If PCM still differs, use its bounded mismatch positions to investigate;
 do not accept or trim a mismatching sequence. After PCM passes, indexed frame checks 600 and 1200 must also pass.
+
+## Recorder and Windows import-path correction preflight
+
+- Source head before push: `8b87b37b9e46dc68505d0206c5b250ff75d7b83a`. No hosted URL applies to these local checks.
+- The focused independent source review found no actionable findings in the recorder configuration, Windows
+  import-library lookup, cache reuse, or imported link targets.
+- Pinned RetroArch 1.22.2's [FFmpeg recorder](https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_ffmpeg.c)
+  initializes its recording resampler when `sample_rate` is configured. The capture config now leaves that
+  field unset so PCM s16 is recorded at the native core rate. FFmpeg 8.0.3's pinned `pcm_s16le` encoder query
+  (`build/ci/pins/psxavenc/ffmpeg/install/bin/ffmpeg -hide_banner -h encoder=pcm_s16le`) exited 0 and reported
+  s16 format without fixed supported-rate constraints. Exact PCM acceptance remains unchanged.
+- On Windows, the pinned FFmpeg MSVC configure places DLL import libraries under `bin`; the toolchain now uses
+  that directory for install validation, cache reuse, and imported targets. Unix continues to use `lib`.
+  The upstream default is visible in [FFmpeg 8.0.3 configure](https://chromium.googlesource.com/external/git.ffmpeg.org/ffmpeg/%2B/refs/tags/upstream/n8.0.3/configure).
+- `python3 -I tests/retroarch/verify.py self-test` — exit 0.
+- `cmake -DPROJECT_ROOT=. -DTEST_ROOT=build/ci/controls -P tests/fixtures/media_toolchain_controls.cmake` — exit 0.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` — exit 0 in 0.7 seconds.
+- `ctest --test-dir build/ci --output-on-failure --no-tests=error -R '^(fixtures[.]media_toolchain[.]identity_cache|fixtures[.]retroarch[.]parsers)$'` — exit 0, 2/2 in 0.06 seconds.
+- `git diff --check origin/main` — exit 0.
+- `cmake --workflow --preset ci` — exit 0; configure/build passed, all 750 CI tests passed in 94.11 seconds,
+  all three packages were generated, and the release selector passed 8/8.
+- Removed the task-owned 521 MiB local RetroArch debug directory under `/private/tmp` after recording the
+  relevant diagnostics; verified the directory is absent. Existing `build/ci` outputs are shared workflow cache.
+
+These checks do not reproduce the pinned desktop recorder or Windows MSVC install path. Plan 05 remains
+incomplete until the next changed-head hosted run proves both Windows routes and the exact finalized game-session
+PCM plus indexed video frames 600 and 1200.

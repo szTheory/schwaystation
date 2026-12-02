@@ -34,11 +34,11 @@ record_driver = "ffmpeg"
 ]=])
   set(AUDIO_FILE "${RA_DIR}/game.mkv")
   set(RECORD_CONFIG "${RA_DIR}/record.cfg")
+  # Leave sample_rate unset so the pinned recorder preserves the core's native s16 stream.
   file(WRITE "${RECORD_CONFIG}" [=[format = matroska
 vcodec = ffv1
 acodec = pcm_s16le
 pix_fmt = bgr0
-sample_rate = 44100
 frame_drop_ratio = 1
 scale_factor = 1
 threads = 1

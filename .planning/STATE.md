@@ -351,6 +351,30 @@ candidate names/counts and PCM byte lengths, hashes and mismatch frame positions
 passed; `git diff --check origin/main` also passed. The reviewed diagnostic changes need a new hosted head to
 show the Windows candidate names and PCM difference locations. Plan 05 remains incomplete.
 
+### Phase 18 Plan 05 recorder and Windows import-path correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused independent source review by gsd-code-reviewer gpt-6-luna xhigh.
+The review found no actionable issues. The pinned RetroArch 1.22.2 FFmpeg recorder creates its own audio
+resampler whenever `sample_rate` is set, including a 1:1 rate; leaving it unset keeps the PCM s16 path at the
+input rate ([tagged recorder source](https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_ffmpeg.c)).
+The pinned FFmpeg `pcm_s16le` encoder reports only the `s16` format and no fixed sample-rate list in
+`build/ci/pins/psxavenc/ffmpeg/install/bin/ffmpeg -hide_banner -h encoder=pcm_s16le` (exit 0). The recorder
+configuration now omits `sample_rate`; the exact PCM validator and one-extra-edge-only rule are unchanged.
+
+Windows FFmpeg's MSVC configure installs its import libraries beside the DLLs in `bin`; cache validation,
+imported link targets and the exported library directory now use that path on Windows while retaining `lib`
+on Unix. The upstream build default is in
+[pinned FFmpeg configure](https://chromium.googlesource.com/external/git.ffmpeg.org/ffmpeg/%2B/refs/tags/upstream/n8.0.3/configure).
+The source review covered the recorder config, platform directory selection, cache reuse and import targets.
+
+Local checks all exited 0: `python3 -I tests/retroarch/verify.py self-test`; direct media-toolchain controls;
+cached-media `cmake --preset ci` configure (0.7 seconds); focused identity-cache and RetroArch parser CTest
+(2/2 in 0.06 seconds); and `git diff --check origin/main`. The complete `cmake --workflow --preset ci` then
+passed build, all 750 CI tests (94.11 seconds), package, and all 8 release tests. The pinned app's recorder behavior and Windows
+MSVC install path require hosted confirmation. No local RetroArch process or task-owned media resource remains.
+Plan 05 remains incomplete pending a new changed-head CI run proving Windows media setup, exact PCM, and indexed
+video frames 600 and 1200.
+
 ### Phase 18 Plan 04 execution (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. Source commit: `8a198f15`. The fresh parity reproduction took 44 seconds and matched all 73 historical rows; receipt verification passed with source fingerprint `f81430f662a12590bec01a41e97d96e9f15487c886af5b5b14dea226360cecc1`. Reusing the already verified FFmpeg closure made local media generation finish in under one second. Focused fixture/disc CTest took 49.24 seconds (10 passed, the assigned parity skip recorded); the full hygiene workflow passed 24/24 in 53.07 seconds. The 4,703-line repository-check ceiling, action pins, timeouts, routes and exact JUnit allowlist passed. `act --dryrun` confirmed matrix routing using an explicit temporary cache directory. Static review found and closed the cache restore, stale RetroArch path, skip allowance, output path containment and parity-lane route assertion issues. No hosted run was made; Plan 05's first changed-head run must provide one parity pass plus five skips and the hosted RetroArch capture evidence. The owner reiterated that CI/release efficiency, cheap preflights, task-scoped resources and cleanup are standing practice; `.planning/AUTONOMOUS.md` records it. No owner hardware action is needed for this plan.
