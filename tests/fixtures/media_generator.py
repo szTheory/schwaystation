@@ -489,6 +489,15 @@ def validate_x86_media_configuration(config, config_header):
             raise MediaVerificationError("Windows FFmpeg target is not explicitly win64")
         if "--disable-x86asm" not in target_flags:
             raise MediaVerificationError("Windows x86_64 FFmpeg must disable x86asm")
+        host_target_flags = {
+            "--host-cc=clang-cl.exe",
+            "--host-cflags=/clang:--target=x86_64-pc-windows-msvc",
+            "--host-ld=clang-cl.exe",
+            "--host-ldflags=/clang:--target=x86_64-pc-windows-msvc",
+        }
+        if not host_target_flags.issubset(target_flags):
+            raise MediaVerificationError(
+                "Windows FFmpeg host compiler and linker must target x86_64-pc-windows-msvc")
         if config.get("x86-assembler"):
             raise MediaVerificationError("Windows x86_64 FFmpeg must not record an unused x86 assembler")
     else:
@@ -1309,7 +1318,9 @@ class MediaNormalizationTests(unittest.TestCase):
     def test_encoder_identity_requires_windows_clang_inline_sse2(self):
         config = {
             "host": "Windows-ARM64", "target-arch": "x86_64",
-            "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=clang-cl.exe",
+            "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=clang-cl.exe;"
+                            "--host-cc=clang-cl.exe;--host-cflags=/clang:--target=x86_64-pc-windows-msvc;"
+                            "--host-ld=clang-cl.exe;--host-ldflags=/clang:--target=x86_64-pc-windows-msvc",
             "configure-options": "--enable-asm",
             "ffmpeg-compiler": "C:\\LLVM\\bin\\clang-cl.exe",
             "ffmpeg-compiler-version": "clang version 20.1.8",
@@ -1329,6 +1340,13 @@ class MediaNormalizationTests(unittest.TestCase):
         wrong_target_triple = dict(config, **{"strict-flags": "/fp:precise"})
         with self.assertRaisesRegex(MediaVerificationError, "must target x86_64-pc-windows-msvc"):
             validate_x86_media_configuration(wrong_target_triple, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
+        missing_host_target = dict(config, **{
+            "target-flags": config["target-flags"].replace(
+                ";--host-ldflags=/clang:--target=x86_64-pc-windows-msvc", "")})
+        with self.assertRaisesRegex(MediaVerificationError, "host compiler and linker"):
+            validate_x86_media_configuration(
+                missing_host_target,
+                "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
         config["x86-assembler"] = "/tools/nasm.exe"
         with self.assertRaisesRegex(MediaVerificationError, "unused x86 assembler"):
             validate_x86_media_configuration(config, "#define HAVE_X86ASM 0\n#define HAVE_SSE2_INLINE 1\n")
@@ -1336,7 +1354,9 @@ class MediaNormalizationTests(unittest.TestCase):
     def test_windows_media_identity_rejects_non_x64_generator_platform(self):
         config = {
             "host": "Windows-AMD64", "target-arch": "x86_64",
-            "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=clang-cl.exe",
+            "target-flags": "--target-os=win64;--arch=x86_64;--disable-x86asm;--cc=clang-cl.exe;"
+                            "--host-cc=clang-cl.exe;--host-cflags=/clang:--target=x86_64-pc-windows-msvc;"
+                            "--host-ld=clang-cl.exe;--host-ldflags=/clang:--target=x86_64-pc-windows-msvc",
             "configure-options": "--enable-asm",
             "ffmpeg-compiler": "C:\\LLVM\\bin\\clang-cl.exe",
             "ffmpeg-compiler-version": "clang version 20.1.8",

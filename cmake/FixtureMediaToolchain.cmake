@@ -92,6 +92,7 @@ endfunction()
 function(schway__fixture_media_preflight_clang_x64_sse2 compiler target_triple build_root)
   set(source_file "${build_root}/clang-x64-sse2.c")
   set(object_file "${build_root}/clang-x64-sse2.obj")
+  set(executable "${build_root}/clang-x64-sse2.exe")
   file(WRITE "${source_file}" [=[
 #if !defined(_M_X64) || !defined(__x86_64__) || !defined(__SSE2__)
 #error Clang must target 64-bit x86 with SSE2 enabled
@@ -100,13 +101,13 @@ typedef char schway_x64_pointer_width[(sizeof(void *) == 8) ? 1 : -1];
 int schway_fixture_media_target_probe(void) { return 0; }
 ]=])
   execute_process(
-    COMMAND "${compiler}" /nologo /TC /c "/Fo${object_file}"
+    COMMAND "${compiler}" /nologo /TC "/Fo${object_file}" "/Fe${executable}"
       "/clang:--target=${target_triple}" "${source_file}"
     RESULT_VARIABLE compile_result
     OUTPUT_VARIABLE compile_output
     ERROR_VARIABLE compile_error
     TIMEOUT 30)
-  file(REMOVE "${source_file}" "${object_file}")
+  file(REMOVE "${source_file}" "${object_file}" "${executable}")
   if(NOT "${compile_result}" STREQUAL "0")
     message(FATAL_ERROR "fixture media: Clang x86_64/SSE2 target preflight failed for ${target_triple} (${compile_result}): ${compile_output}${compile_error}")
   endif()
@@ -248,7 +249,16 @@ function(schway__fixture_media_dependencies)
     set(media_clang_target_triple "x86_64-pc-windows-msvc")
     schway__fixture_media_preflight_clang_x64_sse2(
       "${media_ffmpeg_compiler}" "${media_clang_target_triple}" "${build_root}")
-    set(strict_flags "/fp:precise /clang:--target=${media_clang_target_triple}")
+    set(media_clang_target_flag "/clang:--target=${media_clang_target_triple}")
+    set(strict_flags "/fp:precise ${media_clang_target_flag}")
+    # The build host is also clang-cl on Windows ARM. FFmpeg otherwise links
+    # its host utilities with clang-cl's ARM64 default while vcvarsall has
+    # selected x64 CRT libraries for the media tools.
+    list(APPEND platform_options
+      "--host-cc=${media_ffmpeg_compiler_name}"
+      "--host-cflags=${media_clang_target_flag}"
+      "--host-ld=${media_ffmpeg_compiler_name}"
+      "--host-ldflags=${media_clang_target_flag}")
     find_program(configure_shell NAMES sh.exe bash.exe
       PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)
     find_program(media_make NAMES make gmake REQUIRED)

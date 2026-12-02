@@ -95,11 +95,19 @@ string(FIND "${fixture_media_toolchain}" [=[set(media_clang_target_triple "x86_6
 string(FIND "${fixture_media_toolchain}" [=[schway__fixture_media_preflight_clang_x64_sse2(
       "${media_ffmpeg_compiler}" "${media_clang_target_triple}" "${build_root}")]=]
   ffmpeg_clang_target_preflight)
+string(FIND "${fixture_media_toolchain}" [=[COMMAND "${compiler}" /nologo /TC "/Fo${object_file}" "/Fe${executable}"]=]
+  ffmpeg_clang_target_link_preflight)
 string(FIND "${fixture_media_toolchain}" [=[#if !defined(_M_X64) || !defined(__x86_64__) || !defined(__SSE2__)]=]
   ffmpeg_clang_target_macros)
 string(FIND "${fixture_media_toolchain}" [=["/clang:--target=${target_triple}" "${source_file}"]=]
   ffmpeg_clang_target_compile)
-string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise /clang:--target=${media_clang_target_triple}")]=]
+string(FIND "${fixture_media_toolchain}" [=["--host-cflags=${media_clang_target_flag}"]=]
+  ffmpeg_host_compile_target)
+string(FIND "${fixture_media_toolchain}" [=["--host-ldflags=${media_clang_target_flag}"]=]
+  ffmpeg_host_link_target)
+string(FIND "${fixture_media_toolchain}" [=[--extra-ldflags=${media_clang_target_flag}]=]
+  clang_target_flag_on_msvc_linker)
+string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise ${media_clang_target_flag}")]=]
   ffmpeg_clang_target_flag)
 string(FIND "${fixture_media_toolchain}" [=[COMMAND "${CMAKE_COMMAND}" -E env ${configure_environment}]=]
   ffmpeg_configure)
@@ -107,7 +115,10 @@ string(FIND "${fixture_media_toolchain}" [=["#define HAVE_SSE2_INLINE 1")]=] inl
 string(FIND "${fixture_media_toolchain}" [=[COMMAND ${media_make_command} -j2]=] ffmpeg_compile)
 if(nested_msvc_identity EQUAL -1 OR ffmpeg_clang_compiler EQUAL -1 OR ffmpeg_clang_target EQUAL -1
     OR ffmpeg_clang_target_preflight EQUAL -1 OR ffmpeg_clang_target_flag EQUAL -1
+    OR ffmpeg_clang_target_link_preflight EQUAL -1
     OR ffmpeg_clang_target_macros EQUAL -1 OR ffmpeg_clang_target_compile EQUAL -1
+    OR ffmpeg_host_compile_target EQUAL -1 OR ffmpeg_host_link_target EQUAL -1
+    OR NOT clang_target_flag_on_msvc_linker EQUAL -1
     OR ffmpeg_configure EQUAL -1
     OR inline_sse2_configure_preflight EQUAL -1 OR ffmpeg_compile EQUAL -1
     OR NOT ffmpeg_clang_target_preflight LESS ffmpeg_configure
@@ -164,7 +175,7 @@ if(msvc_float_guard EQUAL -1 OR msvc_float_preflight EQUAL -1 OR msvc_float_fall
     OR NOT msvc_float_fallback LESS msvc_make_build)
   message(FATAL_ERROR "MSVC system-header preflight and exact fallback removal must run before FFmpeg compilation")
 endif()
-string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise /clang:--target=${media_clang_target_triple}")]=] msvc_fp_precise)
+string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise ${media_clang_target_flag}")]=] msvc_fp_precise)
 if(msvc_fp_precise EQUAL -1)
   message(FATAL_ERROR "Windows FFmpeg builds must use precise floating-point mode so pinned C tables can constant-fold")
 endif()

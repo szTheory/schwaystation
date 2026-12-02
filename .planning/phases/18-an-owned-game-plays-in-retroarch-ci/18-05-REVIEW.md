@@ -113,3 +113,19 @@ changing the CTest command or inventory guard. Its workflow control ran before t
 tests were run by the reviewer.
 
 Reviewer: independent focused `gsd-code-reviewer` agent.
+
+## Focused review addendum: Windows ARM64 FFmpeg host-link target (2026-12-02)
+
+**Scope:** `cmake/FixtureMediaToolchain.cmake`, `tests/fixtures/media_generator.py`, and
+`tests/fixtures/media_toolchain_controls.cmake`, after CI run 46832553084 exposed a Windows ARM64
+`bin2c.exe` host-link mismatch.
+
+**Result: No findings.** FFmpeg's `HOSTCC`/`HOSTLD` settings use separate host flags, so the explicit x64
+target now reaches the host compiler and linker while the runner's x64-target CRT environment is active. The
+early Clang probe now compiles and links before FFmpeg configure/build, and the identity validator requires the
+host compiler and linker settings to remain recorded in `target-flags`. The unsupported clang-only target
+linker switch was removed because FFmpeg routes target links through its MSVC linker wrapper; a source control
+rejects that switch without affecting the macOS linker option. Focused media-generator and toolchain controls
+passed before this review; Windows ARM64 hosted validation is still required.
+
+Reviewer: independent focused agent review. No edits or tests were made by the reviewer.

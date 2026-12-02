@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T07:23:17Z"
+last_updated: "2026-12-02T07:53:39Z"
 last_activity: 2026-12-02
-last_activity_desc: Fresh local producer and 752-case CI workflow pass; explicit Windows x64 target reviewed, hosted producer and capture proof pending
-state_head: 1380eba8
+last_activity_desc: Windows ARM64 failure isolated to FFmpeg host link; x64 host-target repair and focused checks pass, hosted verification pending
+state_head: 8324283a
 progress:
   total_phases: 3
   completed_phases: 1
@@ -34,7 +34,7 @@ Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
 Status: Plan 18-04 complete; Plan 18-05 resumed with no fixed host-test LOC ceiling
-Last activity: 2026-12-01 -- removed the unsupported Phase 18 host-test LOC gate and resumed Plan 05
+Last activity: 2026-12-02 -- traced Windows ARM64 media failure to FFmpeg host linking; reviewed x64 target fix, hosted verification pending
 
 ### Phase 17 release reconciliation (2026-12-01)
 
@@ -583,6 +583,38 @@ were created; release checks passed 8/8 in 2.12 seconds. The workflow completed 
 the task's disposable CMake-control roots were removed. No CI workflow files changed, so the existing passing Act
 routing dry-run was not repeated. The updated source is ready for commit and a fresh PR #52 CI run; Windows x64/
 ARM producer hashes and the pinned RetroArch game A/V capture remain unproven on hosted runners.
+
+### Phase 18 Plan 05 Windows ARM64 host-link correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; independent focused `gsd-code-reviewer` follow-up. The changed-head PR #52
+[CI run 46832553084](https://github.com/szTheory/schwaystation/actions/runs/46832553084) failed after 8m04s
+wall time when the Windows ARM64 fixture-media job linked FFmpeg's `bin2c.exe`: `lld-link` saw x64 CRT
+objects with an ARM64 target. The other five media producers passed their frozen hashes, including Windows
+x64. The run was canceled after this decisive failure; it used 4,548 unweighted runner-seconds (75.8
+runner-minutes), with the longest started job lasting 439 seconds. This is runner time, not a billing estimate.
+All required quick checks and already-completed producers remain useful; canceled downstream build/test tails
+did not add evidence for this Windows host-tool mismatch.
+
+Nightly [run 46832552916](https://github.com/szTheory/schwaystation/actions/runs/46832552916) was also
+canceled after 7m39s and 734 unweighted runner-seconds (12.2 runner-minutes). Its full-vector job and four
+benchmark jobs passed; fuzz was canceled. CI/Nightly were stopped after the Windows failure rather than
+consuming their unrelated tails. No full CI critical-path quality report or completed workflow gate is claimed.
+
+Independent review traced the failure to FFmpeg 8.0.3's separate `HOSTCC`/`HOSTLD` settings, which do not
+inherit target `CFLAGS`/`LDFLAGS`. Plan 05 now selects clang-cl explicitly for host compiler/linker and passes
+the x86_64 Windows target through `--host-cflags` and `--host-ldflags`. The early Clang probe now compiles and
+links against the active x64 CRT before FFmpeg configure/build; Windows encoder identity checks require all
+four host options to remain recorded. A CMake regression control rejects the clang-only target-linker switch
+because the target link route uses MSVC's linker wrapper. Focused review found no remaining issue before the
+next hosted attempt.
+
+Local evidence after the repair: `python3 tests/fixtures/media_generator.py tools/gen_disc.py` passed 13/13;
+the media-toolchain CMake controls exited 0 using a unique `/private/tmp` root, which was confirmed absent;
+`git diff --check` exited 0. The previous fresh-media local workflow remains 752/752 passing, but it predates
+this Windows-only repair and cannot establish Windows CRT selection. No Windows SDK toolchain is available on
+the local Mac, and no task-owned process or Docker resource remains. Next: commit only the reviewed Plan 05
+files, push the changed head, and confirm both the Windows ARM64 producer and pinned RetroArch capture on
+hosted CI before advancing Plan 05.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 
