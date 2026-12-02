@@ -274,6 +274,37 @@ time (19.65 minutes). Every fuzz campaign completed within its existing 61-secon
 timeout therefore retains the measured slow-setup allowance while the observed current run finished in about
 19.5 minutes; no speculative package cache or weakened campaign is justified.
 
+### Phase 18 Plan 05 fourth hosted run and follow-up (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. CI
+[46776168917](https://github.com/szTheory/schwaystation/actions/runs/46776168917) on `b58f66a9` passed Linux
+x64/ARM64, macOS x64, ASAN, perf, no-FP and OpenBIOS. Windows x64 and ARM64 both failed with C2099 in pinned
+FFmpeg `asrc_sinc.c(128)` because the Windows media build used `/fp:strict`; the fix uses `/fp:precise`, which
+matches the Unix no-fast-math/no-contraction policy and permits constant-folding. Focused source review found
+no issues. The local toolchain identity and RetroArch parser controls passed 2/2 in 0.05 seconds after the
+source change.
+
+Pinned RetroArch loaded the owned disc and rendered 1,500 frames. The built-in WAV recorder output was not a
+bounded RIFF/WAVE file; the FFmpeg audio-only WAV route wrote zero bytes. The finalized FFmpeg A/V file had
+FFV1/bgr0 video at 320x240 for 1,500 frames and PCM s16le audio at 44.1 kHz/stereo/16-bit. The runner failed
+because the validator expected 256 pixels wide, before exact PCM extraction or indexed-frame checks. The
+validator and bounded container-size formula now use 320x240; failed audio-only diagnostics report size and
+12 header bytes only. No raw capture was uploaded.
+
+The WASI run measured 6m44 setup/build including a 5m05 media-tool build, then hit its 9-minute timeout after
+252/642 portable tests. The previous complete 635-test WASI run took 165 seconds, so the old timeout could not
+cover current setup plus the test suite. The bound is now 12 minutes, with about 2m30 allowance and no tests
+removed. Independent review approved this adjustment. `size.wasm` measured 1,014,665 bytes within its bound;
+the completed aggregate did not produce a CI critical-path comparison.
+
+The failed/cancelled run used 9,100 runner-seconds over 25m11 from first job start to final aggregate. Once the
+known failures were established, the two running BE32 shards were canceled to avoid stale work; the required
+shards must pass on the corrected head. Local CMake configure, focused CTests, action-pin and timeout checks,
+disc registration, the 4,714-line repository-check budget and `git diff --check origin/main` all passed.
+The WASI timeout static check first ran before its focused re-review; the final timeout, pin, disc-registration,
+focused CTest, budget and diff checks were rerun afterward and passed. CI rerun and the required Nightly
+decision remain pending the next push.
+
 ### Phase 18 Plan 04 execution (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. Source commit: `8a198f15`. The fresh parity reproduction took 44 seconds and matched all 73 historical rows; receipt verification passed with source fingerprint `f81430f662a12590bec01a41e97d96e9f15487c886af5b5b14dea226360cecc1`. Reusing the already verified FFmpeg closure made local media generation finish in under one second. Focused fixture/disc CTest took 49.24 seconds (10 passed, the assigned parity skip recorded); the full hygiene workflow passed 24/24 in 53.07 seconds. The 4,703-line repository-check ceiling, action pins, timeouts, routes and exact JUnit allowlist passed. `act --dryrun` confirmed matrix routing using an explicit temporary cache directory. Static review found and closed the cache restore, stale RetroArch path, skip allowance, output path containment and parity-lane route assertion issues. No hosted run was made; Plan 05's first changed-head run must provide one parity pass plus five skips and the hosted RetroArch capture evidence. The owner reiterated that CI/release efficiency, cheap preflights, task-scoped resources and cleanup are standing practice; `.planning/AUTONOMOUS.md` records it. No owner hardware action is needed for this plan.

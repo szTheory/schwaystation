@@ -196,7 +196,9 @@ function(schway__fixture_media_dependencies)
       message(FATAL_ERROR "fixture media: the selected MSVC compiler path is invalid: ${CMAKE_C_COMPILER}")
     endif()
     list(APPEND platform_options "--cc=${media_compiler_name}")
-    set(strict_flags "/fp:strict")
+    # Match the Unix no-fast-math/no-contraction policy. /fp:strict disables
+    # constant folding of upstream C static initializers and fails with C2099.
+    set(strict_flags "/fp:precise")
     find_program(configure_shell NAMES sh.exe bash.exe
       PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)
     find_program(media_make NAMES make gmake REQUIRED)

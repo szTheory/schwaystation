@@ -97,3 +97,19 @@ controls cover adjacent flags, similarly named paths, other variables, and the n
 BIOS list now matches the existing core-options-v2 list.
 
 Reviewer: independent focused source review. No tests were run during review.
+
+## Focused review addendum: MSVC precision mode, capture contract, and WASI allowance (2026-12-02)
+
+**Scope:** `cmake/FixtureMediaToolchain.cmake`, `tests/fixtures/media_toolchain_controls.cmake`,
+`tests/retroarch/run_retroarch.cmake`, `.github/workflows/ci.yml`, `.planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-MEDIA-FLOW.md`,
+and the Plan 05 capture evidence.
+
+**Result: No findings.** Windows now selects `/fp:precise`, matching the intended Unix policy and avoiding the
+documented `/fp:strict` C2099 constant-folding failure. The regression control asserts that selected mode,
+and the generated configuration identity includes the flag. The RetroArch video width and size bound both
+match the observed 320x240 stream; audio failure output is limited to file size and its 12-byte header. The
+WASI 12-minute timeout follows the measured setup and prior full-suite time, leaving about 2m30 without
+changing the CTest command or inventory guard. Its workflow control ran before this focused re-review; no
+tests were run by the reviewer.
+
+Reviewer: independent focused `gsd-code-reviewer` agent.

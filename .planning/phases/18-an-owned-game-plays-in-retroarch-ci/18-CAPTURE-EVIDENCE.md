@@ -131,6 +131,49 @@ the local Make probe and regression control pass; hosted Windows verification is
   runner-seconds over 1,179 seconds wall time. The 35-minute fuzz timeout completed with ample margin; no
   campaign, assertion or seed was removed.
 
+## Fourth hosted attempt: Windows float mode, actual game capture, and WASI timeout
+
+- Head: `b58f66a9dc0f59f98f14b5b38bdb4e5807c74ee9`
+- CI: [run 46776168917](https://github.com/szTheory/schwaystation/actions/runs/46776168917), ended cancelled after known failures
+- macOS ARM RetroArch: [job log](https://github.com/szTheory/schwaystation/actions/runs/46776168917/job/143102574218)
+- Windows x64 and ARM64 both reached FFmpeg compilation and failed with MSVC C2099 at `asrc_sinc.c(128)`.
+  The selected `/fp:strict` mode refused to constant-fold floating arithmetic in C static initializers. The
+  Windows toolchain now uses `/fp:precise`, which preserves expression ordering and rounding and matches the
+  Unix no-fast-math/no-contraction policy; the exact system-header preflight remains. Pinned FFmpeg source is
+  not modified. Microsoft documents this `/fp:strict` C2099 case in
+  [C2099](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-errors-1/compiler-error-c2099?view=msvc-170)
+  and describes `/fp:precise` in [floating-point compiler options](https://learn.microsoft.com/en-us/cpp/build/reference/fp-specify-floating-point-behavior?view=msvc-170).
+- Linux x64, Linux ARM64, macOS x64 and ASAN passed. `size.wasm` measured 1,014,665 bytes within its bound;
+  both per-fixture instruction metrics also passed. The required aggregate failed, so no complete critical-path
+  comparison was produced.
+- Pinned RetroArch 1.22.2 loaded the owned disc, rendered 1,500 frames, and wrote the 310-byte game screenshot.
+  Its built-in WAV recorder output was not a bounded RIFF/WAVE file. The FFmpeg audio-only WAV route created a
+  zero-byte file. The separate FFmpeg A/V route finalized a Matroska container; FFprobe found FFV1/bgr0 video
+  at 320x240 for 1,500 frames and PCM s16le stereo audio at 44.1 kHz/16-bit. It failed because the validator
+  expected width 256. PCM extraction and indexed-frame validation did not run, so neither route is accepted.
+  Raw captures were not uploaded.
+- The validator and container-size bound now use 320x240. Audio-only failures now report bounded file size
+  and the first 12 header bytes, without printing or retaining the PCM payload.
+- The WASI job reached its 642-test portable suite after 6m44 of setup/build, including a 5m05 local media
+  build, then hit its 9-minute job bound after 252 tests. The preceding complete 635-test WASI suite took
+  165 seconds in [run 45949888885](https://github.com/szTheory/schwaystation/actions/runs/45949888885). The
+  measured setup plus that suite exceeds the prior bound without allowance. CI now gives WASI 12 minutes,
+  leaving about 2m30 for runner variance and preserving the full inventory.
+- The run used 9,100 runner-seconds (151.7 runner-minutes) over 25m11 from first job start to final aggregate.
+  After the Windows, macOS ARM and WASI results were known, the two running BE32 jobs were canceled to avoid
+  paying for stale work; both required shards must still complete on the corrected head.
+- Focused source review found no findings. Local checks after the source fixes:
+  - `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` — exit 0 in 0.9 seconds.
+  - `ctest --test-dir build/ci --output-on-failure --no-tests=error --parallel 2 -R '^(fixtures[.]media_toolchain[.]identity_cache|fixtures[.]retroarch[.]parsers)$'` — exit 0, 2/2 in 0.05 seconds.
+  - `cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake` — exit 0; all 26 timeout declarations have a provisional note or run measurement.
+  - `cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake` — exit 0; all 52 action references are pinned.
+  - `cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake` — exit 0.
+  - Repository-check inventory — exit 0 at 4,714/4,714; `git diff --check origin/main` — exit 0.
+
+Plan 05 remains incomplete. The next exact head must confirm Windows media under `/fp:precise`, all 642 WASI
+tests, actual finalized game-session PCM, exact audio extraction, and indexed video frames 600 and 1200. Inspect
+the complete hosted critical path and runner use; the successful boot or container metadata alone is not enough.
+
 Plan 05 remains incomplete. Record the next exact head, run URL, exit status, finalization and decoder predicates,
 PCM sample count/hash, decoded frame indices, CI critical path and Actions duration below. The pinned app must
 prove both actual game-session audio capture and the unified A/V route.

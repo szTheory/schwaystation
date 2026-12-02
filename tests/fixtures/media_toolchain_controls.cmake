@@ -84,6 +84,10 @@ if(msvc_float_guard EQUAL -1 OR msvc_float_preflight EQUAL -1 OR msvc_float_fall
     OR NOT msvc_float_fallback LESS msvc_make_build)
   message(FATAL_ERROR "MSVC system-header preflight and exact fallback removal must run before FFmpeg compilation")
 endif()
+string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise")]=] msvc_fp_precise)
+if(msvc_fp_precise EQUAL -1)
+  message(FATAL_ERROR "Windows FFmpeg builds must use precise floating-point mode so pinned C tables can constant-fold")
+endif()
 
 set(simulated_path_assignment "PATH=compiler dir;existing one;existing two")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${simulated_path_assignment}"

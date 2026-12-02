@@ -11,10 +11,12 @@ The fixture media producer is the pinned `psxavenc` utility and FFmpeg 8.0.3 clo
 | Official 8.0.3 library versions | `libavformat 62.3.103`, `libavcodec 62.11.103`, `libavutil 60.8.103`, `libswresample 6.1.103`, `libswscale 9.1.103` |
 | Encoder source | `psxavenc` commit `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`, archive digest retained in `pins.txt` |
 | Configure policy | `--disable-gpl --disable-nonfree --disable-version3 --disable-autodetect --disable-network --disable-doc --disable-debug --enable-asm --enable-runtime-cpudetect --disable-hwaccels --enable-shared --disable-static --enable-avformat --enable-avcodec --enable-avutil --enable-swresample --enable-swscale --enable-ffmpeg --enable-ffprobe` |
-| Host compiler flags | FFmpeg receives `-fno-fast-math -ffp-contract=off` on Unix; MSVC receives `/fp:strict` |
+| Host compiler flags | FFmpeg receives `-fno-fast-math -ffp-contract=off` on Unix and `/fp:precise` on MSVC |
 | x86 transform | Unix disables x86 assembly and requires `HAVE_SSE2_INLINE=1`; Windows uses x86 assembly and requires `HAVE_X86ASM=1`; all six hosts target x86_64 |
 
 The helper downloads only the public release archive, with a 15-second connection timeout and a 120-second transfer timeout, then checks the pinned SHA-256 before extraction. It verifies the FFmpeg license macros, headers, five shared libraries, command-line tools, target architecture, launcher and runtime version before exposing imported targets. It rejects a different installed version rather than selecting it from the host.
+
+MSVC uses `/fp:precise` to match the Unix no-fast-math/no-contraction policy. `/fp:strict` is unnecessarily stronger here: Microsoft documents that strict mode can prevent constant-folding floating arithmetic in C static initializers, which produces C2099 in the pinned FFmpeg sources. Precise mode preserves expression ordering and rounding; the supported Visual Studio 2022 and 2026 compilers default to no floating-point contraction in this mode. [C2099](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-errors-1/compiler-error-c2099?view=msvc-170), [/fp behavior](https://learn.microsoft.com/en-us/cpp/build/reference/fp-specify-floating-point-behavior?view=msvc-170).
 
 The native configure/build command is:
 

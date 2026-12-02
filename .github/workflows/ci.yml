@@ -761,7 +761,7 @@ jobs:
     needs: [changes, openbios]
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 9  # 5-minute setup floor; 2 x 244 s = 9 min (2 samples); [run 44307395327](https://github.com/szTheory/schwaystation/actions/runs/44307395327), provisional
+    timeout-minutes: 12  # 6m44 setup + 2m45 test evidence; prior 9m run canceled at 252/642 tests; ~2m30 margin; [run 46776168917](https://github.com/szTheory/schwaystation/actions/runs/46776168917), provisional
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
