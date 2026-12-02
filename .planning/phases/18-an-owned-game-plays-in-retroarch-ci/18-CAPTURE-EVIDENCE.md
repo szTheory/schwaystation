@@ -208,3 +208,50 @@ prove both actual game-session audio capture and the unified A/V route.
 
 Plan 05 remains incomplete until the corrected changed-head CI passes Windows FFmpeg and proves the pinned
 RetroArch game-session Matroska, exact runner-reference PCM window and indexed frames 600 and 1200.
+
+## Fifth hosted attempt: Windows library inventory and PCM mismatch
+
+- Head: `a65159b42b49818e0cf10f28298ad07a5713a757`
+- CI: [run 46794393254](https://github.com/szTheory/schwaystation/actions/runs/46794393254), canceled after
+  confirmed failures. Windows x64 job [143165262609](https://github.com/szTheory/schwaystation/actions/runs/46794393254/job/143165262609),
+  Windows ARM64 job [143165262968](https://github.com/szTheory/schwaystation/actions/runs/46794393254/job/143165262968),
+  and macOS ARM64 capture job [143165262627](https://github.com/szTheory/schwaystation/actions/runs/46794393254/job/143165262627).
+- Both Windows jobs built and installed pinned FFmpeg far enough to reach CMake's import-library/DLL inventory,
+  then failed because it did not find exactly one `avformat` import library and runtime DLL. The original error
+  omitted candidate counts and names. The next CMake failure message now reports those names and counts; it does
+  not change library selection or acceptance.
+- macOS ARM ran the game for 1,500 frames and wrote its screenshot. FFprobe accepted a finalized Matroska file
+  with exactly two streams: FFV1/bgr0 video at 320x240 for 1,500 frames, and PCM s16le audio at 44.1 kHz,
+  stereo, 16-bit. The extracted audio was exactly one stereo sample frame larger than the runner reference,
+  but neither edge-aligned reference-sized window matched byte-for-byte. The validator rejected it as required.
+  Indexed frames 600 and 1200 were not reached after PCM validation failed. No raw capture was uploaded.
+- The CI run consumed 5,141 runner-seconds (85.7 runner-minutes) over 688 seconds (11m28s) wall time before
+  cancellation. This is unweighted runner time, not a billing estimate. The aggregate critical-path producer
+  did not complete, so there is no complete CI quality-metric comparison. Linux x64/ARM64 builds, WASI, no-FP,
+  perf, OpenBIOS, GPU reference, title, classifier and hygiene checks passed; Windows x64/ARM64 and the macOS
+  host step failed. ASAN, BE32 and macOS x64 jobs were canceled after both root failure categories were
+  established.
+- Independent Nightly run
+  [46794393252](https://github.com/szTheory/schwaystation/actions/runs/46794393252) passed: 13 fuzz campaigns,
+  the full vector suite and all three platform benchmarks. It used 1,284 runner-seconds (21.4 runner-minutes)
+  over 1,006 seconds (16m46s) wall time. This is distinct coverage and remains green on this head; its observed
+  duration alone does not justify changing the measured 35-minute allowance.
+- The diagnostic follow-up reports only byte counts, SHA-256 digests and per-window differing frame positions;
+  it does not log PCM sample values or retain captures. Exact match and one-extra-edge acceptance are unchanged.
+
+## Bounded diagnostic patch local verification
+
+- Focused follow-up review found no actionable issues and ran no tests.
+- `python3 -I tests/retroarch/verify.py self-test` — exit 0; the new mismatch-diagnostic path ran while all
+  short, long, mismatching and silence controls continued to reject invalid input.
+- `cmake -DPROJECT_ROOT=. -DTEST_ROOT=build/ci/controls -P tests/fixtures/media_toolchain_controls.cmake` —
+  exit 0.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` — exit 0 in 0.9 seconds.
+  `ctest --test-dir build/ci -R '^fixtures[.]media_toolchain[.]identity_cache$|^fixtures[.]retroarch[.]parsers$'
+  --output-on-failure --no-tests=error` — exit 0, 2/2 in 0.07 seconds.
+- `git diff --check origin/main` — exit 0. Windows DLL inventory names and the hosted PCM mismatch positions
+  remain unverified until the next changed-head CI run.
+
+Plan 05 remains incomplete. The next changed-head run must resolve the Windows FFmpeg inventory and prove the
+exact actual-session PCM comparison. If PCM still differs, use its bounded mismatch positions to investigate;
+do not accept or trim a mismatching sequence. After PCM passes, indexed frame checks 600 and 1200 must also pass.

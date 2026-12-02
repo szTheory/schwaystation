@@ -140,6 +140,17 @@ def expect_rejection(action, reason):
     else:
         raise ValueError(f"accepted malformed input; expected {reason}")
 
+def pcm_difference_summary(left, right):
+    first, last, count = None, None, 0
+    for offset in range(0, len(right), PCM_ALIGN):
+        if left[offset:offset + PCM_ALIGN] != right[offset:offset + PCM_ALIGN]:
+            frame = offset // PCM_ALIGN
+            if first is None:
+                first = frame
+            last = frame
+            count += 1
+    return f"diff_frames={count},first_diff_frame={first},last_diff_frame={last}"
+
 def capture_pcm_window(data, reference, max_bytes):
     expected_bytes = len(reference)
     require(PCM_ALIGN <= expected_bytes <= max_bytes and expected_bytes % PCM_ALIGN == 0,
@@ -151,8 +162,17 @@ def capture_pcm_window(data, reference, max_bytes):
         return data, "exact-count"
     leading_window, trailing_window = data[PCM_ALIGN:], data[:-PCM_ALIGN]
     leading_match, trailing_match = leading_window == reference, trailing_window == reference
-    require(leading_match or trailing_match,
-            "one-extra-frame PCM has no exact window matching the runner reference")
+    if not leading_match and not trailing_match:
+        captured_digest = hashlib.sha256(data).hexdigest()
+        reference_digest = hashlib.sha256(reference).hexdigest()
+        leading_summary = pcm_difference_summary(leading_window, reference)
+        trailing_summary = pcm_difference_summary(trailing_window, reference)
+        raise ValueError(
+            "one-extra-frame PCM has no exact window matching the runner reference; "
+            f"captured_bytes={len(data)}, reference_bytes={expected_bytes}, "
+            f"captured_sha256={captured_digest}, reference_sha256={reference_digest}, "
+            f"leading_window[{leading_summary}], trailing_window[{trailing_summary}]"
+        )
     if leading_match:
         return leading_window, "one-extra-leading-frame"
     return trailing_window, "one-extra-trailing-frame"

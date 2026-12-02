@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T02:19:59Z"
+last_updated: "2026-12-02T02:43:37Z"
 last_activity: 2026-12-02
-last_activity_desc: Verified the final FFmpeg profile locally; the corrected hosted Windows and RetroArch capture run is next
-state_head: 91aa786e
+last_activity_desc: Reviewed and locally checked bounded diagnostics for Windows FFmpeg inventory and PCM mismatch; next is a changed-head hosted run
+state_head: a65159b4
 progress:
   total_phases: 3
   completed_phases: 1
@@ -326,6 +326,30 @@ optimization is inferred from this single local run. The complete local command 
 capture evidence.
 The source review remains clean. Corrected Windows FFmpeg compilation and the real pinned RetroArch capture
 remain hosted-only and are required before Plan 05 can complete.
+
+### Phase 18 Plan 05 fifth hosted attempt and targeted diagnosis (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime model ID unavailable. On PR #52 head
+`a65159b42b49818e0cf10f28298ad07a5713a757`, both Windows architectures reached FFmpeg install/runtime checks,
+then the CMake import-library inventory failed for `avformat`; the old error did not show which names matched.
+The macOS ARM RetroArch job ran 1,500 frames and validated finalized Matroska, both stream types, all measured
+video fields, and native audio metadata. PCM had exactly one extra stereo frame but neither allowed edge window
+matched the runner byte-for-byte, so it failed correctly. The indexed image checks did not run. No capture data
+was retained.
+
+CI run [46794393254](https://github.com/szTheory/schwaystation/actions/runs/46794393254) was canceled after the
+two independent failure categories were confirmed. It consumed 5,141 runner-seconds (85.7 runner-minutes) over
+688 seconds wall time; the required aggregate did not produce a full critical-path metric. The Nightly run
+[46794393252](https://github.com/szTheory/schwaystation/actions/runs/46794393252) passed all 13 fuzz campaigns,
+the full vector suite and all three benchmarks in 1,284 runner-seconds over 1,006 seconds wall time. No timeout
+reduction is supported by one faster Nightly run.
+
+The focused follow-up review found no issues and ran no tests. The bounded diagnostics report only Windows
+candidate names/counts and PCM byte lengths, hashes and mismatch frame positions; acceptance is unchanged.
+`python3 -I tests/retroarch/verify.py self-test`, the direct media-toolchain controls, cached-media
+`cmake --preset ci` configure (0.9 seconds), and the identity-cache/parser CTest selector (2/2 in 0.07 seconds)
+passed; `git diff --check origin/main` also passed. The reviewed diagnostic changes need a new hosted head to
+show the Windows candidate names and PCM difference locations. Plan 05 remains incomplete.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

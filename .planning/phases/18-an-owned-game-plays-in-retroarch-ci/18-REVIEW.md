@@ -39,11 +39,20 @@ status: clean
 
 The reduced FFmpeg component set follows the recurring consumers: the fixture generator reads authored WAV/PCM and PPM inputs, while the capture checks need Matroska demux, FFV1 and PCM decoding, the `select` and `scale` filters, BMP/image2 output, raw s16le output, and file I/O. The runtime configuration check tokenizes quoted `-version` options with `shlex`, so comma-separated component lists compare against `EXPECTED_LGPL_OPTIONS` as complete options; its regression test covers a quoted demuxer list and a missing required option. The latest profile correction enables the raw PCM muxer using FFmpeg's configure component name `pcm_s16le` (the runtime metadata showed `CONFIG_PCM_S16LE_MUXER=0` for the format name `s16le`) and omits a PCM encoder because the recurring extraction uses stream copy. It also enables `scale` for the bgr0-to-BMP conversion path. CMake, identity expectations and component controls agree on these options. The RetroArch action matcher and quality-control mutation follow the A/V-only mode. The PCM validator accepts an exact runner match, or one additional leading/trailing stereo frame only when the remaining bytes match the runner reference exactly. Both reads are capped before comparison, with oversize controls in the self-test. Plans 05–07 keep the startup/sample mapping fixed and avoid offset search.
 
-All reviewed files meet quality standards. No source defect found. The earlier reduced-profile build exposed unregistered s16le output and missing bgr0-to-BMP conversion; this correction uses the actual muxer component name and adds the required scale filter without an unused encoder. Rebuild and rerun the extraction smoke to verify the corrected component closure. The repaired hosted RetroArch capture also remains to be verified.
+All reviewed files meet quality standards. No source defect found. The earlier reduced-profile build exposed unregistered s16le output and missing bgr0-to-BMP conversion; this correction uses the actual muxer component name and adds the required scale filter without an unused encoder. The later local profile rebuild and synthetic extraction smoke passed. The actual hosted RetroArch capture remains to be verified.
 
 ## Narrative Findings (AI reviewer)
 
 No findings.
+
+## Follow-up review: bounded failure diagnostics
+
+The focused follow-up reviewed the Windows FFmpeg inventory diagnostics and the RetroArch PCM failure
+diagnostics. It found no actionable issue. The Windows message runs only on the existing inventory-failure
+path and reports candidate filenames and counts. PCM acceptance remains byte-exact for the reference or the
+single allowed leading/trailing stereo frame; mismatch output includes bounded lengths, hashes and differing
+frame positions, with no sample values. The review ran no tests. The subsequent focused local parser/PCM self-test,
+media-toolchain controls, CMake configure and two-test CTest selector passed; the next hosted run is still needed.
 
 ---
 
