@@ -51,6 +51,8 @@ fixtures.playable.disc	fixtures,portable
 fixtures.playable.repeat	fixtures,portable
 fixtures.pocketstation_storage	fixtures,portable
 fixtures.probe.hello	fixtures,portable
+fixtures.psxavenc.msvc_compatibility	fixtures,portable
+fixtures.retroarch.capture_config	fixtures,portable
 fixtures.retroarch.parsers	fixtures,portable
 fixtures.stub.window	fixtures,portable
 fixtures.stub_drift	fixtures,portable

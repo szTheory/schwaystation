@@ -107,10 +107,17 @@ include("${PSXAVENC_PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake")
 schway__fixture_media_dependencies(
   BUILD_ROOT "${PSXAVENC_BUILD_ROOT}/ffmpeg"
   PROJECT_ROOT "${PSXAVENC_PROJECT_ROOT}")
+include("${PSXAVENC_PROJECT_ROOT}/cmake/PsxavencMsvc.cmake")
+set(PSXAVENC_ARGS_SOURCE "${PSXAVENC_SOURCE_DIR}/psxavenc/args.c")
+if(MSVC)
+  # Keep the pinned source intact; compile only this generated compatibility copy.
+  schway__psxavenc_msvc_args_copy("${PSXAVENC_ARGS_SOURCE}"
+    "${PSXAVENC_GENERATED_DIR}/msvc/args.c" PSXAVENC_ARGS_SOURCE)
+endif()
 add_executable(psxavenc
   "${PSXAVENC_SOURCE_DIR}/libpsxav/adpcm.c"
   "${PSXAVENC_SOURCE_DIR}/libpsxav/cdrom.c"
-  "${PSXAVENC_SOURCE_DIR}/psxavenc/args.c"
+  "${PSXAVENC_ARGS_SOURCE}"
   "${PSXAVENC_SOURCE_DIR}/psxavenc/decoding.c"
   "${PSXAVENC_SOURCE_DIR}/psxavenc/filefmt.c"
   "${PSXAVENC_SOURCE_DIR}/psxavenc/main.c"
@@ -243,10 +250,16 @@ include("${schway__project_root}/cmake/FixtureMediaToolchain.cmake")
 schway__fixture_media_dependencies(
   BUILD_ROOT "${PROJECT_BINARY_DIR}/pins/ffmpeg"
   PROJECT_ROOT "${schway__project_root}")
+set(schway__psxavenc_args_source "${schway__psxavenc_source}/psxavenc/args.c")
+if(MSVC)
+  include("${schway__project_root}/cmake/PsxavencMsvc.cmake")
+  schway__psxavenc_msvc_args_copy("${schway__psxavenc_args_source}"
+    "${schway__psxavenc_generated}/msvc/args.c" schway__psxavenc_args_source)
+endif()
 add_executable(schwaystation-psxavenc EXCLUDE_FROM_ALL
   "${schway__psxavenc_source}/libpsxav/adpcm.c"
   "${schway__psxavenc_source}/libpsxav/cdrom.c"
-  "${schway__psxavenc_source}/psxavenc/args.c"
+  "${schway__psxavenc_args_source}"
   "${schway__psxavenc_source}/psxavenc/decoding.c"
   "${schway__psxavenc_source}/psxavenc/filefmt.c"
   "${schway__psxavenc_source}/psxavenc/main.c"

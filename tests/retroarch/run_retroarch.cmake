@@ -22,8 +22,12 @@ foreach(sub home assets cache cores info logs playlists saves shots states syste
 endforeach()
 set(AUDIO_ENABLE false)
 set(GAME_AUDIO_CONFIG "")
+set(GAME_INPUT_CONFIG "")
 if(MODE STREQUAL "game-av-capture")
   set(AUDIO_ENABLE true)
+  # The owned guest polls a digital controller before drawing. Select the
+  # digital core device even when CI has no physical controller attached.
+  set(GAME_INPUT_CONFIG [=[input_libretro_device_p1 = "1"]=])
   set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
 audio_sync = "false"
 audio_rate_control = "false"

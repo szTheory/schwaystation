@@ -375,6 +375,36 @@ MSVC install path require hosted confirmation. No local RetroArch process or tas
 Plan 05 remains incomplete pending a new changed-head CI run proving Windows media setup, exact PCM, and indexed
 video frames 600 and 1200.
 
+### Phase 18 Plan 05 sixth hosted attempt and corrected local preflight (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root runtime model ID unavailable. PR #52 head
+`1c674c702e3eb0725145aa94237db459c028cb07` passed the exact native PCM comparison in pinned RetroArch 1.22.2,
+but the owned game's captured video was static: frames 600 and 1200 matched and the final PNG was only 310 bytes.
+The guest waits for a controller-port response before drawing; the headless capture config had no explicit
+digital core device. The runner's matching full-BIOS, playable-disc, input-file, and mailbox route reaches the
+mailbox at frame 1,364 and produces different local frames. The capture now assigns RetroPad/joypad on port 1
+only for `game-av-capture`, with a test that checks the mode scope. This is an evidence-backed diagnosis; the
+new pinned-app capture is still required to prove the correction. Both Windows architectures failed in pinned
+psxavenc `args.c` at line 529 with MSVC C2099. The source helper creates a validated positional-initializer
+copy in the build tree only; pinned source remains unchanged, and a negative table-order mutation is rejected.
+
+Hosted CI [46802302969](https://github.com/szTheory/schwaystation/actions/runs/46802302969) ended canceled after
+the known failures, with its required aggregate failing as expected. It consumed 6,395 runner-seconds (106.6
+unweighted runner-minutes) over 946 seconds (15m46s) wall time. Its complete critical-path report did not finish;
+the `perf` job independently passed testcard and `gpu_motion` exact-base comparison at 0 bp, plus the SPU and
+CD-idle checks. Required platform coverage was preserved in the corrected run plan; completed irrelevant tails
+were canceled. The separate duplicate Nightly was canceled after prior Nightly run
+[46797296155](https://github.com/szTheory/schwaystation/actions/runs/46797296155) had passed.
+
+The new table-order/config controls, sorted fixture inventory, `disc_registration` workflow control, focused
+CTest (2/2), exact 4,714/4,714 repository-check budget and `git diff --check` passed. After the computer restart,
+the first workflow shell session could not be reattached. Saved JUnit/package artifacts showed completion with
+zero test failures, then `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci`
+was rerun and exited 0: all 752 tests passed in 133.17 seconds, three packages were generated, and release tests
+passed 8/8 in 1.71 seconds. The build step had no work to redo. Plan 05 remains incomplete until the next
+changed-head hosted run proves Windows x64/ARM64 and distinct pinned RetroArch game frames 600 and 1200, along
+with the native PCM check that now passes.
+
 ### Phase 18 Plan 04 execution (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. Source commit: `8a198f15`. The fresh parity reproduction took 44 seconds and matched all 73 historical rows; receipt verification passed with source fingerprint `f81430f662a12590bec01a41e97d96e9f15487c886af5b5b14dea226360cecc1`. Reusing the already verified FFmpeg closure made local media generation finish in under one second. Focused fixture/disc CTest took 49.24 seconds (10 passed, the assigned parity skip recorded); the full hygiene workflow passed 24/24 in 53.07 seconds. The 4,703-line repository-check ceiling, action pins, timeouts, routes and exact JUnit allowlist passed. `act --dryrun` confirmed matrix routing using an explicit temporary cache directory. Static review found and closed the cache restore, stale RetroArch path, skip allowance, output path containment and parity-lane route assertion issues. No hosted run was made; Plan 05's first changed-head run must provide one parity pass plus five skips and the hosted RetroArch capture evidence. The owner reiterated that CI/release efficiency, cheap preflights, task-scoped resources and cleanup are standing practice; `.planning/AUTONOMOUS.md` records it. No owner hardware action is needed for this plan.

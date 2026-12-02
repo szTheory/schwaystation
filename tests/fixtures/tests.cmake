@@ -1015,6 +1015,19 @@ schway_add_test(NAME fixtures.media_toolchain.identity_cache
     -P ${CMAKE_CURRENT_LIST_DIR}/media_toolchain_controls.cmake
   LABELS fixtures portable TIMEOUT 10)
 
+# Fault prevented: pinned psxavenc table drift or in-place changes to its Windows compatibility copy.
+schway_add_test(NAME fixtures.psxavenc.msvc_compatibility
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    "-DPROJECT_BINARY_DIR=${PROJECT_BINARY_DIR}"
+    -P ${CMAKE_CURRENT_LIST_DIR}/psxavenc_msvc_controls.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: the owned game capture silently losing its explicit digital port-1 device.
+schway_add_test(NAME fixtures.retroarch.capture_config
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    -P ${PROJECT_SOURCE_DIR}/tests/retroarch/config_controls.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
 # Fault prevented: a generated cue whose data track cannot expose valid ISO boot metadata.
 set(schway__disc_probe_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
   $<TARGET_FILE:schwaystation-run> --probe ${PROJECT_BINARY_DIR}/fixtures/disc_boot.cue)

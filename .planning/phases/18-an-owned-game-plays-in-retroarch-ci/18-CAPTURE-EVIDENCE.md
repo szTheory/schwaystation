@@ -282,3 +282,60 @@ do not accept or trim a mismatching sequence. After PCM passes, indexed frame ch
 These checks do not reproduce the pinned desktop recorder or Windows MSVC install path. Plan 05 remains
 incomplete until the next changed-head hosted run proves both Windows routes and the exact finalized game-session
 PCM plus indexed video frames 600 and 1200.
+
+## Sixth hosted attempt: native PCM passes, guest video remains idle
+
+- PR: [#52](https://github.com/szTheory/schwaystation/pull/52), head
+  `1c674c702e3eb0725145aa94237db459c028cb07`.
+- CI: [run 46802302969](https://github.com/szTheory/schwaystation/actions/runs/46802302969). The workflow
+  ended canceled after the required jobs had already failed; the `CI required` aggregate consequently failed.
+  The run used 6,395 runner-seconds (106.6 unweighted runner-minutes) over 946 seconds (15m46s) wall time. This
+  is not a billing estimate. Its report/critical-path summary did not complete, so no full exact-head quality
+  comparison is claimed. The `perf` job did pass the merge-base comparison: `testcard` was 1,620,381
+  instructions at 0 bp and `gpu_motion` was 138,406,446 at 0 bp; both SPU and CD idle metrics passed.
+- Windows x64 and ARM64 each built pinned FFmpeg, then failed while compiling pinned psxavenc `args.c` at line
+  529: MSVC C2099, “initializer is not a constant.” The field labels in the pinned format table caused later
+  entries to bind to the wrong struct members under this compiler. The workflow helper now makes a validated
+  build-tree-only positional copy on MSVC, after checking the table declaration, field order, and all 11 rows;
+  it leaves the pinned source untouched. A negative control swaps row fields and confirms rejection.
+- macOS ARM ran pinned RetroArch 1.22.2 for 1,500 frames. The finalized Matroska metadata and native
+  `pcm_s16le`, 44,100 Hz, stereo, 16-bit extraction passed the exact runner-reference PCM check. The subsequent
+  indexed frame comparison failed: frames 600 and 1200 were identical, and the final screenshot was only 310
+  bytes. The owned guest waits for a controller-port response before drawing; the headless RetroArch session
+  had no explicit core port device. The missing controller assignment is the evidence-backed cause of the
+  stalled guest poll. The runner's verified
+  game route uses `tests/fixtures/playable.inputs`, reaches the mailbox at frame 1,364, and yields different
+  frames. The capture config now explicitly selects RetroPad/joypad (`input_libretro_device_p1 = "1"`) only
+  for `game-av-capture`; the recurring config control verifies that mode scope. PCM and frame acceptance are
+  unchanged.
+- The other completed platform, no-FP, WASI, OpenBIOS, GPU-reference, performance, hygiene, title and routing
+  checks passed. The known-failing remaining matrix jobs were canceled after the Windows and capture failures
+  were established. A duplicate Nightly attempt was canceled; the prior Nightly run
+  [46797296155](https://github.com/szTheory/schwaystation/actions/runs/46797296155) had passed. No additional
+  required coverage was removed. The next hosted run will be monitored closely and its obsolete tail canceled
+  as soon as all needed Windows and pinned-app evidence is conclusive.
+
+## Local verification after the sixth hosted attempt
+
+- `LC_ALL=C sort -c tests/fixtures/inventory.txt` — exit 0.
+- `cmake -DROOT="$PWD" -DLIMIT=4714 '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -P tests/cmake/line_budget.cmake`
+  — exit 0 at exactly 4,714/4,714.
+- `cmake -DPROJECT_ROOT="$PWD" -DPROJECT_BINARY_DIR="$PWD/build/ci" -P tests/fixtures/psxavenc_msvc_controls.cmake`
+  and `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake` — exit 0; the table-order
+  negative control and capture-mode config control passed.
+- `cmake -DROOT="$PWD" -DCASE=disc_registration -P tests/cmake/workflows.cmake` — exit 0.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` — exit 0 (0.9 seconds);
+  focused CTest selectors for both new fixture controls — exit 0 (2/2).
+- `git diff --check` — exit 0.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` — exit 0.
+  Configure and build passed with no compile work to repeat; all 752 CI tests passed in 133.17 seconds, all
+  three packages were generated, and the release selector passed 8/8 in 1.71 seconds.
+- Local frame diagnosis used the same NTSC-U, full-BIOS, playable-disc and mailbox route as CI, with
+  `--inputs tests/fixtures/playable.inputs`. Captures at frames 600 and 1200 exited 0 and visibly differed;
+  both runner runs reached the mailbox at frame 1,364. These are local runner observations, not RetroArch
+  capture evidence. Raw frame captures were kept only in the task-scoped temporary directory and are being
+  removed after this diagnosis.
+
+The next reviewed changed head must confirm both Windows architectures compile the unchanged pinned psxavenc
+semantics and the pinned RetroArch capture produces distinct guest frames as well as the already-proven exact
+PCM. Plan 05 remains incomplete until that hosted run succeeds.

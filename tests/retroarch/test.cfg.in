@@ -8,6 +8,7 @@ notification_show_config_override_load = "false"
 audio_driver = "null"
 audio_enable = "false"
 @GAME_AUDIO_CONFIG@
+@GAME_INPUT_CONFIG@
 pause_nonactive = "false"
 threaded_data_runloop_enable = "false"
 menu_driver = "rgui"
