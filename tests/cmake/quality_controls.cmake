@@ -298,7 +298,7 @@ timing_case(checked_pr_baseline "${good_pages}" unbaselined false "" "${quality_
 file(WRITE "${quality_file}" "${registry}")
 timing_case(unbaselined "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 if(NOT "${unbaselined_out}" MATCHES "fingerprint=([0-9a-f]+)")
-  message(FATAL_ERROR "quality_controls: no workload fingerprint in the unbaselined result")
+  message(FATAL_ERROR "quality_controls: no workload fingerprint in the unbaselined result; captured output: ${unbaselined_out}")
 endif()
 set(fingerprint "${CMAKE_MATCH_1}")
 string(JSON matched_registry SET "${registry}" ci critical_path_s workload_sha256 "\"${fingerprint}\"")

@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T13:00:46Z"
+last_updated: "2026-12-02T15:24:37Z"
 last_activity: 2026-12-02
-last_activity_desc: Windows CRLF control and current-head A/V passed; timing scratch fix passed locally, hosted retest pending
-state_head: 53fe1ae5
+last_activity_desc: Current-head A/V passed; Windows timing failure now reports captured output and has an early preflight before the full suite
+state_head: 95fdae9a
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after the timing scratch fix
-Last activity: 2026-12-02 -- Windows CRLF and A/V passed on 53fe1ae5; timing metric test exposed a missing temp directory
+Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after resolving the Windows quality-test failure
+Last activity: 2026-12-02 -- Windows reached the quality-metric harness and A/V passed on 95fdae9a; diagnostic/preflight checks passed locally
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -138,6 +138,46 @@ the direct line-budget and workflow-registration checks passed; hygiene's `polic
 and passed 8/8 release checks; it was not repeated for this narrowly scoped scratch-path change. No local CI,
 test or Act processes remain, and task temp roots were removed. The next action is to commit and push this
 reviewed fix, then complete the required hosted CI run before starting Plan 18-06.
+
+### Phase 18 Plan 05 Windows quality-test diagnosis (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Two read-only diagnosis/review agents used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+CI run [46887258218](https://github.com/szTheory/schwaystation/actions/runs/46887258218) ran on PR #52 head
+`95fdae9a83d98743ff440b5be8dae146b8d0314f`. Both Windows architectures reached `policy.quality_metrics`, then
+failed its nested check at `tests/cmake/quality_controls.cmake:301`: the timing script returned success and
+output containing `unbaselined`, but the test could not extract its workload fingerprint. The failing
+assertion discarded the subprocess output, so the Windows-specific cause is not yet identified. This is a
+test-harness failure; no emulator regression is established. Independent review approved adding the captured
+subprocess output to the failure message. Local
+`ctest --test-dir build/ci -R '^policy[.]quality_metrics$' --output-on-failure --no-tests=error` passed 1/1 in
+56.31 seconds on macOS; it does not establish Windows behavior.
+
+The same run's macOS ARM64 RetroArch job
+[143481848584](https://github.com/szTheory/schwaystation/actions/runs/46887258218/job/143481848584) passed
+the complete pinned-app capture on this head: 1,500 distinct FFV1/bgr0 320x240 frames and nonzero PCM s16le,
+stereo, 44,100 Hz, 1,104,609 samples / 4,418,436 bytes, exact runner-reference alignment, SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The capture action took 32.60 seconds.
+After both Windows failures were confirmed, the remaining unrelated CI lanes were canceled. The run used 7,118
+aggregate runner-seconds (118.6 runner-minutes); CI required therefore produced no valid critical-path metric.
+Nightly [46887258125](https://github.com/szTheory/schwaystation/actions/runs/46887258125) was canceled after the
+changed-file classifier because no emulator, fixture or fuzz inputs changed.
+
+Plan 05 remains active. The captured-output diagnostic must be committed and pushed, then the exact Windows
+failure must be identified and fixed before the required changed-head matrix and Plan 06 can proceed.
+
+The failure-only diagnostic now prints the nested timing script's captured output. A Windows-only
+`policy.quality_metrics` preflight runs after configure/legacy-fixture preparation and before the full CMake
+workflow on both Windows architectures; the same assertion remains in the complete required test suite. This
+should expose another Windows failure before the long suite. The prior failures took 16.31 seconds on x64 and
+33.37 seconds on ARM64, so the expected green-run duplicate work is about 50 aggregate runner-seconds; the next
+hosted run will measure the actual cost. Independent review approved both changes. On macOS, the focused timing
+test passed 1/1 in 37.24 seconds after the workflow update; workflow registration, the exact 4,721-line budget,
+`git diff --check`, and `act pull_request --dryrun --strict -W .github/workflows/ci.yml` with explicit matrix
+images passed. The Act cache was task-scoped and removed; the dry-run created no containers. The next action is
+to push this reviewed follow-up on PR #52, inspect the early Windows preflight output, and fix its concrete
+cause before restarting the full required matrix.
 
 ### Phase 17 release reconciliation (2026-12-01)
 

@@ -262,6 +262,18 @@ the validator; only compare normalized files after they have been created.
 
 No source edits were made during this re-review.
 
+## Focused addendum: Windows timing-test diagnostic and preflight (2026-12-02)
+
+**Scope:** The failure-only captured-output message in `tests/cmake/quality_controls.cmake` and the
+Windows-only `policy.quality_metrics` preflight in `.github/workflows/ci.yml`, checked by
+`tests/cmake/workflows.cmake`.
+
+**Result: approved; no findings.** The diagnostic reports the subprocess output only when fingerprint
+extraction fails. The preflight runs on both Windows matrix entries after CMake configuration and legacy
+fixture preparation, before the long workflow test suite; it invokes the existing registered test and leaves
+that test in the full suite. Prior failures of this test took 16.31 seconds on x64 and 33.37 seconds on ARM64,
+so the expected green-run duplicate work is about 50 aggregate runner-seconds. No tests were run during review.
+
 ## Focused addendum: timing scratch directory recovery (2026-12-02)
 
 **Scope:** `scripts/ci-critical-path.sh` scratch-directory creation and the 4,721-line budget wiring, after

@@ -656,3 +656,19 @@ while preserving the successful hosted A/V predicates above.
   and fixture sources remains valid; the hosted changed-head CI run remains required.
 
 Plan 05 remains active until the timing scratch fix passes on Windows and the full required CI gate succeeds.
+
+## Reconfirmed pinned-app capture on head 95fdae9a
+
+CI run [46887258218](https://github.com/szTheory/schwaystation/actions/runs/46887258218), macOS ARM64 host job
+[143481848584](https://github.com/szTheory/schwaystation/actions/runs/46887258218/job/143481848584), used the
+pinned RetroArch 1.22.2 app and exited the A/V action successfully in 32.60 seconds. The command was:
+
+```sh
+cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av" "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
+```
+
+It reported `AV_OUTCOME=success`, 1,500 distinct FFV1/bgr0 320x240 frames, and nonzero PCM s16le stereo at
+44,100 Hz with 1,104,609 samples / 4,418,436 bytes, exact-count alignment to runner output, and SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The overall CI run was canceled after
+both Windows architectures failed `policy.quality_metrics`; it did not produce a required-gate critical-path
+measurement. No capture artifacts were retained.

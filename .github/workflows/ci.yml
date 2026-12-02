@@ -481,6 +481,9 @@ jobs:
         run: |
           cmake --preset ${{ matrix.preset }}
           cmake --build build/${{ matrix.preset }} --target schwaystation-legacy-disc-fixtures
+      - name: Windows quality-metric preflight
+        if: matrix.os == 'windows'
+        run: ctest --test-dir build/${{ matrix.preset }} -R '^policy[.]quality_metrics$' --output-on-failure --no-tests=error
       - name: Build, test, package
         env:
           GH_TOKEN: ${{ github.token }}
