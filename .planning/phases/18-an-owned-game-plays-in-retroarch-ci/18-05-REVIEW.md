@@ -370,3 +370,21 @@ exercise the respective intended cases. The counted repository-check files remai
 run during this re-review.
 
 No source edits were made during this re-review.
+
+## Focused addendum: Windows active-job timestamp validation (2026-12-02)
+
+**Scope:** The active `CI required` start-time validation in `scripts/ci-critical-path.sh:69` and its nearby
+`quality_controls.cmake` coverage.
+
+**Result: No findings; WR-04 is withdrawn after checking the hosted control path.** The POSIX `case` pattern
+matches the complete fixed-width UTC timestamp, and the parameter expansion strips exactly one terminal CR.
+The byte dump is evaluated only in the failure arm and uses `printf '%s'` before `od`, so timestamp contents
+are not interpreted as a format string. `gate_case(required_match ...)` builds an active `CI required` job and
+executes the assembled production gate and timing shell using the workflow's Git Bash shell; the Windows
+quality-metric preflight runs this test on both Windows matrix jobs. Hosted run 46919348652 showed ARM64 passing
+and x64 failing at the previous `printf | grep` check after the CR trim, confirming this control reaches the
+same Windows newline-conversion path. Replacing that validator with the shell `case` is therefore covered by
+the existing integration control; a synthetic CR in the JSON value would test malformed API data and is not
+needed to exercise the observed regression.
+
+No tests were run and no source edits were made during this focused review.

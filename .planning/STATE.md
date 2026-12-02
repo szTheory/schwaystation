@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T15:47:55Z"
+last_updated: "2026-12-02T17:00:02Z"
 last_activity: 2026-12-02
-last_activity_desc: Windows preflight exposed jq timestamp newline translation; the one-CR fix passed local focused checks and is ready to push
-state_head: 69b4659b
+last_activity_desc: Windows x64 still failed at the timestamp grep after CR trimming; replacing the pipeline with shell case validation and preserving failure bytes
+state_head: cfb55160
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after the Windows jq newline correction
-Last activity: 2026-12-02 -- Windows preflight exposed jq timestamp newline translation on 69b4659b
+Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after replacing the Windows-sensitive timestamp validation pipeline
+Last activity: 2026-12-02 -- Windows x64 preflight narrowed the timestamp issue to the validation pipeline on cfb55160
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -223,8 +223,37 @@ preflight, and no new RetroArch host integration completed. Nightly
 classifier because the changed files still contained no emulator, fixture or fuzz inputs; it used 279 runner-
 seconds.
 
-Next: commit and push this timestamp correction on PR #52. If both Windows preflights pass, allow the full
-required matrix and current-head RetroArch capture to finish.
+### Phase 18 Plan 05 Windows timestamp validation pipeline correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. Focused code review and CI-duration analysis
+used gpt-6-luna xhigh. Active time was not separately measured.
+
+CI run [46919348652](https://github.com/szTheory/schwaystation/actions/runs/46919348652) ran on PR #52 head
+`cfb55160fe84401b565cce4b98f378ef6844b65c`. Windows ARM64 passed `policy.quality_metrics`; x64 failed the
+same `required_match` check with `invalid current gate start time`, even after the exact-one-CR normalization.
+The log omits the captured value, so the remaining cause is inferred: the timestamp check's `printf | grep`
+pipeline likely received Windows-translated CRLF. The validator now uses a POSIX shell `case` against the
+normalized variable, preserving the exact fixed-width UTC shape and reporting bytes only on failure. Review
+confirmed the existing active-timestamp fixture runs the production shell under Git Bash in both Windows
+preflights, so it exercises the actual newline-conversion path without injecting malformed API data.
+
+The x64 job failed after 322 seconds; ARM64 completed in 952 seconds. Other completed matrix lanes passed. The
+remaining run was canceled after recording those results; aggregate job time was 9,948 runner-seconds (165.8
+runner-minutes), and the exact-attempt `CI required` job did not produce a valid critical-path measurement.
+Nightly [46919348437](https://github.com/szTheory/schwaystation/actions/runs/46919348437) was canceled after the
+classifier at 279 runner-seconds because emulator, fixture and fuzz inputs were unchanged.
+
+The canceled `be32 (broad)` lane spent about 3,100 seconds in build/test and had passed 672 of 701 tests. An
+earlier successful run that day completed the same 701 tests in 1,913 seconds; several long tests were roughly
+twice as slow in this run, with the same runner image and QEMU package but a different Azure region. This
+points to runner variability, not an evidenced code or test bottleneck, so no parallelism, sharding or cache
+change is justified from this run alone.
+
+Local checks on the current candidate: `sh -n scripts/ci-critical-path.sh`, `git diff --check`, the exact
+4,721-line repository-check budget, and `ctest --test-dir build/ci -R '^policy[.]quality_metrics$'
+--output-on-failure --no-tests=error` passed; the focused CTest passed 1/1 in 46.41 seconds. The workflow did
+not change, so the prior Act dry-run remains applicable. Next: commit and push the reviewed validator on PR #52,
+then inspect a clean changed-head CI run through completion, including current-head RetroArch capture.
 
 ### Phase 17 release reconciliation (2026-12-01)
 

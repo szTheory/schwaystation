@@ -67,7 +67,7 @@ jq -r '
 ' "$flat" > "$tmp/job-times" || fail "invalid UTC timestamps in completed jobs"
 tr -d '\r' < "$tmp/job-times" > "$tmp/job-times.clean" && mv "$tmp/job-times.clean" "$tmp/job-times" || fail "could not normalize job timing output"
 ci_started=$(jq -r '[.[] | select(.name == "CI required")][0].started_at // ""' "$flat"); ci_started=${ci_started%"$(printf '\r')"}
-printf '%s\n' "$ci_started" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' || fail "invalid current gate start time"
+case "$ci_started" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) ;; *) fail "invalid current gate start time; bytes: $(printf '%s' "$ci_started" | od -An -tx1)";; esac
 d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_asan=
 d_build_linux_x64= d_build_linux_arm64= d_build_macos_arm64= d_build_macos_x64=
 d_build_windows_x64= d_build_windows_arm64= d_nofp_linux= d_nofp_linux_arm=
