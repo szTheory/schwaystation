@@ -54,15 +54,15 @@ file(READ "${PROJECT_ROOT}/pins.txt" fixture_pins)
 file(READ "${PROJECT_ROOT}/.github/workflows/ci.yml" ci_workflow)
 string(FIND "${fixture_media_toolchain}" [=[--toolchain=msvc --target-os=win64 --disable-x86asm]=]
   windows_no_x86asm_route)
-string(FIND "${fixture_media_toolchain}" "--disable-inline-asm" common_no_inline_asm_route)
-string(FIND "${fixture_media_toolchain}" "#define HAVE_SSE2_INLINE 0" inline_asm_disabled_check)
+string(FIND "${fixture_media_toolchain}" "--disable-inline-asm" disabled_inline_asm_route)
+string(FIND "${fixture_media_toolchain}" "#define HAVE_SSE2_INLINE 1" inline_sse2_required_check)
 string(FIND "${fixture_media_toolchain}" "#define HAVE_X86ASM 0" windows_disabled_asm_check)
 string(FIND "${fixture_disc_flow}" [=["${PROJECT_SOURCE_DIR}/cmake/FixtureMediaToolchain.cmake"]=]
   media_toolchain_rebuild_dependency)
 string(FIND "${fixture_disc_flow}" [=["${PROJECT_SOURCE_DIR}/cmake/PsxavencMsvc.cmake"]=]
   msvc_compatibility_rebuild_dependency)
-if(windows_no_x86asm_route EQUAL -1 OR common_no_inline_asm_route EQUAL -1
-    OR inline_asm_disabled_check EQUAL -1 OR windows_disabled_asm_check EQUAL -1
+if(windows_no_x86asm_route EQUAL -1 OR NOT disabled_inline_asm_route EQUAL -1
+    OR inline_sse2_required_check EQUAL -1 OR windows_disabled_asm_check EQUAL -1
     OR media_toolchain_rebuild_dependency EQUAL -1 OR msvc_compatibility_rebuild_dependency EQUAL -1
     OR fixture_media_toolchain MATCHES "find_program\\(media_x86_assembler"
     OR fixture_media_script MATCHES "nasm-win64|yasm"
@@ -75,15 +75,44 @@ string(FIND "${ci_workflow}" [=[name: Build, test, package
 if(test_job_token EQUAL -1)
   message(FATAL_ERROR "the Linux fixture-parity CTest needs its job-scoped read-only GitHub token")
 endif()
-string(FIND "${fixture_media_toolchain}" [=[--cc=${media_compiler_name}]=] compiler_name_selection)
-string(FIND "${fixture_media_toolchain}" [=[set(configure_path_arg "PATH=${media_compiler_dir};$ENV{PATH}")]=] configure_path_prepend)
+string(FIND "${fixture_media_toolchain}" [=[--cc=${media_ffmpeg_compiler_name}]=] compiler_name_selection)
+string(FIND "${fixture_media_toolchain}" [=[set(configure_path_arg "PATH=${media_ffmpeg_compiler_dir};${media_compiler_dir};$ENV{PATH}")]=] configure_path_prepend)
 string(FIND "${fixture_media_toolchain}" [=["${configure_path_arg}" ${configure_command}]=] configure_path_use)
+string(FIND "${fixture_media_toolchain}" [=[ffmpeg-compiler=${media_ffmpeg_compiler}\nffmpeg-compiler-version=${media_ffmpeg_compiler_version}\n]=] compiler_identity)
 string(FIND "${fixture_media_toolchain}" [=[set(media_runtime_environment "PATH=${prefix}/bin;$ENV{PATH}")]=] windows_runtime_path)
 string(FIND "${fixture_media_toolchain}" [=[set(media_runtime_environment "LD_LIBRARY_PATH=${prefix}/lib:$ENV{LD_LIBRARY_PATH}")]=] linux_runtime_path)
 string(FIND "${fixture_media_toolchain}" [=[set(media_runtime_environment "DYLD_LIBRARY_PATH=${prefix}/lib:$ENV{DYLD_LIBRARY_PATH}")]=] macos_runtime_path)
 if(compiler_name_selection EQUAL -1 OR configure_path_prepend EQUAL -1 OR configure_path_use EQUAL -1
+    OR compiler_identity EQUAL -1
     OR windows_runtime_path EQUAL -1 OR linux_runtime_path EQUAL -1 OR macos_runtime_path EQUAL -1)
-  message(FATAL_ERROR "Windows FFmpeg configure must pass the selected MSVC compiler by its command name")
+  message(FATAL_ERROR "Windows FFmpeg configure must pass the selected Clang MSVC-compatible compiler by its command name")
+endif()
+string(FIND "${fixture_media_toolchain}" [=[if(NOT media_compiler_name STREQUAL "cl.exe" OR NOT IS_DIRECTORY "${media_compiler_dir}")]=] nested_msvc_identity)
+string(FIND "${fixture_media_toolchain}" [=[find_program(media_ffmpeg_compiler NAMES clang-cl.exe clang-cl REQUIRED)]=]
+  ffmpeg_clang_compiler)
+string(FIND "${fixture_media_toolchain}" [=[set(media_clang_target_triple "x86_64-pc-windows-msvc")]=]
+  ffmpeg_clang_target)
+string(FIND "${fixture_media_toolchain}" [=[schway__fixture_media_preflight_clang_x64_sse2(
+      "${media_ffmpeg_compiler}" "${media_clang_target_triple}" "${build_root}")]=]
+  ffmpeg_clang_target_preflight)
+string(FIND "${fixture_media_toolchain}" [=[#if !defined(_M_X64) || !defined(__x86_64__) || !defined(__SSE2__)]=]
+  ffmpeg_clang_target_macros)
+string(FIND "${fixture_media_toolchain}" [=["/clang:--target=${target_triple}" "${source_file}"]=]
+  ffmpeg_clang_target_compile)
+string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise /clang:--target=${media_clang_target_triple}")]=]
+  ffmpeg_clang_target_flag)
+string(FIND "${fixture_media_toolchain}" [=[COMMAND "${CMAKE_COMMAND}" -E env ${configure_environment}]=]
+  ffmpeg_configure)
+string(FIND "${fixture_media_toolchain}" [=["#define HAVE_SSE2_INLINE 1")]=] inline_sse2_configure_preflight)
+string(FIND "${fixture_media_toolchain}" [=[COMMAND ${media_make_command} -j2]=] ffmpeg_compile)
+if(nested_msvc_identity EQUAL -1 OR ffmpeg_clang_compiler EQUAL -1 OR ffmpeg_clang_target EQUAL -1
+    OR ffmpeg_clang_target_preflight EQUAL -1 OR ffmpeg_clang_target_flag EQUAL -1
+    OR ffmpeg_clang_target_macros EQUAL -1 OR ffmpeg_clang_target_compile EQUAL -1
+    OR ffmpeg_configure EQUAL -1
+    OR inline_sse2_configure_preflight EQUAL -1 OR ffmpeg_compile EQUAL -1
+    OR NOT ffmpeg_clang_target_preflight LESS ffmpeg_configure
+    OR NOT inline_sse2_configure_preflight LESS ffmpeg_compile)
+  message(FATAL_ERROR "Windows must keep psxavenc on cl.exe and preflight an explicit Clang x86_64/SSE2 target before FFmpeg configure and build")
 endif()
 string(FIND "${fixture_media_toolchain}" [=[set(import_library_directory "${prefix}/lib")
   if(WIN32)
@@ -135,7 +164,7 @@ if(msvc_float_guard EQUAL -1 OR msvc_float_preflight EQUAL -1 OR msvc_float_fall
     OR NOT msvc_float_fallback LESS msvc_make_build)
   message(FATAL_ERROR "MSVC system-header preflight and exact fallback removal must run before FFmpeg compilation")
 endif()
-string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise")]=] msvc_fp_precise)
+string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise /clang:--target=${media_clang_target_triple}")]=] msvc_fp_precise)
 if(msvc_fp_precise EQUAL -1)
   message(FATAL_ERROR "Windows FFmpeg builds must use precise floating-point mode so pinned C tables can constant-fold")
 endif()

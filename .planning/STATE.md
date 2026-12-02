@@ -6,9 +6,9 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T06:33:10Z"
+last_updated: "2026-12-02T07:23:17Z"
 last_activity: 2026-12-02
-last_activity_desc: Traced Windows movie parity to FFmpeg inline SSE2 FDCT; local scalar-path producer and full CI workflow pass, hosted proof pending
+last_activity_desc: Fresh local producer and 752-case CI workflow pass; explicit Windows x64 target reviewed, hosted producer and capture proof pending
 state_head: 1380eba8
 progress:
   total_phases: 3
@@ -522,6 +522,67 @@ controls passed, and `python3 -I tests/fixtures/media_generator.py tools/gen_dis
 1.82 seconds. No hosted Windows or pinned RetroArch result is yet proven for the scalar-path candidate. Plan 05
 remains incomplete pending Windows x64/ARM64 parity, retry of the transient macOS x64 download, and exact
 native PCM plus distinct indexed game frames on pinned RetroArch.
+
+### Phase 18 Plan 05 tenth hosted attempt and local-input correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; focused independent media-toolchain review. PR #52 head
+`63aa706db29106024d0649ac1c76853240c5f111` failed [CI run 46825601912](https://github.com/szTheory/schwaystation/actions/runs/46825601912).
+All seven started producer lanes reached the frozen-media check and produced the same result: CD-DA and XA matched,
+but `movie.str` was `980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b` instead of the frozen
+`f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`. The candidate's shared
+`--disable-inline-asm` setting disables FFmpeg's x86 SSE2 FDCT and selects its scalar FDCT; the scalar result is
+repeatable but does not match historical media. The six-platform matrix and all parity checks remain required.
+
+The earlier local workflow pass was not evidence for this producer candidate. Its
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media"` input contained Dec 1 media generated with the prior
+tool; those files predated the current FFmpeg configuration identity. A fresh encode using the rebuilt local
+candidate, `python3 -I tools/gen_disc.py --output-dir
+/private/tmp/schwaystation-phase18-scalar-probe-63aa --encoder
+"$PWD/build/ci/pins/psxavenc-bin/psxavenc"`, exited 0; the exact frozen-media verifier exited 2 and reported
+the same `980003e9…` movie hash as CI. The disposable output was removed and verified absent. The previous
+752/752 local workflow result remains valid for its supplied old media inputs, but it does not validate the new
+media producer.
+
+CI was canceled after 226 seconds wall time and used 1,391 raw runner-seconds (23.2 runner-minutes). Nightly
+run [46825601821](https://github.com/szTheory/schwaystation/actions/runs/46825601821) was canceled after 203
+seconds wall time and used 559 raw runner-seconds (9.3 runner-minutes); its completed vector and benchmark
+jobs passed. Neither run completed the full critical-path/quality report, and these unweighted runner times
+are not a billing estimate. No local child process or task-owned container remains. The next candidate restores
+inline SSE2 for Unix and investigates a Clang MSVC-compatible compiler for the Windows FFmpeg build while
+keeping the PSXAVENC frontend on MSVC; the required macro and one-frame media check must pass before a broad run.
+
+### Phase 18 Plan 05 eleventh candidate and fresh local verification (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; independent `review_phase18_capture_and_msvc_fixes` review. The reviewed candidate
+restores `HAVE_SSE2_INLINE=1` and `HAVE_X86ASM=0`. Windows uses `clang-cl` for pinned FFmpeg while the nested
+psxavenc target remains on `cl.exe`; the Windows FFmpeg target is explicitly `x86_64-pc-windows-msvc`. A cheap
+compile-only preflight requires `_M_X64`, `__x86_64__`, `__SSE2__` and 64-bit pointers before FFmpeg configure or
+build. The first focused review found the missing Windows ARM target selection; the follow-up review confirmed
+that the explicit target reaches both preflight and FFmpeg, is required by the identity validator, and has no
+remaining integration blocker.
+
+The rebuilt local x86_64/Rosetta FFmpeg identity reports `HAVE_SSE2_INLINE=1` and `HAVE_X86ASM=0`. Encoder
+identity validation passed and media generation exited 0 with XA=7056, CD-DA=4704 and STR=1 frame. The exact
+frozen verifier passed all four rows: CD-DA `70c81bf7b244649c2102960faabf1ffe28c1068b8dadb42d9f5cec6ae93ebe24`,
+movie `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, XA
+`760e14b268cb4aa38055d9f49d5486af8ab25f31b9d164d32ca8284e836a4e28`, and manifest
+`ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`. The media identity and frozen hashes
+are the same as the previous successful Unix producer route.
+
+The media-generator self-tests passed 13/13. The focused toolchain controls passed after running with a disposable
+`TEST_ROOT` under `/private/tmp`; it was verified absent after completion. One earlier invocation mistakenly set
+`TEST_ROOT` to the repository's `tests/` directory, which the control script intentionally removes after its
+synthetic cache checks. All 288 tracked test files were restored from `git archive HEAD tests`, and the only
+previously modified fixture-validator tests were reapplied. The tracked test tree is intact; subsequent controls
+used unique temporary roots. Action pins (52), timeout annotations (26), the 4,714-line repository-check budget,
+and `git diff --check origin/main` passed.
+
+With freshly generated media supplied to configure, `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/phase18-fresh-media"
+cmake --workflow --preset ci` exited 0: 752/752 CI tests passed in 76.78 seconds; the three platform packages
+were created; release checks passed 8/8 in 2.12 seconds. The workflow completed and its CTest children returned;
+the task's disposable CMake-control roots were removed. No CI workflow files changed, so the existing passing Act
+routing dry-run was not repeated. The updated source is ready for commit and a fresh PR #52 CI run; Windows x64/
+ARM producer hashes and the pinned RetroArch game A/V capture remain unproven on hosted runners.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

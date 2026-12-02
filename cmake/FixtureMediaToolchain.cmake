@@ -89,6 +89,29 @@ int main(void)
   endif()
 endfunction()
 
+function(schway__fixture_media_preflight_clang_x64_sse2 compiler target_triple build_root)
+  set(source_file "${build_root}/clang-x64-sse2.c")
+  set(object_file "${build_root}/clang-x64-sse2.obj")
+  file(WRITE "${source_file}" [=[
+#if !defined(_M_X64) || !defined(__x86_64__) || !defined(__SSE2__)
+#error Clang must target 64-bit x86 with SSE2 enabled
+#endif
+typedef char schway_x64_pointer_width[(sizeof(void *) == 8) ? 1 : -1];
+int schway_fixture_media_target_probe(void) { return 0; }
+]=])
+  execute_process(
+    COMMAND "${compiler}" /nologo /TC /c "/Fo${object_file}"
+      "/clang:--target=${target_triple}" "${source_file}"
+    RESULT_VARIABLE compile_result
+    OUTPUT_VARIABLE compile_output
+    ERROR_VARIABLE compile_error
+    TIMEOUT 30)
+  file(REMOVE "${source_file}" "${object_file}")
+  if(NOT "${compile_result}" STREQUAL "0")
+    message(FATAL_ERROR "fixture media: Clang x86_64/SSE2 target preflight failed for ${target_triple} (${compile_result}): ${compile_output}${compile_error}")
+  endif()
+endfunction()
+
 function(schway__fixture_media_dependencies)
   cmake_parse_arguments(ARG "" "BUILD_ROOT;PROJECT_ROOT" "" ${ARGN})
   foreach(var BUILD_ROOT PROJECT_ROOT)
@@ -166,7 +189,6 @@ function(schway__fixture_media_dependencies)
     --disable-doc
     --disable-debug
     --enable-asm
-    --disable-inline-asm
     --enable-runtime-cpudetect
     --disable-hwaccels
     --enable-shared
@@ -205,10 +227,28 @@ function(schway__fixture_media_dependencies)
     if(NOT media_compiler_name STREQUAL "cl.exe" OR NOT IS_DIRECTORY "${media_compiler_dir}")
       message(FATAL_ERROR "fixture media: the selected MSVC compiler path is invalid: ${CMAKE_C_COMPILER}")
     endif()
-    list(APPEND platform_options "--cc=${media_compiler_name}")
+    find_program(media_ffmpeg_compiler NAMES clang-cl.exe clang-cl REQUIRED)
+    get_filename_component(media_ffmpeg_compiler_dir "${media_ffmpeg_compiler}" DIRECTORY)
+    get_filename_component(media_ffmpeg_compiler_name "${media_ffmpeg_compiler}" NAME)
+    execute_process(COMMAND "${media_ffmpeg_compiler}" --version
+      RESULT_VARIABLE media_ffmpeg_compiler_result
+      OUTPUT_VARIABLE media_ffmpeg_compiler_output
+      ERROR_VARIABLE media_ffmpeg_compiler_error
+      OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT media_ffmpeg_compiler_result EQUAL 0)
+      message(FATAL_ERROR "fixture media: Clang MSVC-compatible compiler is unavailable (${media_ffmpeg_compiler_result}): ${media_ffmpeg_compiler_error}")
+    endif()
+    string(REGEX MATCH "^[^\r\n]+" media_ffmpeg_compiler_version "${media_ffmpeg_compiler_output}")
+    if(media_ffmpeg_compiler_version STREQUAL "")
+      message(FATAL_ERROR "fixture media: Clang MSVC-compatible compiler did not report its version")
+    endif()
+    list(APPEND platform_options "--cc=${media_ffmpeg_compiler_name}")
     # Match the Unix no-fast-math/no-contraction policy. /fp:strict disables
     # constant folding of upstream C static initializers and fails with C2099.
-    set(strict_flags "/fp:precise")
+    set(media_clang_target_triple "x86_64-pc-windows-msvc")
+    schway__fixture_media_preflight_clang_x64_sse2(
+      "${media_ffmpeg_compiler}" "${media_clang_target_triple}" "${build_root}")
+    set(strict_flags "/fp:precise /clang:--target=${media_clang_target_triple}")
     find_program(configure_shell NAMES sh.exe bash.exe
       PATHS "C:/msys64/usr/bin" NO_DEFAULT_PATH REQUIRED)
     find_program(media_make NAMES make gmake REQUIRED)
@@ -264,6 +304,7 @@ function(schway__fixture_media_dependencies)
   if(CMAKE_HOST_WIN32)
     string(APPEND identity "msvc-float-limits-preflight=system-headers-v1\n")
     string(APPEND identity "cmake-generator=${CMAKE_GENERATOR}\ncmake-generator-platform=${CMAKE_GENERATOR_PLATFORM}\n")
+    string(APPEND identity "ffmpeg-compiler=${media_ffmpeg_compiler}\nffmpeg-compiler-version=${media_ffmpeg_compiler_version}\n")
   endif()
   string(APPEND identity "target-arch=${media_target_arch}\n")
   string(APPEND identity "runtime-launcher=${media_launcher}\nruntime-launcher-args=${media_launcher_args}\n")
@@ -319,7 +360,7 @@ function(schway__fixture_media_dependencies)
     set(configure_command "${source_dir}/configure")
     if(CMAKE_HOST_WIN32)
       set(configure_command "${configure_shell};${source_dir}/configure")
-      set(configure_path_arg "PATH=${media_compiler_dir};$ENV{PATH}")
+      set(configure_path_arg "PATH=${media_ffmpeg_compiler_dir};${media_compiler_dir};$ENV{PATH}")
     else()
       set(configure_path_arg "PATH=$ENV{PATH}")
     endif()
@@ -337,6 +378,13 @@ function(schway__fixture_media_dependencies)
       schway__fixture_media_log_tail(configure_detail_tail "${source_dir}/ffbuild/config.log")
       message(FATAL_ERROR "fixture media: FFmpeg configure failed (${configure_result})\nconfigure stdout (last 4096 characters):\n${configure_log_tail}\nconfigure stderr (last 4096 characters):\n${configure_error_tail}\nconfigure test details (last 4096 characters):\n${configure_detail_tail}")
     endif()
+    file(READ "${source_dir}/config.h" configured_header)
+    foreach(required_macro IN ITEMS "#define HAVE_X86ASM 0" "#define HAVE_SSE2_INLINE 1")
+      string(FIND "${configured_header}" "${required_macro}" macro_position)
+      if(macro_position EQUAL -1)
+        message(FATAL_ERROR "fixture media: configured FFmpeg must select the frozen x86 SSE2 transform before build; missing '${required_macro}'")
+      endif()
+    endforeach()
     if(CMAKE_HOST_WIN32)
       # FFmpeg's floating-limit probe is not a valid MSVC file-scope constant
       # expression, so its fallback header's GCC-only include_next cannot be
@@ -402,7 +450,7 @@ function(schway__fixture_media_dependencies)
       "#define CONFIG_GPL 0" "#define CONFIG_NONFREE 0" "#define CONFIG_VERSION3 0"
       "#define CONFIG_AVFORMAT 1" "#define CONFIG_AVCODEC 1" "#define CONFIG_AVUTIL 1"
       "#define CONFIG_SWRESAMPLE 1" "#define CONFIG_SWSCALE 1"
-      "#define CONFIG_RUNTIME_CPUDETECT 1" "#define HAVE_SSE2_INLINE 0")
+      "#define CONFIG_RUNTIME_CPUDETECT 1" "#define HAVE_SSE2_INLINE 1")
     string(FIND "${config_header}" "${required_macro}" macro_position)
     if(macro_position EQUAL -1)
       message(FATAL_ERROR "fixture media: generated FFmpeg configuration is missing '${required_macro}'")
