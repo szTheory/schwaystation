@@ -385,8 +385,9 @@ digital core device. The runner's matching full-BIOS, playable-disc, input-file,
 mailbox at frame 1,364 and produces different local frames. The capture now assigns RetroPad/joypad on port 1
 only for `game-av-capture`, with a test that checks the mode scope. This is an evidence-backed diagnosis; the
 new pinned-app capture is still required to prove the correction. Both Windows architectures failed in pinned
-psxavenc `args.c` at line 529 with MSVC C2099. The source helper creates a validated positional-initializer
-copy in the build tree only; pinned source remains unchanged, and a negative table-order mutation is rejected.
+psxavenc `args.c` at line 529 with MSVC C2099 followed by C4047 callback-to-string warnings. The positional
+initializer rewrite attempted at that head did not resolve them; the corrected static-help-array fix is recorded
+in the next section.
 
 Hosted CI [46802302969](https://github.com/szTheory/schwaystation/actions/runs/46802302969) ended canceled after
 the known failures, with its required aggregate failing as expected. It consumed 6,395 runner-seconds (106.6
@@ -404,6 +405,27 @@ was rerun and exited 0: all 752 tests passed in 133.17 seconds, three packages w
 passed 8/8 in 1.71 seconds. The build step had no work to redo. Plan 05 remains incomplete until the next
 changed-head hosted run proves Windows x64/ARM64 and distinct pinned RetroArch game frames 600 and 1200, along
 with the native PCM check that now passes.
+
+### Phase 18 Plan 05 seventh hosted attempt and MSVC source correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root runtime model ID unavailable; focused gsd-code-reviewer gpt-6-luna
+xhigh found no code-changing blockers. PR #52 head `f2ba502b2ef7b1db93c157e401bee0aaff963c6a` failed hosted
+CI [46809262719](https://github.com/szTheory/schwaystation/actions/runs/46809262719): Windows x64 and ARM64
+still emitted C2099/C4047 for generated psxavenc `args.c`, and four lanes failed the MSVC helper control because
+it searched the include-mode pin path only. The attempt consumed 4,539 runner-seconds (75.7 unweighted
+runner-minutes) over 631 seconds wall time. The critical-path report did not finish; this is not a billing
+estimate and no full quality comparison is claimed. The macOS game capture did not run.
+
+The source correction converts the six static help-pointer objects into arrays in the generated copy, preserving
+the pinned designated table and callback mapping. A `/std:c11 /we4047` compile preflight runs with a 10-second
+bound before FFmpeg setup in both script and include modes, then removes its temporary object. The fixture
+control prefers the script-mode cache and falls back to include mode, validates the exact output, and checks
+that the pinned source hash is unchanged. Local `cc -std=c11 -pedantic-errors` compiled the generated copy;
+this does not establish MSVC behavior. Both source-layout controls passed, and focused CTests passed 2/2.
+
+The exact repository-check budget remained 4,714/4,714. The focused review and `git diff --check` passed. The
+local `cmake --workflow --preset ci` exited 0: 752/752 tests, three packages, and 8/8 release tests. Hosted
+Windows/MSVC and pinned RetroArch proof remain required before Plan 05 can complete.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

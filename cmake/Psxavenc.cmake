@@ -103,17 +103,20 @@ cmake_minimum_required(VERSION 3.25)
 project(psxavenc LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-include("${PSXAVENC_PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake")
-schway__fixture_media_dependencies(
-  BUILD_ROOT "${PSXAVENC_BUILD_ROOT}/ffmpeg"
-  PROJECT_ROOT "${PSXAVENC_PROJECT_ROOT}")
 include("${PSXAVENC_PROJECT_ROOT}/cmake/PsxavencMsvc.cmake")
 set(PSXAVENC_ARGS_SOURCE "${PSXAVENC_SOURCE_DIR}/psxavenc/args.c")
 if(MSVC)
   # Keep the pinned source intact; compile only this generated compatibility copy.
   schway__psxavenc_msvc_args_copy("${PSXAVENC_ARGS_SOURCE}"
     "${PSXAVENC_GENERATED_DIR}/msvc/args.c" PSXAVENC_ARGS_SOURCE)
+  schway__psxavenc_msvc_args_preflight("${CMAKE_C_COMPILER}"
+    "${PSXAVENC_SOURCE_DIR}/psxavenc" "${PSXAVENC_GENERATED_DIR}"
+    "${PSXAVENC_ARGS_SOURCE}" "${PSXAVENC_GENERATED_DIR}/msvc/args.obj")
 endif()
+include("${PSXAVENC_PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake")
+schway__fixture_media_dependencies(
+  BUILD_ROOT "${PSXAVENC_BUILD_ROOT}/ffmpeg"
+  PROJECT_ROOT "${PSXAVENC_PROJECT_ROOT}")
 add_executable(psxavenc
   "${PSXAVENC_SOURCE_DIR}/libpsxav/adpcm.c"
   "${PSXAVENC_SOURCE_DIR}/libpsxav/cdrom.c"
@@ -246,16 +249,20 @@ endforeach()
   return()
 endif()
 
-include("${schway__project_root}/cmake/FixtureMediaToolchain.cmake")
-schway__fixture_media_dependencies(
-  BUILD_ROOT "${PROJECT_BINARY_DIR}/pins/ffmpeg"
-  PROJECT_ROOT "${schway__project_root}")
 set(schway__psxavenc_args_source "${schway__psxavenc_source}/psxavenc/args.c")
 if(MSVC)
   include("${schway__project_root}/cmake/PsxavencMsvc.cmake")
   schway__psxavenc_msvc_args_copy("${schway__psxavenc_args_source}"
     "${schway__psxavenc_generated}/msvc/args.c" schway__psxavenc_args_source)
+  schway__psxavenc_msvc_args_preflight("${CMAKE_C_COMPILER}"
+    "${schway__psxavenc_source}/psxavenc" "${schway__psxavenc_generated}"
+    "${schway__psxavenc_args_source}"
+    "${schway__psxavenc_generated}/msvc/args-preflight.obj")
 endif()
+include("${schway__project_root}/cmake/FixtureMediaToolchain.cmake")
+schway__fixture_media_dependencies(
+  BUILD_ROOT "${PROJECT_BINARY_DIR}/pins/ffmpeg"
+  PROJECT_ROOT "${schway__project_root}")
 add_executable(schwaystation-psxavenc EXCLUDE_FROM_ALL
   "${schway__psxavenc_source}/libpsxav/adpcm.c"
   "${schway__psxavenc_source}/libpsxav/cdrom.c"

@@ -294,10 +294,11 @@ PCM plus indexed video frames 600 and 1200.
   comparison is claimed. The `perf` job did pass the merge-base comparison: `testcard` was 1,620,381
   instructions at 0 bp and `gpu_motion` was 138,406,446 at 0 bp; both SPU and CD idle metrics passed.
 - Windows x64 and ARM64 each built pinned FFmpeg, then failed while compiling pinned psxavenc `args.c` at line
-  529: MSVC C2099, “initializer is not a constant.” The field labels in the pinned format table caused later
-  entries to bind to the wrong struct members under this compiler. The workflow helper now makes a validated
-  build-tree-only positional copy on MSVC, after checking the table declaration, field order, and all 11 rows;
-  it leaves the pinned source untouched. A negative control swaps row fields and confirms rejection.
+  529: MSVC C2099, “initializer is not a constant,” followed by C4047 callback-to-string warnings. The first
+  local fix converted the designated table to positional rows, based on the apparent field mismatch. The next
+  hosted attempt still failed, so that diagnosis was wrong; the follow-up source inspection found the table
+  references help values declared as static pointer objects. The corrected generated-copy fix and its early
+  MSVC compile check are documented below.
 - macOS ARM ran pinned RetroArch 1.22.2 for 1,500 frames. The finalized Matroska metadata and native
   `pcm_s16le`, 44,100 Hz, stereo, 16-bit extraction passed the exact runner-reference PCM check. The subsequent
   indexed frame comparison failed: frames 600 and 1200 were identical, and the final screenshot was only 310
@@ -333,9 +334,49 @@ PCM plus indexed video frames 600 and 1200.
 - Local frame diagnosis used the same NTSC-U, full-BIOS, playable-disc and mailbox route as CI, with
   `--inputs tests/fixtures/playable.inputs`. Captures at frames 600 and 1200 exited 0 and visibly differed;
   both runner runs reached the mailbox at frame 1,364. These are local runner observations, not RetroArch
-  capture evidence. Raw frame captures were kept only in the task-scoped temporary directory and are being
-  removed after this diagnosis.
+  capture evidence. Raw frames and task-owned temporary directories were removed after diagnosis and verified
+  absent.
 
 The next reviewed changed head must confirm both Windows architectures compile the unchanged pinned psxavenc
 semantics and the pinned RetroArch capture produces distinct guest frames as well as the already-proven exact
 PCM. Plan 05 remains incomplete until that hosted run succeeds.
+
+## Seventh hosted attempt: MSVC initializer and source-layout controls still fail
+
+- PR: [#52](https://github.com/szTheory/schwaystation/pull/52), head
+  `f2ba502b2ef7b1db93c157e401bee0aaff963c6a`.
+- CI: [run 46809262719](https://github.com/szTheory/schwaystation/actions/runs/46809262719), canceled after the
+  known failures. Windows x64 and ARM64 again failed compiling the generated `args.c` copy with C2099 and
+  C4047. The positional rewrite did not resolve the compile failure. Linux x64, Linux ARM64, macOS ARM64 and
+  WASI also failed `fixtures.psxavenc.msvc_compatibility` because that head's control searched only the
+  include-mode `pins/psxavenc` cache, while the CI producer extracts into
+  `phase18-media-tools/encoder/source`. The macOS game capture did not run.
+- The run used 4,539 runner-seconds (75.7 unweighted runner-minutes) over 631 seconds (10m31s) wall time.
+  This is not a billing estimate. The exact-head critical-path report did not complete, so no full quality
+  metric comparison is claimed. Hygiene, title, changes, GPU reference, perf, no-FP and OpenBIOS jobs passed;
+  remaining long jobs were canceled after the required failure categories were conclusive.
+- The local diagnosis found that `format_info` statically initializes fields from six `static const char *const`
+  help pointer objects. The corrected Windows copy changes those declarations to `static const char []`, which
+  provides constant addresses while preserving the designated table, help text and callbacks. A bounded
+  `/std:c11 /we4047` compile now runs before pinned FFmpeg setup in both script and include build paths and
+  removes its object file on success or failure. This directly checks the previous C2099 and C4047 symptoms;
+  MSVC confirmation remains hosted-only.
+- The fixture control now prefers the script-mode pin cache and falls back to the include-mode cache. It checks
+  the exact transformed output, verifies the pinned source hash remains unchanged, and rejects a changed help
+  declaration.
+
+## Local verification after the seventh hosted attempt
+
+- Focused source review found no code-changing blockers.
+- Both source-cache layouts passed `tests/fixtures/psxavenc_msvc_controls.cmake`. The exact transformed file
+  compiled with local `cc -std=c11 -pedantic-errors`; this does not substitute for MSVC.
+- `ctest --test-dir build/ci -R '^fixtures[.](media_toolchain[.]identity_cache|psxavenc[.]msvc_compatibility)$' --output-on-failure --no-tests=error`
+  — exit 0, 2/2. These controls verify the bounded early compile is wired before FFmpeg setup and its temporary
+  object is removed.
+- `cmake -DROOT="$PWD" -DLIMIT=4714 '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -P tests/cmake/line_budget.cmake`
+  — exit 0 at 4,714/4,714; `git diff --check` — exit 0.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` — exit 0. All 752 CI
+  tests passed in 142.87 seconds, three packages were generated, and release checks passed 8/8 in 1.69 seconds.
+
+Plan 05 remains incomplete until a changed-head hosted run confirms the Windows C11 preflight, both Windows
+media builds, exact native PCM, and distinct RetroArch frames 600 and 1200.
