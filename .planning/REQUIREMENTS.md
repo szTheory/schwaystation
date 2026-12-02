@@ -30,11 +30,12 @@ net nine-line change to `tests/cmake/check_junit.cmake` for the exact-name media
 by the six-lane CTest route; all other skipped tests remain failures. Plan 05's measured timing-fingerprint
 controls require 11 additional repository-check lines to test workflow changes, functional composite-action
 changes, and metadata-only action edits independently. Both Windows jobs failed the positive CRLF control on
-reviewed head `cb8595f8`; the POSIX read-loop repair also failed on hosted Windows head `7b258ba2`. Use Git's
-`--ignore-cr-at-eol` comparator for the CRLF-specific byte comparison, retain the embedded and terminal bare-CR
-negative controls, and record the hosted result before proceeding. This keeps the evidence-backed repository-
-check inventory at exactly 4,722 lines (eight lines above the 4,714-line start) with no extra headroom. Ratchet
-it to the measured total at ship.
+reviewed head `cb8595f8`; the POSIX read-loop repair also failed on hosted Windows head `7b258ba2`. The Git
+`--ignore-cr-at-eol` comparator passed that control on Windows x64 head `53fe1ae5`, but a later Windows policy
+test exposed a missing PID-named timing scratch directory. Use `mktemp -d` under `RUNNER_TEMP` (falling back to
+`TMPDIR`) to create this temporary state uniquely, and retain the embedded and terminal bare-CR negative
+controls. The evidence-backed repository-check inventory is exactly 4,721 lines (seven lines above the
+4,714-line start) with no extra headroom. Ratchet it to the measured total at ship.
 
 ## v1 Requirements
 

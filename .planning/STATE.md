@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T12:35:44Z"
+last_updated: "2026-12-02T13:00:46Z"
 last_activity: 2026-12-02
-last_activity_desc: Git CR-at-EOL comparator passed local workflows and Act routing; hosted Windows retest pending
-state_head: 7b258ba2
+last_activity_desc: Windows CRLF control and current-head A/V passed; timing scratch fix passed locally, hosted retest pending
+state_head: 53fe1ae5
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits Windows confirmation of the Git CR-at-EOL comparator
-Last activity: 2026-12-02 -- hosted A/V passed; first CRLF repair failed Windows, replacement passed review and local workflows
+Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after the timing scratch fix
+Last activity: 2026-12-02 -- Windows CRLF and A/V passed on 53fe1ae5; timing metric test exposed a missing temp directory
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -103,6 +103,41 @@ containers, and their task caches were removed. No Windows behavior is claimed f
 Plan 18-05 remains active and Plan 18-06 cannot start until a reviewed successor head passes both Windows jobs
 and required CI. Next action: commit and push this reviewed local candidate on PR #52, then inspect the hosted
 run while it executes and after completion. No owner input is needed for this repair.
+
+### Phase 18 Plan 05 Windows comparator and timing-test follow-up (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent source review used gpt-6-luna xhigh.
+Active time was not separately measured.
+
+CI run [46882977009](https://github.com/szTheory/schwaystation/actions/runs/46882977009) ran on PR #52 head
+`53fe1ae5bbbf5bbeb49733bb67454c0c791be3db`. The macOS ARM64 job succeeded, including the actual pinned
+RetroArch session: `AV_OUTCOME=success`, 1,500 distinct FFV1/bgr0 320x240 frames, nonzero signed 16-bit stereo
+PCM at 44.1 kHz, 1,104,609 samples / 4,418,436 bytes, exact runner-reference match, SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The game capture step took 30 seconds.
+Windows x64 passed `policy.compat_doc_fresh` in 5.05 seconds, confirming the Git CR-at-EOL comparison on the
+hosted runner.
+
+Windows x64 later failed only `policy.quality_metrics`: its `required_match` case tried to write
+`/tmp/schway-ci-path.3611/jobs.json`, but that PID-named directory was missing. The same test passed on local
+macOS before and after the patch, so Windows/MSYS remained necessary validation. The run was canceled after
+6,355 aggregate runner-seconds (105.9 runner-minutes); this is runner time, not billing. Windows ARM64 and the
+remaining tail were canceled. The required-check gate did not produce a critical-path measurement. Nightly
+[46882977065](https://github.com/szTheory/schwaystation/actions/runs/46882977065) was canceled at 375 aggregate
+runner-seconds after the cheap classifier, vectors and three benchmark lanes; its changed-file comparison from
+the prior full Nightly found only workflow, compatibility-check and planning files, with no emulator, fixture or
+fuzz-input changes.
+
+The candidate now creates the timing scratch directory atomically with `mktemp -d` under `RUNNER_TEMP`, falling
+back to `TMPDIR`, and removes only that returned unique directory on exit. Independent review found no issues.
+The measured repository-check inventory is exactly 4,721 lines, seven over its 4,714-line start, with the bound
+declared and wired through REQUIREMENTS, CI, Nightly, hygiene and workflow controls.
+
+Current local verification: `policy.compat_doc_fresh` and `policy.quality_metrics` passed 2/2 in 37.28 seconds;
+the direct line-budget and workflow-registration checks passed; hygiene's `policy.gate_budget` passed 1/1 in
+0.01 seconds. The immediately preceding full local CI workflow passed 752/752, packaged all three deliverables
+and passed 8/8 release checks; it was not repeated for this narrowly scoped scratch-path change. No local CI,
+test or Act processes remain, and task temp roots were removed. The next action is to commit and push this
+reviewed fix, then complete the required hosted CI run before starting Plan 18-06.
 
 ### Phase 17 release reconciliation (2026-12-01)
 

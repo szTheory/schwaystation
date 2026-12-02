@@ -629,3 +629,30 @@ gate stopped before critical-path measurement.
 
 Plan 05 remains incomplete until a pushed successor passes both Windows CRLF controls and the required CI gates,
 while preserving the successful hosted A/V predicates above.
+
+## Windows comparator pass and timing-path failure on head 53fe1ae5 (2026-12-02)
+
+- CI run [46882977009](https://github.com/szTheory/schwaystation/actions/runs/46882977009) exercised the Git
+  comparator on Windows x64; `policy.compat_doc_fresh` passed in 5.05 seconds. The Windows x64 build later
+  failed `policy.quality_metrics`, not the documentation check. The failing `required_match` case reported
+  `scripts/ci-critical-path.sh: line 60` could not open `/tmp/schway-ci-path.3611/jobs.json` because that
+  PID-named scratch directory was absent. This was a separate timing-test harness failure.
+- The same run's macOS ARM64 host job
+  [143466919842](https://github.com/szTheory/schwaystation/actions/runs/46882977009/job/143466919842) passed
+  the complete game capture on head `53fe1ae5bbbf5bbeb49733bb67454c0c791be3db`: `AV_OUTCOME=success`; 1,500
+  distinct FFV1/bgr0 320x240 frames; PCM s16le, stereo, 44,100 Hz, 1,104,609 samples / 4,418,436 bytes;
+  exact runner-reference alignment; nonzero samples; SHA-256
+  `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The capture step took 30.36 seconds.
+- Required CI was canceled after the x64 failure at 6,355 aggregate runner-seconds; this is runner time, not
+  billing. The required-check gate therefore produced no critical-path result. Nightly
+  [46882977065](https://github.com/szTheory/schwaystation/actions/runs/46882977065) was canceled at 375 runner-
+  seconds after the classifier and unaffected vector/benchmark lanes. Comparing from the last full Nightly head
+  `919fb582337d4642561a054cf3a52c4befdd92a0` found only workflow, compatibility-check and planning files, so
+  remaining emulator, fixture and fuzz campaigns were redundant for this delta.
+- The fix replaces the PID-derived scratch path with `mktemp -d` under `RUNNER_TEMP` (falling back to `TMPDIR`)
+  and traps cleanup of only that unique directory. Source review found no issues. Local focused timing and docs
+  checks passed 2/2 in 37.28 seconds; hygiene's exact line-budget gate passed 1/1 in 0.01 seconds; exact budget
+  and workflow-registration preflights passed at 4,721 lines. The prior full local CI pass on the same emulator
+  and fixture sources remains valid; the hosted changed-head CI run remains required.
+
+Plan 05 remains active until the timing scratch fix passes on Windows and the full required CI gate succeeds.

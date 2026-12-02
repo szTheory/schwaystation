@@ -53,9 +53,8 @@ for group in 'build (' 'nofp ('; do
   [ "$count" -eq "$expected" ] || fail "duplicate or missing $group runner labels"
 done
 
-tmp=${TMPDIR:-/tmp}/schway-ci-path.$$
+tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/schway-ci-path.XXXXXX") || fail "could not create timing directory"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-mkdir -p "$tmp"
 flat="$tmp/jobs.json"
 jq '[.[].jobs[]]' "$pages" > "$flat" || fail "could not flatten paginated job records"
 jq -r '

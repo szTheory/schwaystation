@@ -262,6 +262,19 @@ the validator; only compare normalized files after they have been created.
 
 No source edits were made during this re-review.
 
+## Focused addendum: timing scratch directory recovery (2026-12-02)
+
+**Scope:** `scripts/ci-critical-path.sh` scratch-directory creation and the 4,721-line budget wiring, after
+Windows x64 passed `policy.compat_doc_fresh` on head `53fe1ae5` and a later hosted run exposed a missing
+`/tmp/schway-ci-path.<pid>` directory.
+
+**Result: no findings.** `mktemp -d` atomically creates a unique directory under `RUNNER_TEMP`, falling back
+to `TMPDIR` and then `/tmp`; the quoted path handles spaces, and the existing quoted `rm -rf "$tmp"` trap only
+removes the path created for this invocation. POSIX parameter expansion and `mktemp -d ...XXXXXX` match the
+workflow's Bash/Git Bash environment and an existing `RUNNER_TEMP` convention in `scripts/compat-ratchet.sh`.
+The inventory measures 4,721 lines, and CI, Nightly, hygiene, both workflow assertions, and REQUIREMENTS all
+use that limit. No tests were run.
+
 ## Final focused addendum: Git CRLF comparator and budget (2026-12-02)
 
 **Scope:** The replacement comparator in `scripts/compat-doc.sh`, the CRLF/embedded-CR/terminal-bare-CR
