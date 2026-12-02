@@ -262,6 +262,17 @@ the validator; only compare normalized files after they have been created.
 
 No source edits were made during this re-review.
 
+## Focused addendum: checksum stdin portability (2026-12-02)
+
+**Scope:** Fingerprint generation in `scripts/ci-critical-path.sh` after the Windows preflight showed that GNU
+`sha256sum` escaped the temporary filename with a leading backslash.
+
+**Result: approved; no findings.** Both `sha256sum < "$stream"` and `shasum -a 256 < "$stream"` hash standard
+input and emit the digest as field one without filename escaping. POSIX redirection works in Git Bash, macOS
+and Linux, preserves the existing `awk` parsing and pipeline behavior, and adds no counted source lines. The
+existing `policy.quality_metrics` check requires a lowercase hexadecimal fingerprint. No tests were run during
+review.
+
 ## Focused addendum: Windows timing-test diagnostic and preflight (2026-12-02)
 
 **Scope:** The failure-only captured-output message in `tests/cmake/quality_controls.cmake` and the

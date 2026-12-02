@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T15:24:37Z"
+last_updated: "2026-12-02T15:35:21Z"
 last_activity: 2026-12-02
-last_activity_desc: Current-head A/V passed; Windows timing failure now reports captured output and has an early preflight before the full suite
-state_head: 95fdae9a
+last_activity_desc: Windows preflight exposed GNU checksum path escaping; the hash-from-stdin fix passed local focused checks and is ready to push
+state_head: de5cc8db
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after resolving the Windows quality-test failure
-Last activity: 2026-12-02 -- Windows reached the quality-metric harness and A/V passed on 95fdae9a; diagnostic/preflight checks passed locally
+Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after the Windows fingerprint correction
+Last activity: 2026-12-02 -- Windows preflight exposed checksum filename escaping on de5cc8db
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -167,17 +167,38 @@ changed-file classifier because no emulator, fixture or fuzz inputs changed.
 Plan 05 remains active. The captured-output diagnostic must be committed and pushed, then the exact Windows
 failure must be identified and fixed before the required changed-head matrix and Plan 06 can proceed.
 
-The failure-only diagnostic now prints the nested timing script's captured output. A Windows-only
+The failure-only diagnostic prints the nested timing script's captured output. A Windows-only
 `policy.quality_metrics` preflight runs after configure/legacy-fixture preparation and before the full CMake
-workflow on both Windows architectures; the same assertion remains in the complete required test suite. This
-should expose another Windows failure before the long suite. The prior failures took 16.31 seconds on x64 and
-33.37 seconds on ARM64, so the expected green-run duplicate work is about 50 aggregate runner-seconds; the next
-hosted run will measure the actual cost. Independent review approved both changes. On macOS, the focused timing
-test passed 1/1 in 37.24 seconds after the workflow update; workflow registration, the exact 4,721-line budget,
-`git diff --check`, and `act pull_request --dryrun --strict -W .github/workflows/ci.yml` with explicit matrix
-images passed. The Act cache was task-scoped and removed; the dry-run created no containers. The next action is
-to push this reviewed follow-up on PR #52, inspect the early Windows preflight output, and fix its concrete
-cause before restarting the full required matrix.
+workflow on both Windows architectures; the same assertion remains in the complete required test suite. Its
+first run caught the failure in 7.62 seconds, before the long suite; see the next section.
+
+### Phase 18 Plan 05 GNU checksum filename-escape correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. A focused read-only review used gpt-6-luna
+xhigh. Active time was not separately measured.
+
+CI run [46914607567](https://github.com/szTheory/schwaystation/actions/runs/46914607567) on head
+`de5cc8db128654f3f322f44f115a92539730b2a3` failed the new x64 preflight in 7.62 seconds. Its captured output
+showed `fingerprint=\520801a...`: GNU `sha256sum` prepended a backslash when escaping the Windows temporary
+filename, and `awk` preserved it as part of the parsed field. The timing producer now hashes the stream through
+stdin with `sha256sum < "$stream"` or `shasum -a 256 < "$stream"`, so the filename cannot alter the digest
+field. Independent review approved this fix; the existing quality-metric control requires a lowercase hex
+fingerprint.
+
+The x64 job ended after 234 seconds, versus 599 seconds for the previous attempt that found the same issue only
+inside the full workflow, moving failure feedback about 6.1 minutes earlier. The run used 3,488 aggregate
+runner-seconds (58.1 runner-minutes), 3,630 fewer than that previous run; CI required produced no final
+critical-path metric. The Windows ARM64 lane was canceled before its preflight, and no new RetroArch host run
+completed. Nightly [46914607917](https://github.com/szTheory/schwaystation/actions/runs/46914607917) was canceled
+after its classifier; the 12 changed files were workflow, policy, compatibility and planning files, with no
+emulator, fixture or fuzz inputs. It used 279 aggregate runner-seconds.
+
+After the stdin-hash correction, `sh -n scripts/ci-critical-path.sh`, the exact 4,721-line budget,
+`git diff --check`, and focused `policy.quality_metrics` passed locally; the focused test passed 1/1 in 71.67
+seconds. The Windows workflow preflight, its wiring assertion and Act dry-run had already passed locally on the
+same workflow diff. The Act task cache was removed and its dry-run created no containers. Next: commit and push
+the checksum correction on PR #52, watch both Windows preflights first, then let the full required matrix finish
+if they pass.
 
 ### Phase 17 release reconciliation (2026-12-01)
 

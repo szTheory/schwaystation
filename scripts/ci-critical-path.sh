@@ -176,9 +176,9 @@ while IFS= read -r path; do
   printf '\n' >> "$stream"
 done < "$paths"
 if command -v sha256sum >/dev/null 2>&1; then
-  fingerprint=$(sha256sum "$stream" | awk '{print $1}')
+  fingerprint=$(sha256sum < "$stream" | awk '{print $1}')
 else
-  fingerprint=$(shasum -a 256 "$stream" | awk '{print $1}')
+  fingerprint=$(shasum -a 256 < "$stream" | awk '{print $1}')
 fi
 
 quality=${QUALITY_FILE:-quality.json}
