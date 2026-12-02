@@ -73,7 +73,7 @@ awk -F, 'NR > 1 { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, $4, $5,
 } > "$prefix.generated"
 if [ "$mode" = write ]; then
     cp "$prefix.generated" "$output"
-elif ! awk '{ sub(/\r$/, ""); print }' "$prefix.generated" > "$prefix.normalized" || ! awk '{ sub(/\r$/, ""); print }' "$output" > "$prefix.current" || ! cmp -s "$prefix.normalized" "$prefix.current"; then
-    printf 'compatibility: generated documentation is stale; generated_bytes=%s current_bytes=%s first_byte_differences=%s\n' "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" "$(cmp -l "$prefix.generated" "$output" 2>/dev/null | sed -n '1,8p' | tr '\n' ';')" >&2
+elif ! (for file in "$prefix.generated" "$output"; do LC_ALL=C od -An -v -t x1 "$file" | awk '{ for (i=1; i<=NF; i++) { if (previous_cr && $i != "0a") bad=1; previous_cr = ($i == "0d") } } END { exit bad || previous_cr }' || exit 1; done) || ! LC_ALL=C tr -d '\015' < "$prefix.generated" > "$prefix.normalized" || ! LC_ALL=C tr -d '\015' < "$output" > "$prefix.current" || ! cmp -s "$prefix.normalized" "$prefix.current"; then
+    printf 'compatibility: generated documentation is stale; generated_bytes=%s current_bytes=%s first_byte_differences=%s\n' "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" "$(if [ -f "$prefix.normalized" ] && [ -f "$prefix.current" ]; then cmp -l "$prefix.normalized" "$prefix.current"; else cmp -l "$prefix.generated" "$output"; fi 2>/dev/null | sed -n '1,8p' | tr '\n' ';')" >&2
     exit 1
 fi

@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T10:46:14Z"
+last_updated: "2026-12-02T11:21:50Z"
 last_activity: 2026-12-02
-last_activity_desc: Corrected Phase 18 capture motion and Windows/docs failures; local CI is green, hosted retest pending
-state_head: 447b53e5
+last_activity_desc: Windows CRLF normalizer passed review and the full local workflow; hosted confirmation pending
+state_head: 919fb582
 progress:
   total_phases: 3
   completed_phases: 1
@@ -669,6 +669,52 @@ The local workflow raises confidence but cannot establish the Windows PATH behav
 capture, exact PCM match, or hosted critical path. Plan 05 remains incomplete pending a new changed-head CI run
 with both Windows media producers, final A/V container checks, matching reference PCM, and distinct indexed
 RetroArch frames 600 and 1200.
+
+### Phase 18 Plan 05 hosted capture passed; Windows line-ending check needs repair (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused `gsd-code-reviewer` re-review pending on the final docs-normalization
+delta. PR #52 CI [run 46865107040](https://github.com/szTheory/schwaystation/actions/runs/46865107040) was
+canceled after both Windows jobs failed only `policy.compat_doc_fresh`; media generation and native MSVC
+restoration passed on both architectures, as did the macOS x64 and ARM64 build/test/package jobs. The sole
+Windows failure reproduced with generated docs at 10,601 bytes and CRLF control output at 10,694 bytes; the
+prior AWK normalizer still differed by 93 bytes. We have not treated that normalizer as fixed. The remaining
+known-failing CI tail was canceled after 15m31s wall time; summing job start-to-finish durations gives 6,987
+unweighted runner-seconds, with the longest started job at 882 seconds before cancellation. This is not a
+GitHub billing figure and the canceled run provides no completed CI critical-path quality report.
+
+The pinned RetroArch host integration passed in 1m43s on macOS ARM64 on the same head. It ran the game for
+1,500 frames; FFprobe reported FFV1/bgr0 320x240 video with 1,500 frames and PCM s16le, 44.1 kHz, stereo,
+16-bit audio. The actual captured PCM contained 1,104,609 samples / 4,418,436 bytes, exactly matched the
+runner reference byte count with `alignment=exact-count`, had SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`, and was nonzero. Indexed frames 600
+and 1200 decoded successfully and were distinct. The A/V driver reported `AV_OUTCOME=success`.
+
+Nightly [run 46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047) passed its
+complete vector suite, all four benchmark jobs, and the full bounded fuzz suite in 16m31s. Summed job wall
+durations were 1,325 unweighted runner-seconds; fuzz was the longest job at 975 seconds. These jobs provide
+coverage separate from the platform CI checks and were kept running after the CI failure.
+
+The new working-tree fix validates raw bytes so CR is accepted only immediately before LF, then removes CR for
+the equality comparison. The docs control now inserts a lone CR before ordinary text and requires stale-output
+rejection, in addition to its positive CRLF case. It preserves the 4,714-line check budget. This delta is
+reviewed and locally verified as recorded below. Phase 18 Plan 05 remains incomplete until a new changed head
+passes the Windows regression.
+
+### Phase 18 Plan 05 Windows CRLF repair reviewed and locally verified (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused independent `gsd-code-reviewer` re-review found no remaining findings.
+The correction checks raw bytes to reject any CR that is not followed by LF, then removes CR for comparison;
+its diagnostics use normalized files when available and raw files on early validation failures. The docs
+control accepts generated CRLF, restores LF, and proves a lone embedded CR is rejected. No content predicate
+was relaxed.
+
+`sh -n` and `bash -n` passed for both compatibility scripts. The docs control passed with a per-task temporary
+root under `/private/tmp`, confirmed absent after completion; `policy.compat_doc_fresh` passed 1/1 in 0.39s.
+Workflow routing, `git diff --check origin/main`, and the exact 4,714-line repository budget passed. The full
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` exited 0: 752/752
+tests passed in 81.89s, all three packages were generated, and release checks passed 8/8 in 1.64s. These checks
+run on macOS and cannot establish Windows/MSYS behavior. No task-owned process or temporary control root
+remains; the fix is ready to commit and push for the required Windows CI retest.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

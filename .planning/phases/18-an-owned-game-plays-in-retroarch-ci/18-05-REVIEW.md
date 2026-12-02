@@ -212,3 +212,67 @@ The prior identical-frame hosted run predates this corrected fixture, so it does
 this head. Hosted-only evidence remains: the pinned macOS RetroArch job must show distinct indexed game frames,
 finalized A/V capture, and the required PCM comparison; Windows CI must confirm the PowerShell/MSYS environment
 restore and CRLF behavior. No tests or source edits were made during this re-review.
+
+## Focused review addendum: byte-level compatibility-doc normalization (2026-12-02)
+
+**Scope:** The new `scripts/compat-doc.sh` comparison and diagnostic lines, after Windows CI run
+[46865107040](https://github.com/szTheory/schwaystation/actions/runs/46865107040) failed
+`policy.compat_doc_fresh` on both Windows architectures.
+
+**Result: 1 warning.** POSIX `tr -d '\015'` can remove carriage returns bytewise and is independent of AWK's
+text-line handling, so it should normalize CRLF input. However, it removes every CR byte, including CR characters
+inside a line. A stale checked-in document with an embedded CR can therefore compare equal after normalization,
+although its content differs from the generated document. The check is meant to tolerate line-ending differences
+while still rejecting stale content.
+
+### WR-02: Preserve embedded carriage returns during freshness comparison
+
+**Severity:** WARNING
+**File:** `scripts/compat-doc.sh:76`
+**Issue:** `tr -d '\015'` strips CR anywhere in either file rather than only the CR in a CRLF pair. This weakens
+the freshness predicate and can hide an unrelated content difference.
+**Fix:** Normalize only `CRLF` to `LF`, or reject CR bytes that are not immediately followed by LF before using
+the normalized comparison. Keep a byte-preserving mismatch diagnostic. The exact Windows command/path behavior
+is unproven until the corrected `policy.compat_doc_fresh` runs on Windows CI.
+
+No tests were run and no source edits were made during this review.
+
+## Final focused re-review addendum: line-ending validation (2026-12-02)
+
+**Scope:** The final `scripts/compat-doc.sh` comparison and the `docs` control mutation in
+`scripts/compat-controls.sh`, after CI run 46865107040.
+
+**Result: Prior WR-02 resolved; 1 diagnostic warning remains.** The `od -An -v -t x1` byte stream checks
+that every CR is immediately followed by LF before `tr -d '\015'` normalization. The new control retains the
+positive CRLF case and inserts a lone CR before ordinary text for the negative case. This preserves embedded
+CR differences and fixes the over-normalization concern. The command form is POSIX-compatible with the project
+shells; `od` is already used by the repository on its supported hosts. The counted repository-check sources
+remain exactly at the 4,714-line budget (`wc -l scripts/*.sh tests/cmake/*.cmake .githooks/*`). No tests were
+run during this review.
+
+### WR-03: Keep byte differences in embedded-CR diagnostics
+
+**Severity:** WARNING
+**File:** `scripts/compat-doc.sh:76-77`
+**Issue:** When the new CR validator rejects an embedded CR, `||` short-circuits before either normalized
+temporary file is created. The error path then runs `cmp -l` on those missing files with stderr suppressed, so
+`first_byte_differences` is empty for the exact embedded-CR failure covered by the new control.
+**Fix:** In the validation-failure path, compare the original files or report the offending byte offset from
+the validator; only compare normalized files after they have been created.
+
+No source edits were made during this re-review.
+
+## Final focused re-review addendum: stale-doc diagnostic fallback (2026-12-02)
+
+**Scope:** The final stale-doc diagnostic fallback in `scripts/compat-doc.sh` and the complete current
+compatibility-doc comparison/control delta.
+
+**Result: WR-03 resolved; no remaining source findings.** On a failed check, the diagnostic now uses normalized
+temporary files when both were created and otherwise compares the original generated and current documents.
+The embedded-CR validation failure therefore reaches `cmp -l` with existing inputs, while a content mismatch
+after successful normalization is compared without line-ending noise. The CR-only-before-LF scan prevents the
+fallback from weakening the freshness predicate; the positive CRLF control and embedded-CR negative control
+exercise the respective intended cases. The counted repository-check files remain at 4,714 lines. No tests were
+run during this re-review.
+
+No source edits were made during this re-review.
