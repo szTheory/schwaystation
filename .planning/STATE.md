@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T00:07:09Z"
+last_updated: "2026-12-02T02:19:59Z"
 last_activity: 2026-12-02
-last_activity_desc: Fixed Windows FFmpeg float-header fallback and stale BIOS option after hosted CI failures
-state_head: 729b6ff8
+last_activity_desc: Verified the final FFmpeg profile locally; the corrected hosted Windows and RetroArch capture run is next
+state_head: 91aa786e
 progress:
   total_phases: 3
   completed_phases: 1
@@ -304,6 +304,28 @@ disc registration, the 4,714-line repository-check budget and `git diff --check 
 The WASI timeout static check first ran before its focused re-review; the final timeout, pin, disc-registration,
 focused CTest, budget and diff checks were rerun afterward and passed. CI rerun and the required Nightly
 decision remain pending the next push.
+
+### Phase 18 Plan 05 corrected FFmpeg profile local proof (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime model ID unavailable. On source head
+`91aa786e52505c7994ec7f9b5fd717203898766c`, the final minimal FFmpeg 8.0.3 profile rebuilt successfully and
+`tools/build-fixture-media.sh build/phase18-profile-check/tool build/phase18-profile-check/disc-media` exited
+0. Its media coverage matched XA 7,056 sectors, CD-DA 4,704 frames and one STR frame; all four generated hashes
+matched the frozen baseline recorded in `18-CAPTURE-EVIDENCE.md`. The generated tool advertised raw `s16le`
+and `image2` muxers plus `scale` and `select` filters. Synthetic Matroska PCM copy exited 0 at 352,800 bytes;
+two BMP frames extracted and passed 320x240/difference validation. This verifies the tool profile and extraction
+commands only, not actual RetroArch recording.
+
+The parser/PCM self-tests, 12 fixture-media generator tests, direct media-toolchain controls, cached-media
+`cmake --preset ci` configure, and focused identity-cache/parser CTest all passed. The CTest selector passed
+2/2 in 0.07 seconds. `act pull_request --dryrun --strict` exited 0 but validated only changes, hygiene, title
+and required-aggregate routing; its synthetic event did not resolve the heavy matrix, and it ran no steps.
+`scripts/hygiene.sh` exited 0 in about 61 seconds after the evidence path was changed to the repository-root
+form; `git diff --check origin/main` passed. The profile's nested configure reported 288.7 seconds; no
+optimization is inferred from this single local run. The complete local command trace and hashes are in the
+capture evidence.
+The source review remains clean. Corrected Windows FFmpeg compilation and the real pinned RetroArch capture
+remain hosted-only and are required before Plan 05 can complete.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

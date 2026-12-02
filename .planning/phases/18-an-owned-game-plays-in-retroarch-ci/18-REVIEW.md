@@ -1,15 +1,21 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-01T14:51:25Z
+reviewed: 2026-12-02T02:03:55Z
 depth: standard
-files_reviewed: 6
+files_reviewed: 12
 files_reviewed_list:
   - cmake/FixtureMediaToolchain.cmake
-  - cmake/Psxavenc.cmake
-  - cmake/FixtureMediaLinuxX86_64.cmake
   - tests/fixtures/media_generator.py
   - tests/fixtures/media_toolchain_controls.cmake
-  - tests/fixtures/tests.cmake
+  - tests/cmake/workflows.cmake
+  - tests/cmake/quality_controls.cmake
+  - tests/retroarch/action.yml
+  - tests/retroarch/run_retroarch.cmake
+  - tests/retroarch/verify.py
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-05-PLAN.md
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-06-PLAN.md
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-07-PLAN.md
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-CAPTURE-EVIDENCE.md
 findings:
   critical: 0
   warning: 0
@@ -21,24 +27,26 @@ status: clean
 
 # Phase 18: Code Review Report
 
-**Reviewed:** 2026-12-01T14:51:25Z
+**Reviewed:** 2026-12-02T02:03:55Z
 
 **Depth:** standard
 
-**Files Reviewed:** 6
+**Files Reviewed:** 12
 
 **Status:** clean
 
 ## Summary
 
-Re-reviewed the Plan 09 media-tool paths after the reported fixes, including the focused FFmpeg source-tree reset, and reviewed the Plan 03 cache-invalidation predicate and its test registration. Windows generator selection follows the installed Visual Studio major version from `vswhere`, checks that CMake supports the selected generator, retains the x64 platform, and records generator/platform identity only for Windows. The Python mutation tests exercise both a non-x64 Windows platform and one Linux ARM compiler value that disagrees with the recorded cross compiler; each valid Unix/Windows identity fixture includes exactly one `--cc`. The new CMake control test calls the same `schway__fixture_media_cache_identity_matches` function used by production, accepts matching archive/configuration identity only when the generated `config.h` is present, and rejects an ARM64 identity against the expected x86_64 identity. Production gates install reuse on that predicate; when it fails, it removes the FFmpeg source tree (including stale objects) and re-extracts from the archive whose SHA-256 was verified earlier, while preserving the sibling pinned archive and adjacent configure/build/install logs. The test is registered in the fixtures inventory. No further bugs, security issues, or quality defects were found in these six scoped files. The [runner image inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows11-VS2026-Arm64-Readme.md) and [CMake generator documentation](https://cmake.org/cmake/help/latest/manual/cmake-generators.7.html) are consistent with the selected VS 17/18 mapping.
+The reduced FFmpeg component set follows the recurring consumers: the fixture generator reads authored WAV/PCM and PPM inputs, while the capture checks need Matroska demux, FFV1 and PCM decoding, the `select` and `scale` filters, BMP/image2 output, raw s16le output, and file I/O. The runtime configuration check tokenizes quoted `-version` options with `shlex`, so comma-separated component lists compare against `EXPECTED_LGPL_OPTIONS` as complete options; its regression test covers a quoted demuxer list and a missing required option. The latest profile correction enables the raw PCM muxer using FFmpeg's configure component name `pcm_s16le` (the runtime metadata showed `CONFIG_PCM_S16LE_MUXER=0` for the format name `s16le`) and omits a PCM encoder because the recurring extraction uses stream copy. It also enables `scale` for the bgr0-to-BMP conversion path. CMake, identity expectations and component controls agree on these options. The RetroArch action matcher and quality-control mutation follow the A/V-only mode. The PCM validator accepts an exact runner match, or one additional leading/trailing stereo frame only when the remaining bytes match the runner reference exactly. Both reads are capped before comparison, with oversize controls in the self-test. Plans 05–07 keep the startup/sample mapping fixed and avoid offset search.
 
-All reviewed files meet quality standards. No issues found.
+All reviewed files meet quality standards. No source defect found. The earlier reduced-profile build exposed unregistered s16le output and missing bgr0-to-BMP conversion; this correction uses the actual muxer component name and adds the required scale filter without an unused encoder. Rebuild and rerun the extraction smoke to verify the corrected component closure. The repaired hosted RetroArch capture also remains to be verified.
+
+## Narrative Findings (AI reviewer)
+
+No findings.
 
 ---
 
-_Reviewed: 2026-12-01T14:51:25Z_
-
+_Reviewed: 2026-12-02T02:03:55Z_
 _Reviewer: the agent (gsd-code-reviewer)_
-
 _Depth: standard_

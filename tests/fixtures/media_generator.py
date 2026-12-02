@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -80,10 +81,13 @@ HISTORICAL_PROVENANCE_KEYS = (
 )
 EXPECTED_LGPL_OPTIONS = (
     "--disable-gpl", "--disable-nonfree", "--disable-version3", "--disable-autodetect",
-    "--disable-network", "--disable-doc", "--disable-debug", "--enable-asm",
+    "--disable-everything", "--disable-network", "--disable-doc", "--disable-debug", "--enable-asm",
     "--enable-runtime-cpudetect", "--disable-hwaccels", "--enable-shared",
-    "--disable-static", "--enable-avformat", "--enable-avcodec", "--enable-avutil",
+    "--disable-static", "--enable-avformat", "--enable-avcodec", "--enable-avutil", "--enable-avfilter",
     "--enable-swresample", "--enable-swscale", "--enable-ffmpeg", "--enable-ffprobe",
+    "--enable-protocol=file", "--enable-demuxer=image2,matroska,wav",
+    "--enable-decoder=ffv1,pcm_s16le,ppm", "--enable-encoder=bmp",
+    "--enable-filter=scale,select", "--enable-muxer=image2,pcm_s16le",
 )
 
 
@@ -520,6 +524,19 @@ def media_runtime_environment(prefix, environ=None):
     return runtime_environment
 
 
+def validate_runtime_configuration(version_output, required_options):
+    configuration = re.search(r"(?m)^configuration:\s*(.*)$", version_output)
+    if not configuration:
+        raise MediaVerificationError("FFmpeg runtime does not report configure options")
+    try:
+        runtime_options = shlex.split(configuration.group(1))
+    except ValueError as error:
+        raise MediaVerificationError("FFmpeg runtime configure options are malformed") from error
+    for option in required_options:
+        if option not in runtime_options:
+            raise MediaVerificationError(f"FFmpeg runtime is missing required configure option {option}")
+
+
 def shell_single_quote(value):
     return "'" + str(value).replace("'", "'\\''") + "'"
 
@@ -583,9 +600,7 @@ def current_encoder_identity(encoder_path):
     }
     if libraries != expected_libraries:
         raise MediaVerificationError("FFmpeg library versions differ from the official 8.0.3 release")
-    for option in EXPECTED_LGPL_OPTIONS:
-        if option not in version_output:
-            raise MediaVerificationError(f"FFmpeg runtime is missing required configure option {option}")
+    validate_runtime_configuration(version_output, EXPECTED_LGPL_OPTIONS)
     psxavenc_pin = pins["psxavenc"]
     config_sha = sha256_bytes(config_identity_path.read_bytes())
     encoder_sha = sha256_bytes(encoder.read_bytes())
@@ -1009,6 +1024,17 @@ def expected_normalized(source):
 
 
 class MediaNormalizationTests(unittest.TestCase):
+    def test_runtime_configuration_accepts_shell_quoted_component_lists(self):
+        configuration = (
+            "ffmpeg version 8.0.3\nconfiguration: --disable-everything "
+            "--enable-demuxer='image2,matroska,wav' --extra-cflags='-arch x86_64'\n"
+        )
+        validate_runtime_configuration(configuration, (
+            "--disable-everything", "--enable-demuxer=image2,matroska,wav",
+        ))
+        with self.assertRaisesRegex(MediaVerificationError, "missing required configure option --enable-decoder=ffv1"):
+            validate_runtime_configuration(configuration, ("--enable-decoder=ffv1",))
+
     def test_runtime_environment_adds_the_pinned_ffmpeg_path(self):
         with tempfile.TemporaryDirectory(prefix="runtime-env-") as temporary:
             prefix = pathlib.Path(temporary)

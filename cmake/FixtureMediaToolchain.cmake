@@ -155,6 +155,7 @@ function(schway__fixture_media_dependencies)
     --disable-nonfree
     --disable-version3
     --disable-autodetect
+    --disable-everything
     --disable-network
     --disable-doc
     --disable-debug
@@ -166,10 +167,17 @@ function(schway__fixture_media_dependencies)
     --enable-avformat
     --enable-avcodec
     --enable-avutil
+    --enable-avfilter
     --enable-swresample
     --enable-swscale
     --enable-ffmpeg
-    --enable-ffprobe)
+    --enable-ffprobe
+    --enable-protocol=file
+    --enable-demuxer=image2,matroska,wav
+    --enable-decoder=ffv1,pcm_s16le,ppm
+    --enable-encoder=bmp
+    --enable-filter=scale,select
+    --enable-muxer=image2,pcm_s16le)
 
   set(platform_options)
   set(media_launcher)

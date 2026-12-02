@@ -171,9 +171,40 @@ the local Make probe and regression control pass; hosted Windows verification is
   - Repository-check inventory — exit 0 at 4,714/4,714; `git diff --check origin/main` — exit 0.
 
 Plan 05 remains incomplete. The next exact head must confirm Windows media under `/fp:precise`, all 642 WASI
-tests, actual finalized game-session PCM, exact audio extraction, and indexed video frames 600 and 1200. Inspect
-the complete hosted critical path and runner use; the successful boot or container metadata alone is not enough.
+tests, actual finalized game-session PCM whose reference-sized edge window matches the runner exactly, and indexed
+video frames 600 and 1200. Inspect the complete hosted critical path and runner use; successful boot or container
+metadata alone is not enough.
 
 Plan 05 remains incomplete. Record the next exact head, run URL, exit status, finalization and decoder predicates,
 PCM sample count/hash, decoded frame indices, CI critical path and Actions duration below. The pinned app must
 prove both actual game-session audio capture and the unified A/V route.
+
+## Final local FFmpeg profile verification
+
+- Source head before push: `91aa786e52505c7994ec7f9b5fd717203898766c`. No hosted run URL exists for this local-only
+  verification. It does not establish that the pinned RetroArch app finalized a real game-session recording.
+- `tools/build-fixture-media.sh build/phase18-profile-check/tool build/phase18-profile-check/disc-media` — exit
+  0. The minimal pinned FFmpeg 8.0.3 profile built and generated the expected media coverage (XA 7,056 sectors,
+  CD-DA 4,704 frames, STR 1 frame). All four outputs matched their frozen hashes: `cdda.wav`
+  `70c81bf7b244649c2102960faabf1ffe28c1068b8dadb42d9f5cec6ae93ebe24`, `media.sha256`
+  `ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`, `movie.str`
+  `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, and `xa.xa`
+  `760e14b268cb4aa38055d9f49d5486af8ab25f31b9d164d32ca8284e836a4e28`.
+- The produced FFmpeg advertised the required `s16le` and `image2` muxers and `scale` and `select` filters.
+  Copying PCM from a two-second synthetic Matroska exited 0 and produced 352,800 bytes. Extracting its two
+  frames to BMP exited 0; the validator accepted both as 320x240 and confirmed they were distinct. These are
+  toolchain/extraction checks, not game capture evidence.
+- `python3 -I tests/retroarch/verify.py self-test` — exit 0; parser and PCM controls passed. The separate
+  fixture-media generator unit suite passed 12/12. The direct media-toolchain controls script exited 0.
+- `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/phase18-profile-check/disc-media" cmake
+  --preset ci` — exit 0 (0.9 seconds). The focused identity-cache and RetroArch parser CTest selector passed
+  2/2 in 0.07 seconds. `git diff --check origin/main` exited 0.
+- `scripts/hygiene.sh` — exit 0 in about 61 seconds after replacing the absolute workspace path with the
+  repository-root form.
+- `act pull_request --dryrun --strict -W .github/workflows/ci.yml` with explicit mappings for all six runner
+  labels — exit 0. Act validated the `changes`, `hygiene`, `title` and required-aggregate routing only; its
+  synthetic pull-request event did not resolve the heavy matrix outputs, so it did not validate platform jobs
+  or execute steps. Dry run created no Docker resources. Its task-scoped action cache was removed afterward.
+
+Plan 05 remains incomplete until the corrected changed-head CI passes Windows FFmpeg and proves the pinned
+RetroArch game-session Matroska, exact runner-reference PCM window and indexed frames 600 and 1200.

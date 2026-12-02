@@ -88,6 +88,15 @@ string(FIND "${fixture_media_toolchain}" [=[set(strict_flags "/fp:precise")]=] m
 if(msvc_fp_precise EQUAL -1)
   message(FATAL_ERROR "Windows FFmpeg builds must use precise floating-point mode so pinned C tables can constant-fold")
 endif()
+foreach(required_component IN ITEMS
+    --disable-everything --enable-avfilter --enable-protocol=file
+    --enable-demuxer=image2,matroska,wav --enable-decoder=ffv1,pcm_s16le,ppm
+    --enable-encoder=bmp --enable-filter=scale,select --enable-muxer=image2,pcm_s16le)
+  string(FIND "${fixture_media_toolchain}" "${required_component}" component_position)
+  if(component_position EQUAL -1)
+    message(FATAL_ERROR "fixture media must enable only the media components used by the generator and capture checks: ${required_component}")
+  endif()
+endforeach()
 
 set(simulated_path_assignment "PATH=compiler dir;existing one;existing two")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${simulated_path_assignment}"

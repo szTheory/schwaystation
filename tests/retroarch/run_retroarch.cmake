@@ -4,35 +4,13 @@ foreach(var RETROARCH CORE INFO TEMPLATE RA_DIR FRAMES SHOT)
     message(FATAL_ERROR "run_retroarch: -D${var} is required")
   endif()
 endforeach()
-if(MODE STREQUAL "game-capture")
-  foreach(var VERIFY SYSTEM_BIOS CONTENT REFERENCE_PCM)
-    if("${${var}}" STREQUAL "")
-      message(FATAL_ERROR "run_retroarch: MODE=game-capture requires -D${var}")
-    endif()
-  endforeach()
-  foreach(path SYSTEM_BIOS CONTENT REFERENCE_PCM VERIFY)
-    if(NOT EXISTS "${${path}}")
-      message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
-    endif()
-  endforeach()
-elseif(MODE STREQUAL "game-av-capture")
+if(MODE STREQUAL "game-av-capture")
   foreach(var VERIFY SYSTEM_BIOS CONTENT REFERENCE_PCM FFMPEG FFPROBE)
     if("${${var}}" STREQUAL "")
       message(FATAL_ERROR "run_retroarch: MODE=game-av-capture requires -D${var}")
     endif()
   endforeach()
   foreach(path SYSTEM_BIOS CONTENT REFERENCE_PCM VERIFY FFMPEG FFPROBE)
-    if(NOT EXISTS "${${path}}")
-      message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
-    endif()
-  endforeach()
-elseif(MODE STREQUAL "game-ffmpeg-wav-capture")
-  foreach(var VERIFY SYSTEM_BIOS CONTENT REFERENCE_PCM)
-    if("${${var}}" STREQUAL "")
-      message(FATAL_ERROR "run_retroarch: MODE=game-ffmpeg-wav-capture requires -D${var}")
-    endif()
-  endforeach()
-  foreach(path SYSTEM_BIOS CONTENT REFERENCE_PCM VERIFY)
     if(NOT EXISTS "${${path}}")
       message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
     endif()
@@ -44,18 +22,7 @@ foreach(sub home assets cache cores info logs playlists saves shots states syste
 endforeach()
 set(AUDIO_ENABLE false)
 set(GAME_AUDIO_CONFIG "")
-if(MODE STREQUAL "game-capture")
-  set(AUDIO_ENABLE true)
-  set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
-audio_sync = "false"
-audio_rate_control = "false"
-audio_dsp_plugin = ""
-audio_mixer_enable = "false"
-audio_mixer_mute_enable = "false"
-record_driver = "wav"
-]=])
-  set(AUDIO_FILE "${RA_DIR}/game.wav")
-elseif(MODE STREQUAL "game-av-capture")
+if(MODE STREQUAL "game-av-capture")
   set(AUDIO_ENABLE true)
   set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
 audio_sync = "false"
@@ -76,22 +43,6 @@ frame_drop_ratio = 1
 scale_factor = 1
 threads = 1
 ]=])
-elseif(MODE STREQUAL "game-ffmpeg-wav-capture")
-  set(AUDIO_ENABLE true)
-  set(GAME_AUDIO_CONFIG [=[audio_out_rate = "44100"
-audio_sync = "false"
-audio_rate_control = "false"
-audio_dsp_plugin = ""
-audio_mixer_enable = "false"
-audio_mixer_mute_enable = "false"
-record_driver = "ffmpeg"
-]=])
-  set(AUDIO_FILE "${RA_DIR}/game-ffmpeg.wav")
-  set(RECORD_CONFIG "${RA_DIR}/record-wav.cfg")
-  file(WRITE "${RECORD_CONFIG}" [=[format = wav
-acodec = pcm_s16le
-sample_rate = 44100
-]=])
 endif()
 configure_file("${TEMPLATE}" "${RA_DIR}/test.cfg" @ONLY)
 if(AUDIO_ENABLE)
@@ -104,7 +55,7 @@ set(core_options)
 if(NOT "${PROBE_CONTENT}" STREQUAL "")
   list(APPEND core_options "schwaystation_analog_mode = \"digital\"")
 endif()
-if(MODE MATCHES "^game(-av|-ffmpeg-wav)?-capture$")
+if(MODE STREQUAL "game-av-capture")
   list(APPEND core_options
     "schwaystation_bios = \"openbios.bin\""
     "schwaystation_boot = \"full\"")
@@ -122,12 +73,10 @@ if(NOT "${PROBE_CONTENT}" STREQUAL "" AND NOT EXISTS "${PROBE_CONTENT}")
   message(FATAL_ERROR "run_retroarch: PROBE_CONTENT does not exist")
 endif()
 set(modes run)
-if(MODE MATCHES "^game(-av|-ffmpeg-wav)?-capture$" OR MODE STREQUAL "game-ffmpeg-wav-capture")
+if(MODE STREQUAL "game-av-capture")
   set(modes game)
   set(recording_args --record "${AUDIO_FILE}")
-  if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game-ffmpeg-wav-capture")
-    list(APPEND recording_args --recordconfig "${RECORD_CONFIG}")
-  endif()
+  list(APPEND recording_args --recordconfig "${RECORD_CONFIG}")
   file(REMOVE "${AUDIO_FILE}")
 elseif(MODE STREQUAL "cards")
   set(cards "${RA_DIR}/saves/memcard_roundtrip.srm" "${RA_DIR}/saves/memcard_roundtrip.1.mcr")
@@ -196,27 +145,7 @@ foreach(mode IN LISTS modes)
     endif()
   endif()
 endforeach()
-if(MODE STREQUAL "game-capture" OR MODE STREQUAL "game-ffmpeg-wav-capture")
-  if(NOT EXISTS "${AUDIO_FILE}")
-    message(FATAL_ERROR "RetroArch game audio recording produced no WAV file: ${AUDIO_FILE}")
-  endif()
-  file(SIZE "${AUDIO_FILE}" audio_capture_bytes)
-  file(READ "${AUDIO_FILE}" audio_capture_header LIMIT 12 HEX)
-  file(SIZE "${REFERENCE_PCM}" expected_audio_bytes)
-  math(EXPR max_audio_bytes "${FRAMES} * 887 * 4 + 4096")
-  if(expected_audio_bytes LESS 4 OR expected_audio_bytes GREATER max_audio_bytes OR
-     NOT expected_audio_bytes MATCHES "^[0-9]+$")
-    message(FATAL_ERROR "runner PCM reference size ${expected_audio_bytes} is outside the bounded game-frame contract")
-  endif()
-  execute_process(COMMAND python3 "${VERIFY}" capture-audio "${AUDIO_FILE}"
-      "${expected_audio_bytes}" "${max_audio_bytes}"
-    RESULT_VARIABLE verify_result OUTPUT_VARIABLE verify_output ERROR_VARIABLE verify_error)
-  if(NOT verify_result STREQUAL "0")
-    message(FATAL_ERROR "RetroArch game audio failed strict PCM capture validation (${verify_result}); bytes=${audio_capture_bytes}; header=${audio_capture_header}: ${verify_output}${verify_error}")
-  endif()
-  string(STRIP "${verify_output}${verify_error}" verify_output)
-  message(STATUS "${verify_output}")
-elseif(MODE STREQUAL "game-av-capture")
+if(MODE STREQUAL "game-av-capture")
   if(NOT EXISTS "${AUDIO_FILE}")
     message(FATAL_ERROR "RetroArch FFmpeg game recording produced no Matroska file")
   endif()
@@ -298,7 +227,7 @@ elseif(MODE STREQUAL "game-av-capture")
     message(FATAL_ERROR "Pinned FFmpeg could not extract unchanged PCM (${extract_audio_result}): ${extract_audio_output}${extract_audio_error}")
   endif()
   execute_process(COMMAND python3 "${VERIFY}" capture-pcm "${raw_pcm}"
-      "${expected_audio_bytes}" "${max_audio_bytes}"
+      "${REFERENCE_PCM}" "${max_audio_bytes}"
     RESULT_VARIABLE pcm_result OUTPUT_VARIABLE pcm_output ERROR_VARIABLE pcm_error)
   if(NOT pcm_result STREQUAL "0")
     message(FATAL_ERROR "RetroArch Matroska PCM failed exact native validation (${pcm_result}): ${pcm_output}${pcm_error}")
