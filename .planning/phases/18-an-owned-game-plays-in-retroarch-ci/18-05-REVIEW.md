@@ -84,3 +84,16 @@ MSVC include-scanner path active. The regression control checks all three assign
 The evidence accurately records the malformed AWK command from the failed hosted run, distinguishes canceled
 lanes from independent results, and labels the new fix as under review with local controls and hosted Windows
 verification still pending. No tests were run as part of this review.
+
+## Focused review addendum: MSVC float fallback and legacy BIOS list (2026-12-02)
+
+**Scope:** `cmake/FixtureMediaToolchain.cmake`, `tests/fixtures/media_toolchain_controls.cmake`, and
+`libretro/libretro.c`.
+
+**Result: No findings.** The preflight is guarded by the Windows-host path, compiles and runs with bounded
+timeouts, and removes its temporary source/object/executable on completion. The fallback edit targets only
+the standalone `CPPFLAGS` include token and runs after the preflight and before FFmpeg compilation. Regression
+controls cover adjacent flags, similarly named paths, other variables, and the no-fallback case. The legacy
+BIOS list now matches the existing core-options-v2 list.
+
+Reviewer: independent focused source review. No tests were run during review.

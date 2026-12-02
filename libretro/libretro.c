@@ -622,7 +622,7 @@ static struct retro_variable lr_variables[] = {
     {LR_MACHINE_KEY,
      "Machine (reload content); pu18|pu7|pu8-early|pu8-late|pu20|pu22|pu23|pm41|pm41-2"},
     {LR_REGION_KEY, "Region (reload content); auto|ntsc-u|ntsc-j|pal"},
-    {LR_BIOS_KEY, "BIOS for discs and no-content runs; none|scph5500.bin|scph5501.bin|scph5502.bin"},
+    {LR_BIOS_KEY, "BIOS for discs and no-content runs; none|openbios.bin|scph5500.bin|scph5501.bin|scph5502.bin"},
     {LR_BOOT_KEY, "Boot (reload content); full|fast"},
     {LR_ANALOG_MODE_KEY, "DualShock mode; analog|digital"},
     {LR_ANALOG_TOGGLE_KEY, "DualShock mode toggle; enabled|disabled"},

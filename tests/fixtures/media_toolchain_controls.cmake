@@ -3,6 +3,24 @@ if(NOT DEFINED PROJECT_ROOT OR NOT DEFINED TEST_ROOT)
 endif()
 
 include("${PROJECT_ROOT}/cmake/FixtureMediaToolchain.cmake")
+set(msvc_config [=[CC=cl.exe
+CPPFLAGS= -DKEEP=1 -I$(SRC_PATH)/compat/float -I$(SRC_PATH)/compat/stdbit -I$(SRC_PATH)/compat/float/child
+HOSTCPPFLAGS= -I$(SRC_PATH)/compat/float
+]=])
+schway__fixture_media_remove_msvc_float_fallback(msvc_config_without_fallback "${msvc_config}")
+if(msvc_config_without_fallback MATCHES "(^|\n)CPPFLAGS=[^\n]*-I\\$\\(SRC_PATH\\)/compat/float( |$)"
+    OR NOT msvc_config_without_fallback MATCHES "(^|\n)CPPFLAGS=[^\n]*-DKEEP=1"
+    OR NOT msvc_config_without_fallback MATCHES "(^|\n)CPPFLAGS=[^\n]*compat/stdbit"
+    OR NOT msvc_config_without_fallback MATCHES "(^|\n)CPPFLAGS=[^\n]*compat/float/child"
+    OR NOT msvc_config_without_fallback MATCHES "(^|\n)HOSTCPPFLAGS=[^\n]*compat/float")
+  message(FATAL_ERROR "MSVC fallback removal must remove only the exact CPPFLAGS include: ${msvc_config_without_fallback}")
+endif()
+set(msvc_config_without_float_fallback [=[CPPFLAGS= -DKEEP=1 -I$(SRC_PATH)/compat/stdbit
+]=])
+schway__fixture_media_remove_msvc_float_fallback(unchanged_config "${msvc_config_without_float_fallback}")
+if(NOT unchanged_config STREQUAL msvc_config_without_float_fallback)
+  message(FATAL_ERROR "MSVC fallback removal must preserve config.mak when the fallback is absent")
+endif()
 file(READ "${PROJECT_ROOT}/cmake/Psxavenc.cmake" psxavenc_script)
 string(FIND "${psxavenc_script}" [==[$ENV{ProgramFiles(x86)}]==] invalid_vswhere_environment)
 if(NOT invalid_vswhere_environment EQUAL -1)
@@ -57,6 +75,15 @@ foreach(make_route IN ITEMS
     message(FATAL_ERROR "Windows FFmpeg clean builds must disable its broken MSVC AWK dependency scan")
   endif()
 endforeach()
+string(FIND "${fixture_media_toolchain}" "if(CMAKE_HOST_WIN32)\n      # FFmpeg's floating-limit probe" msvc_float_guard)
+string(FIND "${fixture_media_toolchain}" "schway__fixture_media_preflight_msvc_float_limits(" msvc_float_preflight)
+string(FIND "${fixture_media_toolchain}" "schway__fixture_media_remove_msvc_float_fallback(" msvc_float_fallback)
+string(FIND "${fixture_media_toolchain}" [=[COMMAND ${media_make_command} -j2]=] msvc_make_build)
+if(msvc_float_guard EQUAL -1 OR msvc_float_preflight EQUAL -1 OR msvc_float_fallback EQUAL -1
+    OR msvc_make_build EQUAL -1 OR NOT msvc_float_preflight LESS msvc_float_fallback
+    OR NOT msvc_float_fallback LESS msvc_make_build)
+  message(FATAL_ERROR "MSVC system-header preflight and exact fallback removal must run before FFmpeg compilation")
+endif()
 
 set(simulated_path_assignment "PATH=compiler dir;existing one;existing two")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${simulated_path_assignment}"

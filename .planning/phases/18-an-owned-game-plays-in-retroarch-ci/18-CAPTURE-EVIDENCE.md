@@ -101,8 +101,36 @@ the local Make probe and regression control pass; hosted Windows verification is
   `cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake` check. The next hosted
   Nightly run will establish whether the measured allowance completes all campaigns.
 
-## Next corrected changed-head attempt
+## Third hosted attempt: FFmpeg/MSVC and legacy option failures
 
-Pending. Record the exact head, run URL, exit status, finalization and decoder predicates, PCM sample count/hash,
-decoded frame indices, CI critical path and Actions duration here after the next hosted run. Plan 05 remains
-incomplete until the pinned app proves both actual game-session audio capture and the unified A/V route.
+- Head: `729b6ff867a63d4aa05abfa36aad5c9649995a2d`
+- CI: [run 46771842240](https://github.com/szTheory/schwaystation/actions/runs/46771842240)
+- Nightly: [run 46771842177](https://github.com/szTheory/schwaystation/actions/runs/46771842177)
+- Windows x64 job [143087377411](https://github.com/szTheory/schwaystation/actions/runs/46771842240/job/143087377411) and
+  Windows ARM64 job [143087377397](https://github.com/szTheory/schwaystation/actions/runs/46771842240/job/143087377397)
+  both reached FFmpeg compilation, then failed because `compat/float/limits.h` uses MSVC-unsupported
+  `#include_next`. The earlier dependency-scanner fix worked.
+- Linux x64, Linux ARM64, macOS x64 and macOS ARM64 all failed at the libretro host checks because the
+  version-0 BIOS variable string omitted `openbios.bin`, even though the core-options-v2 list contained it.
+  The macOS ARM CTest failure stopped the job before RetroArch, so this attempt did not test game loading,
+  capture finalization, PCM or frame decoding.
+- The local repair preflights MSVC's system `<float.h>` and `<limits.h>`, then strips only FFmpeg's exact
+  `-I$(SRC_PATH)/compat/float` token from `CPPFLAGS`. Its control preserves neighboring flags, similarly named
+  paths and other variables. The legacy BIOS string now advertises the same `openbios.bin` option as v2.
+- Review: independent focused source review, no findings. Local checks:
+  - `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` — exit 0 in 0.8 seconds.
+  - `cmake --build build/ci --target schwaystation_libretro schwaystation-test-libretro-host --parallel 2` — exit 0.
+  - `ctest --test-dir build/ci --output-on-failure --no-tests=error --parallel 2 -R '^(libretro[.]host($|[.])|fixtures[.]media_toolchain[.]identity_cache)$'` — exit 0, 2/2 in 32.06 seconds.
+  - `ctest --test-dir build/ci --output-on-failure --no-tests=error --parallel 1 -R '^libretro[.]host[.]pal$'` — exit 0, 1/1 in 0.16 seconds.
+  - `cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake`, the equivalent `MODE=timeouts`
+    command, and `cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake` — each exit 0.
+  - `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4714 -P tests/cmake/line_budget.cmake`
+    — exit 0 at 4,714/4,714; `git diff --check origin/main` — exit 0.
+  MSVC compilation and actual capture remain hosted-only.
+- Nightly run 46771842177 passed all 13 fuzz campaigns and all vector/benchmark jobs. It used 1,497
+  runner-seconds over 1,179 seconds wall time. The 35-minute fuzz timeout completed with ample margin; no
+  campaign, assertion or seed was removed.
+
+Plan 05 remains incomplete. Record the next exact head, run URL, exit status, finalization and decoder predicates,
+PCM sample count/hash, decoded frame indices, CI critical path and Actions duration below. The pinned app must
+prove both actual game-session audio capture and the unified A/V route.

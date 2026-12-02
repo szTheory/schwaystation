@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-01T23:38:46Z"
-last_activity: 2026-12-01
-last_activity_desc: Fixed the Windows FFmpeg scanner route, measured Nightly timeout shortfall, and retuned its provisional bound
-state_head: 8f90b901
+last_updated: "2026-12-02T00:07:09Z"
+last_activity: 2026-12-02
+last_activity_desc: Fixed Windows FFmpeg float-header fallback and stale BIOS option after hosted CI failures
+state_head: 729b6ff8
 progress:
   total_phases: 3
   completed_phases: 1
@@ -247,6 +247,32 @@ not complete this measured setup. `.github/workflows/nightly.yml` now allows 35 
 13m13 campaigns + about 4 minutes margin, preserving every campaign and assertion. A single slow mirror fetch
 does not justify a speculative package cache or dependency rewrite. Full run cost and follow-up predicates are
 in `18-CAPTURE-EVIDENCE.md`.
+
+### Phase 18 Plan 05 third hosted run diagnosis and repair (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime model ID unavailable. CI run
+[46771842240](https://github.com/szTheory/schwaystation/actions/runs/46771842240) on head
+`729b6ff867a63d4aa05abfa36aad5c9649995a2d` reached all six platform builds. Windows x64 and ARM64 both
+failed compiling pinned FFmpeg 8.0.3 because configure adds `compat/float/limits.h`, whose `include_next` is
+unsupported by MSVC. Linux x64, Linux ARM64, macOS x64 and macOS ARM64 each reached CTest and failed only the
+libretro host checks: the legacy version-0 BIOS variable omitted the already advertised `openbios.bin` value.
+macOS ARM did not reach RetroArch, so this run produced no capture evidence. The new source change adds a
+Windows-only MSVC float/limits compile-and-run preflight, removes only FFmpeg's exact generated fallback
+include from `CPPFLAGS` after the preflight, and includes `openbios.bin` in the legacy option list.
+
+Independent focused review found no issues. `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake
+--preset ci` passed (0.8 s); the changed libretro targets rebuilt successfully. The media-toolchain identity
+CTest and `libretro.host` passed 2/2 in 32.06 s, and `libretro.host.pal` passed 1/1 in 0.16 s. The workflow
+pin, timeout and disc-registration preflights passed; the repository-check budget remained 4,714/4,714, and
+`git diff --check origin/main` passed. The Linux/macOS host verifies the exact fallback-removal control and
+legacy option; the real MSVC preflight/build and pinned RetroArch capture require the next hosted head.
+
+Nightly run [46771842177](https://github.com/szTheory/schwaystation/actions/runs/46771842177) on the same
+prior head passed all seven jobs, including all 13 fuzz campaigns, the complete vector suite, wasm benchmark,
+and three platform benchmarks. It used 1,497 runner-seconds (24.95 runner-minutes) over 1,179 seconds wall
+time (19.65 minutes). Every fuzz campaign completed within its existing 61-second bound. The 35-minute fuzz
+timeout therefore retains the measured slow-setup allowance while the observed current run finished in about
+19.5 minutes; no speculative package cache or weakened campaign is justified.
 
 ### Phase 18 Plan 04 execution (2026-12-01)
 

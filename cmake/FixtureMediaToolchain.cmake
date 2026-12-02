@@ -31,6 +31,64 @@ function(schway__fixture_media_log_tail output path)
   set("${output}" "${contents}" PARENT_SCOPE)
 endfunction()
 
+function(schway__fixture_media_remove_msvc_float_fallback output config_contents)
+  set(fallback_pattern "-I\\$\\(SRC_PATH\\)/compat/float")
+  string(REGEX MATCH "(^|\n)CPPFLAGS=[^\n]*" cppflags_line "${config_contents}")
+  if(NOT cppflags_line)
+    message(FATAL_ERROR "fixture media: FFmpeg config.mak is missing CPPFLAGS")
+  endif()
+  string(REGEX MATCH "(^| )${fallback_pattern}( |$)" fallback_match "${cppflags_line}")
+  if(NOT fallback_match)
+    set(updated_config "${config_contents}")
+  else()
+    string(REGEX REPLACE "(^| )${fallback_pattern}( |$)" "\\1\\2"
+      updated_cppflags_line "${cppflags_line}")
+    string(REPLACE "${cppflags_line}" "${updated_cppflags_line}"
+      updated_config "${config_contents}")
+  endif()
+  set("${output}" "${updated_config}" PARENT_SCOPE)
+endfunction()
+
+function(schway__fixture_media_preflight_msvc_float_limits compiler build_root)
+  set(source_file "${build_root}/msvc-float-limits.c")
+  set(object_file "${build_root}/msvc-float-limits.obj")
+  set(executable "${build_root}/msvc-float-limits.exe")
+  file(WRITE "${source_file}" [=[
+#include <float.h>
+#include <limits.h>
+
+int main(void)
+{
+    volatile double observed = DBL_MAX;
+    if (CHAR_BIT != 8 || FLT_RADIX != 2 || FLT_MANT_DIG != 24 ||
+        DBL_MANT_DIG != 53 || FLT_MAX_EXP != 128 || DBL_MAX_EXP != 1024 ||
+        (double)FLT_MAX >= DBL_MAX)
+        return 1;
+    return observed == DBL_MAX ? 0 : 1;
+}
+]=])
+  execute_process(
+    COMMAND "${compiler}" /nologo /TC /fp:strict "/Fo${object_file}" "/Fe${executable}" "${source_file}"
+    RESULT_VARIABLE compile_result
+    OUTPUT_VARIABLE compile_output
+    ERROR_VARIABLE compile_error
+    TIMEOUT 30)
+  if(NOT "${compile_result}" STREQUAL "0")
+    file(REMOVE "${source_file}" "${object_file}" "${executable}")
+    message(FATAL_ERROR "fixture media: MSVC system float/limits header preflight failed to compile (${compile_result}): ${compile_output}${compile_error}")
+  endif()
+  execute_process(
+    COMMAND "${executable}"
+    RESULT_VARIABLE runtime_result
+    OUTPUT_VARIABLE runtime_output
+    ERROR_VARIABLE runtime_error
+    TIMEOUT 10)
+  file(REMOVE "${source_file}" "${object_file}" "${executable}")
+  if(NOT "${runtime_result}" STREQUAL "0")
+    message(FATAL_ERROR "fixture media: MSVC system float/limits header preflight failed at runtime (${runtime_result}): ${runtime_output}${runtime_error}")
+  endif()
+endfunction()
+
 function(schway__fixture_media_dependencies)
   cmake_parse_arguments(ARG "" "BUILD_ROOT;PROJECT_ROOT" "" ${ARGN})
   foreach(var BUILD_ROOT PROJECT_ROOT)
@@ -192,6 +250,7 @@ function(schway__fixture_media_dependencies)
   string(APPEND identity "host=${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_HOST_SYSTEM_PROCESSOR}\n")
   string(APPEND identity "compiler=${CMAKE_C_COMPILER}\ncompiler-id=${CMAKE_C_COMPILER_ID}\ncompiler-version=${CMAKE_C_COMPILER_VERSION}\n")
   if(CMAKE_HOST_WIN32)
+    string(APPEND identity "msvc-float-limits-preflight=system-headers-v1\n")
     string(APPEND identity "cmake-generator=${CMAKE_GENERATOR}\ncmake-generator-platform=${CMAKE_GENERATOR_PLATFORM}\n")
   endif()
   string(APPEND identity "target-arch=${media_target_arch}\n")
@@ -266,6 +325,21 @@ function(schway__fixture_media_dependencies)
       schway__fixture_media_log_tail(configure_error_tail "${build_root}/configure.err")
       schway__fixture_media_log_tail(configure_detail_tail "${source_dir}/ffbuild/config.log")
       message(FATAL_ERROR "fixture media: FFmpeg configure failed (${configure_result})\nconfigure stdout (last 4096 characters):\n${configure_log_tail}\nconfigure stderr (last 4096 characters):\n${configure_error_tail}\nconfigure test details (last 4096 characters):\n${configure_detail_tail}")
+    endif()
+    if(CMAKE_HOST_WIN32)
+      # FFmpeg's floating-limit probe is not a valid MSVC file-scope constant
+      # expression, so its fallback header's GCC-only include_next cannot be
+      # used. Prove the CRT headers expose the required x86_64 limits first,
+      # then remove only that generated fallback include path.
+      schway__fixture_media_preflight_msvc_float_limits(
+        "${CMAKE_C_COMPILER}" "${build_root}")
+      set(config_mak "${source_dir}/ffbuild/config.mak")
+      file(READ "${config_mak}" config_contents)
+      schway__fixture_media_remove_msvc_float_fallback(
+        configured_contents "${config_contents}")
+      if(NOT configured_contents STREQUAL config_contents)
+        file(WRITE "${config_mak}" "${configured_contents}")
+      endif()
     endif()
     set(media_make_command "${media_make}")
     if(CMAKE_HOST_WIN32)
