@@ -49,6 +49,7 @@ fixtures.playable.controls	fixtures,portable
 fixtures.playable.cue_controls	fixtures,portable
 fixtures.playable.direct	fixtures,portable
 fixtures.playable.disc	fixtures,portable
+fixtures.playable.input_mapping	fixtures,portable
 fixtures.playable.repeat	fixtures,portable
 fixtures.pocketstation_storage	fixtures,portable
 fixtures.probe.hello	fixtures,portable

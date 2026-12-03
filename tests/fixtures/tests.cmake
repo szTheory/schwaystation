@@ -1028,7 +1028,7 @@ schway_add_test(NAME fixtures.psxavenc.msvc_compatibility
     -P ${CMAKE_CURRENT_LIST_DIR}/psxavenc_msvc_controls.cmake
   LABELS fixtures portable TIMEOUT 10)
 
-# Fault prevented: the owned game capture silently losing its explicit digital port-1 device.
+# Fault prevented: the owned game capture/replay silently losing its digital port-1 device.
 schway_add_test(NAME fixtures.retroarch.capture_config
   COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
     -P ${PROJECT_SOURCE_DIR}/tests/retroarch/config_controls.cmake
@@ -1062,6 +1062,13 @@ schway_add_test(NAME fixtures.disc.normal_boot
 # by the counted real-host comparison helpers.
 schway_add_test(NAME fixtures.retroarch.parsers
   COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py" self-test
+  LABELS fixtures portable TIMEOUT 30)
+
+# Fault prevented: a neutral or malformed host replay being mistaken for the
+# canonical per-frame controller snapshots, or a one-frame shift being accepted.
+schway_add_test(NAME fixtures.playable.input_mapping
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py"
+    input-mapping-self-test "${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs"
   LABELS fixtures portable TIMEOUT 30)
 
 # The stub kernel in the core, white-box: the test sees src/ to read the committed array.

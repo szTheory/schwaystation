@@ -10,7 +10,16 @@ from pathlib import Path
 BMP_LIMIT = MOVIE_LIMIT = 16 * 1024 * 1024
 DIM_LIMIT = 16384
 CHECKPOINT_LIMIT = 64 * 1024 * 1024
-MOVIE_FRAMES, RECORD_SIZE = 59, 264
+MOVIE_FRAMES = 59
+MAX_MOVIE_FRAMES = 1500
+MAX_MOVIE_EVENTS = 32
+EVENT_SIZE = 8
+JOY_IDS = tuple(range(16))
+BUTTON_TO_RETRO_ID = {
+    "X": 0, "Q": 1, "s": 2, "S": 3, "U": 4, "D": 5,
+    "L": 6, "R": 7, "O": 8, "T": 9, "1": 10, "2": 11,
+    "3": 12, "4": 13, "<": 14, ">": 15,
+}
 PCM_RATE, PCM_CHANNELS, PCM_BITS, PCM_ALIGN = 44100, 2, 16, 4
 PCM_LIMIT = 16 * 1024 * 1024
 
@@ -94,48 +103,187 @@ def distinct(left, right):
         raise ValueError(f"captured frames are identical: sha256={digest}, colors={colors}, nonblack_pixels={nonblack}, size={lw}x{lh}")
     print(f"{lw}x{lh}, frames are distinct")
 
-def patch_movie(source, destination):
+def parse_movie(source, require_neutral=False):
     source = Path(source)
     require(54 <= source.stat().st_size <= MOVIE_LIMIT, "BSV size is outside the bound")
-    data = bytearray(source.read_bytes())
+    data = bytearray(read_bounded(source, MOVIE_LIMIT, "BSV"))
+    require(len(data) <= MOVIE_LIMIT, "BSV size is outside the bound")
+    require(len(data) >= 54, "truncated replay header")
+    frame_count = struct.unpack_from("<I", data, 24)[0]
     checks = (
         (data[:4] == b"2VSB" and struct.unpack_from("<I", data, 4)[0] == 2, "expected RetroArch replay v2"),
         (20 <= struct.unpack_from("<I", data, 12)[0] <= CHECKPOINT_LIMIT, "invalid replay state size"),
         (struct.unpack_from("<I", data, 20)[0] == 0 and
-         struct.unpack_from("<I", data, 24)[0] == MOVIE_FRAMES and not any(data[28:40]),
+         1 <= frame_count <= MAX_MOVIE_FRAMES and not any(data[28:40]),
          "unexpected replay header fields"),
         (data[40:42] == b"\x02\x00", "unexpected checkpoint codec"))
     for valid, reason in checks:
         require(valid, reason)
     raw_size, packed_size, checkpoint_size = struct.unpack_from("<III", data, 42)
     require(0 < raw_size <= CHECKPOINT_LIMIT and 0 < packed_size <= CHECKPOINT_LIMIT and 0 < checkpoint_size <= CHECKPOINT_LIMIT, "invalid checkpoint lengths")
-    records = 54 + checkpoint_size
-    require(records + MOVIE_FRAMES * RECORD_SIZE == len(data), "unexpected replay record bounds")
-    target = None
-    expected_ids = [set(range(16)), set(range(16))]
-    for frame, start in enumerate(range(records, records + MOVIE_FRAMES * RECORD_SIZE, RECORD_SIZE)):
-        record = data[start:start + RECORD_SIZE]
-        require(record[4:7] == b"\x00\x20\x00" and record[-1:] == b"f", f"invalid replay frame header {frame + 1}")
-        require(struct.unpack_from("<I", record)[0] == (0 if frame == 0 else RECORD_SIZE), f"invalid replay checkpoint back-reference {frame + 1}")
-        cross = 0
+    cursor = 54 + checkpoint_size
+    require(cursor <= len(data), "unexpected replay record bounds")
+    frames = []
+    previous_size = None
+    expected_ids = [set(JOY_IDS), set(JOY_IDS)]
+    for frame in range(frame_count):
+        require(cursor + 8 <= len(data), f"truncated replay frame header {frame + 1}")
+        backref = struct.unpack_from("<I", data, cursor)[0]
+        flags = data[cursor + 4]
+        event_count = struct.unpack_from("<H", data, cursor + 5)[0]
+        require(flags == 0 and event_count <= MAX_MOVIE_EVENTS, f"invalid replay frame header {frame + 1}")
+        record_size = 8 + event_count * EVENT_SIZE
+        end = cursor + record_size
+        require(end <= len(data), f"truncated replay frame {frame + 1}")
+        require(data[end - 1:end] == b"f", f"invalid replay frame terminator {frame + 1}")
+        require(backref == (0 if frame == 0 else previous_size), f"invalid replay checkpoint back-reference {frame + 1}")
         ids = [set(), set()]
-        for item, (port, device, index, reserved, ident, value) in enumerate(struct.iter_unpack("<BBBBHh", record[7:263])):
+        events = []
+        for item, (port, device, index, reserved, ident, value) in enumerate(
+                struct.iter_unpack("<BBBBHh", data[cursor + 7:end - 1])):
             require(port in (0, 1) and device == 1 and index == 0 and reserved == 0, f"unexpected joypad event in frame {frame + 1}")
-            require(ident < 16 and ident not in ids[port], f"duplicate joypad id in frame {frame + 1}")
+            require(ident < len(JOY_IDS), f"unexpected joypad id in frame {frame + 1}")
+            require(ident not in ids[port], f"duplicate joypad id in frame {frame + 1}")
             ids[port].add(ident)
-            require(value == 0, f"recording already has pressed input in frame {frame + 1}")
-            cross += port == 0 and ident == 0
-            if port == 0 and ident == 0 and frame == MOVIE_FRAMES - 1:
-                target = start + 13 + item * 8
-        require(cross == 1, f"expected one port-0 Cross event in frame {frame + 1}")
+            require(value in (0, 1), f"invalid joypad value in frame {frame + 1}")
+            if require_neutral:
+                require(value == 0, f"recording already has pressed input in frame {frame + 1}")
+            events.append((port, ident, value, cursor + 7 + item * EVENT_SIZE + 6))
         require(ids == expected_ids, f"incomplete joypad event set in frame {frame + 1}")
-    require(target is not None and data[target:target + 2] == b"\x00\x00", "Cross was not released")
+        frames.append(events)
+        previous_size = record_size
+        cursor = end
+    require(cursor == len(data), "unexpected replay record bounds")
+    return data, frames
+
+def patch_movie(source, destination):
+    data, frames = parse_movie(source, require_neutral=True)
+    require(len(frames) == MOVIE_FRAMES, "unexpected replay frame count")
+    target = next((offset for port, ident, _value, offset in frames[-1]
+                   if port == 0 and ident == 0), None)
+    require(target is not None, "expected one port-0 Cross event in final replay frame")
     changed = bytearray(data)
+    require(changed[target:target + 2] == b"\x00\x00", "Cross was not released")
     changed[target:target + 2] = b"\x01\x00"
     differences = [i for i, (before, after) in enumerate(zip(data, changed)) if before != after]
     require(differences == [target], "replay edit changed bytes outside final Cross value")
     Path(destination).write_bytes(changed)
     print(f"replay v2: changed only frame {MOVIE_FRAMES} Cross from 0 to 1")
+
+def read_schedule(path):
+    path = Path(path)
+    require(path.stat().st_size <= 64 * 1024 * 1024, "input schedule exceeds byte limit")
+    try:
+        lines = read_bounded(path, 64 * 1024 * 1024, "input schedule").decode("ascii").splitlines()
+    except UnicodeDecodeError as error:
+        raise ValueError("input schedule is not ASCII") from error
+    schedule = []
+    previous_frame = 0
+    for number, raw in enumerate(lines, 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        require(len(fields) == 3, f"input schedule line {number} needs frame, p1 and p2")
+        require(fields[0].isascii() and fields[0].isdigit(), f"invalid input frame on line {number}")
+        frame = int(fields[0])
+        require(1 <= frame <= 1000000 and frame >= previous_frame,
+                f"input frames are invalid or unsorted on line {number}")
+        snapshots = []
+        for port, field in enumerate(fields[1:]):
+            require(field.startswith(f"p{port + 1}="), f"input schedule line {number} needs p1 then p2")
+            value = field[3:]
+            buttons = set()
+            if value != ".":
+                parts = value.split(":")
+                require(len(parts) == 3 and parts[0] == "digital",
+                        f"input schedule line {number} must use digital pads for BSV replay")
+                symbols = parts[1]
+                require(bool(symbols), f"input schedule line {number} has an empty button field")
+                for symbol in ("" if symbols == "." else symbols):
+                    require(symbol in BUTTON_TO_RETRO_ID,
+                            f"input schedule line {number} has an unsupported button {symbol!r}")
+                    button_id = BUTTON_TO_RETRO_ID[symbol]
+                    require(button_id not in buttons,
+                            f"input schedule line {number} repeats button {symbol!r}")
+                    buttons.add(button_id)
+                axes = parts[2].split(",")
+                require(len(axes) == 4 and all(axis.isascii() and axis.isdigit() and 0 <= int(axis) <= 255 for axis in axes),
+                        f"input schedule line {number} has invalid axes")
+            snapshots.append(tuple(1 if ident in buttons else 0 for ident in JOY_IDS))
+        schedule.append((frame, tuple(snapshots)))
+        previous_frame = frame
+    require(bool(schedule), "input schedule has no records")
+    return schedule
+
+def expected_movie_snapshots(schedule, frame_count, runner_frame_offset):
+    require(-MAX_MOVIE_FRAMES <= runner_frame_offset <= MAX_MOVIE_FRAMES,
+            "runner frame offset is outside the bounded movie")
+    snapshots = []
+    event_index = 0
+    current = ((0,) * len(JOY_IDS), (0,) * len(JOY_IDS))
+    for movie_frame in range(1, frame_count + 1):
+        runner_frame = movie_frame + runner_frame_offset
+        while event_index < len(schedule) and schedule[event_index][0] <= runner_frame:
+            current = schedule[event_index][1]
+            event_index += 1
+        snapshots.append(current)
+    require(event_index == len(schedule), "input schedule contains a frame beyond the replay bound")
+    return snapshots
+
+def normalized_movie_snapshots(frames):
+    snapshots = []
+    for events in frames:
+        ports = [[0] * len(JOY_IDS), [0] * len(JOY_IDS)]
+        for port, ident, value, _offset in events:
+            ports[port][ident] = value
+        snapshots.append(tuple(tuple(values) for values in ports))
+    return snapshots
+
+def compare_movie_schedule(frames, schedule, runner_frame_offset):
+    expected = expected_movie_snapshots(schedule, len(frames), runner_frame_offset)
+    actual = normalized_movie_snapshots(frames)
+    for frame_index, (wanted, got) in enumerate(zip(expected, actual), 1):
+        for port in range(2):
+            for ident in JOY_IDS:
+                if wanted[port][ident] != got[port][ident]:
+                    raise ValueError(
+                        f"input snapshot differs at movie frame {frame_index}, "
+                        f"runner frame {frame_index + runner_frame_offset}, "
+                        f"port {port + 1} id {ident}: expected {wanted[port][ident]}, got {got[port][ident]}"
+                    )
+    digest = hashlib.sha256(bytes(value for frame in actual for port in frame for value in port)).hexdigest()
+    return digest
+
+def schedule_bsv(source, inputs_path, destination, runner_frame_offset, expected_frame_count):
+    require(Path(source).resolve() != Path(destination).resolve(), "neutral BSV seed and replay destination must differ")
+    data, frames = parse_movie(source, require_neutral=True)
+    require(len(frames) == expected_frame_count,
+            f"unexpected replay frame count: expected {expected_frame_count}, got {len(frames)}")
+    schedule = read_schedule(inputs_path)
+    expected = expected_movie_snapshots(schedule, len(frames), runner_frame_offset)
+    changed = bytearray(data)
+    mutable = set()
+    for frame_index, events in enumerate(frames):
+        for port, ident, _value, offset in events:
+            mutable.update((offset, offset + 1))
+            struct.pack_into("<h", changed, offset, expected[frame_index][port][ident])
+    differences = [index for index, (before, after) in enumerate(zip(data, changed)) if before != after]
+    require(all(index in mutable for index in differences), "replay edit changed bytes outside validated joypad values")
+    Path(destination).write_bytes(changed)
+    _data, scheduled_frames = parse_movie(destination)
+    digest = compare_movie_schedule(scheduled_frames, schedule, runner_frame_offset)
+    first_cross = next((frame for frame, snapshot in schedule if snapshot[0][0] == 1), None)
+    require(first_cross is not None, "input schedule has no port-1 Cross press")
+    print(f"replay v2: frames={len(frames)} runner_frame_offset={runner_frame_offset} changed_values={len(differences)} first_cross_frame={first_cross} snapshots_sha256={digest}")
+
+def normalize_bsv(source, inputs_path, runner_frame_offset, expected_frame_count):
+    _data, frames = parse_movie(source)
+    require(len(frames) == expected_frame_count,
+            f"unexpected replay frame count: expected {expected_frame_count}, got {len(frames)}")
+    schedule = read_schedule(inputs_path)
+    digest = compare_movie_schedule(frames, schedule, runner_frame_offset)
+    print(f"replay v2: frames={len(frames)} runner_frame_offset={runner_frame_offset} snapshots_sha256={digest}")
 
 def expect_rejection(action, reason):
     try:
@@ -233,13 +381,119 @@ def raw_pcm_self_test():
         expect_rejection(lambda: raw_pcm_capture(path, reference_path, 1024), "runner PCM reference exceeds byte limit")
     print("RetroArch raw PCM capture self-test passed")
 
+def synthetic_movie(frame_count, checkpoint=b"c", missing_event=None):
+    header = bytearray(54)
+    header[:4], header[40:42] = b"2VSB", b"\x02\0"
+    for offset, value in ((4, 2), (12, 20), (20, 0), (24, frame_count),
+                          (42, 20), (46, len(checkpoint)), (50, len(checkpoint))):
+        struct.pack_into("<I", header, offset, value)
+    records = bytearray()
+    previous_size = None
+    for frame in range(frame_count):
+        omitted = missing_event if missing_event is not None and missing_event[0] == frame else None
+        event_count = 2 * len(JOY_IDS) - (1 if omitted is not None else 0)
+        record_size = 8 + event_count * EVENT_SIZE
+        records.extend(struct.pack("<IBH", 0 if frame == 0 else previous_size, 0, event_count))
+        for port in range(2):
+            for ident in JOY_IDS:
+                if omitted == (frame, port, ident):
+                    continue
+                records.extend(struct.pack("<BBBBHh", port, 1, 0, 0, ident, 0))
+        records.extend(b"f")
+        previous_size = record_size
+    return bytes(header) + checkpoint + bytes(records)
+
+def event_value_offset(frames, frame_index, port, ident):
+    return next(offset for event_port, event_id, _value, offset in frames[frame_index]
+                if event_port == port and event_id == ident)
+
+def input_mapping_self_test(inputs_path):
+    schedule = read_schedule(inputs_path)
+    with tempfile.TemporaryDirectory(prefix="schway-retroarch-input-map-") as directory:
+        root = Path(directory)
+        neutral = root / "neutral.bsv"
+        replay = root / "canonical.bsv"
+        bad = root / "bad.bsv"
+        all_inputs = root / "all-buttons.inputs"
+        all_seed = root / "all-buttons-neutral.bsv"
+        all_replay = root / "all-buttons.bsv"
+        all_symbols = "XQsSUDLR1234TO<>"
+        all_inputs.write_text(
+            "1 p1=digital:.:128,128,128,128 p2=.\n"
+            f"2 p1=digital:{all_symbols}:128,128,128,128 p2=.\n"
+            f"3 p1=digital:{all_symbols}:128,128,128,128 p2=.\n"
+            "4 p1=digital:.:128,128,128,128 p2=.\n",
+            encoding="ascii")
+        all_seed.write_bytes(synthetic_movie(4))
+        schedule_bsv(all_seed, all_inputs, all_replay, 1, 4)
+        normalize_bsv(all_replay, all_inputs, 1, 4)
+
+        neutral.write_bytes(synthetic_movie(MAX_MOVIE_FRAMES - 1, checkpoint=b"varied checkpoint"))
+        schedule_bsv(neutral, inputs_path, replay, 1, MAX_MOVIE_FRAMES - 1)
+        normalize_bsv(replay, inputs_path, 1, MAX_MOVIE_FRAMES - 1)
+
+        expect_rejection(lambda: normalize_bsv(replay, inputs_path, 0, MAX_MOVIE_FRAMES - 1),
+                         "input snapshot differs at movie frame")
+        frames_data, frames = parse_movie(replay)
+        extra = bytearray(frames_data)
+        struct.pack_into("<h", extra, event_value_offset(frames, 0, 0, 0), 1)
+        bad.write_bytes(extra)
+        expect_rejection(lambda: normalize_bsv(bad, inputs_path, 1, MAX_MOVIE_FRAMES - 1),
+                         "input snapshot differs at movie frame 1")
+        missing = bytearray(frames_data)
+        press_frame = next(index for index, snapshot in enumerate(
+            expected_movie_snapshots(schedule, len(frames), 1), 1) if snapshot[0][0] == 1)
+        struct.pack_into("<h", missing, event_value_offset(frames, press_frame - 1, 0, 0), 0)
+        bad.write_bytes(missing)
+        expect_rejection(lambda: normalize_bsv(bad, inputs_path, 1, MAX_MOVIE_FRAMES - 1),
+                         f"input snapshot differs at movie frame {press_frame}")
+
+        short = root / "short.bsv"
+        short.write_bytes(synthetic_movie(729))
+        expect_rejection(lambda: normalize_bsv(short, inputs_path, 1, MAX_MOVIE_FRAMES - 1),
+                         "unexpected replay frame count: expected 1499, got 729")
+
+        truncated = synthetic_movie(2)
+        truncated_header = bytearray(truncated)
+        struct.pack_into("<I", truncated_header, 24, 3)
+        bad.write_bytes(truncated_header)
+        expect_rejection(lambda: parse_movie(bad), "truncated replay frame header 3")
+
+        incomplete = synthetic_movie(2, missing_event=(0, 1, 15))
+        bad.write_bytes(incomplete)
+        expect_rejection(lambda: parse_movie(bad), "incomplete joypad event set in frame 1")
+
+        duplicate = bytearray(synthetic_movie(2))
+        event_start = 54 + struct.unpack_from("<I", duplicate, 50)[0] + 7
+        struct.pack_into("<H", duplicate, event_start + EVENT_SIZE + 4, 0)
+        bad.write_bytes(duplicate)
+        expect_rejection(lambda: parse_movie(bad), "duplicate joypad id in frame 1")
+
+        unknown = bytearray(synthetic_movie(2))
+        struct.pack_into("<H", unknown, event_start + 4, 16)
+        bad.write_bytes(unknown)
+        expect_rejection(lambda: parse_movie(bad), "unexpected joypad id in frame 1")
+
+        checkpoint = bytearray(synthetic_movie(2))
+        struct.pack_into("<I", checkpoint, 50, 0)
+        bad.write_bytes(checkpoint)
+        expect_rejection(lambda: parse_movie(bad), "invalid checkpoint lengths")
+
+        legacy = root / "legacy-neutral.bsv"
+        legacy_patched = root / "legacy-cross.bsv"
+        legacy.write_bytes(synthetic_movie(MOVIE_FRAMES))
+        patch_movie(legacy, legacy_patched)
+        legacy_data, legacy_frames = parse_movie(legacy_patched)
+        differences = [index for index, (before, after) in enumerate(zip(legacy.read_bytes(), legacy_data))
+                       if before != after]
+        require(len(differences) == 1, "legacy final-Cross control changed more than one byte")
+        require(legacy_frames[-1][0][:3] == (0, 0, 1), "legacy final-Cross edit changed the wrong event")
+    print("RetroArch input mapping controls passed")
+
 def self_test():
     with tempfile.TemporaryDirectory(prefix="schway-retroarch-self-test-") as directory:
         movie = Path(directory) / "movie.bsv"
-        header = bytearray(54)
-        header[:4], header[40:42] = b"2VSB", b"\x02\0"
-        for offset, value in ((4, 2), (12, 20), (24, MOVIE_FRAMES), (42, 1), (46, 1), (50, 1)):
-            struct.pack_into("<I", header, offset, value)
+        header = bytearray(synthetic_movie(MOVIE_FRAMES))[:54]
         cases = (
             (0, b"bad!", "expected RetroArch replay v2"), (4, struct.pack("<I", 3), "expected RetroArch replay v2"),
             (12, b"\0" * 4, "invalid replay state size"), (24, b"\0" * 4, "unexpected replay header fields"),
@@ -258,12 +512,15 @@ def self_test():
     raw_pcm_self_test()
 
 def main(args):
-    usage = "usage: verify.py self-test|compare|pixel-control|dimension-control|distinct|patch|capture-pcm ..."
+    usage = "usage: verify.py self-test|input-mapping-self-test|schedule-bsv|normalize-bsv|compare|pixel-control|dimension-control|distinct|patch|capture-pcm ..."
     commands = {
         "self-test": (0, lambda a: self_test()), "compare": (4, lambda a: compare(a[0], a[1], (int(a[2]), int(a[3])))),
         "pixel-control": (3, lambda a: pixel_control(a[0], *map(int, a[1:]))), "dimension-control": (3, lambda a: dimension_control(a[0], *map(int, a[1:]))),
         "distinct": (2, lambda a: distinct(a[0], a[1])), "patch": (2, lambda a: patch_movie(a[0], a[1])),
-        "capture-pcm": (3, lambda a: raw_pcm_capture(a[0], a[1], int(a[2])))}
+        "capture-pcm": (3, lambda a: raw_pcm_capture(a[0], a[1], int(a[2]))),
+        "input-mapping-self-test": (1, lambda a: input_mapping_self_test(a[0])),
+        "schedule-bsv": (5, lambda a: schedule_bsv(a[0], a[1], a[2], int(a[3]), int(a[4]))),
+        "normalize-bsv": (4, lambda a: normalize_bsv(a[0], a[1], int(a[2]), int(a[3])))}
     require(bool(args) and args[0] in commands and len(args[1:]) == commands[args[0]][0], usage)
     return commands[args[0]][1](args[1:]) or 0
 
