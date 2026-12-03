@@ -1,6 +1,6 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-03T18:48:22Z
+reviewed: 2026-12-03T19:34:22Z
 depth: standard
 files_reviewed: 7
 files_reviewed_list:
@@ -22,14 +22,14 @@ status: clean
 
 # Phase 18: Code Review Report
 
-**Reviewed:** 2026-12-03T18:48:22Z
+**Reviewed:** 2026-12-03T19:34:22Z
 **Depth:** standard
 **Files Reviewed:** 7
 **Status:** clean
 
 ## Summary
 
-Reviewed the seven scoped files for the Phase 18 Plan 05 Windows path-portability change. In the final source state, the path decoder runs in the byte locale, the CRLF shim removes an existing transport CR before emitting its record, and the Windows test keeps the PATH assignment intact while comparing the ordinary-path fingerprint. The literal-CR/non-ASCII filename control runs on POSIX, where that filename is valid. CI, Nightly, hygiene, workflow assertions and the requirement all use the 4,784-line ceiling; `quality.json` contains the refreshed workload fingerprint. No findings remain in this focused review. No tests were run by this reviewer.
+Reviewed the seven scoped files for the Phase 18 Plan 05 Windows path-portability change and the follow-up test-only Windows `FIND` collision. The current source consumes a sorted CMake-generated test path manifest; the shared selector retains `.github/workflows/ci.yml` and fails if it disappears. The `find` shim is placed first using the platform path separator, and the embedded-CR fixture stays within one manifest record before URI encoding. The updated workload fingerprint is `76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf`; CI, Nightly, hygiene, workflow assertions and the requirement use the 4,809-line ceiling. No findings remain. The reviewer did not run tests.
 
 ## Narrative Findings (AI reviewer)
 
@@ -404,7 +404,7 @@ The local timing producer subsequently measured fingerprint
 `49b33ecae299645434b8408883a14840d3c5a8b4daf13e8ff4a85e09cff790eb` from the tracked workload projection with
 current tracked edits; only `quality.json`'s hash was updated, and the 2,249–3,293 second bounds are unchanged.
 
-## Final focused re-review: Windows path portability (2026-12-03)
+## Earlier focused re-review: CRLF transport (superseded by follow-up below)
 
 **Scope:** The final `scripts/ci-critical-path.sh` URI decoder, the CRLF and PATH controls in
 `tests/cmake/quality_controls.cmake`, CI/Nightly budget wiring, and the current `quality.json` fingerprint.
@@ -417,3 +417,14 @@ an embedded literal CR; Windows uses valid filesystem names and asserts the CRLF
 workload fingerprint unchanged. The source, test and workflow changes are reflected in the refreshed workload
 fingerprint `4036d7a99f7f7a869e57828ee1187dee4cea2efe0c75a3d339a46c399de28c27`. CI, Nightly, hygiene,
 workflow assertions and the requirement agree on the 4,784-line ceiling. No tests were run by this reviewer.
+
+## Final follow-up review: Windows test path manifest (2026-12-03)
+
+**Scope:** `scripts/ci-critical-path.sh` test-mode input enumeration and `tests/cmake/quality_controls.cmake`
+manifest generation, host path separator, and failing `find` shim.
+
+**Result: No findings.** The manifest includes dot-prefixed `.github` paths; production and test inputs still
+pass through the same workload selector and missing-workflow assertion. The embedded CR remains inside one
+manifest record and is URI encoded before line transport. The failing shim is first in PATH using a quoted
+platform-appropriate separator, so Windows command resolution cannot silently bypass the regression check.
+CMake's recursive glob includes dot-prefixed entries. The reviewer ran no tests.

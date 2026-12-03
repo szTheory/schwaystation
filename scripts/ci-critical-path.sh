@@ -120,18 +120,20 @@ critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "
 
 paths="$tmp/paths"
 if [ "${CI_TESTING:-false}" = true ]; then
-  find "$input_root" -type f | sed "s|^$input_root/||" | awk '
-    $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
-    $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
-    $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
-    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | jq -Rsr 'split("\n") | map(select(length > 0)) | sort' > "$tmp/paths.json"
+  test_paths=${CI_TEST_PATHS_FILE:-}
+  [ -n "$test_paths" ] && [ -f "$test_paths" ] || fail "missing test-only workload path manifest"
+  cp "$test_paths" "$tmp/paths-list" || fail "could not copy test-only workload path manifest"
 else
-  git -C "$root" ls-tree -r --name-only "$GITHUB_SHA" | awk '
-    $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
-    $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
-    $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
-    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | jq -Rsr 'split("\n") | map(select(length > 0)) | sort' > "$tmp/paths.json"
+  git -C "$root" ls-tree -r --name-only "$GITHUB_SHA" > "$tmp/paths-list" || fail "could not list workload paths"
 fi
+
+awk '
+  $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
+  $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
+  $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
+  $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }
+' "$tmp/paths-list" > "$tmp/selected-paths" || fail "could not select workload paths"
+jq -Rsr 'split("\n") | map(select(length > 0)) | sort' "$tmp/selected-paths" > "$tmp/paths.json" || fail "could not sort workload paths"
 jq -e 'index(".github/workflows/ci.yml") != null' "$tmp/paths.json" >/dev/null || fail "CI workflow is missing from the workload projection"
 jq -r '.[] | @uri' "$tmp/paths.json" > "$tmp/paths-uri" || fail "could not encode workload paths"
 LC_ALL=C awk '

@@ -704,3 +704,40 @@ measurement. No capture artifacts were retained.
 
 Plan 05 remains incomplete until a pushed reviewed head passes both Windows jobs and the required CI aggregate,
 including the pinned RetroArch A/V and PCM checks.
+
+## Windows FIND collision and full game capture on head c982deec (2026-12-03)
+
+PR #52 CI [run 47178988299](https://github.com/szTheory/schwaystation/actions/runs/47178988299) passed the
+early `policy.quality_metrics` preflight on Windows x64 and ARM64. The full Windows x64 CTest later failed the
+same test in `required_match` because System32's text-search `FIND` resolved where the test-only input scan
+expected POSIX `find`; the workflow's full-suite environment exposed this host-command collision. Windows
+ARM64, Linux and macOS builds, WASM and ASan completed successfully. BE32 lanes were canceled after the known
+x64 failure; `CI required` failed, so this run produced no critical-path measurement.
+
+The same exact head successfully ran the pinned RetroArch 1.22.2 `game-av-capture` session. The command was:
+
+```sh
+cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av" "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
+```
+
+The action exited successfully in 33.86 seconds. It recorded 1,500 distinct FFV1/bgr0 320x240 frames and
+nonzero PCM s16le stereo at 44,100 Hz with exactly 1,104,609 samples / 4,418,436 bytes. The captured PCM had
+exact-count alignment with runner output and SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The job retained only its named summary;
+no raw capture artifact was uploaded. Repeat this predicate set on the corrected selected head.
+
+The test-only scan now consumes a sorted CMake-generated path manifest; a host-path-prepended `find` shim
+fails the control if the ambiguous command is used again. The measured checker inventory is 4,809 lines. The
+updated workload fingerprint is `76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf`; the
+2,249–3,293-second bounds did not change. Local `policy.quality_metrics` passed 1/1 in 35.81 seconds,
+`compat.features.controls` and its preflight passed 2/2 in 0.06 seconds, the exact line budget passed at
+4,809/4,809, and the focused review found no findings. The synthetic producer `sh scripts/ci-critical-path.sh`
+with 2,501-second pages exited 0 against the refreshed fingerprint and bounds; this is local wiring evidence,
+not hosted runtime measurement.
+
+The Windows media build steps took 294 seconds on x64 and 395 seconds on ARM64. Both use distinct native or
+ARM64-to-x64 compiler environments; this run did not provide evidence that sharing a generated binary/media
+artifact would preserve each host's fixture-generation check. No change was made to that work. GitHub's timing
+endpoint returned zero billable milliseconds; no dollar-cost or critical-path claim is made from this failed
+run. The workflow was canceled after the known Windows x64 failure; its completed host capture is evidence for
+this head only, not final exact-head acceptance.

@@ -41,9 +41,11 @@ path records must retain literal control characters while remaining line-safe ac
 decoded path list. The repaired producer URI-encodes each path before line transport, removes only the record's
 transport CR, then decodes the original path bytes under the byte locale. Its recurring control forces CRLF
 output on all hosts; POSIX keeps a non-ASCII, literal-CR filename and confirms that it changes the workload
-fingerprint, while Windows uses filesystem-valid names and confirms the fingerprint stays stable. This adds 59
-lines to the previous exact 4,725-line inventory; the new measured total and ceiling are 4,784. CI, Nightly,
-hygiene and workflow assertions use this evidence-backed ceiling; ratchet it to the measured total at ship.
+fingerprint, while Windows uses filesystem-valid names and confirms the fingerprint stays stable. The Windows
+x64 full suite on `c982deec` then exposed a test-only path scan resolving to Windows `FIND`; the harness now
+supplies a sorted CMake path manifest and stubs bare `find` to prevent that host-command collision. These 25
+regression-backed lines bring the inventory from 4,784 to 4,809. CI, Nightly, hygiene and workflow assertions use
+this evidence-backed ceiling; ratchet it to the measured total at ship.
 
 ## v1 Requirements
 

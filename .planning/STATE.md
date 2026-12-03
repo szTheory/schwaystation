@@ -338,6 +338,42 @@ RetroArch actual-session capture remains on head `95fdae9a` as recorded below; t
 the macOS host job. Plan 05 remains incomplete until the next reviewed head passes both Windows jobs and all
 required CI checks, including the actual-session capture.
 
+### Phase 18 Plan 05 Windows FIND collision and exact-head capture (2026-12-03)
+
+Runtime/model: Codex/OpenGSD; primary runtime model ID unavailable; focused read-only review by
+`gpt-6-luna xhigh`. Active implementation time was not separately instrumented.
+
+PR #52 head `c982deec3d1adcee8390a17f2dd64eef2da12289` passed the new early `policy.quality_metrics` preflight
+on Windows x64 (45.74 seconds) and ARM64 (155 seconds), and completed Windows ARM64, macOS/Linux builds, WASM,
+ASan, and the macOS ARM64 RetroArch integration. The pinned app captured 1,500 distinct FFV1/bgr0 320x240
+frames and exact nonzero PCM s16le stereo, 44,100 Hz: 1,104,609 samples / 4,418,436 bytes, matching the runner
+reference with SHA-256 `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. This must repeat on the
+corrected head before Plan 05 can close.
+
+The full Windows x64 CTest later failed `policy.quality_metrics` in `required_match` with `FIND: Parameter
+format not correct`; Windows resolved bare `find` to System32's text-search command, so the test-only input
+scan produced no paths. The production path uses `git ls-tree` and was unaffected. The regression fix consumes
+a sorted CMake-generated test path manifest and places a failing `find` shim first using the host's path
+separator. It passed local `policy.quality_metrics` 1/1 in 35.81 seconds and `compat.features.controls` plus
+its preflight 2/2 in 0.06 seconds. The exact checker inventory is 4,809/4,809, updated in requirements, CI,
+Nightly, hygiene and workflow assertions. The producer fingerprint is
+`76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf`; the 2,249–3,293 second bounds are
+unchanged. A synthetic 2,501-second timing producer run exited 0 against the refreshed fingerprint and bounds;
+it is wiring evidence, not hosted runtime measurement.
+
+CI [run 47178988299](https://github.com/szTheory/schwaystation/actions/runs/47178988299) ran for 35 minutes;
+Windows x64 was the only completed required build failure. The two Windows media setup steps took 294 seconds
+on x64 and 395 seconds on ARM64; they use separate host-native/cross-target compiler environments, so this run
+did not establish a safe shared-artifact shortcut. ASan and the remaining Linux/macOS lanes passed. BE32 jobs
+were canceled after the known x64 failure because the corrected head needs their required full rerun. The
+required aggregate therefore has no valid critical-path measurement; the Actions timing endpoint returned zero
+billable milliseconds, not an estimate. The completed run is canceled, and its temporary hosted capture files
+were not retained. Local scratch was removed; no Docker resources were used.
+
+The read-only review of the current manifest/shim diff found no findings. The fix is still uncommitted and Plan
+05 remains active. Next action: commit and push the reviewed fix on PR #52, then inspect one full successful
+exact-head CI run including Windows and RetroArch.
+
 ### Phase 17 release reconciliation (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. Rechecked the remote before continuing the
