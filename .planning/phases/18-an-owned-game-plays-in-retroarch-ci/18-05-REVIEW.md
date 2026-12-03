@@ -1,27 +1,16 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-03T18:11:25Z
+reviewed: 2026-12-03T18:48:22Z
 depth: standard
-files_reviewed: 18
+files_reviewed: 7
 files_reviewed_list:
   - .github/workflows/ci.yml
   - .github/workflows/nightly.yml
-  - .planning/REQUIREMENTS.md
-  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-05-PLAN.md
-  - cmake/FixtureMediaToolchain.cmake
   - quality.json
-  - scripts/compat-controls.sh
-  - scripts/compat-doc.sh
   - scripts/ci-critical-path.sh
   - tests/cmake/quality_controls.cmake
   - tests/cmake/workflows.cmake
   - tests/hygiene/tests.cmake
-  - tests/fixtures/media_generator.py
-  - tests/fixtures/manifest.txt
-  - tests/fixtures/src/playable.asm
-  - tests/fixtures/media_toolchain_controls.cmake
-  - tests/retroarch/action.yml
-  - tests/retroarch/verify.py
 findings:
   critical: 0
   warning: 0
@@ -33,14 +22,20 @@ status: clean
 
 # Phase 18: Code Review Report
 
-**Reviewed:** 2026-12-02T10:34:04Z
+**Reviewed:** 2026-12-03T18:48:22Z
 **Depth:** standard
-**Files Reviewed:** 11
-**Status:** The initial review passed; the latest focused patch review found outstanding issues.
+**Files Reviewed:** 7
+**Status:** clean
 
 ## Summary
 
-Reviewed the uncommitted Phase 18 Plan 05 CI, fixture-media and RetroArch action changes. The RetroArch suite consumes the macOS-arm64 build's local packages and commit marker, retains its existing acceptance checks, and runs under the five-minute step timeout. The required aggregate and critical-path calculation account for the suite through the build matrix job. Focused re-review confirmed independent workflow and action fingerprint cases, metadata-only action edits preserving the fingerprint, the composite-root workflow matcher, and accurate synthetic job counts. Active 4,714-line budget references agree. The exact local workload producer refreshed the fingerprint while leaving the measured critical-path bounds unchanged for the hosted comparison.
+Reviewed the seven scoped files for the Phase 18 Plan 05 Windows path-portability change. In the final source state, the path decoder runs in the byte locale, the CRLF shim removes an existing transport CR before emitting its record, and the Windows test keeps the PATH assignment intact while comparing the ordinary-path fingerprint. The literal-CR/non-ASCII filename control runs on POSIX, where that filename is valid. CI, Nightly, hygiene, workflow assertions and the requirement all use the 4,784-line ceiling; `quality.json` contains the refreshed workload fingerprint. No findings remain in this focused review. No tests were run by this reviewer.
+
+## Narrative Findings (AI reviewer)
+
+No findings.
+
+## Historical review record
 
 ## Resolved Findings
 
@@ -408,3 +403,17 @@ repository-check total is 4,725 lines, with every active ceiling synchronized. N
 The local timing producer subsequently measured fingerprint
 `49b33ecae299645434b8408883a14840d3c5a8b4daf13e8ff4a85e09cff790eb` from the tracked workload projection with
 current tracked edits; only `quality.json`'s hash was updated, and the 2,249–3,293 second bounds are unchanged.
+
+## Final focused re-review: Windows path portability (2026-12-03)
+
+**Scope:** The final `scripts/ci-critical-path.sh` URI decoder, the CRLF and PATH controls in
+`tests/cmake/quality_controls.cmake`, CI/Nightly budget wiring, and the current `quality.json` fingerprint.
+
+**Result: No findings.** The PATH override is one quoted `cmake -E env` argument, so the Windows semicolon
+separator stays inside the value. The CRLF shim removes a terminal CR already emitted by native jq before it
+adds the simulated CRLF record ending. The production decoder removes that transport CR before URI decoding
+and runs under `LC_ALL=C`, preserving percent-decoded UTF-8 bytes. POSIX exercises a non-ASCII filename with
+an embedded literal CR; Windows uses valid filesystem names and asserts the CRLF transport leaves the ordinary
+workload fingerprint unchanged. The source, test and workflow changes are reflected in the refreshed workload
+fingerprint `4036d7a99f7f7a869e57828ee1187dee4cea2efe0c75a3d339a46c399de28c27`. CI, Nightly, hygiene,
+workflow assertions and the requirement agree on the 4,784-line ceiling. No tests were run by this reviewer.

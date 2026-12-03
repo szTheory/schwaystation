@@ -299,6 +299,45 @@ Evidence commands: `gh run view 47156911024 --job 144433665637 --log` exited 0 a
 reviewed candidate passes changed-head hosted CI, including both Windows jobs and the pinned RetroArch capture.
 Next action: commit and push the focused fix on PR #52, then inspect the complete required run.
 
+### Phase 18 Plan 05 Windows path transport follow-up (2026-12-03)
+
+Runtime/model: Codex/OpenGSD; primary runtime model ID unavailable; focused review by gsd-code-reviewer
+gpt-6-luna xhigh. Active time was not separately measured.
+
+The repaired `sort`/jq candidate on PR #52 head `ab3e8f9309d4fc1e89eadfbcb5bec8a8a6856623` failed earlier in
+both Windows jobs. CI run [47172098625](https://github.com/szTheory/schwaystation/actions/runs/47172098625)
+reported `timing: missing workload input: .github/workflows/ci.yml` in `checked_pr_baseline` on x64 and ARM64;
+the `CI required` aggregate then failed. The exact-head run ended canceled after 399 seconds wall time and
+3,164 aggregate runner-seconds, with no valid critical-path measurement. GitHub's timing endpoint returned zero
+billable milliseconds, not a dollar-cost estimate. Other completed lanes included hygiene, routing, title, perf,
+OpenBIOS, both no-float jobs and GPU reference.
+
+Nightly [run 47172098656](https://github.com/szTheory/schwaystation/actions/runs/47172098656) ran the full PR
+route because its classifier compares the entire PR against base. Relative to the preceding full successful
+Nightly [46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047), the exact file delta
+contained no emulator, fixture, vector or fuzz inputs. Vectors and all four benchmark jobs passed before the
+remaining fuzz job was canceled. Nightly used 747 aggregate runner-seconds over 371 seconds wall time; its
+timing endpoint also returned zero billable milliseconds. The duplicate campaign was stopped after confirming
+the changed-file delta.
+
+The Windows failure came from line-delimited jq paths whose record CR was ambiguous with a literal CR in the
+path. The producer now URI-encodes paths before line transport, removes only the record terminator, and decodes
+the original bytes under `LC_ALL=C`. The recurring test shim normalizes jq's own terminal CR before forcing
+CRLF. POSIX tests a non-ASCII path containing a literal CR and checks its fingerprint changes; Windows uses
+valid names and checks its fingerprint stays stable. The shim launches with PATH as a single quoted CMake env
+argument. The exact checker inventory is 4,784 lines, synchronized in CI, Nightly, hygiene and workflow
+assertions. The updated workload fingerprint is
+`4036d7a99f7f7a869e57828ee1187dee4cea2efe0c75a3d339a46c399de28c27`; the active 2,249–3,293-second bounds did
+not change.
+
+Local checks on the reviewed candidate passed: `cmake --preset ci`; `policy.quality_metrics` 1/1 in 35.69
+seconds; pin, timeout and disc-registration preflights; exact 4,784-line budget; shell syntax; quality JSON;
+and `git diff --check`. The synthetic timing producer measured 2,500 seconds on the new fingerprint and passed
+the existing bounds; it is not hosted run evidence. The focused review found no findings. The previous pinned
+RetroArch actual-session capture remains on head `95fdae9a` as recorded below; this failed CI run never reached
+the macOS host job. Plan 05 remains incomplete until the next reviewed head passes both Windows jobs and all
+required CI checks, including the actual-session capture.
+
 ### Phase 17 release reconciliation (2026-12-01)
 
 Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. Rechecked the remote before continuing the

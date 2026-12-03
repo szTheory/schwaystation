@@ -672,3 +672,35 @@ It reported `AV_OUTCOME=success`, 1,500 distinct FFV1/bgr0 320x240 frames, and n
 `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The overall CI run was canceled after
 both Windows architectures failed `policy.quality_metrics`; it did not produce a required-gate critical-path
 measurement. No capture artifacts were retained.
+
+## Windows timing-path transport failure on head ab3e8f93 (2026-12-03)
+
+- PR #52 CI [run 47172098625](https://github.com/szTheory/schwaystation/actions/runs/47172098625) failed the
+  early `policy.quality_metrics` preflight on both Windows x64 and ARM64. Each failure came from the
+  `checked_pr_baseline` case: `timing: missing workload input: .github/workflows/ci.yml`. Both configure steps
+  succeeded; the preflight stopped before media setup. `CI required` failed after the canceled dependencies,
+  so the workflow did not produce a critical-path measurement and did not reach the macOS RetroArch host job.
+- The run was canceled at 399 seconds wall time after 3,164 aggregate runner-seconds. GitHub's timing endpoint
+  returned zero billable milliseconds; this is not a billing estimate. `gh run cancel 47172098625` exited 0;
+  the completed run status is `cancelled`.
+- Nightly [run 47172098656](https://github.com/szTheory/schwaystation/actions/runs/47172098656) used the full
+  PR route. It passed full vectors and all four benchmark jobs; fuzz was canceled before completion after
+  confirming that no emulator, fixture, vector or fuzz input changed since full successful Nightly
+  [46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047). It used 747 runner-seconds
+  over 371 seconds wall time. The timing endpoint reported zero billable milliseconds; this is not a billing
+  estimate.
+- The corrected producer encodes each path as a URI before line transport, strips only the transport CR, and
+  decodes bytes under `LC_ALL=C`. The test shim removes a CR already emitted by Windows jq before forcing CRLF.
+  POSIX tests a non-ASCII path with a literal CR; Windows uses filesystem-valid names and checks fingerprint
+  stability. The focused review found no findings. The exact local budget is 4,784/4,784, and the updated
+  workload fingerprint is
+  `4036d7a99f7f7a869e57828ee1187dee4cea2efe0c75a3d339a46c399de28c27` with the unchanged 2,249–3,293-second
+  bounds.
+- Local evidence: `cmake --preset ci`, exit 0; `ctest --test-dir build/ci -R '^policy[.]quality_metrics$'
+  --output-on-failure --no-tests=error`, exit 0, 1/1 in 35.69 seconds; pin, timeout and disc-registration
+  preflights, exit 0; exact line-budget, shell syntax, JSON and diff checks, exit 0. The synthetic producer
+  measured 2,500 seconds against the refreshed fingerprint and passed the configured bounds; it is not an
+  actual hosted timing measurement.
+
+Plan 05 remains incomplete until a pushed reviewed head passes both Windows jobs and the required CI aggregate,
+including the pinned RetroArch A/V and PCM checks.

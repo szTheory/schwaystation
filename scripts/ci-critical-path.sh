@@ -15,7 +15,7 @@ case "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" in *[!0-9:]*|:*|*:) fail "invalid run 
 [ -n "${GITHUB_HEAD_REF:-}" ] || fail "missing pull request branch identity"
 release_inputs=${CI_RELEASE_INPUTS:-false}
 case "$release_inputs" in true|false) ;; *) fail "invalid release-input route";; esac
-jq_line_cr=$(printf x | jq -Rr .); jq_line_cr=${jq_line_cr#x}
+carriage_return=$(printf '\r')
 
 root=$(git rev-parse --show-toplevel) || fail "not in a git checkout"
 actual_head=$(git -C "$root" rev-parse HEAD) || fail "could not resolve checkout head"
@@ -67,7 +67,7 @@ jq -r '
      else error("job timestamp") end)] | map(tostring) | join("|")
 ' "$flat" > "$tmp/job-times" || fail "invalid UTC timestamps in completed jobs"
 tr -d '\r' < "$tmp/job-times" > "$tmp/job-times.clean" && mv "$tmp/job-times.clean" "$tmp/job-times" || fail "could not normalize job timing output"
-ci_started=$(jq -r '[.[] | select(.name == "CI required")][0].started_at // ""' "$flat"); ci_started=${ci_started%"$(printf '\r')"}
+ci_started=$(jq -r '[.[] | select(.name == "CI required")][0].started_at // ""' "$flat"); ci_started=${ci_started%"$carriage_return"}
 case "$ci_started" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) ;; *) fail "invalid current gate start time; bytes: $(printf '%s' "$ci_started" | od -An -tx1)";; esac
 d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_asan=
 d_build_linux_x64= d_build_linux_arm64= d_build_macos_arm64= d_build_macos_x64=
@@ -133,11 +133,30 @@ else
     $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | jq -Rsr 'split("\n") | map(select(length > 0)) | sort' > "$tmp/paths.json"
 fi
 jq -e 'index(".github/workflows/ci.yml") != null' "$tmp/paths.json" >/dev/null || fail "CI workflow is missing from the workload projection"
-jq -r '.[]' "$tmp/paths.json" > "$paths" || fail "could not decode workload paths"
+jq -r '.[] | @uri' "$tmp/paths.json" > "$tmp/paths-uri" || fail "could not encode workload paths"
+LC_ALL=C awk '
+  function hex_value(text, i, number, digit) {
+    number = 0
+    for (i = 1; i <= length(text); i++) {
+      digit = tolower(substr(text, i, 1))
+      number = number * 16 + index("0123456789abcdef", digit) - 1
+    }
+    return number
+  }
+  {
+    sub(/\r$/, "", $0)
+    encoded = $0
+    decoded = ""
+    while (match(encoded, /%[[:xdigit:]][[:xdigit:]]/)) {
+      decoded = decoded substr(encoded, 1, RSTART - 1) sprintf("%c", hex_value(substr(encoded, RSTART + 1, 2)))
+      encoded = substr(encoded, RSTART + 3)
+    }
+    print decoded encoded
+  }
+' "$tmp/paths-uri" > "$paths" || fail "could not decode workload paths"
 stream="$tmp/workload"
 : > "$stream"
 while IFS= read -r path; do
-  [ -z "$jq_line_cr" ] || path=${path%"$jq_line_cr"}
   [ "$path" = .github/workflows/ci.yml ] || continue
   source="$input_root/$path"
   [ -f "$source" ] && [ ! -L "$source" ] || fail "missing workload input: $path"
@@ -155,7 +174,6 @@ branch_class=non-main
 [ "$GITHUB_HEAD_REF" = main ] && branch_class=main
 printf '%s\0%s\0%s\0%s\0%s\n' '@workflow-route' ci.yml pull_request "$branch_class" "$release_inputs" >> "$stream"
 while IFS= read -r path; do
-  [ -z "$jq_line_cr" ] || path=${path%"$jq_line_cr"}
   [ "$path" = .github/workflows/ci.yml ] && continue
   source="$input_root/$path"
   [ -f "$source" ] && [ ! -L "$source" ] || fail "missing workload input: $path"

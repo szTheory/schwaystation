@@ -36,10 +36,14 @@ test exposed a missing PID-named timing scratch directory. Use `mktemp -d` under
 `TMPDIR`) to create this temporary state uniquely, and retain the embedded and terminal bare-CR negative
 controls. The Windows native-sort failure on `d7dff395` showed that replacing `sort` alone was insufficient:
 path records must retain literal control characters while remaining line-safe across jq's Windows output. Plan
-05 uses four additional lines to detect jq's output line ending, decode one sorted path array, and trim only its
-transport CRs before file access. The measured repository-check inventory is exactly 4,725 lines, eleven above
-the 4,714-line start. CI, Nightly, hygiene and workflow assertions use this evidence-backed ceiling; ratchet it
-to the measured total at ship.
+05 initially used a jq newline probe and line-array decode. The hosted Windows x64 and ARM64 runs on
+`ab3e8f93` then failed the early metric control because it could not open `.github/workflows/ci.yml` from the
+decoded path list. The repaired producer URI-encodes each path before line transport, removes only the record's
+transport CR, then decodes the original path bytes under the byte locale. Its recurring control forces CRLF
+output on all hosts; POSIX keeps a non-ASCII, literal-CR filename and confirms that it changes the workload
+fingerprint, while Windows uses filesystem-valid names and confirms the fingerprint stays stable. This adds 59
+lines to the previous exact 4,725-line inventory; the new measured total and ceiling are 4,784. CI, Nightly,
+hygiene and workflow assertions use this evidence-backed ceiling; ratchet it to the measured total at ship.
 
 ## v1 Requirements
 

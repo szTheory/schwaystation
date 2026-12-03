@@ -269,15 +269,27 @@ set(jobs_file "${BIN}/ci-jobs.json")
 set(timing_script "${ROOT}/scripts/ci-critical-path.sh")
 function(timing_case name pages expected testing input_override quality_path release_inputs)
   file(WRITE "${jobs_file}" "${pages}\n")
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env
+  set(timing_env
       "GITHUB_SHA=${head_sha}" "GITHUB_PR_HEAD_SHA=${pr_head_sha}"
       "GITHUB_RUN_ID=123" "GITHUB_RUN_ATTEMPT=2"
       "GITHUB_EVENT_NAME=pull_request" "GITHUB_HEAD_REF=phase/07-test"
       "CI_HEAVY=true" "CI_CALLED=false" "CI_RELEASE_INPUTS=${release_inputs}"
       "CI_JOBS_FILE=${jobs_file}" "CI_INPUT_ROOT=${input_override}" "CI_TESTING=${testing}"
-      "QUALITY_FILE=${quality_path}" "SH=${SH}"
-      "${SH}" "${timing_script}" "${jobs_file}"
-    WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      "QUALITY_FILE=${quality_path}" "SH=${SH}")
+  if(ARGC GREATER 7)
+    if(WIN32)
+      set(path_separator ";")
+    else()
+      set(path_separator ":")
+    endif()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${timing_env}
+        "PATH=${ARGV7}${path_separator}$ENV{PATH}" "${SH}" "${timing_script}" "${jobs_file}"
+      WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  else()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${timing_env}
+        "${SH}" "${timing_script}" "${jobs_file}"
+      WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  endif()
   if((expected STREQUAL "pass" AND (NOT rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "comparable workload passed")) OR
      (expected STREQUAL "unbaselined" AND (NOT rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "unbaselined")) OR
      (NOT expected MATCHES "^(pass|unbaselined)$" AND (rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "${expected}")) OR
@@ -285,7 +297,7 @@ function(timing_case name pages expected testing input_override quality_path rel
      (name STREQUAL "release_input_route" AND NOT "${out}${err}" MATCHES "measured=15 s"))
     message(FATAL_ERROR "quality_controls: ${name} timing result was unexpected: ${out}${err}")
   endif()
-  if(expected STREQUAL "unbaselined" AND DEFINED fingerprint AND
+  if(expected STREQUAL "unbaselined" AND DEFINED fingerprint AND NOT name STREQUAL "windows_crlf_paths" AND
      (NOT "${out}${err}" MATCHES "fingerprint=[0-9a-f]+" OR "${out}${err}" MATCHES "fingerprint=${fingerprint}"))
     message(FATAL_ERROR "quality_controls: ${name} workload fingerprint did not change")
   endif()
@@ -301,6 +313,35 @@ if(NOT "${unbaselined_out}" MATCHES "fingerprint=([0-9a-f]+)")
   message(FATAL_ERROR "quality_controls: no workload fingerprint in the unbaselined result; captured output: ${unbaselined_out}")
 endif()
 set(fingerprint "${CMAKE_MATCH_1}")
+set(jq_crlf_dir "${BIN}/jq-crlf")
+file(MAKE_DIRECTORY "${jq_crlf_dir}")
+string(REPLACE "'" "'\\''" jq_quoted "${JQ}")
+set(jq_crlf_wrapper [=[#!/bin/sh
+jq_real='@jq_quoted@'
+case "$1 $2" in
+  "-r .[]"*) "$jq_real" "$@" | awk '{ sub(/\r$/, "", $0); printf "%s\r\n", $0 }' ;;
+  *) exec "$jq_real" "$@" ;;
+esac
+]=])
+string(CONFIGURE "${jq_crlf_wrapper}" jq_crlf_wrapper @ONLY)
+file(WRITE "${jq_crlf_dir}/jq" "${jq_crlf_wrapper}")
+file(CHMOD "${jq_crlf_dir}/jq" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+if(NOT WIN32)
+  file(MAKE_DIRECTORY "${input_root}/scripts")
+  file(WRITE "${input_root}/scripts/path-é-control\r.sh" "#!/bin/sh\nexit 0\n")
+endif()
+timing_case(windows_crlf_paths "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false "${jq_crlf_dir}")
+if(NOT "${windows_crlf_paths_out}" MATCHES "fingerprint=([0-9a-f]+)")
+  message(FATAL_ERROR "quality_controls: CRLF path producer omitted its workload fingerprint")
+endif()
+set(windows_crlf_fingerprint "${CMAKE_MATCH_1}")
+if((WIN32 AND NOT "${windows_crlf_fingerprint}" STREQUAL "${fingerprint}") OR
+   (NOT WIN32 AND "${windows_crlf_fingerprint}" STREQUAL "${fingerprint}"))
+  message(FATAL_ERROR "quality_controls: CRLF path producer changed an ordinary path or lost the literal-CR path")
+endif()
+if(NOT WIN32)
+  file(REMOVE "${input_root}/scripts/path-é-control\r.sh")
+endif()
 string(JSON matched_registry SET "${registry}" ci critical_path_s workload_sha256 "\"${fingerprint}\"")
 file(WRITE "${quality_file}" "${matched_registry}")
 file(APPEND "${input_root}/src/product.c" "int another_product_source;\n")
