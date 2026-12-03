@@ -15,6 +15,7 @@ case "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" in *[!0-9:]*|:*|*:) fail "invalid run 
 [ -n "${GITHUB_HEAD_REF:-}" ] || fail "missing pull request branch identity"
 release_inputs=${CI_RELEASE_INPUTS:-false}
 case "$release_inputs" in true|false) ;; *) fail "invalid release-input route";; esac
+jq_line_cr=$(printf x | jq -Rr .); jq_line_cr=${jq_line_cr#x}
 
 root=$(git rev-parse --show-toplevel) || fail "not in a git checkout"
 actual_head=$(git -C "$root" rev-parse HEAD) || fail "could not resolve checkout head"
@@ -108,13 +109,13 @@ through_asan=$((through_openbios + d_asan))
 through_nofp=$((d_changes + max_nofp))
 through_be32=$((through_openbios + d_be32))
 through_wasm32=$((through_openbios + d_wasm32))
-through_hash=$(( $(printf '%s\n' "$through_build" "$through_be32" "$through_wasm32" | sort -nr | sed -n '1p') + d_hash ))
+through_hash=$(( $(printf '%s\n' "$through_build" "$through_be32" "$through_wasm32" | awk 'BEGIN { max = 0 } $1 > max { max = $1 } END { print max }') + d_hash ))
 through_perf=$((d_changes + d_perf))
 through_rehearsal=$((through_build + d_rehearsal))
 through_cleanup=$((through_rehearsal + d_cleanup))
-critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "$through_asan" \
-  "$through_nofp" "$through_be32" "$through_wasm32" "$through_hash" \
-  "$through_perf" "$through_rehearsal" "$through_cleanup" | sort -nr | sed -n '1p')
+critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "$through_asan" "$through_nofp" \
+  "$through_be32" "$through_wasm32" "$through_hash" "$through_perf" "$through_rehearsal" "$through_cleanup" |
+  awk 'BEGIN { max = 0 } $1 > max { max = $1 } END { print max }')
 [ "$critical_path" -gt 0 ] || fail "critical path must be positive"
 
 paths="$tmp/paths"
@@ -123,18 +124,20 @@ if [ "${CI_TESTING:-false}" = true ]; then
     $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
     $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
     $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
-    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | LC_ALL=C sort > "$paths"
+    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | jq -Rsr 'split("\n") | map(select(length > 0)) | sort' > "$tmp/paths.json"
 else
   git -C "$root" ls-tree -r --name-only "$GITHUB_SHA" | awk '
     $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
     $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
     $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
-    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | LC_ALL=C sort > "$paths"
+    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | jq -Rsr 'split("\n") | map(select(length > 0)) | sort' > "$tmp/paths.json"
 fi
-grep -qx '.github/workflows/ci.yml' "$paths" || fail "CI workflow is missing from the workload projection"
+jq -e 'index(".github/workflows/ci.yml") != null' "$tmp/paths.json" >/dev/null || fail "CI workflow is missing from the workload projection"
+jq -r '.[]' "$tmp/paths.json" > "$paths" || fail "could not decode workload paths"
 stream="$tmp/workload"
 : > "$stream"
 while IFS= read -r path; do
+  [ -z "$jq_line_cr" ] || path=${path%"$jq_line_cr"}
   [ "$path" = .github/workflows/ci.yml ] || continue
   source="$input_root/$path"
   [ -f "$source" ] && [ ! -L "$source" ] || fail "missing workload input: $path"
@@ -152,13 +155,14 @@ branch_class=non-main
 [ "$GITHUB_HEAD_REF" = main ] && branch_class=main
 printf '%s\0%s\0%s\0%s\0%s\n' '@workflow-route' ci.yml pull_request "$branch_class" "$release_inputs" >> "$stream"
 while IFS= read -r path; do
+  [ -z "$jq_line_cr" ] || path=${path%"$jq_line_cr"}
   [ "$path" = .github/workflows/ci.yml ] && continue
   source="$input_root/$path"
   [ -f "$source" ] && [ ! -L "$source" ] || fail "missing workload input: $path"
   normalized="$tmp/record"
   case "$path" in
     pins.txt|tests/fixtures/manifest.txt)
-      awk 'NF && $0 !~ /^[[:space:]]*#/ { print $0 }' "$source" | LC_ALL=C sort > "$normalized";;
+      awk 'NF && $0 !~ /^[[:space:]]*#/ { print $0 }' "$source" | jq -Rsr 'split("\n") | map(sub("\r$"; "") | select(length > 0)) | sort[]' | tr -d '\r' > "$normalized";;
     tests/retroarch/action.yml)
       sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*name:[[:space:]]/d' \
         -e '/^[[:space:]]*description:[[:space:]]/d' -e 's/[[:space:]]*$//' -e '/^$/d' "$source" > "$normalized";;

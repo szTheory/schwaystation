@@ -6,9 +6,9 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-02T17:00:02Z"
-last_activity: 2026-12-02
-last_activity_desc: Windows x64 still failed at the timestamp grep after CR trimming; replacing the pipeline with shell case validation and preserving failure bytes
+last_updated: "2026-12-03T18:16:21Z"
+last_activity: 2026-12-03
+last_activity_desc: Fixed Windows timing portability, refreshed the workload hash, and passed focused local checks
 state_head: cfb55160
 progress:
   total_phases: 3
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05 awaits a full hosted retest after replacing the Windows-sensitive timestamp validation pipeline
-Last activity: 2026-12-02 -- Windows x64 preflight narrowed the timestamp issue to the validation pipeline on cfb55160
+Status: Plan 18-04 complete; Plan 18-05's Windows timing repair passed focused local review and checks, with changed-head hosted CI pending
+Last activity: 2026-12-03 -- current-head Windows x64 quality preflight failed on native sort; the timing gate is now repaired and moved earlier
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 
@@ -253,7 +253,51 @@ Local checks on the current candidate: `sh -n scripts/ci-critical-path.sh`, `git
 4,721-line repository-check budget, and `ctest --test-dir build/ci -R '^policy[.]quality_metrics$'
 --output-on-failure --no-tests=error` passed; the focused CTest passed 1/1 in 46.41 seconds. The workflow did
 not change, so the prior Act dry-run remains applicable. Next: commit and push the reviewed validator on PR #52,
-then inspect a clean changed-head CI run through completion, including current-head RetroArch capture.
+then inspect a clean changed-head CI run through completion, including current-head RetroArch capture. The
+commit is pushed; GitHub's official [Actions and Webhooks incident](https://www.githubstatus.com/incidents/121bhnw0ptrb)
+is delaying PR workflow creation, so recheck the incident and allow the existing PR synchronize event to run.
+
+### Phase 18 Plan 05 Windows numeric-sort compatibility (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact model ID unavailable. Active time was not separately measured. A read-only
+CI-efficiency review used gpt-6-luna xhigh.
+
+GitHub status had recovered, and PR #52's description edit triggered current-head CI run
+[47156911024](https://github.com/szTheory/schwaystation/actions/runs/47156911024) on `d7dff395`.
+Hygiene, routing, the title check, performance comparison, GPU references, OpenBIOS and both no-floating-point
+jobs passed. Windows x64's focused `policy.quality_metrics` preflight failed in 26.89 seconds (CTest exit 8):
+Windows resolved `sort -nr` to its native `sort`, which treated `-nr` as an input filename twice; the computed
+critical path was empty. This exposed a Windows shell-compatibility defect in the timing script, not a media or
+emulator failure. The obsolete matrix was canceled after 424 seconds elapsed and 3,874 aggregate runner-seconds;
+the run did not produce a critical-path measurement. GitHub's timing endpoint reported zero billable milliseconds
+for the available Ubuntu, Windows and macOS jobs.
+
+The read-only efficiency review measured Windows x64 media setup at 180 seconds, the existing configure at
+24.3 seconds, legacy fixture setup at about 44 seconds, and the preflight at 27 seconds. Moving the existing
+preflight to immediately after an early configure returns this class of failure about 252 seconds sooner for
+roughly 24 extra configure seconds per Windows leg, with the full suite retained.
+
+The final repair replaces the two numeric GNU `sort -nr` uses with numeric `awk` maxima and sorts workload paths
+through one jq JSON array. A one-time jq newline probe lets both file passes remove only a Windows transport CR,
+preserving literal CRs in paths. The existing `required_match` control remains, and the Windows preflight now runs
+after configure but before media generation; the full workflow suite remains later. Independent review found no
+remaining issues. The repository-check ceiling is 4,725 lines, with no coverage or metric-bound change.
+
+Verification: initial CR-path probes exposed an incorrect jq decode and a missing decode in the second path
+pass; both were fixed. The final synthetic CR-path producer passed, as did a temporary jq shim emitting CRLF for
+raw output; both exited 0. The final local workload producer used the tracked-file projection with the current
+tracked edits, excluded the unrelated `.claude/worktrees` file, exited 0 and measured 13 synthetic seconds; its
+fingerprint is `49b33ecae299645434b8408883a14840d3c5a8b4daf13e8ff4a85e09cff790eb`. A per-path jq implementation
+passed `policy.quality_metrics` in 101.36 seconds; the batched version passed in 35.87 seconds, 65.49 seconds
+faster with the same cases. `policy.media_registration` passed 1/1 in 0.06 seconds. Shell syntax, the quality
+registry check, exact 4,725-line budget, and `git diff --check` passed. The quality bounds remain 2,249–3,293
+seconds. The prior explicit-map `act pull_request --dryrun` passed; job routing has not changed and it creates no
+containers, but does not establish Windows behavior.
+
+Evidence commands: `gh run view 47156911024 --job 144433665637 --log` exited 0 and contains the Windows failure;
+`gh run cancel 47156911024` exited 0 and stopped the obsolete tail. Plan 18-05 remains incomplete until this
+reviewed candidate passes changed-head hosted CI, including both Windows jobs and the pinned RetroArch capture.
+Next action: commit and push the focused fix on PR #52, then inspect the complete required run.
 
 ### Phase 17 release reconciliation (2026-12-01)
 

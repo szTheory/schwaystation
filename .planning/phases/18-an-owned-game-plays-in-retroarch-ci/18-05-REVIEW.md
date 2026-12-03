@@ -1,16 +1,21 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-02T10:34:04Z
+reviewed: 2026-12-03T18:11:25Z
 depth: standard
-files_reviewed: 13
+files_reviewed: 18
 files_reviewed_list:
   - .github/workflows/ci.yml
+  - .github/workflows/nightly.yml
+  - .planning/REQUIREMENTS.md
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-05-PLAN.md
   - cmake/FixtureMediaToolchain.cmake
+  - quality.json
   - scripts/compat-controls.sh
   - scripts/compat-doc.sh
   - scripts/ci-critical-path.sh
   - tests/cmake/quality_controls.cmake
   - tests/cmake/workflows.cmake
+  - tests/hygiene/tests.cmake
   - tests/fixtures/media_generator.py
   - tests/fixtures/manifest.txt
   - tests/fixtures/src/playable.asm
@@ -18,12 +23,12 @@ files_reviewed_list:
   - tests/retroarch/action.yml
   - tests/retroarch/verify.py
 findings:
-  critical: 1
+  critical: 0
   warning: 0
   info: 0
-  total: 1
+  total: 0
   necessity: 0
-status: issues_found
+status: clean
 ---
 
 # Phase 18: Code Review Report
@@ -388,3 +393,18 @@ the existing integration control; a synthetic CR in the JSON value would test ma
 needed to exercise the observed regression.
 
 No tests were run and no source edits were made during this focused review.
+
+## Current focused addendum: Windows timing portability (2026-12-03)
+
+**Scope:** `scripts/ci-critical-path.sh`, CI and Nightly budget wiring, hygiene/workflow assertions,
+`quality.json`, Phase 18 requirements and Plan 05 bookkeeping.
+
+**Result: No findings.** The numeric `awk` maxima preserve the validated integer calculation. The script sorts
+paths in one JSON array and decodes it in one jq process. A single newline probe distinguishes jq's Windows
+CRLF output from POSIX LF output, so both file-open passes remove only a transport CR and preserve literal path
+control characters. The early Windows preflight remains before media setup, and the complete workflow suite remains later. The measured
+repository-check total is 4,725 lines, with every active ceiling synchronized. No tests were run during review.
+
+The local timing producer subsequently measured fingerprint
+`49b33ecae299645434b8408883a14840d3c5a8b4daf13e8ff4a85e09cff790eb` from the tracked workload projection with
+current tracked edits; only `quality.json`'s hash was updated, and the 2,249–3,293 second bounds are unchanged.

@@ -34,8 +34,12 @@ reviewed head `cb8595f8`; the POSIX read-loop repair also failed on hosted Windo
 `--ignore-cr-at-eol` comparator passed that control on Windows x64 head `53fe1ae5`, but a later Windows policy
 test exposed a missing PID-named timing scratch directory. Use `mktemp -d` under `RUNNER_TEMP` (falling back to
 `TMPDIR`) to create this temporary state uniquely, and retain the embedded and terminal bare-CR negative
-controls. The evidence-backed repository-check inventory is exactly 4,721 lines (seven lines above the
-4,714-line start) with no extra headroom. Ratchet it to the measured total at ship.
+controls. The Windows native-sort failure on `d7dff395` showed that replacing `sort` alone was insufficient:
+path records must retain literal control characters while remaining line-safe across jq's Windows output. Plan
+05 uses four additional lines to detect jq's output line ending, decode one sorted path array, and trim only its
+transport CRs before file access. The measured repository-check inventory is exactly 4,725 lines, eleven above
+the 4,714-line start. CI, Nightly, hygiene and workflow assertions use this evidence-backed ceiling; ratchet it
+to the measured total at ship.
 
 ## v1 Requirements
 
