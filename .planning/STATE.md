@@ -4474,3 +4474,7 @@ All bounded CTest and workflow commands returned; CTest waited for its child pro
 fuzzer or Docker resource was created in this closeout. The earlier stopped fuzz jobs remain covered by the
 durable cleanup rule in `AGENTS.md` and `.planning/AUTONOMOUS.md`. Goal-backward Phase 15 verification and ship
 are next; previous Phase 7–14 verifier fingerprints currently need refresh after shared-file changes.
+
+### Phase 18 Plan 06 execution (2026-12-03)
+
+Runtime/model: Codex / GPT-6; model ID unavailable. Plan 18-06 generalized the bounded BSV reader and added canonical `.inputs` transformation, normalization, full-count/negative controls, and the normal-disc `MODE=game` capture path. Inventory sorting, parser/PCM self-tests, CI configure, both focused CTest selectors and `git diff --check origin/main` passed; the two selectors completed in 0.26 seconds. The pinned RetroArch application aborted in LaunchServices before the core initialized, so no local gameplay mapping was measured. Its task-owned 519 MiB scratch directory was removed. The actual frame/sample offsets remain pending the combined hosted Plans 18-07/08 run; no PLAY requirement is marked complete here. Next actor: the Phase 18 executor continues Plan 18-07 locally, then obtains the authorized hosted CI evidence on the combined changed head.

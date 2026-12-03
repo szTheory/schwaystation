@@ -806,3 +806,13 @@ cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libr
   `quality.json` records a different workload fingerprint. The value is inside the existing 2,249–3,293 second
   interval; no bound or fingerprint was changed. GitHub returned zero billable milliseconds, which is not a
   cost estimate.
+
+## Plan 18-06 local mapping implementation
+
+- `LC_ALL=C sort -c tests/fixtures/inventory.txt` — exit 0.
+- `python3 -I tests/retroarch/verify.py self-test` — exit 0; existing parser and PCM controls passed.
+- `cmake --preset ci` with the matching existing `build/ci/disc-media` directory — exit 0; configure/generate completed in about 0.9 seconds.
+- `ctest --test-dir build/ci -R '^(fixtures[.]retroarch[.]parsers|fixtures[.]playable[.]input_mapping)$' --output-on-failure --no-tests=error` — exit 0; 2/2 passed in 0.26 seconds.
+- `git diff --check origin/main` — exit 0.
+- A local attempt to start the pinned app at `build/phase18-06-local/RetroArch.app/Contents/MacOS/RetroArch --version` exited 134 (SIGABRT in LaunchServices before core startup). The task-owned 519 MiB download/app scratch directory was removed. No RetroArch gameplay or alignment measurement occurred locally.
+- No hosted run URL exists for Plan 18-06 yet. Plans 18-07/08 must measure the exact normal-disc input/frame mapping and sample alignment on the pinned hosted macOS runner; no offset value is inferred from this local failure or the direct-content probe.

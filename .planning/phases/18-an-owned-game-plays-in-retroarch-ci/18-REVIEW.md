@@ -84,3 +84,40 @@ ordering for valid UTF-8 records, while CR normalization keeps Windows output al
 `required_match` control remains in the Windows preflight, so the hosted test still checks the exact fingerprint.
 Primary-agent focused review found the issue resolved in the current diff. Local CTest and current-head hosted
 Windows results remain pending verification.
+
+## Focused review addendum: Plan 18-06 (2026-12-03)
+
+**Scope:** Current Plan 18-06 diff only in `tests/retroarch/verify.py`, `tests/retroarch/run_retroarch.cmake`, `tests/retroarch/config_controls.cmake`, `tests/fixtures/tests.cmake`, and `tests/fixtures/inventory.txt`.
+
+**Result: Three warnings.** BSV v2 frame records, event sets, back-references, checkpoint bounds, and the legacy final-Cross-only mutation are checked. The schedule transformation preserves non-input bytes and the CMake game-mode run performs normalization before replay and capture. The gaps below leave incomplete movies, unverified host-frame alignment, and stale screenshot evidence able to pass.
+
+### WR-P06-01: Require the BSV movie to cover the full requested run
+
+**Severity:** WARNING
+**File:** `tests/retroarch/verify.py:219-232`
+**Issue:** `expected_movie_snapshots()` only requires that every schedule row fit within `frame_count`. It accepts a BSV that ends immediately after the last scheduled event, even though `MODE=game` requests `FRAMES` frames and the replay is later captured for that full duration. Since the schedule is neutral after its final event, the short BSV normalizes successfully and can silently leave the rest of the capture outside the canonical input stream.
+**Fix:** Pass the expected frontend frame count into `schedule-bsv` and `normalize-bsv` and require the BSV frame count to match the measured offset contract (for example, `frame_count + FRAME_OFFSET == FRAMES`). Add a control for a movie truncated after the final scheduled event.
+
+### WR-P06-02: Verify the schedule offset against RetroArch's actual frame output
+
+**Severity:** WARNING
+**File:** `tests/retroarch/run_retroarch.cmake:144-170`
+**Issue:** The canonical BSV is generated and normalized with the same caller-supplied `FRAME_OFFSET`. The one-frame control is only normalized in Python; it is not played through RetroArch. Therefore a wrong offset can pass the canonical comparison and the shifted control together. The later capture checks only that fixed frames 600 and 1200 differ (`run_retroarch.cmake:312-325`), so it does not establish that a scheduled button edge reaches the game on the mapped frame.
+**Fix:** Validate the offset against actual host/guest frame evidence for a scheduled edge, such as adjacent captures plus a guest frame marker, and run the shifted control through the host path or compare it against that evidence. Keep the offset anchored to an observed frame mapping rather than using it only as a shared normalization parameter.
+
+### WR-P06-03: Remove the neutral screenshot before checking it
+
+**Severity:** WARNING
+**File:** `tests/retroarch/run_retroarch.cmake:128-141`
+**Issue:** The neutral screenshot is written to `${SHOT}.neutral.png` and checked after the seed run, but only `${SHOT}.game.png` and the recording are removed before the run (`run_retroarch.cmake:106-110`). Because the screenshot is outside the freshly cleared `RA_DIR`, an older file can satisfy the existence check if the current seed run fails to produce its screenshot.
+**Fix:** Remove `${SHOT}.neutral.png` before invoking RetroArch, then keep the existing post-run existence check.
+
+_Focused review: 2026-12-03T23:35:04Z_
+_Reviewer: the agent (gsd-code-reviewer)_
+_Depth: standard_
+
+### Plan 18-06 finding disposition
+
+- **WR-P06-01:** addressed by exact expected-frame arguments to both mapping commands and a short-movie negative control.
+- **WR-P06-03:** addressed by removing the neutral screenshot before its producing run.
+- **WR-P06-02:** the host path now compares runner and captured frames immediately before and at the scheduled Cross edge, then runs a one-frame-shifted replay and requires its pre-edge frame to differ. The structural control is implemented; the finding stays pending until the pinned hosted capture establishes the actual mapping.
