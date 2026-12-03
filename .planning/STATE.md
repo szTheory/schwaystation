@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-current_plan: 5
+current_plan: 6
 status: executing
-last_updated: "2026-12-03T22:01:38Z"
+last_updated: "2026-12-03T22:58:56Z"
 last_activity: 2026-12-03
-last_activity_desc: Corrected raw playable CUE normalization and byte-level controls; independent review, local CI and hygiene passed, changed-head CI is next
-state_head: 9f6ea6a
+last_activity_desc: Plan 18-05 passed exact-head Windows ARM64 hash parity, RetroArch capture, required CI, release rehearsal and cleanup; Plan 18-06 is next
+state_head: 01a396b
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 31
-  completed_plans: 27
+  completed_plans: 28
   percent: 33
 ---
 
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 9
-Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05's timing repair and RetroArch capture pass, but run 47201143238 found that Windows ARM64 still emitted the playable CUE with CRLF bytes; the raw-byte normalizer fix is under review and the next full CI run is required
-Last activity: 2026-12-03 -- diagnosed the remaining raw CUE mismatch and made LF/CRLF controls byte-exact
+Plan 18-05: prove actual pinned-app audio capture and clean finalization early — COMPLETE
+Status: The raw-byte playable CUE fix passed on exact head 01a396b; Windows ARM64 hash equality, the pinned RetroArch A/V capture, all required jobs, release rehearsal and cleanup passed. Plan 18-06 is next.
+Last activity: 2026-12-03 -- closed Plan 18-05 after changed-head CI and Nightly completed successfully
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
@@ -109,6 +109,43 @@ digest `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. The i
 1.65 seconds. `cmake --workflow --preset hygiene` exited 0 with 22/22 checks passing in 50.61 seconds. The
 artifact-diff scratch directory and focused-control output were removed and verified absent; no Docker or
 task-owned background process remains active.
+
+### Phase 18 Plan 05 exact-head closeout (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Focused independent review used gpt-6-luna xhigh.
+Plan-wide active time was not measured; 37 commits followed the 18-04 head while Windows portability and
+cross-platform capture evidence exposed successive defects.
+
+PR #52 CI [run 47213079068](https://github.com/szTheory/schwaystation/actions/runs/47213079068) passed on exact
+head `01a396b66878b02fa67270d4059bb02c203de00a`. All six build/package labels, ASan, both BE32 shards, WASI,
+the pinned RetroArch host job, release rehearsal, cleanup, eight-file `hash-equality`, and `CI required` passed.
+The raw playable CUE row now matches across every producer; the previous run's sole Windows ARM64 CRLF mismatch
+is resolved. The macOS ARM64 host [job 144635558472](https://github.com/szTheory/schwaystation/actions/runs/47213079068/job/144635558472)
+captured 1,500 distinct FFV1/bgr0 320x240 frames and nonzero PCM s16le stereo at 44,100 Hz, 1,104,609 samples /
+4,418,436 bytes, exactly count-aligned with the runner reference at SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`.
+
+The hosted run took 50m48s wall time. `CI required` measured a 3,026-second critical path, dominated by
+`be32 (broad)` at 49m54s; `be32 (media)` took 39m19s. The existing 2,249–3,293 second bound was not formally
+compared because the exact workload fingerprint `e0bd71b5c456fd69c38460cf1bc412da101c90d3da08336a8ff7784c17f47290`
+differs from recorded `76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf`. The measurement is
+inside the existing interval, but no speedup or refreshed baseline is claimed. GitHub's timing endpoint
+reported zero billable milliseconds, not a cost estimate. Both BE32 shards, all platform jobs and every
+assertion were retained; this run did not establish a safe parallelization or skip.
+
+Nightly [run 47213079836](https://github.com/szTheory/schwaystation/actions/runs/47213079836) also passed its
+full classified route: vectors, four benchmark jobs and fuzz. It took 22m35s wall time, with fuzz at 22m09s;
+the timing endpoint again returned zero billable milliseconds. The classifier selected the full route for the
+CMake fixture change, so no Nightly work was canceled. Its report job is expectedly skipped on a PR event.
+
+Local post-review verification passed: `cmake --preset ci`, rebuilding `schwaystation-playable-fixture`, the
+byte-exact `fixtures.playable.cue_controls` selector, `cmake --workflow --preset ci` (753/753 tests and all
+three packages), `cmake --workflow --preset hygiene` (22/22), `git diff --check`, and the `act --dryrun`
+routing check. Act confirmed only the generic PR graph because it had no GitHub PR file payload; no container
+or image was created. Task-specific scratch and the Act/GitHub log caches were removed and verified absent.
+
+Phase 18 Plan 05 is complete. No owner action is needed; Plan 18-06 can proceed locally and coordinate its
+required hosted timeline measurement with Plan 18-07 as specified in the plan.
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 

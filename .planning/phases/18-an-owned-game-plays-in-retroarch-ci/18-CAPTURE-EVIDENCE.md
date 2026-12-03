@@ -784,3 +784,25 @@ cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libr
   the 71-byte LF digest `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. The previous
   CUE control passed despite this raw difference because it inspected text-mode contents. Plan 05 remains
   incomplete until the exact-byte output check and changed-head hash comparison pass.
+
+## Exact-head capture on 01a396b; raw-byte equality restored
+
+- CI: [run 47213079068](https://github.com/szTheory/schwaystation/actions/runs/47213079068)
+- RetroArch host: [macOS ARM64 job 144635558472](https://github.com/szTheory/schwaystation/actions/runs/47213079068/job/144635558472)
+- `tests/retroarch/action.yml` invoked the capture from the repository root:
+
+```sh
+cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av" "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
+```
+
+- Exit status: `0`. The finalized Matroska capture contained 1,500 distinct FFV1/bgr0 frames at 320x240 and
+  nonzero PCM s16le stereo at 44,100 Hz: 1,104,609 samples / 4,418,436 bytes. PCM matched the runner at exact
+  sample-count alignment with SHA-256 `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`.
+- The same required CI run passed `hash-equality`: all eight generated hash files were identical, including the
+  playable CUE from Windows ARM64. Its raw bytes are the canonical 71-byte LF form with SHA-256
+  `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`.
+- `CI required` passed. The workflow's critical-path producer measured 3,026 seconds with fingerprint
+  `e0bd71b5c456fd69c38460cf1bc412da101c90d3da08336a8ff7784c17f47290`; comparison was deferred because
+  `quality.json` records a different workload fingerprint. The value is inside the existing 2,249–3,293 second
+  interval; no bound or fingerprint was changed. GitHub returned zero billable milliseconds, which is not a
+  cost estimate.

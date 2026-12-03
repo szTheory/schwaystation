@@ -460,3 +460,11 @@ checks both LF and CRLF cases finish as the exact LF bytes. The producer's outpu
 The reviewer did not run tests.
 
 Reviewer: the agent (gsd-code-reviewer), gpt-6-luna xhigh.
+
+## Post-review hosted confirmation (2026-12-03)
+
+The reviewed raw-byte correction passed on PR #52 head `01a396b66878b02fa67270d4059bb02c203de00a` in
+[CI run 47213079068](https://github.com/szTheory/schwaystation/actions/runs/47213079068). Windows ARM64 completed
+its build/test/package job and `hash-equality` reported eight identical files; `CI required`, the pinned
+RetroArch A/V host job, release rehearsal and cleanup also passed. This confirms the earlier pending review note;
+the reviewer did not run tests.
