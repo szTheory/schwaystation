@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-03T20:50:30Z"
+last_updated: "2026-12-03T22:01:38Z"
 last_activity: 2026-12-03
-last_activity_desc: Fixed Windows timing portability and canonicalized generated playable CUE bytes; the next exact-head hosted check is pending
-state_head: abac1def
+last_activity_desc: Corrected raw playable CUE normalization and byte-level controls; independent review, local CI and hygiene passed, changed-head CI is next
+state_head: 9f6ea6a
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05's timing repair and RetroArch capture pass, but hosted hash equality found a Windows ARM64 CUE line-ending mismatch; its canonicalizer is locally verified and awaits a changed-head full CI run
-Last activity: 2026-12-03 -- diagnosed the Windows ARM64 CUE hash mismatch and added canonical output validation
+Status: Plan 18-04 complete; Plan 18-05's timing repair and RetroArch capture pass, but run 47201143238 found that Windows ARM64 still emitted the playable CUE with CRLF bytes; the raw-byte normalizer fix is under review and the next full CI run is required
+Last activity: 2026-12-03 -- diagnosed the remaining raw CUE mismatch and made LF/CRLF controls byte-exact
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
@@ -72,6 +72,43 @@ above. JUnit inventory checks passed for 754 CI entries (one named media-parity 
 The initial local full-workflow run preceded source review; the post-review duplicate-removal and actual-output
 assertion received focused checks only. A changed-head full hosted run is still required to establish Windows
 ARM64 parity and the required aggregate metric. No Docker or task-owned background process was used.
+
+### Phase 18 Plan 05 raw-byte CUE follow-up (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Focused code review used gpt-6-luna xhigh
+and found no findings. The local raw-byte controls and full CI workflow have passed for this correction.
+
+PR #52 CI [run 47201143238](https://github.com/szTheory/schwaystation/actions/runs/47201143238) ran on head
+`9f6ea6abb62d2894c6761868b43bd67ca0c8b896` and passed every native build, ASan, both BE32 shards, WASI,
+the pinned RetroArch A/V capture, release rehearsal, and cleanup. `hash-equality` alone failed: its only
+differing row was `fixture playable/playable.cue`, with Windows ARM64 digest
+`5ba7b96e910be46a720edbbc6a8666807977c07be795c796bba154ed84f1d007` and BE32/LF digest
+`dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. Every other row was identical.
+The earlier text-mode CMake read accepted CRLF after line-ending normalization, so its control did not detect
+the raw artifact that the hash comparison measures. The candidate now reads raw hexadecimal bytes, writes
+canonical output with explicit Unix newlines, and asserts the actual fixture and both normalized controls are
+exact LF bytes; it also confirms the CRLF control begins as CRLF bytes.
+
+The required CI run lasted 48m19s wall time. The GitHub timing endpoint returned zero billable milliseconds
+and did not produce a critical-path metric because the hash gate failed. Nightly [run
+47201143169](https://github.com/szTheory/schwaystation/actions/runs/47201143169) finished its vector and five
+benchmark jobs, then its fuzz job was canceled after the file classification showed no emulator, vector, or
+fuzz-input changes; the required CI suite already exercises the new fixture control. The Nightly run lasted
+2m51s wall time, and its timing endpoint also reported zero billable milliseconds. The local hygiene workflow
+completed with 22/22 checks passing. `act pull_request --workflows .github/workflows/ci.yml --dryrun
+--platform ubuntu-26.04=ubuntu:26.04 --action-cache-path /private/tmp/schwaystation-phase18-actdryrun`
+exited 0 and parsed the generic PR workflow graph. The synthetic event did not include GitHub PR file metadata,
+so this confirmed workflow routing syntax but did not expand the heavy platform matrix or execute actions; the
+full local workflow supplies executable evidence. The task-owned act cache was removed, and dry-run created no
+containers.
+
+Local configure and rebuild of `schwaystation-playable-fixture` passed; the generated CUE is 71 bytes with LF
+digest `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. The inventoried
+`fixtures.playable.cue_controls` test passed 1/1 in 0.03 seconds. `cmake --workflow --preset ci` exited 0:
+753/753 tests passed in 77.85 seconds, all three packages were produced, and release checks passed 8/8 in
+1.65 seconds. `cmake --workflow --preset hygiene` exited 0 with 22/22 checks passing in 50.61 seconds. The
+artifact-diff scratch directory and focused-control output were removed and verified absent; no Docker or
+task-owned background process remains active.
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 

@@ -446,3 +446,17 @@ track-layout drift. The fixture test also checks that the actual generated outpu
 changed-head Windows ARM64 and required CI result is still pending.
 
 Reviewer: independent read-only review, gpt-6-luna xhigh. The reviewer did not run tests.
+
+## Focused addendum: raw-byte playable CUE canonicalization (2026-12-03)
+
+**Scope:** `cmake/CanonicalizePlayableCue.cmake`, including the hosted Windows ARM64 CUE mismatch follow-up.
+
+**Result: No findings.** The producer now reads exact bytes as hex, accepts only the expected LF/CRLF CUE
+layout (including mixed CRLF/LF normalization), rejects bare CR and layout drift, and writes through
+`file(CONFIGURE ... NEWLINE_STYLE UNIX)` so Windows text-mode newline translation cannot preserve CRLF.
+The fixture control compares the generated CUE's raw bytes, verifies its CRLF input really is CRLF, and
+checks both LF and CRLF cases finish as the exact LF bytes. The producer's output and control use the same
+`PROJECT_BINARY_DIR/fixtures/playable/playable.cue` path, so the previous text-mode false pass is covered.
+The reviewer did not run tests.
+
+Reviewer: the agent (gsd-code-reviewer), gpt-6-luna xhigh.

@@ -764,3 +764,23 @@ cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libr
 - The correction canonicalizes CUE line endings immediately after mkpsxiso emits the playable fixture and the
   inventoried fixture control checks the generated file is already canonical. Local producer and control pass;
   hosted Windows ARM64 parity remains pending on the corrected head.
+
+## Exact-head capture on 9f6ea6a; raw CUE hash still differs
+
+- CI: [run 47201143238](https://github.com/szTheory/schwaystation/actions/runs/47201143238)
+- RetroArch host job: [macOS ARM64 job 144593180549](https://github.com/szTheory/schwaystation/actions/runs/47201143238/job/144593180549)
+- The `game-av-capture` invocation from `tests/retroarch/action.yml`, run from the repository root:
+
+```sh
+cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av" "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
+```
+
+- Exit status: `0`; the host step passed. The capture contained 1,500 distinct FFV1/bgr0 320x240 frames and
+  nonzero PCM s16le stereo at 44,100 Hz with 1,104,609 samples / 4,418,436 bytes. PCM matched the runner at
+  exact-count alignment, SHA-256 `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`.
+- The overall CI run lasted 48m19s and failed only in `hash-equality`. The only differing row was
+  `fixture playable/playable.cue`: Windows ARM64 produced the CRLF digest
+  `5ba7b96e910be46a720edbbc6a8666807977c07be795c796bba154ed84f1d007`; BE32 and every other lane produced
+  the 71-byte LF digest `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. The previous
+  CUE control passed despite this raw difference because it inspected text-mode contents. Plan 05 remains
+  incomplete until the exact-byte output check and changed-head hash comparison pass.
