@@ -2,9 +2,11 @@
 
 ## Status
 
-**Incomplete.** The first pinned-app run did not load the game, so it produced no accepted audio or video capture.
-Plan 05 remains open until a corrected changed-head run validates actual game-session PCM and the required
-unified video/audio route.
+**Capture proven; Plan 05 incomplete.** The corrected pinned-app run on head
+`abac1def9631cec2fbcb9251bbb36966323583b2` produced the required finalized game-session audio/video capture.
+The exact-head required CI run later failed only the cross-platform hash-equality gate because Windows ARM64
+emitted CRLF for the generated playable CUE. The CUE is now normalized and locally verified; Plan 05 remains
+open until a corrected changed-head required run passes all gates.
 
 ## First hosted attempt
 
@@ -741,3 +743,24 @@ artifact would preserve each host's fixture-generation check. No change was made
 endpoint returned zero billable milliseconds; no dollar-cost or critical-path claim is made from this failed
 run. The workflow was canceled after the known Windows x64 failure; its completed host capture is evidence for
 this head only, not final exact-head acceptance.
+
+## Exact-head capture on abac1def; CUE parity failure
+
+- CI: [run 47187398956](https://github.com/szTheory/schwaystation/actions/runs/47187398956)
+- macOS ARM64 host job: [job 144543411331](https://github.com/szTheory/schwaystation/actions/runs/47187398956/job/144543411331)
+- Command: the `game-av-capture` invocation in this job, run from the repository root:
+
+```sh
+cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av" "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
+```
+
+- Exit status: `0`; host job succeeded. The app captured 1,500 distinct 320x240 FFV1/bgr0 frames and
+  nonzero PCM s16le, stereo, 44,100 Hz: 1,104,609 samples / 4,418,436 bytes. PCM exactly matched the runner
+  reference, SHA-256 `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`.
+- The same run's Windows ARM64 artifact differed only at `fixture playable/playable.cue`. Its hash matched the
+  same three-line CUE serialized with CRLF; the LF form is 71 bytes. All other hash entries and the BE32 JUnit
+  inventory passed. This hash failure does not invalidate the game-session capture, but the failed required
+  aggregate means Plan 05 is not complete.
+- The correction canonicalizes CUE line endings immediately after mkpsxiso emits the playable fixture and the
+  inventoried fixture control checks the generated file is already canonical. Local producer and control pass;
+  hosted Windows ARM64 parity remains pending on the corrected head.

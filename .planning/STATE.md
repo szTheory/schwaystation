@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 5
 status: executing
-last_updated: "2026-12-03T18:16:21Z"
+last_updated: "2026-12-03T20:50:30Z"
 last_activity: 2026-12-03
-last_activity_desc: Fixed Windows timing portability, refreshed the workload hash, and passed focused local checks
-state_head: cfb55160
+last_activity_desc: Fixed Windows timing portability and canonicalized generated playable CUE bytes; the next exact-head hosted check is pending
+state_head: abac1def
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,45 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 5
 Total Plans in Phase: 9
 Plan 18-05: prove actual pinned-app audio capture and clean finalization early
-Status: Plan 18-04 complete; Plan 18-05's Windows timing repair passed focused local review and checks, with changed-head hosted CI pending
-Last activity: 2026-12-03 -- current-head Windows x64 quality preflight failed on native sort; the timing gate is now repaired and moved earlier
+Status: Plan 18-04 complete; Plan 18-05's timing repair and RetroArch capture pass, but hosted hash equality found a Windows ARM64 CUE line-ending mismatch; its canonicalizer is locally verified and awaits a changed-head full CI run
+Last activity: 2026-12-03 -- diagnosed the Windows ARM64 CUE hash mismatch and added canonical output validation
+
+### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Focused standards and spec reviews used
+gpt-6-luna xhigh. The local checks ran before the first review; after review, the duplicate expected CUE text
+was consolidated and the focused producer/control checks were rerun. Active time was not separately measured.
+
+PR #52 CI [run 47187398956](https://github.com/szTheory/schwaystation/actions/runs/47187398956), head
+`abac1def9631cec2fbcb9251bbb36966323583b2`, passed every build/test lane, both BE32 shards, the pinned
+RetroArch A/V capture, release rehearsal, and release rehearsal cleanup. `hash-equality` alone failed:
+`playable/playable.cue` on Windows ARM64 differed from BE32. The Windows ARM64 digest
+`5ba7b96e910be46a720edbbc6a8666807977c07be795c796bba154ed84f1d007` is exactly the same three-line CUE
+with CRLF endings; the other platforms produced the 71-byte LF form with digest
+`dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. No other hash row differed.
+
+The run lasted 50m30s wall time. `be32 (media)` was the slowest lane at 49m37s, running its required
+`libretro.host` and `libretro.input.movies` suite; `be32 (broad)` completed in 35m26s. The failed required
+aggregate skipped the critical-path comparison, so this attempt has no valid quality metric. The GitHub timing
+endpoint returned zero billable milliseconds, which is not a cost estimate. The two BE32 jobs also build their
+own pinned media and disc inputs by design; per-consumer fixture generation and every required test were kept.
+
+Nightly [run 47187399239](https://github.com/szTheory/schwaystation/actions/runs/47187399239) was canceled 52
+seconds after its classifier. A changed-file comparison against the last complete Nightly head
+`919fb582337d4642561a054cf3a52c4befdd92a0` found no emulator, fixture, vector, or fuzz-input changes, so the
+scheduled vectors, fuzz and benchmark lanes would have repeated unaffected coverage. Its timing endpoint also
+reported zero billable milliseconds, not a cost estimate.
+
+The fix canonicalizes only the playable CUE's CRLF to LF, rejects bare CR and unexpected track layout, and
+checks that the generated CUE is already canonical in its inventoried fixture test. Focused review found no
+remaining standards or spec findings. Local `cmake --workflow --preset ci` passed 753/753 in 77.00s, packaged
+all three outputs, and passed 8/8 release checks in 1.65s. `cmake --workflow --preset hygiene` passed 22/22 in
+49.93s. The updated focused CUE control passed 1/1 in 0.03s; the rebuilt CUE has the expected 71-byte digest
+above. JUnit inventory checks passed for 754 CI entries (one named media-parity absence) and 8 release entries.
+
+The initial local full-workflow run preceded source review; the post-review duplicate-removal and actual-output
+assertion received focused checks only. A changed-head full hosted run is still required to establish Windows
+ARM64 parity and the required aggregate metric. No Docker or task-owned background process was used.
 
 ### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
 

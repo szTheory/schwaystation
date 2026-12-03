@@ -443,9 +443,12 @@ add_custom_command(OUTPUT "${schway__playable_bin}"
   COMMAND "${CMAKE_COMMAND}" -E copy_if_different
     "${PROJECT_BINARY_DIR}/fixtures/playable.exe" "${schway__playable_exe}"
   COMMAND "${SCHWAYSTATION_MKPSXISO}" -q -y -o "${schway__playable_bin}" playable.xml
+  COMMAND "${CMAKE_COMMAND}" "-DCUE=${schway__playable_cue}"
+    -P "${PROJECT_SOURCE_DIR}/cmake/CanonicalizePlayableCue.cmake"
   WORKING_DIRECTORY "${schway__playable_dir}"
   DEPENDS schwaystation-mkpsxiso "${PROJECT_BINARY_DIR}/fixtures/playable.exe"
     "${schway__playable_xml}" "${schway__playable_cnf}"
+    "${PROJECT_SOURCE_DIR}/cmake/CanonicalizePlayableCue.cmake"
   COMMENT "Build the single-track playable disc"
   VERBATIM)
 add_custom_target(schwaystation-playable-fixture ALL DEPENDS "${schway__playable_bin}")

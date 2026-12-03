@@ -428,3 +428,21 @@ pass through the same workload selector and missing-workflow assertion. The embe
 manifest record and is URI encoded before line transport. The failing shim is first in PATH using a quoted
 platform-appropriate separator, so Windows command resolution cannot silently bypass the regression check.
 CMake's recursive glob includes dot-prefixed entries. The reviewer ran no tests.
+
+## Focused addendum: deterministic playable CUE output (2026-12-03)
+
+**Scope:** `cmake/CanonicalizePlayableCue.cmake`, playable-fixture build wiring, fixture control registration,
+and its inventory row.
+
+### Standards
+
+No documented-standard violation remains. The first review flagged repeated expected CUE text as a small
+duplication; it was consolidated into one shared CMake value and confirmed resolved.
+
+### Spec
+
+No blocking code finding. The normalizer changes only line endings, rejects bare carriage returns and rejects
+track-layout drift. The fixture test also checks that the actual generated output is already canonical. The
+changed-head Windows ARM64 and required CI result is still pending.
+
+Reviewer: independent read-only review, gpt-6-luna xhigh. The reviewer did not run tests.

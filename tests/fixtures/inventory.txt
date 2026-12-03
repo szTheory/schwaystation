@@ -46,6 +46,7 @@ fixtures.memcard_roundtrip.persistence	fixtures,portable
 fixtures.pad_counter.movies	fixtures,portable
 fixtures.pad_counter.press60	fixtures,portable
 fixtures.playable.controls	fixtures,portable
+fixtures.playable.cue_controls	fixtures,portable
 fixtures.playable.direct	fixtures,portable
 fixtures.playable.disc	fixtures,portable
 fixtures.playable.repeat	fixtures,portable

@@ -700,6 +700,12 @@ schway_add_test(NAME fixtures.hello.header
 # a header field, the size or the achievement-hash MD5 read wrongly.
 string(REPLACE ";" "$<SEMICOLON>" schway__probe_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
 schway__playable_register_tests()
+# Fault prevented: the generated playable CUE differs by host line endings or its track layout drifts.
+schway_add_test(NAME fixtures.playable.cue_controls
+  COMMAND ${CMAKE_COMMAND} -DCASE=controls -DOUT=${PROJECT_BINARY_DIR}/tests/playable-cue-controls
+    "-DCUE=${SCHWAYSTATION_FIXTURES_DIR}/playable/playable.cue"
+    -P ${PROJECT_SOURCE_DIR}/cmake/CanonicalizePlayableCue.cmake
+  LABELS fixtures portable TIMEOUT 30)
 schway_add_test(NAME fixtures.probe.hello
   COMMAND ${CMAKE_COMMAND} -DCASE=probe -DFILE=${SCHWAYSTATION_FIXTURES_DIR}/hello.exe
     -DRUN=$<TARGET_FILE:schwaystation-run> "-DEMULATOR=${schway__probe_emulator}"
