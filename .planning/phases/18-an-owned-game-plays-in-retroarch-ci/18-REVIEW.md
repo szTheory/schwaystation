@@ -49,6 +49,17 @@ The first hosted correction attempt exposed the preflight's exact 4,809-line lim
 
 The exact-head Mac run still failed after the runner reference was corrected to use scheduled inputs. Independent read-only review of `verify.py` and `run_retroarch.cmake` found no blockers: the new diagnostic can only report an exact insertion when the matching prefix and suffix prove that removing the excess recreates the complete reference, while the existing validator still rejects the capture. Synthetic positive and negative cases cover that distinction. Existing selected-frame, Cross-edge and shifted-control checks now run before PCM validation, so a PCM mismatch does not hide their results. The local CI workflow then passed 756/756 tests, produced all three packages and passed 8/8 release checks; the final exact-head hosted run remains required. The pinned RetroArch host is unavailable locally.
 
+## Frame alignment diagnostic follow-up review (2026-12-04)
+
+Independent review of `tests/retroarch/run_retroarch.cmake` approved the failure-only neighbor comparison and
+aggregate-report path. The neighboring runner frames are diagnostic only; exact selected-frame equality remains
+required. The path continues through both edge checks, the shifted-input control, and exact PCM validation, and
+removes the adjacent image intermediates. No acceptance predicate, audio tolerance, or output artifact contract
+was weakened. The matching static contract in `tests/retroarch/config_controls.cmake` was reviewed as well: it
+checks post-comparison cleanup, records the original mismatch outside the neighbor loop, requires shifted-control
+initialization and checks before PCM, and requires all three failure categories in the final aggregate. Focused
+verification passed after fixing the test's relative-to-absolute source offset calculation.
+
 ## Narrative Findings (AI reviewer)
 
 All reviewed files meet quality standards. No blocking findings remain.

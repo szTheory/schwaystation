@@ -1,6 +1,6 @@
-# Faults prevented: the capture lacks a digital pad or PCM inputs; replay or capture failures
-# hide diagnostics; runner PNG conversion needs FFmpeg's disabled decoder; frame comparison uses
-# mismatched scaling.
+# Faults prevented: frame mismatches accept a neighbor or hide later PCM/control failures;
+# diagnostic images leak; captures lack a digital pad or PCM inputs; replay failures hide logs;
+# PNG conversion needs FFmpeg's disabled decoder or frame comparisons use mismatched scaling.
 if(NOT DEFINED PROJECT_ROOT OR "${PROJECT_ROOT}" STREQUAL "")
   message(FATAL_ERROR "RetroArch config controls require PROJECT_ROOT")
 endif()
@@ -84,6 +84,30 @@ string(FIND "${runner_script}" "RetroArch replay-only preflight matched runner f
 string(FIND "${runner_script}" "foreach(mode IN LISTS modes)" capture_start)
 string(FIND "${runner_script}" "RetroArch replay/state diagnostics:" replay_failure_diagnostics)
 string(FIND "${runner_script}" "RetroArch \${mode} requested \${frames} frames" requested_frame_label)
+string(FIND "${runner_script}" "if(NOT alignment_result STREQUAL \"0\")" exact_frame_gate)
+string(FIND "${runner_script}" "foreach(delta IN ITEMS -1 1)" neighbor_probe)
+string(FIND "${runner_script}" "if(neighbor_compare_result STREQUAL \"0\")" neighbor_diagnostic)
+string(FIND "${runner_script}" "execute_process(COMMAND python3 \"\${VERIFY}\" compare \"\${neighbor_bmp}\" \"\${captured_bmp}\" 320 240" neighbor_compare)
+if(neighbor_compare EQUAL -1)
+  set(neighbor_cleanup -1)
+else()
+  string(SUBSTRING "${runner_script}" ${neighbor_compare} -1 neighbor_after_compare)
+  string(FIND "${neighbor_after_compare}" "file(REMOVE \"\${neighbor_png}\" \"\${neighbor_raw_bmp}\" \"\${neighbor_bmp}\")" neighbor_cleanup_offset)
+  if(neighbor_cleanup_offset EQUAL -1)
+    set(neighbor_cleanup -1)
+  else()
+    math(EXPR neighbor_cleanup "${neighbor_compare} + ${neighbor_cleanup_offset}")
+  endif()
+endif()
+string(FIND "${runner_script}" "string(APPEND edge_alignment_failures" edge_failure_record)
+string(FIND "${runner_script}" [=[endforeach()
+      string(APPEND edge_alignment_failures]=] edge_failure_after_neighbors)
+string(FIND "${runner_script}" "execute_process(COMMAND python3 \"\${VERIFY}\" capture-pcm" pcm_check)
+string(FIND "${runner_script}" "set(shifted_control_failure \"\")" shifted_failure_init)
+string(FIND "${runner_script}" "if(NOT shifted_compare_result STREQUAL \"1\" OR" shifted_control_check)
+string(FIND "${runner_script}" "if(NOT edge_alignment_failures STREQUAL \"\" OR NOT shifted_control_failure STREQUAL \"\" OR" aggregate_condition)
+string(FIND "${runner_script}" "NOT pcm_failure_summary STREQUAL \"\")" aggregate_pcm)
+string(FIND "${runner_script}" "RetroArch game predicates failed:" aggregate_failure)
 if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR helper_frame_scaling EQUAL -1 OR helper_scale_result EQUAL -1
     OR helper_normal_raw_cleanup EQUAL -1 OR helper_scale_failure EQUAL -1
@@ -103,6 +127,11 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR replay_probe_assertion EQUAL -1 OR replay_probe_success EQUAL -1
     OR seed_state_log_diagnostics EQUAL -1 OR replay_probe_log_diagnostics EQUAL -1
     OR capture_start EQUAL -1 OR replay_failure_diagnostics EQUAL -1
+    OR exact_frame_gate EQUAL -1 OR neighbor_probe EQUAL -1 OR neighbor_diagnostic EQUAL -1
+    OR neighbor_compare EQUAL -1 OR neighbor_cleanup EQUAL -1 OR edge_failure_record EQUAL -1
+    OR edge_failure_after_neighbors EQUAL -1
+    OR pcm_check EQUAL -1 OR shifted_failure_init EQUAL -1 OR shifted_control_check EQUAL -1
+    OR aggregate_condition EQUAL -1 OR aggregate_pcm EQUAL -1 OR aggregate_failure EQUAL -1
     OR requested_frame_label EQUAL -1
     OR NOT helper_normal_raw_cleanup LESS helper_scale_failure
     OR NOT replay_probe_bound LESS replay_probe_assertion
@@ -117,7 +146,18 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR NOT seed_state_log_diagnostics LESS replay_probe_log_diagnostics
     OR NOT replay_probe_log_diagnostics LESS replay_probe_success
     OR NOT replay_probe_assertion LESS replay_probe_success
-    OR NOT replay_probe_success LESS capture_start)
-  message(FATAL_ERROR "RetroArch controls must use scheduled inputs for the PCM reference, preflight BSV replay output before FFmpeg capture, report replay diagnostics on packet-count failure, label requested frames accurately, strip PNG metadata, use pinned point scaling and remove BMP intermediates")
+    OR NOT replay_probe_success LESS capture_start
+    OR NOT exact_frame_gate LESS neighbor_probe
+    OR NOT neighbor_probe LESS neighbor_compare
+    OR NOT neighbor_compare LESS neighbor_cleanup
+    OR NOT neighbor_cleanup LESS edge_failure_record
+    OR NOT edge_failure_after_neighbors LESS pcm_check
+    OR NOT edge_failure_record LESS pcm_check
+    OR NOT shifted_failure_init LESS shifted_control_check
+    OR NOT shifted_control_check LESS pcm_check
+    OR NOT pcm_check LESS aggregate_condition
+    OR NOT aggregate_condition LESS aggregate_pcm
+    OR NOT aggregate_pcm LESS aggregate_failure)
+  message(FATAL_ERROR "RetroArch controls must preserve exact frames and aggregate adjacent-frame, shifted-control and PCM failures; indexes: frame=${exact_frame_gate}, neighbors=${neighbor_probe}/${neighbor_compare}/${neighbor_cleanup}, record=${edge_failure_record}/${edge_failure_after_neighbors}, shifted=${shifted_failure_init}/${shifted_control_check}, PCM=${pcm_check}, aggregate=${aggregate_condition}/${aggregate_pcm}/${aggregate_failure}")
 endif()
 message(STATUS "RetroArch capture selects a digital port-1 device and preflights BSV output before recording")

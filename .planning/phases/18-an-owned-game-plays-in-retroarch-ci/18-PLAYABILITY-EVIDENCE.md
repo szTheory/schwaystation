@@ -1,5 +1,50 @@
 # Phase 18 playability evidence
 
+## Current continuation checkpoint (2026-12-04)
+
+Head `7c1b1f018697b572c8c15c88a9df894d8dc9c5fc` ran PR CI
+[47313553113](https://github.com/szTheory/schwaystation/actions/runs/47313553113) and Nightly
+[47313553364](https://github.com/szTheory/schwaystation/actions/runs/47313553364). The exact-head Mac ARM64 build,
+756-test suite, packaging, and 8 release checks passed. The host run parsed the canonical 1,499-frame BSV at
+runner offset 1, rejected the shifted schedule, matched replay-only frame 61, and produced a 1,500-frame video.
+It then failed the exact selected-frame check at captured global frame 519 versus runner frame 519: first pixel
+difference at `(269,140)`, expected `00FF00`, actual `000000`. The mismatch is next to the first Cross input at
+frame 520; this observation alone does not establish a one-frame offset or identify whether the cause is replay
+timing, capture indexing, or gameplay state. The prior immediate-fail path did not reach the PCM check.
+
+The reviewed local follow-up in `tests/retroarch/run_retroarch.cmake` keeps exact selected-frame equality as a
+gate. On mismatch it also compares the captured image to runner frames one before and after, continues through
+both Cross-edge checks and the shifted-input control, then reports the exact PCM result in the same failure.
+Adjacent intermediates are deleted after comparison. No alignment is accepted, no PCM is trimmed, and
+`game-predicates.txt` is still written only when all predicates pass. Independent review found the diagnostic
+and cleanup paths sound. `cmake -DPROJECT_ROOT=. -P tests/retroarch/config_controls.cmake` exited 0;
+`ctest --test-dir build/ci --output-on-failure --no-tests=error -R '^fixtures[.]retroarch[.]capture_config$'`
+exited 0 (1/1). Then `cmake --workflow --preset ci` exited 0: 756/756 tests in 76.52 seconds, all three
+packages, and 8/8 release checks in 1.67 seconds. The repository budgets and exact 4,809-line budget passed.
+`cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*'
+-DLIMIT=4809 -P tests/cmake/line_budget.cmake`, `cmake -DROOT=. -P tests/cmake/budgets.cmake`, and
+`git diff --check` each exited 0.
+
+PR CI 47313553113 completed in 56m31s with a failed required aggregate. Mac ARM64 failed at frame 519, and
+WASI failed during fixture-media setup: curl exited 28 after a 15.002-second connection timeout fetching
+pinned FFmpeg 8.0.3. The same URL returned HTTP 200 locally in 0.58 seconds. No retry or timeout policy was
+changed after this single transient. ASan passed in 23m08s. BE32 broad passed 705/705 tests in 50m48s; BE32
+media passed 2/2 in 55m56s. Its `libretro.host` test took 1,735.72 seconds (28m56s), and
+`libretro.input.movies` took 1,360.91 seconds (22m41s), for 3,096.84 seconds of serial CTest time. Broad CTest
+real time was 2,855.82 seconds. The media lane was the run's critical path; `libretro.input.movies` is explicitly
+`RUN_SERIAL` after prior timeout failures. It began CTest 4m16s after the BE32 jobs started. The broad shard
+finished in 50m48s, only 5m08s before media. Running the two media tests concurrently in one runner risks
+reintroducing their prior timeout failures. Splitting them across another BE32 runner would duplicate about
+4m16s of toolchain, fixture and test setup to remove at most 5m08s from the run's critical path, before runner
+queue or contention effects. That is not a worthwhile or proven cost improvement, so the two disjoint shards
+and all their tests remain intact.
+
+The other build lanes passed. Hash equality and release rehearsal were skipped because required matrix
+prerequisites failed. Nightly 47313553364 passed vectors, all four benchmark lanes and fuzz in 15m46s; fuzz
+took 15m37s. GitHub's timing endpoint reported zero billable milliseconds, which is not a dollar estimate. The
+new neighbor/aggregate diagnostic needs an exact-head hosted Mac run before selecting a behavior fix.
+PLAY-01/02 remain pending.
+
 ## Selected implementation
 
 The reviewed libretro change at 766b2a58d32417a0403b446fe40ccecc99a6d8ab correctly refuses save states when a

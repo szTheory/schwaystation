@@ -6,9 +6,9 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 8
 status: executing
-last_updated: "2026-12-04T07:57:19Z"
+last_updated: "2026-12-04T11:17:25Z"
 last_activity: 2026-12-04
-last_activity_desc: Exact changed-head WASI producer measured 1001090 bytes; updated the bound locally while the original run continues its host lanes
+last_activity_desc: Exact-head CI finished in 56m31s; the Mac frame-edge failure and one transient FFmpeg timeout are recorded, and the reviewed diagnostic commit is ready to push
 state_head: 61346ec9
 progress:
   total_phases: 3
@@ -33,8 +33,35 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. CI run 47292362417's changed-head WASI producer measured 1,001,090 bytes, and the local quality bound now matches that exact hosted measurement. Its Mac ARM64 replay-only preflight matched runner frame 61, confirming the loaded-frame correction, but the integrated capture had 4,421,388 PCM bytes versus the 4,418,436-byte runner reference: one extra 738-sample native batch. Exact equality remains required. The run was canceled after 23m41s because the WASI ceiling and Mac capture had already failed; Linux x64/ARM64 and Windows x64/ARM64 passed. Nightly run 47292362616 passed vectors, four benchmarks and state-related fuzz. A reviewed failure-only diagnostic now reports whether a reference-sized PCM window occurs at either capture edge while still rejecting the extra batch. Its focused self-test passed. Next: commit the measured bound and diagnostics, push once, and use the next pinned-host output to locate the extra batch before fixing its source. PLAY-01/02 remain pending.
-Last activity: 2026-12-04 -- confirmed replay video equality, localized the remaining failure to one extra native audio batch, and canceled the known-failing CI tail
+Status: Plan 18-08 remains active. Head `7c1b1f0` passed the Mac build/tests/packages, then its host integration failed at captured global frame 519 versus runner frame 519 (pixel `(269,140)`: expected `00FF00`, actual `000000`) beside the first Cross at frame 520. This does not prove a frame offset. The local reviewed follow-up compares runner frames 518/520 only for diagnosis, continues through shifted-control and exact PCM checks, and aggregates failures without relaxing acceptance. The local `cmake --workflow --preset ci` passed after its regression: 756/756 in 76.52 seconds, three packages, 8/8 release checks in 1.67 seconds. PR CI 47313553113 completed in 56m31s and failed because the Mac frame predicate failed and the WASI media setup hit a 15-second pinned-FFmpeg connection timeout; ASan, both BE32 shards and the other platform jobs passed, while hash equality and release rehearsal were skipped. BE32 media was the critical path at 55m56s; its two tests remain serial by explicit `RUN_SERIAL` policy after prior timeout failures. No safe cost-neutral parallelization or coverage reduction is supported by this run. Nightly 47313553364 passed vectors, four benchmarks and fuzz in 15m46s (fuzz 15m37s). The timing API reported 0 billable milliseconds, which is not a dollar estimate. The reviewed diagnostic commit is local and ready to push. Next: push it to PR #52, inspect its exact-head Mac neighbor/PCM results, then fix the measured cause. PLAY-01/02 remain pending.
+Last activity: 2026-12-04 -- recorded the 56m31 exact-head run and its 55m56 BE32 media critical path; prepared the reviewed next-head diagnostic
+
+### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
+
+Runtime/model: Codex / GPT-6. Independent read-only review used gpt-6-luna xhigh. Active time was not separately
+measured.
+
+Head `7c1b1f018697b572c8c15c88a9df894d8dc9c5fc` failed its Mac ARM64 real-host check at selected video frame
+519; the exact pixel and canonical Cross schedule are recorded in `18-PLAYABILITY-EVIDENCE.md`. Do not change
+frame selection based on this observation alone. The reviewed `tests/retroarch/run_retroarch.cmake` follow-up
+compares the two adjacent runner frames only as diagnostics and proceeds through exact frame, shifted-control
+and PCM checks before one aggregate failure. Its `config_controls.cmake` regression checks cleanup after
+comparison and that every failure remains gated.
+
+Verification on this candidate: the focused config-control command and CTest passed 1/1; the full
+`cmake --workflow --preset ci` exited 0 with 756/756 tests in 76.52 seconds, all three packages and 8/8 release
+checks in 1.67 seconds. Repository budgets, `git diff --check`, and the exact 4,809-line command budget passed.
+PR CI 47313553113 completed in 56m31s. BE32 broad passed 705/705 tests in 50m48s (CTest real time 47m35.82s);
+BE32 media passed 2/2 in 55m56s (CTest real time 51m36.84s). `libretro.host` took 1,735.72s and
+`libretro.input.movies` took 1,360.91s; the latter has an explicit RUN_SERIAL property from prior timeout
+failures. ASan passed in 23m08s. Mac ARM64 failed at frame 519 after its 756 tests, packages, and 8 release
+checks passed. WASI setup failed fetching pinned FFmpeg after 15 seconds; local HTTP returned 200 in 0.58s.
+The hash-equality and release-rehearsal jobs were skipped because their prerequisites failed. Nightly
+47313553364 passed in 15m46s. The timing endpoint reported zero billable milliseconds, not a cost estimate.
+
+The local full workflow and both hosted shards have exited. Temporary logs are retained until the new exact-head
+host diagnosis is complete. Next: push the reviewed diagnostic and use its Mac neighbor/PCM report to choose the
+behavior fix. PLAY-01/02 remain pending.
 
 ### Phase 18 Plan 08 exact hosted WASI bound update (2026-12-04)
 
