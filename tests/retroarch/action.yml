@@ -14,6 +14,7 @@ runs:
       shell: bash
       env:
         SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/ci/disc-media
+        SCHWAYSTATION_PHASE18_RUNNER_TRACE: "1"
       run: |
         set -eu
         cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures schwaystation-playable-fixture schwaystation-run-test

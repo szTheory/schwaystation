@@ -85,7 +85,7 @@ static retro_input_state_t input_state_cb;
 #if defined(SCHWAY_LIBRETRO_TRACE)
 static struct {
     uint64_t runs, frames, video_calls, audio_drains, audio_batches;
-    uint64_t drained_pairs, submitted_pairs, consumed_pairs;
+    uint64_t drained_pairs, submitted_pairs, consumed_pairs, last_ticks;
     uint32_t last_audio_pairs;
     unsigned cross;
 } lr_trace;
@@ -97,13 +97,14 @@ static void lr_trace_frame(unsigned cross, const schway_run_result *result)
         logger.log != NULL && result != NULL) {
         logger.log(RETRO_LOG_INFO,
                    "[LIBRETRO_TRACE] run=%llu frame=%llu cross=%llu lag=%llu video=%llu "
-                   "audio_pairs=%llu total_pairs=%llu audio_drains=%llu\n",
+                   "audio_pairs=%llu total_pairs=%llu audio_drains=%llu ticks=%llu\n",
                    (unsigned long long)lr_trace.runs, (unsigned long long)result->frame,
                    (unsigned long long)cross, (unsigned long long)result->lag,
                    (unsigned long long)lr_trace.video_calls,
                    (unsigned long long)lr_trace.last_audio_pairs,
                    (unsigned long long)lr_trace.submitted_pairs,
-                   (unsigned long long)lr_trace.audio_drains);
+                   (unsigned long long)lr_trace.audio_drains,
+                   (unsigned long long)result->ticks);
     }
 }
 
@@ -115,14 +116,15 @@ static void lr_trace_totals(void)
         logger.log(RETRO_LOG_INFO,
                    "[LIBRETRO_TRACE] totals runs=%llu frames=%llu video=%llu "
                    "audio_drains=%llu batches=%llu drained_pairs=%llu "
-                   "submitted_pairs=%llu consumed_pairs=%llu\n",
+                   "submitted_pairs=%llu consumed_pairs=%llu final_ticks=%llu\n",
                    (unsigned long long)lr_trace.runs, (unsigned long long)lr_trace.frames,
                    (unsigned long long)lr_trace.video_calls,
                    (unsigned long long)lr_trace.audio_drains,
                    (unsigned long long)lr_trace.audio_batches,
                    (unsigned long long)lr_trace.drained_pairs,
                    (unsigned long long)lr_trace.submitted_pairs,
-                   (unsigned long long)lr_trace.consumed_pairs);
+                   (unsigned long long)lr_trace.consumed_pairs,
+                   (unsigned long long)lr_trace.last_ticks);
     }
 }
 #endif
@@ -2113,6 +2115,7 @@ void retro_run(void)
     }
 #if defined(SCHWAY_LIBRETRO_TRACE)
     lr_trace.frames++;
+    lr_trace.last_ticks = result.ticks;
 #endif
     for (unsigned port = 0u; port < 2u; port++) {
         uint8_t small = (uint8_t)(result.rumble[port] & 0xFFu);
