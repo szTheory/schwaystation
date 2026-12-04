@@ -61,12 +61,17 @@ runs:
             "$ffmpeg" -hide_banner -v error -i "$raw_bmp" \
             -vf scale=320:240:flags=neighbor -frames:v 1 -y "$bmp"
         done
+    - name: Build callback diagnostic core
+      shell: bash
+      run: |
+        cmake -DSCHWAY_LIBRETRO_TRACE=ON -S . -B build/ci
+        cmake --build build/ci --target schwaystation_libretro
     - name: RetroArch plays and records game A
       id: game_a
       shell: bash
       run: >-
         cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
-        -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
+        -DCORE=build/ci/libretro/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
         -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-a"
         "-DSHOT=$PWD/build/ra-game-a/game" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
         -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm

@@ -14,6 +14,9 @@ target_link_libraries(schwaystation_libretro PRIVATE schwaystation::schwaystatio
 target_compile_definitions(schwaystation_libretro PRIVATE
   SCHWAYSTATION_LIBRETRO_VERSION="${PROJECT_VERSION}"
   SCHWAYSTATION_CHD=$<BOOL:${SCHWAYSTATION_CHD}>)
+if(SCHWAY_LIBRETRO_TRACE)
+  target_compile_definitions(schwaystation_libretro PRIVATE SCHWAY_LIBRETRO_TRACE)
+endif()
 # No "lib" prefix: the frontend and the release name it schwaystation_libretro.
 # CMake gives a MODULE the suffix .so on macOS; RetroArch expects .dylib.
 set_target_properties(schwaystation_libretro PROPERTIES
