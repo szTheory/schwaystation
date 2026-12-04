@@ -6,7 +6,7 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 8
 status: executing
-last_updated: "2026-12-04T03:30:44Z"
+last_updated: "2026-12-04T04:41:07Z"
 last_activity: 2026-12-04
 last_activity_desc: Replaced the unsafe serialless save-state fix with a reviewed synthetic-serial playable fixture; local CI passes, exact-head hosted retry is next
 state_head: 766b2a5
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. The reviewed synthetic-serial fixture repair did not resolve the hosted BSV capture failure. A reviewed replay-only output preflight and failure diagnostics pass the full local workflow; push this candidate for the next exact-head hosted probe.
-Last activity: 2026-12-04 -- corrected the failed-candidate diagnosis, added a bounded replay-only preflight, and passed the reviewed local workflow
+Status: Plan 18-08 remains active. The replay-only preflight proved the BSV playback screenshot is black before recording but did not reveal why; the hosted error path hid RetroArch's state log. The reviewed diagnostic patch retains and reports the bounded log tail, passes the full local workflow, and needs the next exact-head hosted host probe.
+Last activity: 2026-12-04 -- diagnosed black replay-only output, exposed bounded RetroArch state diagnostics, and passed review plus local CI
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
@@ -4560,3 +4560,30 @@ green, but it has not yet been pushed or tested on the pinned macOS runner. Next
 updates PR #52 with this candidate, inspects its required CI/Nightly outcomes and timing, then continues Plan
 18-08 verification only after both game captures and every existing host predicate pass. PLAY-01/02 remain
 unverified.
+
+### Phase 18 Plan 08 preflight diagnosis and diagnostic correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent diagnostic review and follow-up source
+review used gpt-6-luna xhigh. Review found the captured RetroArch log was omitted from the replay-only mismatch and
+truncated to its prefix; the selected repair retains the bounded log tail, filters replay/state lines into the
+failure, and tests that filtering, summary conversion and tail extraction are wired into the fatal message.
+
+PR #52 head `6d7849ce8136751195563349475df1e81675f052` CI
+[47265602824](https://github.com/szTheory/schwaystation/actions/runs/47265602824) failed before FFmpeg capture: the
+replay-only screenshot was black (`000000`) versus runner frame 61 pixel `00425A`; canonical scheduling and the
+shifted-input rejection passed. The run lasted 11m55s before the remaining matrix was canceled. Concurrent Nightly
+[47265602855](https://github.com/szTheory/schwaystation/actions/runs/47265602855) passed in 16m23s, including fuzz
+in 973s, vectors and all four benchmark lanes. GitHub reported zero billable milliseconds, which is not a dollar
+estimate. No safe required-job reduction or duplicate work was identified; the full Nightly route remained
+appropriate for cumulative libretro source and fixture changes.
+
+The focused command `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake` exited 0. The reviewed
+`cmake --workflow --preset ci` exited 0: 755/755 tests passed in 97.93 seconds, three packages were produced, and
+release checks passed 8/8 in 2.36 seconds. The longest observed checks (quality metrics, libretro host and movie
+input) cover separate behavior; no duplicate work was identified. Workflow routing is unchanged, so the prior Act
+dry-run applies, though it cannot execute the pinned macOS host integration. All command processes exited; no
+Docker resources or task-owned scratch outputs remain.
+
+The diagnostic candidate still requires an exact-head hosted host probe. Next actor: the Phase 18 executor commits
+and pushes only the reviewed diagnostic and planning evidence changes, then inspects that run. PLAY-01/02 remain
+unverified until actual game runs and every old and new hosted predicate pass.

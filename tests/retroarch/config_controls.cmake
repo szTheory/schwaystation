@@ -1,7 +1,7 @@
 # Faults prevented: the owned game capture silently running with no digital
-# controller device, BSV checkpoint output failing only after FFmpeg capture,
-# runner PNG conversion depending on FFmpeg's disabled PNG decoder, and pixel
-# comparisons failing after mismatched capture scaling.
+# controller device, replay-only checkpoint failures hiding their state
+# diagnostics, capture failures hiding replay diagnostics, runner PNG conversion
+# depending on FFmpeg's disabled PNG decoder, and comparisons with mismatched scaling.
 if(NOT DEFINED PROJECT_ROOT OR "${PROJECT_ROOT}" STREQUAL "")
   message(FATAL_ERROR "RetroArch config controls require PROJECT_ROOT")
 endif()
@@ -53,7 +53,13 @@ string(FIND "${host_action}" "sips -s format bmp \"\$png\" --out \"\$raw_bmp\"" 
 string(FIND "${host_action}" "scale=320:240:flags=neighbor" action_frame_scaling)
 string(FIND "${host_action}" "trap 'rm -f \"\$runner_dir\"/runner.*.native.bmp' EXIT" action_raw_cleanup)
 string(FIND "${runner_script}" "set(replay_probe_frames 60)" replay_probe_bound)
+string(FIND "${runner_script}" "math(EXPR replay_probe_output_start \"\${replay_probe_output_length} - 8192\")" replay_probe_log_tail)
+string(FIND "${runner_script}" "string(SUBSTRING \"\${replay_probe_output}\" \${replay_probe_output_start} 8192 replay_probe_output)" replay_probe_tail_slice)
+string(FIND "${runner_script}" "file(STRINGS \"\${RA_DIR}/replay-preflight.log\"" replay_probe_log_filter)
+string(FIND "${runner_script}" "REGEX \"[Rr]eplay|[Uu]nserial|[Dd]eserial|[Ss]tate|[Ww]arning|[Ee]rror|[Ff]ailed\"" replay_probe_log_regex)
+string(FIND "${runner_script}" "string(REPLACE \";\" \"\\n\" replay_probe_log_summary" replay_probe_log_join)
 string(FIND "${runner_script}" "RetroArch replay-only preflight differed from runner frame" replay_probe_assertion)
+string(FIND "${runner_script}" "RetroArch replay-only/state diagnostics:\\n\${replay_probe_log_summary}" replay_probe_log_diagnostics)
 string(FIND "${runner_script}" "RetroArch replay-only preflight matched runner frame" replay_probe_success)
 string(FIND "${runner_script}" "foreach(mode IN LISTS modes)" capture_start)
 string(FIND "${runner_script}" "RetroArch replay/state diagnostics:" replay_failure_diagnostics)
@@ -66,11 +72,24 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR action_sips_conversion EQUAL -1
     OR action_frame_scaling EQUAL -1 OR action_raw_cleanup EQUAL -1
     OR replay_probe_bound EQUAL -1
+    OR replay_probe_log_tail EQUAL -1
+    OR replay_probe_tail_slice EQUAL -1
+    OR replay_probe_log_filter EQUAL -1
+    OR replay_probe_log_regex EQUAL -1
+    OR replay_probe_log_join EQUAL -1
     OR replay_probe_assertion EQUAL -1 OR replay_probe_success EQUAL -1
+    OR replay_probe_log_diagnostics EQUAL -1
     OR capture_start EQUAL -1 OR replay_failure_diagnostics EQUAL -1
     OR requested_frame_label EQUAL -1
     OR NOT helper_normal_raw_cleanup LESS helper_scale_failure
     OR NOT replay_probe_bound LESS replay_probe_assertion
+    OR NOT replay_probe_log_tail LESS replay_probe_log_filter
+    OR NOT replay_probe_tail_slice LESS replay_probe_log_filter
+    OR NOT replay_probe_log_filter LESS replay_probe_log_regex
+    OR NOT replay_probe_log_regex LESS replay_probe_log_join
+    OR NOT replay_probe_log_join LESS replay_probe_assertion
+    OR NOT replay_probe_assertion LESS replay_probe_log_diagnostics
+    OR NOT replay_probe_log_diagnostics LESS replay_probe_success
     OR NOT replay_probe_assertion LESS replay_probe_success
     OR NOT replay_probe_success LESS capture_start)
   message(FATAL_ERROR "RetroArch controls must preflight BSV replay output before FFmpeg capture, report replay diagnostics on packet-count failure, label requested frames accurately, strip PNG metadata, use pinned point scaling and remove BMP intermediates")

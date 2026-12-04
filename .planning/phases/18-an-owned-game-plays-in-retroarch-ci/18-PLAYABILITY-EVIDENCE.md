@@ -76,6 +76,36 @@ the fuzz job took 16m06s and the vector and benchmark jobs passed. The full Nigh
 the cumulative libretro source/test changes. GitHub reported 0 billable milliseconds, which is not a cost
 estimate. No safe required-coverage reduction or duplicate job was identified.
 
+## Replay-only preflight failure and diagnostic correction
+
+PR #52 head `6d7849ce8136751195563349475df1e81675f052` failed exact-head CI
+[47265602824](https://github.com/szTheory/schwaystation/actions/runs/47265602824). The canonical schedule normalized
+to 1,499 frames at runner offset 1 with first Cross at movie frame 520; the one-frame-shifted control was rejected.
+Before FFmpeg capture began, the 60-frame replay-only screenshot was black at the first compared pixel (`000000`)
+while runner frame 61 was `00425A`. This isolates the observed output failure to replay/checkpoint playback before
+recorder startup. It does not establish whether RetroArch rejected the BSV checkpoint, replay failed to start, or
+the core emitted black after restore: the CMake mismatch path omitted its captured RetroArch log and retained only
+the first 8 KiB, which could exclude later state diagnostics.
+
+The selected diagnostic repair retains the bounded 8 KiB log tail, filters replay and state warnings into the
+preflight mismatch, and extends `config_controls.cmake` to require the tail slice, filter, summary conversion and
+failure interpolation. Independent review found no remaining findings. The focused command
+`cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake` exited 0. The final reviewed local command
+`cmake --workflow --preset ci` exited 0: 755/755 CTest checks passed in 97.93 seconds, all three packages were
+created, and release checks passed 8/8 in 2.36 seconds. The longest observed checks were `policy.quality_metrics`
+(58.23s), `libretro.host` (40.24s), and `libretro.input.movies` (29.84s); they cover separate behavior and no
+duplicate work or safe coverage-preserving reduction was identified. Workflow routing did not change, so the prior
+Act dry-run remains applicable; Act cannot execute the pinned macOS integration.
+
+CI run 47265602824 lasted 715,000 ms (11m55s) and was canceled after the host gate failed; the remaining matrix and
+aggregator produced no critical-path measurement. Nightly
+[47265602855](https://github.com/szTheory/schwaystation/actions/runs/47265602855) passed in 983,000 ms (16m23s),
+including vectors, four benchmark lanes and fuzz (973s). Its full route remains appropriate for the cumulative
+libretro implementation and fixture changes. GitHub returned zero billable milliseconds for both runs, which is
+not a dollar estimate. No redundant work or quality-preserving cancellation was identified before the outcomes.
+No Docker resource or task-owned local process remains. The diagnostic candidate still needs a new exact-head hosted
+host probe; all required playability predicates remain pending.
+
 ## Required hosted predicates
 
 The next exact-head CI run must pass and its actual RetroArch summaries must be inspected. A green aggregator
