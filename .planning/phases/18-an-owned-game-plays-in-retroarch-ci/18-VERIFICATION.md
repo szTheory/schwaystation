@@ -1,6 +1,6 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-verified: 2026-12-04T17:20:50Z
+verified: 2026-12-04T18:47:57Z
 status: passed
 score: 26/26 must-haves verified
 covered_files:
@@ -75,7 +75,7 @@ covered_files:
   - tests/retroarch/test.cfg.in
   - tests/retroarch/verify.py
   - tools/build-fixture-media.sh
-covered_digest: "v4:sha256:d33a4450dfd59cf71aab50c4cdbc9d112258eb8b4e9ad62e39dcc3d69f767771"
+covered_digest: "v4:sha256:c0772b7401fbaa12c81d783d3802c7176c8aff3f41b9c403ebaf1770f982536c"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -87,7 +87,7 @@ decision_coverage:
 # Phase 18: An owned game plays in RetroArch CI Verification Report
 
 **Phase Goal:** A player can boot an owned homebrew disc through OpenBIOS in RetroArch, change gameplay with a controller and receive moving video and audible sound, reproducibly matching the runner.
-**Verified:** 2026-12-04T17:20:50Z
+**Verified:** 2026-12-04T18:47:57Z
 **Status:** passed
 **Re-verification:** No — initial verification.
 
@@ -119,7 +119,7 @@ The 26 truths below are the three roadmap success criteria plus non-duplicate pl
 | 18 | One canonical schedule transforms into bounded valid BSV events and normalizes back to that schedule. | ✓ VERIFIED | `verify.py` bounds BSV parsing/event counts and validates every snapshot; the exact host log reports 1,499 frames and the expected snapshot digest for both runs. |
 | 19 | Normal-OpenBIOS startup and output-index alignment are measured for this guest rather than inherited from a direct-EXE constant. | ✓ VERIFIED | Exact-host mappings are explicit: input offset 2, capture-label offset 1, video-index offset 2; selected indexes 600/1200 compare against runner frames 602/1202. |
 | 20 | Independent review precedes final verification, and the accepted finding has a bounded fix. | ✓ VERIFIED | `18-REVIEW.md` reviews implementation head `e1f561c0`; the sole later warning WR-02 was a stale documentation claim and is marked fixed in `18-REVIEW-DISPOSITION.md`, with local regression evidence. |
-| 21 | The reviewed implementation passes local CI and all required hosted jobs, including both game sessions and preserved host predicates. | ✓ VERIFIED | Code head `e1f561c0` passed the full local workflow, PR CI, Nightly, and RetroArch host job. The current documentation/evidence head's hosted PR CI was cancelled and is not counted as passing; its Nightly passed. No source or workflow changes separate the implementation from the green code head. |
+| 21 | The reviewed implementation passes local CI and all required hosted jobs, including both game sessions and preserved host predicates. | ✓ VERIFIED | The implementation code is unchanged from `e1f561c0`. Final phase-completion head `59035db8` passed PR CI `47386311545`, Nightly `47386311536`, and host job `145227732245`; both 1,500-frame sessions and all named host predicates passed. The earlier cancellation on an intermediate documentation head is superseded by this completed final-head run. |
 | 22 | Evidence claims remain measured and no generated capture bytes are retained outside build storage. | ✓ VERIFIED | The evidence records exact run URLs, predicates, mappings, and hashes; CI's upload configuration contains no capture/PCM/replay/screenshot/disc files. `git ls-files` found no such generated payloads. |
 | 23 | The fixture-media encoder targets x86_64 on all required CI hosts to avoid host-architecture-dependent FDCT output. | ✓ VERIFIED | `FixtureMediaToolchain.cmake` selects x86_64 and identity checks; all exact-head media-producing CI lanes and the eight-file hash equality check passed. |
 | 24 | macOS ARM runs the x86_64 utility through Rosetta; Linux ARM uses the x86_64 cross compiler and QEMU/sysroot; Windows ARM uses the x64-compatible tool path. | ✓ VERIFIED | The platform routing is explicit in `Psxavenc.cmake` and the Linux toolchain file; exact-head CI's macOS/Windows ARM, Linux ARM, and BE32 media jobs passed. |
@@ -128,13 +128,13 @@ The 26 truths below are the three roadmap success criteria plus non-duplicate pl
 
 **Score:** 26/26 truths verified; behavior_unverified: 0.
 
-### Evidence scope and current PR head
+### Evidence scope and final phase-completion head
 
-The implementation head `e1f561c03b7ccce62674d7f0bc7023a3fa754df8` has successful PR CI [47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451), including successful macOS ARM64 host job [145151513502](https://github.com/szTheory/schwaystation/actions/runs/47364699451/job/145151513502), and successful Nightly [47364699336](https://github.com/szTheory/schwaystation/actions/runs/47364699336). I queried the hosted run records and inspected the host job log: both 1,500-frame sessions passed, each captured 1,105,347 nonzero PCM pairs with SHA-256 `36f17079…4084bb`, selected video indexes 600/1200 matched runner frames 602/1202, and the eight-file equality job passed.
+The implementation code head `e1f561c03b7ccce62674d7f0bc7023a3fa754df8` passed local validation and its required hosted gates. The final phase-completion head `59035db82b022b17f4f4ba97fd4935061732efb3` then passed PR CI [47386311545](https://github.com/szTheory/schwaystation/actions/runs/47386311545) and Nightly [47386311536](https://github.com/szTheory/schwaystation/actions/runs/47386311536). The final PR run's host integration [145227732245](https://github.com/szTheory/schwaystation/actions/runs/47386311545/job/145227732245) passed both 1,500-frame sessions, exact PCM and repeatability checks, and selected video indexes 600/1200 against runner frames 602/1202. The eight-file equality job and required aggregate also passed.
 
-Current documentation/evidence head `2d46cc692b5ef35aacd59f37d899ea4f9ec21136` has completed hosted runs. PR CI [47378868012](https://github.com/szTheory/schwaystation/actions/runs/47378868012) was cancelled before the full matrix finished: WASI and several build jobs succeeded, BE32 broad/media and hash-equality were cancelled, and the required aggregate concluded failure. The evidence record says cancellation was requested at 17:12:49 UTC before the final phase-completion metadata update; this run is not counted as a passing PR CI run. Nightly [47378867995](https://github.com/szTheory/schwaystation/actions/runs/47378867995) succeeded in 16m09s with full vectors, all four benchmark lanes, and bounded fuzz passing. The selected implementation/workflow tree remains unchanged from the fully green exact code head. Local workflow evidence on the earlier docs/evidence tree predates the phase-completion metadata edits and is not claimed as a check of those later planning edits.
+The final phase-completion head's required PR CI and Nightly both completed successfully. The PR run passed its native build/package legs, WASI, ASan, both BE32 shards, performance, no-FP, OpenBIOS, GPU reference, hygiene, release rehearsal/cleanup, hash equality, host integration, and `CI required` roll-up. Nightly passed full vectors, all four benchmark lanes, and bounded fuzz. The earlier cancelled intermediate documentation-head run remains historical and is not used as final-head evidence.
 
-The exact-head run's measured critical path was BE32 media at 42m58s; BE32 broad took 35m39s and the Nightly fuzz job took 15m34s. The two BE32 shards cover different selectors and run concurrently. No safe duplicate-work or quality-preserving reduction was identified; no assertion, platform, or bound was removed.
+The final CI critical path was 69m24s, with BE32 broad at 68m29s versus 35m39s on the prior green implementation head; BE32 media took 44m08s versus 42m58s. Broad CTest time rose from 1,982.23s to 3,712.66s across unrelated test categories, and ASan rose from 16m18s to 31m41s. The similar increase across categories points to hosted-runner throughput variance; the media shard's workload stayed close to its prior duration. Nightly took 16m11s, close to the prior 16m09s. No safe duplicate-work or quality-preserving reduction was identified; no assertion, platform, or bound was removed. GitHub's reported zero billable milliseconds is not a cost estimate.
 
 ## Required Artifacts
 
@@ -206,8 +206,9 @@ The generic key-link query reported heuristic misses when a relationship crossed
 
 | Behavior | Command/evidence | Result | Status |
 |---|---|---|---|
-| Required integrated host workflow on implementation head | `gh run view 47364699451 --json headSha,status,conclusion,jobs`; [run 47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451) | Exact `e1f561c0` head, completed success; all required matrix jobs and roll-up passed. | ✓ PASS |
-| Real RetroArch game A/B behavior and prior predicates | `gh run view 47364699451 --job 145151513502 --log`; [host job](https://github.com/szTheory/schwaystation/actions/runs/47364699451/job/145151513502) | Two 1,500-frame sessions; same BSV snapshot/audio/video hashes; nonzero exact-count native PCM; replay, cards, tone, fast-disc, no-content and parser predicates passed. | ✓ PASS |
+| Required integrated CI on final phase-completion head | `gh run view 47386311545 --json headSha,status,conclusion,jobs`; [run 47386311545](https://github.com/szTheory/schwaystation/actions/runs/47386311545) | Exact `59035db8` head, completed success; required matrix, host integration, hash equality, and `CI required` roll-up passed. | ✓ PASS |
+| Final-head RetroArch game A/B behavior and prior predicates | `gh run view 47386311545 --job 145227732245 --log`; [host job](https://github.com/szTheory/schwaystation/actions/runs/47386311545/job/145227732245) | Two 1,500-frame sessions; identical input snapshot, video and exact-count nonzero PCM results; runner audio comparison, selected frames 600/1200 → 602/1202, replay, cards, tone, fast-disc, no-content and parser predicates passed. | ✓ PASS |
+| Nightly on final phase-completion head | `gh run view 47386311536 --json headSha,status,conclusion,jobs`; [run 47386311536](https://github.com/szTheory/schwaystation/actions/runs/47386311536) | Exact `59035db8` head, completed success; full vectors, four benchmark lanes, and bounded fuzz passed. | ✓ PASS |
 | Runner parity | Host `game-results` command in `tests/retroarch/action.yml` | Same-input runner PCM matched exactly; selected indices 600/1200 matched runner frames 602/1202. | ✓ PASS |
 | Full local workflow on implementation head | `cmake --workflow --preset ci` (recorded in `18-PLAYABILITY-EVIDENCE.md` for `e1f561c0`) | Exit 0; 756/756 tests, three packages, 8/8 release checks. | ✓ PASS |
 
@@ -233,8 +234,8 @@ Disabled-test scan: 0 requirement-linked disabled tests. Circular-pattern scan: 
 
 | Requirement | Source plan | Description | Status | Evidence |
 |---|---|---|---|---|
-| PLAY-01 | 18-02, 18-05, 18-07, 18-08 | Generated first-party game boots normally in hosted RetroArch; controller changes play, video moves, and session audio is audible/nonzero. | ✓ SATISFIED | Exact-head host job passed both game sessions and prior host predicates. |
-| PLAY-02 | 18-06, 18-07, 18-08, 18-09 | Same input yields reproducible output; named RetroArch video/audio matches same-input runner references. | ✓ SATISFIED | Two-session hashes match; full PCM and selected runner video comparisons passed; eight cross-platform hashes were identical. |
+| PLAY-01 | 18-02, 18-05, 18-07, 18-08 | Generated first-party game boots normally in hosted RetroArch; controller changes play, video moves, and session audio is audible/nonzero. | ✓ SATISFIED | Final-head host job 145227732245 passed both game sessions and prior host predicates. |
+| PLAY-02 | 18-06, 18-07, 18-08, 18-09 | Same input yields reproducible output; named RetroArch video/audio matches same-input runner references. | ✓ SATISFIED | Final-head two-session hashes match; exact PCM and selected runner video comparisons passed; eight cross-platform hashes were identical. |
 
 No Phase 18 requirement is orphaned. `REQUIREMENTS.md` now marks PLAY-01 and PLAY-02 complete; Phase 19 remains pending until Phase 18 ships and releases.
 
@@ -254,8 +255,8 @@ All trackable Phase 18 context decisions are honored by shipped artifacts (5/5; 
 
 ## Gaps Summary
 
-No goal truth, plan must-have, artifact, or key link failed. The exact implementation head's required hosted checks passed. The newer documentation/evidence head's PR CI was cancelled and Nightly passed; the CI cancellation is reported explicitly and is not treated as a successful required run. Phase 19 remains gated on Phase 18 release.
+No goal truth, plan must-have, artifact, or key link failed. The final phase-completion head passed required PR CI, Nightly, and the real RetroArch host integration with exact runner comparisons. CI efficiency review found the broad BE32 and ASan durations rose with similar slowdown across unrelated test categories, consistent with hosted-runner throughput variance; it did not identify a safe coverage reduction. Phase 19 remains gated on Phase 18 release.
 
 ---
-_Verified: 2026-12-04T17:20:50Z_
+_Verified: 2026-12-04T18:47:57Z_
 _Verifier: the agent (gsd-verifier)_

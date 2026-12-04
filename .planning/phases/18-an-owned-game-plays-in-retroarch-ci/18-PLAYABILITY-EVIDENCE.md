@@ -638,3 +638,32 @@ route because the overall PR diff still contains source changes. A lighter curre
 that the previous successful code checks still cover the new head; this run alone did not establish a safe,
 reusable mechanism. No required job was dropped. The final phase-completion metadata head still needs its own
 required PR CI result; exact implementation and host behavior remain covered by successful run `47364699451`.
+
+## Final phase-completion head: exact CI and efficiency review (2026-12-04)
+
+The final phase-completion head `59035db82b022b17f4f4ba97fd4935061732efb3` passed exact-head PR CI
+[47386311545](https://github.com/szTheory/schwaystation/actions/runs/47386311545) in 69m24s and Nightly
+[47386311536](https://github.com/szTheory/schwaystation/actions/runs/47386311536) in 16m11s. The CI run's six
+native build/package legs, WASI, ASan, both BE32 shards, performance, no-FP, OpenBIOS, GPU reference, hygiene,
+release rehearsal and cleanup, hash equality, and required roll-up all succeeded. The hash-equality job reported
+eight identical files. Nightly's full vectors, four benchmark lanes, and bounded fuzz campaign all succeeded.
+
+The macOS arm64 `RetroArch host integration` job
+[145227732245](https://github.com/szTheory/schwaystation/actions/runs/47386311545/job/145227732245) passed in
+the same run. Both 1,500-frame game sessions completed with the canonical 1,499-frame input replay and identical
+snapshot digest. Each capture had 1,105,347 exact-count, nonzero stereo PCM sample pairs and the same SHA-256;
+`game-results` passed the exact runner audio comparison, repeatability checks, and selected video comparisons.
+Zero-based Matroska indexes 600/1200 mapped to runner frames 602/1202. The old host predicates, including the
+shifted-input rejection and runner-frame controls, also passed. Capture, PCM, screenshot, and disc bytes stayed
+in build storage and were not uploaded.
+
+The CI efficiency review compared this run with the preceding green implementation-head run. The overall CI
+critical path rose from 43m47s to 69m24s, driven by BE32 broad (68m29s versus 35m39s); BE32 media took 44m08s
+versus 42m58s. Broad's 705-test CTest run took 3,712.66 seconds of real time, versus 1,982.23 seconds before.
+Its measured process time increased at a similar rate across categories: `portable` 14,597.59 versus 7,817.25
+seconds, `fixtures` 5,239.59 versus 2,870.14, and `disc` 3,252.49 versus 1,722.19. ASan's job took 31m41s
+versus 16m18s, with CTest real time 1,683.88 versus 844.28 seconds. This broad, roughly 1.8–1.9x slowdown
+across unrelated test categories points to hosted-runner throughput variance rather than one newly serialized
+test group. The same required work passed, so this run does not support dropping coverage, reducing cases, or
+changing parallelism. Nightly took 16m11s, close to its prior 16m09s run. GitHub's timing API reported zero
+billable milliseconds; that is not a dollar estimate.

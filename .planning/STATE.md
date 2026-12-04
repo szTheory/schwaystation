@@ -4830,10 +4830,29 @@ must ship and release first. Documentation-head Nightly
 cancelled at 17:12:49 UTC before BE32/hash finished because the phase-completion metadata would supersede it; the
 WASI test and artifact steps had succeeded but the job conclusion was cancelled. Its timing API reported zero
 billable milliseconds, not a dollar estimate. The exact implementation head's required CI/Nightly remain green.
-The final metadata head still needs its own required PR CI result; no safe shortcut was identified because the
-PR-wide diff retains source changes. Next: push phase-completion artifacts, inspect the exact-head runs, then ship
-and release PR #52. No owner action is needed.
+At this point, the final metadata head still needed its own required PR CI result. The later exact-head result and
+ship status are recorded below.
 
 The phase-completion command emitted six non-blocking file-reference warnings for command strings in prior plan
 summaries (for example, `LC_ALL=C sort -c ...` and Python/CMake invocations). The referenced scripts and
 inventories are present; these are parser false positives, not missing deliverables.
+
+### Phase 18 exact-head checks and ship record (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Final phase-completion head
+`59035db82b022b17f4f4ba97fd4935061732efb3` passed required PR CI
+[47386311545](https://github.com/szTheory/schwaystation/actions/runs/47386311545) and Nightly
+[47386311536](https://github.com/szTheory/schwaystation/actions/runs/47386311536). The RetroArch integration passed
+both 1,500-frame game sessions, repeatability, exact runner PCM comparison, selected video frames, and existing
+host predicates. The eight-file cross-platform hash check and required CI roll-up passed. Goal-backward verification
+passed 26/26 truths. The CI efficiency review found broad BE32 and ASan slowed with unrelated categories at similar
+rates, consistent with hosted-runner throughput variation; no safe coverage-preserving change was supported.
+PR #52's body now contains the final evidence and timing review. Its ship note records the exact-head checks and
+keeps Phase 19 gated until Phase 18 is merged and released. Updating the PR description triggered exact-head CI
+run [47402506398](https://github.com/szTheory/schwaystation/actions/runs/47402506398) because this workflow includes
+the `edited` event. The ship-note commit will supersede it under the PR concurrency rule and provide the required
+check on the final head; no second description edit is needed.
+
+Next: commit and push the ship note on `phase/18-an-owned-game-plays-in-retroarch-ci`, inspect exact-head CI and
+Nightly, enable squash auto-merge, and confirm the automatic release PR is green and published before starting
+Phase 19. No owner action is needed.
