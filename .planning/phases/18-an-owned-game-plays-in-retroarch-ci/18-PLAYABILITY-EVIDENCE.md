@@ -173,3 +173,42 @@ RetroArch host integration; the required hosted check remains. The longest local
 safe duplicate-work removal was found. No task-owned process or Docker resource remains. The next exact-head CI
 run must report the specific checkpoint rejection reason before any identity or state-validation change is
 considered; the required playability predicates above remain pending.
+
+## Core state field rejection (2026-12-04)
+
+PR #52 head `46ec908cbe16ee1a1d4d0e4a9ec4b432362bc27d` failed in
+[CI run 47272610695](https://github.com/szTheory/schwaystation/actions/runs/47272610695). The replay schedule and
+negative shifted-input control passed again. Replay-only frame 61 remained black (`000000`, expected `00425A`),
+and RetroArch reported `schwaystation: load state rejected: state field out of range` before its checkpoint-load
+failure. No seed serialization rejection appeared, and the outer host envelope and checksum checks had passed.
+This rules out the prior disc-identity hypothesis but does not name the specific core field or cross-field rule.
+Audio initialization errors were independent; RetroArch continued without audio.
+
+The macOS ARM64 host integration failed 62 seconds after starting. The full run ended cancelled after 563 seconds
+(9m23s); `CI required` failed and the timing job did not produce a critical-path measurement. The performance gate
+passed in 131 seconds and Linux ARM64 passed in 422 seconds; the remaining active matrix jobs were canceled after
+the host failure. GitHub reported zero billable milliseconds for every runner class, which is not a cost estimate.
+No generated BSV, game image, screenshot, PCM or BIOS was uploaded. The concurrently triggered Nightly
+[run 47272610677](https://github.com/szTheory/schwaystation/actions/runs/47272610677) was canceled after 538 seconds
+(8m58s): vectors and all four benchmark jobs passed, while fuzz had run for 528 seconds. GitHub again reported
+zero billable milliseconds. Cancellation avoided finishing fuzz on a head whose required host check had failed;
+the final changed head still requires its complete classified route.
+
+The reviewed follow-up adds per-call state-validation detail without changing accepted fields or serialized bytes.
+The validator records the first rejected field name or cross-field expression in its stack-local walk, and
+libretro includes that detail in the warning. The state record sweep checks field attribution. Independent review
+found no remaining findings. Local evidence:
+
+| Command | Result |
+| --- | --- |
+| `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake` | Exit 0; bounded seed/replay log tails and failure diagnostics are wired. |
+| `cmake --build --preset ci --target schwaystation-test-state schwaystation-test-libretro-host` | Exit 0; affected core and libretro targets rebuilt. |
+| `ctest --test-dir build/ci -R '^(core\.state\.record_sweep|libretro\.cheats\.state)$' --output-on-failure` | Exit 0; 2/2, including the first-failing-field assertion. |
+| `cmake --workflow --preset ci` | Exit 0; 755/755 tests in 83.26 seconds, all three packages, and 8/8 release checks in 1.68 seconds. |
+| `cmake --workflow --preset hygiene` | Exit 0; 22/22 checks in 53.40 seconds. |
+
+The workflow graph is unchanged, so the earlier Act dry-run still applies; Act cannot run the pinned macOS host
+integration. Longest local checks were `policy.quality_metrics` (47.91s), `libretro.host` (37.64s), and
+`libretro.input.movies` (26.34s); these cover separate behavior, with no safe duplicate work identified. No
+task-owned process or Docker resource remains. The next exact-head hosted probe must print the specific rejected
+state field or validation expression; do not relax validation based on the generic status alone.

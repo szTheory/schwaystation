@@ -26,6 +26,7 @@
 #include "../runner/sha256.h"
 #include "../runner/region.h"
 #include "xrgb8888.h"
+#include "../src/state_diagnostic.h"
 #if defined(SCHWAYSTATION_LIBRETRO_TESTING)
 #include "../src/internal.h"
 #endif
@@ -2142,6 +2143,21 @@ static void lr_log_state_rejection(const char *operation, const char *reason)
     }
 }
 
+static void lr_log_state_detail_rejection(const char *operation, const char *reason,
+                                          const char *detail)
+{
+    struct retro_log_callback callback;
+    if (env_cb == NULL || operation == NULL || reason == NULL || detail == NULL) {
+        lr_log_state_rejection(operation, reason);
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) && callback.log != NULL) {
+        callback.log(RETRO_LOG_WARN, "schwaystation: %s rejected: %s (detail: %s)\n",
+                     operation, reason, detail);
+    }
+}
+
 static const char *lr_state_envelope_rejection(const uint8_t *bytes, size_t len,
                                                 size_t serialized_size, size_t core_size,
                                                 size_t cheat_size)
@@ -2220,6 +2236,7 @@ bool retro_unserialize(const void *data, size_t len)
     const size_t cheat_size = SCHWAY_HOST_CHEAT_SERIALIZED_SIZE;
     const size_t cheat_offset = LR_STATE_HEADER_SIZE;
     const size_t core_offset = cheat_offset + cheat_size;
+    const char *core_detail = NULL;
     const char *envelope_rejection = lr_state_envelope_rejection(
         bytes, len, serialized_size, core_size, cheat_size);
     if (envelope_rejection != NULL) {
@@ -2232,9 +2249,10 @@ bool retro_unserialize(const void *data, size_t len)
         lr_log_state_rejection("load state", "invalid cheat state");
         return false;
     }
-    schway_status status = schway_load_state(inst, bytes + core_offset, core_size);
+    schway_status status = schway__state_load_diagnostic(
+        inst, bytes + core_offset, core_size, &core_detail);
     if (status != SCHWAY_STATUS_OK) {
-        lr_log_state_rejection("load state", schway_status_string(status));
+        lr_log_state_detail_rejection("load state", schway_status_string(status), core_detail);
         return false;
     }
     lr_cheats = candidate;

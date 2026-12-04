@@ -11,6 +11,7 @@
 #include "schwaystation.h"
 #include "internal.h"
 #include "state.h"
+#include "state_diagnostic.h"
 #include "../check.h"
 
 #define MAX_FIELDS 1024u
@@ -1087,6 +1088,7 @@ static void test_record_sweep(void)
     size_t nf = schway__state_record(src, fields, MAX_FIELDS);
     CHECK(nf >= 5u && nf <= MAX_FIELDS);
     size_t swept_body = 0, swept_header = 0;
+    int diagnostic_checked = 0;
     for (size_t i = 0; i < nf && i < MAX_FIELDS; i++) {
         const struct schway__state_field *fd = &fields[i];
         CHECK(fd->name != NULL);
@@ -1113,6 +1115,14 @@ static void test_record_sweep(void)
                 swept_header++;
             } else {
                 expect_refused(fd->name, target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
+                if (diagnostic_checked == 0) {
+                    const char *field = NULL;
+                    CHECK_EQ_U64(schway__state_load_diagnostic(
+                                     target, bad, n, &field),
+                                 SCHWAY_STATUS_ERR_STATE_FIELD);
+                    CHECK(field != NULL && strcmp(field, fd->name) == 0);
+                    diagnostic_checked = 1;
+                }
                 swept_body++;
             }
         }
@@ -1123,6 +1133,7 @@ static void test_record_sweep(void)
        instance.tick_acc; gpu.vram takes every halfword. */
     CHECK(swept_body >= 5u);
     CHECK(swept_header >= 8u);
+    CHECK_EQ_U64(diagnostic_checked, 1u);
     /* A stamp ahead of a clock is refused at its recorded maximum, so each
        such field must record one below the type's: the probe above then
        reached the bound and refused the stamp one past it. */

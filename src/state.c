@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "state.h"
+#include "state_diagnostic.h"
 
 #define H_FORMAT 8u
 #define H_TOTAL 12u
@@ -97,28 +98,31 @@ static void body_io(struct schway__state_io *io, schway *inst)
     uint64_t frame_end =
         schway__state_u64(io, name_frame_end, &inst->frame_end, 0u,
                           SCHWAY__STATE_TICKS_MAX + schway__instance_frame_max(inst->region));
-    schway__state_check(io, ticks <= frame_end &&
-                                frame_end - ticks <= schway__instance_frame_max(inst->region));
+    schway__state_check_named(io, "instance.frame_bounds", ticks <= frame_end &&
+                                  frame_end - ticks <=
+                                      schway__instance_frame_max(inst->region));
     schway__gpu_state_io(io, inst, ticks);
     uint64_t cycle = schway__cpu_state_io(io, inst);
     schway__gte_state_io(io, inst, cycle);
     uint32_t profile_flags = schway__state_u32(io, name_profile_flags, &inst->profile_flags, 0u,
                                                 31u);
-    schway__state_check(io, (profile_flags & ~(SCHWAY_PROFILE_DEBUG_PORT |
-                                                SCHWAY_PROFILE_CD_LICENSED |
-                                                SCHWAY_PROFILE_GPU_V0 |
-                                                SCHWAY_PROFILE_CD_UNLOCK |
-                                                SCHWAY_PROFILE_FAST_BOOT)) == 0u);
+    schway__state_check_named(io, name_profile_flags,
+                              (profile_flags & ~(SCHWAY_PROFILE_DEBUG_PORT |
+                                                 SCHWAY_PROFILE_CD_LICENSED |
+                                                 SCHWAY_PROFILE_GPU_V0 |
+                                                 SCHWAY_PROFILE_CD_UNLOCK |
+                                                 SCHWAY_PROFILE_FAST_BOOT)) == 0u);
     /* Explicit board/GPU pairs are checked when selected. Older profile
        sizes can change the GPU flag while inheriting the current board, so
        both values must be valid independently when loading a state. */
-    schway__state_check(io, schway__instance_board_valid(board));
+    schway__state_check_named(io, "instance.board", schway__instance_board_valid(board));
     (void)schway__state_u32(io, name_exe_loaded, &inst->exe_loaded, 0u, 1u);
     schway__state_disc_identity_io(io, &inst->disc_host.identity_valid,
                                    inst->disc_host.identity_sha256);
     schway__bus_state_io(io, inst);
-    schway__state_check(io, ((io->cpu_cause & 0x00000400u) != 0u) ==
-                                ((io->irq_stat & io->irq_mask & SCHWAY__IRQ_BITS) != 0u));
+    schway__state_check_named(io, "irq.cause_status_mask",
+                              ((io->cpu_cause & 0x00000400u) != 0u) ==
+                                  ((io->irq_stat & io->irq_mask & SCHWAY__IRQ_BITS) != 0u));
     schway__dma_state_io(io, inst, ticks);
     schway__timers_state_io(io, inst);
     fault_io(io, &inst->fault);
@@ -219,9 +223,13 @@ schway_status schway_save_state(const schway *inst, void *buf, size_t size)
     return SCHWAY_STATUS_OK;
 }
 
-schway_status schway_load_state(schway *inst, const void *buf, size_t size)
+schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_t size,
+                                            const char **detail)
 {
     const uint8_t *b = (const uint8_t *)buf;
+    if (detail != NULL) {
+        *detail = NULL;
+    }
     if (inst == NULL || b == NULL) {
         return SCHWAY_STATUS_ERR_ARGUMENT;
     }
@@ -252,6 +260,9 @@ schway_status schway_load_state(schway *inst, const void *buf, size_t size)
     io.r = b;
     state_io(&io, inst, (uint32_t)need);
     if (io.bad) {
+        if (detail != NULL) {
+            *detail = io.bad_detail;
+        }
         return SCHWAY_STATUS_ERR_STATE_FIELD;
     }
     if (io.disc_mismatch != 0) {
@@ -266,6 +277,11 @@ schway_status schway_load_state(schway *inst, const void *buf, size_t size)
     schway__sched_recalc(inst);
     schway__frame_audio_clear(inst);
     return SCHWAY_STATUS_OK;
+}
+
+schway_status schway_load_state(schway *inst, const void *buf, size_t size)
+{
+    return schway__state_load_diagnostic(inst, buf, size, NULL);
 }
 
 schway_status schway_state_visit(const schway *inst, schway_state_visitor visitor, void *user)

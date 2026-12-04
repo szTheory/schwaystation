@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 8
 status: executing
-last_updated: "2026-12-04T05:15:17Z"
+last_updated: "2026-12-04T05:42:47Z"
 last_activity: 2026-12-04
-last_activity_desc: Diagnosed RetroArch BSV checkpoint rejection, added reviewed libretro state-rejection diagnostics, and passed local CI and hygiene; exact-head hosted probe is next
-state_head: cd740062
+last_activity_desc: Exact-head CI identified a core state-field rejection; added reviewed first-failing-field diagnostics and passed local CI and hygiene; exact-head probe is next
+state_head: 46ec908c
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. Exact-head CI exposed that RetroArch fails while restoring the BSV checkpoint; the new reviewed candidate reports the libretro envelope or core-state rejection reason and includes bounded seed/replay logs. Focused checks, full local CI and hygiene passed. Run the exact-head hosted probe next; leave disc identity and state validation unchanged until its reason is known.
-Last activity: 2026-12-04 -- identified BSV checkpoint restore as the failure, added state-rejection diagnostics, and passed review, local CI and hygiene
+Status: Plan 18-08 remains active. Exact-head CI reports `state field out of range` while RetroArch restores the BSV checkpoint, disproving the disc-identity hypothesis. The new reviewed candidate reports the first rejected state field or cross-field check; it does not alter state validation. Focused checks, full local CI and hygiene passed. Run the next exact-head hosted probe to identify the specific rejected state item before considering any state compatibility change.
+Last activity: 2026-12-04 -- localized the BSV rejection to state validation, added first-failure detail, and passed review, local CI and hygiene
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
