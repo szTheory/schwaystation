@@ -185,3 +185,21 @@ independent reviewer reported no remaining findings. The scaled pixel equality
 and actual host-to-runner frame mapping still require the selected hosted run.
 The scaling decision is supported by the pinned
 [RetroArch v1.22.2 recorder source](https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_ffmpeg.c#L1253-L1272).
+
+### Plan 18-08 libretro disc-identity repair (2026-12-03)
+
+**Scope:** `libretro/libretro.c` disc descriptor identity derivation and the
+`libretro.content.boot` state round-trip fixtures in `tests/libretro/host.c`.
+
+**Finding and disposition:** The first repair draft treated any non-empty boot
+name as a serial. The probe uses `PSX.EXE` as a fallback when it cannot extract
+a recognized disc serial, so this could assign identical identities to
+unrelated serial-less discs. The adapter now leaves identity unavailable unless
+the probe returned a recognized serial. The host regression proves that a
+recognized-serial ISO saves, loads and re-saves byte-identically, while a
+PSX.EXE-only ISO cannot be serialized. Temporary fixture paths are removed on
+normal and failure paths.
+
+**Result: No remaining findings.** The independent reviewer checked the final
+diff, ISO/SYSTEM.CNF paths, identity guard and cleanup. The focused
+`libretro.content.boot` test passes.

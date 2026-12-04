@@ -23,6 +23,7 @@
 #include "disc_image.h"
 #include "../host/cheats.h"
 #include "../host/disc_probe.h"
+#include "../runner/sha256.h"
 #include "../runner/region.h"
 #include "xrgb8888.h"
 #if defined(SCHWAYSTATION_LIBRETRO_TESTING)
@@ -65,6 +66,8 @@
 #define LR_STATE_HEADER_SIZE 32u
 #define LR_STATE_VERSION 1u
 #define LR_STATE_CHECKSUM_OFFSET 20u
+#define LR_DISC_IDENTITY_SECTORS 16u
+#define LR_DISC_USER_DATA_BYTES 2048u
 #define LR_ANALOG_TOGGLE_BUTTONS                                                            \
     ((1u << RETRO_DEVICE_ID_JOYPAD_SELECT) | (1u << RETRO_DEVICE_ID_JOYPAD_START) |        \
      (1u << RETRO_DEVICE_ID_JOYPAD_L) | (1u << RETRO_DEVICE_ID_JOYPAD_L2) |               \
@@ -241,6 +244,78 @@ static uint32_t lr_disc_read_bad_q(void *user, uint32_t lba)
     return disc != NULL && disc->bad_q != NULL ? disc->bad_q(disc->user, lba) : 0u;
 }
 
+static int lr_disc_make_identity(const schway_disc *source, const char *path,
+                                 uint8_t identity[32])
+{
+    schway_host_disc_probe probe;
+    schway_toc toc;
+    const schway_disc_track *data_track = NULL;
+    const char *boot_name_end;
+    schway__sha256 hash;
+    uint8_t sector[2352];
+    uint8_t subcode[96];
+    size_t boot_name_size;
+    size_t data_offset;
+    int ok = 0;
+
+    if (source == NULL || source->toc == NULL || source->read_sector == NULL ||
+        path == NULL || identity == NULL) {
+        return 0;
+    }
+    memset(&probe, 0, sizeof probe);
+    if (schway__disc_probe_region(path, &probe) != SCHWAY_HOST_DISC_PROBE_OK) {
+        schway__disc_probe_dispose(&probe);
+        return 0;
+    }
+    boot_name_end = (const char *)memchr(probe.boot_name, '\0', sizeof probe.boot_name);
+    if (boot_name_end == NULL || boot_name_end == probe.boot_name) {
+        goto cleanup;
+    }
+    /* PSX.EXE is the probe's fallback when SYSTEM.CNF is absent. It does not
+       identify a disc, so leave save states unavailable in that case. */
+    if (probe.serial[0] == '\0') {
+        goto cleanup;
+    }
+    boot_name_size = (size_t)(boot_name_end - probe.boot_name);
+
+    memset(&toc, 0, sizeof toc);
+    toc.size = (uint32_t)sizeof toc;
+    if (source->toc(source->user, &toc) == 0u || toc.track_count > SCHWAY_DISC_MAX_TRACKS) {
+        goto cleanup;
+    }
+    for (uint32_t i = 0u; i < toc.track_count; i++) {
+        const schway_disc_track *track = &toc.tracks[i];
+        if (track->type == SCHWAY_DISC_TRACK_MODE1 ||
+            track->type == SCHWAY_DISC_TRACK_MODE2) {
+            data_track = track;
+            break;
+        }
+    }
+    if (data_track == NULL || data_track->leadout < data_track->index1 ||
+        data_track->leadout - data_track->index1 < LR_DISC_IDENTITY_SECTORS) {
+        goto cleanup;
+    }
+    data_offset = data_track->type == SCHWAY_DISC_TRACK_MODE1 ? 16u : 24u;
+
+    schway__sha256_init(&hash);
+    for (uint32_t i = 0u; i < LR_DISC_IDENTITY_SECTORS; i++) {
+        const uint32_t lba = data_track->index1 + i;
+        memset(sector, 0, sizeof sector);
+        memset(subcode, 0, sizeof subcode);
+        if (source->read_sector(source->user, lba, sector, subcode) == 0u) {
+            goto cleanup;
+        }
+        schway__sha256_update(&hash, sector + data_offset, LR_DISC_USER_DATA_BYTES);
+    }
+    schway__sha256_update(&hash, probe.boot_name, boot_name_size);
+    schway__sha256_final(&hash, identity);
+    ok = 1;
+
+cleanup:
+    schway__disc_probe_dispose(&probe);
+    return ok;
+}
+
 static int lr_disc_make_descriptor(unsigned index, schway_disc *out)
 {
     const schway_disc *source;
@@ -260,6 +335,10 @@ static int lr_disc_make_descriptor(unsigned index, schway_disc *out)
     out->identity_size = source->identity_size;
     if (source->identity_size == sizeof out->identity_sha256) {
         memcpy(out->identity_sha256, source->identity_sha256, sizeof out->identity_sha256);
+    } else if (source->identity_size == 0u &&
+               lr_disc_make_identity(source, schway_disc_image_path(lr_discs[index], 0u),
+                                     out->identity_sha256)) {
+        out->identity_size = (uint32_t)sizeof out->identity_sha256;
     }
     return 1;
 }

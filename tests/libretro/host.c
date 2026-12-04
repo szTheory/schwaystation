@@ -4128,16 +4128,29 @@ static size_t host_write_iso_record(uint8_t *bytes, uint32_t extent, uint32_t si
     return record_size;
 }
 
-static int write_nonboot_iso(const char *path)
+enum test_iso_boot {
+    TEST_ISO_NO_BOOT,
+    TEST_ISO_PSX_EXE_WITHOUT_SERIAL,
+    TEST_ISO_SERIAL_EXE
+};
+
+static int write_test_iso(const char *path, enum test_iso_boot boot)
 {
     static const uint8_t dot[] = {0u};
     static const uint8_t dotdot[] = {1u};
+    static const uint8_t psx_exe_name[] = "PSX.EXE;1";
+    static const uint8_t serial_exe_name[] = "SWAY_000.01;1";
+    static const uint8_t system_cnf_name[] = "SYSTEM.CNF;1";
+    static const uint8_t system_cnf[] = "BOOT = cdrom:\\SWAY_000.01;1\n";
     const size_t sector_size = 2048u;
     uint8_t *image = (uint8_t *)calloc(24u, sector_size);
     uint8_t *pvd;
     uint8_t *root;
     size_t root_size = 0u;
     int ok;
+    if (boot > TEST_ISO_SERIAL_EXE) {
+        return 0;
+    }
     if (image == NULL) {
         return 0;
     }
@@ -4160,10 +4173,36 @@ static int write_nonboot_iso(const char *path)
     root_size += host_write_iso_record(root + root_size, 18u,
                                        (uint32_t)sector_size, 2u,
                                        dotdot, sizeof dotdot);
+    if (boot == TEST_ISO_PSX_EXE_WITHOUT_SERIAL) {
+        root_size += host_write_iso_record(root + root_size, 19u, 16u, 0u,
+                                           psx_exe_name, sizeof psx_exe_name - 1u);
+    } else if (boot == TEST_ISO_SERIAL_EXE) {
+        root_size += host_write_iso_record(root + root_size, 19u,
+                                           (uint32_t)sizeof system_cnf - 1u, 0u,
+                                           system_cnf_name, sizeof system_cnf_name - 1u);
+        root_size += host_write_iso_record(root + root_size, 20u, 16u, 0u,
+                                           serial_exe_name, sizeof serial_exe_name - 1u);
+        memcpy(image + 19u * sector_size, system_cnf, sizeof system_cnf - 1u);
+    }
     ok = root_size <= sector_size &&
          write_test_file(path, image, 24u * sector_size);
     free(image);
     return ok;
+}
+
+static int write_nonboot_iso(const char *path)
+{
+    return write_test_iso(path, TEST_ISO_NO_BOOT);
+}
+
+static int write_psx_exe_iso_without_serial(const char *path)
+{
+    return write_test_iso(path, TEST_ISO_PSX_EXE_WITHOUT_SERIAL);
+}
+
+static int write_serial_iso(const char *path)
+{
+    return write_test_iso(path, TEST_ISO_SERIAL_EXE);
 }
 
 static void test_content_boot(const char *playlist_path,
@@ -4177,6 +4216,8 @@ static void test_content_boot(const char *playlist_path,
     unsigned char *ram;
     char ineligible_path[4096];
     char selected_no_boot_canonical[4096];
+    char no_serial_path[4096];
+    char serial_path[4096];
     struct retro_game_info game;
     unsigned full_frames = 0u;
     unsigned fast_frames = 0u;
@@ -4187,11 +4228,19 @@ static void test_content_boot(const char *playlist_path,
     memset(full_mailbox, 0, sizeof full_mailbox);
     memset(ineligible_image, 'S', sizeof ineligible_image);
     ineligible_path[0] = '\0';
+    no_serial_path[0] = '\0';
+    serial_path[0] = '\0';
     int path_ok = test_path(ineligible_path, sizeof ineligible_path, test_directory,
                             "ineligible.iso");
+    int no_serial_path_ok = test_path(no_serial_path, sizeof no_serial_path, test_directory,
+                                      "psx-exe-without-serial.iso");
+    int serial_path_ok = test_path(serial_path, sizeof serial_path, test_directory,
+                                   "serial-disc.iso");
     selected_no_boot_canonical[0] = '\0';
     CHECK(path_ok);
-    if (!path_ok) {
+    CHECK(no_serial_path_ok);
+    CHECK(serial_path_ok);
+    if (!path_ok || !no_serial_path_ok || !serial_path_ok) {
         return;
     }
     int image_written = write_test_file(ineligible_path, ineligible_image,
@@ -4199,6 +4248,21 @@ static void test_content_boot(const char *playlist_path,
     CHECK(image_written);
     if (!image_written) {
         (void)remove(ineligible_path);
+        return;
+    }
+    int no_serial_image_written = write_psx_exe_iso_without_serial(no_serial_path);
+    CHECK(no_serial_image_written);
+    if (!no_serial_image_written) {
+        (void)remove(ineligible_path);
+        (void)remove(no_serial_path);
+        return;
+    }
+    int serial_image_written = write_serial_iso(serial_path);
+    CHECK(serial_image_written);
+    if (!serial_image_written) {
+        (void)remove(ineligible_path);
+        (void)remove(no_serial_path);
+        (void)remove(serial_path);
         return;
     }
     int selected_image_written = write_nonboot_iso(selected_no_boot_path);
@@ -4209,6 +4273,8 @@ static void test_content_boot(const char *playlist_path,
     CHECK(selected_path_valid);
     if (!selected_image_written || !selected_path_valid) {
         (void)remove(ineligible_path);
+        (void)remove(no_serial_path);
+        (void)remove(serial_path);
         return;
     }
 
@@ -4274,7 +4340,63 @@ static void test_content_boot(const char *playlist_path,
     p_unload_game();
     option_value = "ntsc-u";
 
+    /* A recognized serial makes a same-disc save/load/save round trip valid. */
+    game.path = serial_path;
+    boot_option_value = "full";
+    loaded = p_load_game(&game);
+    CHECK_EQ_U64(loaded, 1u);
+    if (loaded) {
+        size_t state_size = p_serialize_size();
+        unsigned char *saved_state = state_size != 0u
+                                         ? (unsigned char *)malloc(state_size)
+                                         : NULL;
+        unsigned char *resaved_state = state_size != 0u
+                                           ? (unsigned char *)malloc(state_size)
+                                           : NULL;
+        CHECK(state_size != 0u);
+        CHECK(saved_state != NULL && resaved_state != NULL);
+        if (saved_state != NULL && resaved_state != NULL) {
+            int saved = p_serialize(saved_state, state_size);
+            CHECK(saved);
+            if (saved) {
+                int loaded_state = p_unserialize(saved_state, state_size);
+                CHECK(loaded_state);
+                if (loaded_state) {
+                    int resaved = p_serialize(resaved_state, state_size);
+                    CHECK(resaved);
+                    if (resaved) {
+                        CHECK(memcmp(saved_state, resaved_state, state_size) == 0);
+                    }
+                }
+            }
+        }
+        free(resaved_state);
+        free(saved_state);
+        p_unload_game();
+    }
+
+    /* The probe's PSX.EXE fallback has no recognized disc serial, so the
+       adapter must leave save-state identity unavailable for this disc. */
+    game.path = no_serial_path;
+    boot_option_value = "full";
+    loaded = p_load_game(&game);
+    CHECK_EQ_U64(loaded, 1u);
+    if (loaded) {
+        size_t state_size = p_serialize_size();
+        unsigned char *state = state_size != 0u
+                                   ? (unsigned char *)malloc(state_size)
+                                   : NULL;
+        CHECK(state_size != 0u);
+        CHECK(state != NULL);
+        if (state != NULL) {
+            CHECK(!p_serialize(state, state_size));
+            free(state);
+        }
+        p_unload_game();
+    }
+
     /* A selected but missing BIOS rejects fast mode before guest execution. */
+    boot_option_value = "fast";
     bios_option_value = "missing.bin";
     game.path = playlist_path;
     video_before = video_calls;
@@ -4291,6 +4413,8 @@ static void test_content_boot(const char *playlist_path,
     CHECK_EQ_U64(video_calls, video_before);
     p_unload_game();
     (void)remove(ineligible_path);
+    (void)remove(no_serial_path);
+    (void)remove(serial_path);
 }
 
 static int test_content_chd(const char *chd_path, const char *cue_path,
