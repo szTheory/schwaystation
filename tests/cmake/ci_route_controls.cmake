@@ -24,9 +24,9 @@ endfunction()
 
 route(planning-maintainer-docs 4 ".planning/STATE.md\n.planning/ROADMAP.md\ndocs/testing.md\ndocs/maintaining.md\n" false false false false)
 route(non-nightly-metadata 3 "docs/maintaining.md\nquality.json\nexamples/sdl2/CMakeLists.txt\n" true false false false)
-route(retroarch-test-tooling 4 "scripts/classify-changes.sh\ntests/retroarch/action.yml\ntests/retroarch/config_controls.cmake\ntests/cmake/ci_route_controls.cmake\n" true false false false)
+route(retroarch-test-tooling 3 "tests/retroarch/action.yml\ntests/retroarch/config_controls.cmake\ntests/cmake/ci_route_controls.cmake\n" true false false false)
 route(pbp-only 4 "host/disc_pbp.c\nhost/disc_pbp.h\ntests/disc/pbp.c\ntests/fuzz/pbp.c\n" true false false true)
-route(source 2 ".planning/STATE.md\nsrc/core.c\n" true false true false)
+route(source 3 ".planning/STATE.md\nsrc/core.c\ntests/retroarch/action.yml\n" true false true false)
 route(release 1 ".github/workflows/release.yml\n" true true true false)
 route(empty 1 "" true true true false)
 route(oversize 3001 ".planning/STATE.md\n" true true true false)
@@ -39,7 +39,7 @@ route(release-metadata-duplicate 3 ".release-please-manifest.json\nCHANGELOG.md\
 route(release-metadata-extra 4 ".release-please-manifest.json\nCHANGELOG.md\nversion.txt\n.planning/STATE.md\n" true false true false release-metadata)
 route(release-metadata-release-input 4 ".release-please-manifest.json\nCHANGELOG.md\nversion.txt\n.github/workflows/release.yml\n" true true true false release-metadata)
 foreach(path IN ITEMS
-  .github/workflows/nightly.yml CMakePresets.json CMakeLists.txt cmake/CHDFixtures.cmake
+  .github/workflows/nightly.yml CMakePresets.json CMakeLists.txt scripts/classify-changes.sh cmake/CHDFixtures.cmake
   cmake/CDReferences.cmake cmake/DiscFixtures.cmake cmake/MDECReferences.cmake cmake/SPUReferences.cmake
   host/disc_image.c host/disc_image.h pins.txt runner/bench.c runner/bench.h runner/clock.c runner/clock.h
   runner/rss.c runner/rss.h tests/cdrom/reference.c tests/disc/chd.c tests/fixtures/manifest.txt tests/fuzz/chd.c

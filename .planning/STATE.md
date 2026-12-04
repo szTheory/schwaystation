@@ -4723,10 +4723,12 @@ adds a scoped static control. A packaged-runner comparison confirms its schedule
 reference-producing runner; exact equality remains mandatory. The unexplained 738-sample-pair capture excess
 still needs the corrected real-host comparison.
 
-The same CI episode showed that verifier-only `tests/retroarch/**` changes trigger a full Nightly despite not
-affecting its vectors, benchmarks or fuzzers. The classifier now keeps such changes on heavy PR CI while
-skipping only those unrelated Nightly workloads, with a regression case proving mixed/source changes still use
-the full Nightly route. Independent review approved the reference and routing corrections. Focused preflights
+An isolated local file-set probe showed that verifier-only `tests/retroarch/**` changes trigger a full Nightly
+despite not affecting its vectors, benchmarks or fuzzers. The classifier now keeps isolated host-harness and
+route-control changes on heavy PR CI while skipping those unrelated Nightly workloads. The full Phase 18 PR
+still selects Nightly because it changes core/game paths; source and classifier edits remain full-route. Route
+controls cover isolated harness paths and mixed/source paths. Independent review approved the reference and
+routing corrections. Focused preflights
 passed: RetroArch contract and self-tests, budgets, sorted fixture inventory, `git diff --check`, shell syntax
 and CI route controls. `cmake --workflow --preset ci` exited 0: 756/756 tests passed in 113.75 seconds, all three
 packages were produced, and release checks passed 8/8 in 1.82 seconds. The in-progress run before the computer
@@ -4737,3 +4739,26 @@ The hosted pinned Mac integration remains required.
 Next actor: the Phase 18 executor commits only the reviewed phase files, pushes the candidate to PR #52, and
 inspects exact-head required CI plus Nightly routing/timing. Preserve exact PCM comparison; do not trim or relax
 the unexplained excess. PLAY-01/02 remain unverified until both games and every existing host predicate pass.
+
+### Phase 18 Plan 08 preflight budget and route-boundary correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. First correction head `ad8353d842e67f7311df74d96d95405acb48a71f`
+failed PR CI [47304059999](https://github.com/szTheory/schwaystation/actions/runs/47304059999) after 102 seconds:
+the preflight and `policy.gate_budget` counted 4,814 repository-check lines against the existing 4,809 cap, so
+the required platform matrix never started. Nightly [47304059531](https://github.com/szTheory/schwaystation/actions/runs/47304059531)
+failed the same early line-budget check after 131 seconds. Four benchmark jobs and vectors passed; the fuzz job
+stopped at preflight. Actions timing reported zero billable milliseconds on both runs, which is not a dollar
+estimate.
+
+The Nightly classifier evaluates the complete PR diff, so this Phase 18 PR still takes the full route because
+it contains core/game changes. The targeted skip applies only to isolated RetroArch harness and route-control
+changes; classifier edits remain full Nightly. Coverage review found the initial combined route test masked
+those paths behind other already-irrelevant files. The revised route controls cover an isolated harness/control
+set and the harness combined with source; the source case expects full Nightly. The classifier itself also stays
+on the full route. No gate was widened. The exact hosted preflight now passes locally with 4,809 lines, and
+focused route, host-contract and shell-syntax checks exit 0. Independent re-review confirmed the route boundaries
+and coverage with no remaining finding.
+
+Next actor: the Phase 18 executor records the final read-only review, stages only task-owned files, commits the
+preflight correction and pushes it to PR #52. Then inspect exact-head required PR CI and Nightly; do not claim the
+real-host audio fix until Mac capture, both games and all existing predicates pass.

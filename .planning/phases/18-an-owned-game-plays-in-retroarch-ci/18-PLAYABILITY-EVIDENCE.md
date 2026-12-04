@@ -367,16 +367,18 @@ reference hash. Independent review approved the fix and its scoped control.
 Run 47296296854's WASI lane passed its full tests in 6m27s; hygiene, perf, GPU reference, OpenBIOS, no-FP lanes
 and Linux ARM64 passed. Mac ARM64 failed at the game A PCM check, so the required aggregate failed and the
 remaining matrix was canceled. The run ended 12m34s after start; GitHub's timing API again reported zero billable
-milliseconds, not a dollar estimate. The duplicate Nightly run
-[47296296858](https://github.com/szTheory/schwaystation/actions/runs/47296296858) was canceled after 1m57s because
-the changed verifier/test documentation did not affect Nightly's vectors, benchmarks or fuzzers.
+milliseconds, not a dollar estimate. Nightly run
+[47296296858](https://github.com/szTheory/schwaystation/actions/runs/47296296858) was canceled after 1m57s during
+failure triage. The PR-wide route included Nightly-consumed source paths, so that cancellation did not establish
+whether an isolated harness-only change could skip the Nightly workloads.
 
-That classifier result exposed a repeatable waste: test-only `tests/retroarch/**` changes were routed to the full
-Nightly workload, although those jobs do not consume the host integration harness. `scripts/classify-changes.sh`
-now leaves such changes on heavy PR CI but skips only Nightly benchmarks, vectors and fuzz. Its route regression
-keeps source changes on the full Nightly path. The measured successful Nightly run 47292362616 took 16m24s; no
-required PR coverage is removed. Local shell syntax and all route cases passed, and the exact modified-file set
-classified as `heavy=true`, `release_inputs=false`, `nightly_full=false`, `pbp_only=false`.
+A local probe of only the RetroArch host-test paths showed they were routed to Nightly vectors, benchmarks and
+fuzz despite those jobs not consuming the harness. `scripts/classify-changes.sh` now keeps isolated
+`tests/retroarch/**` and route-control changes on heavy PR CI while skipping those unrelated Nightly jobs. Its
+route regression verifies the isolated harness paths, a source-plus-harness path, and classifier edits; source or
+classifier changes keep Nightly full. The Phase 18 PR still selects full Nightly because it contains
+Nightly-consumed core and game paths. The measured successful Nightly run 47292362616 took 16m24s; no required PR
+coverage is removed. Focused route and shell checks passed.
 
 The host integration could not be reproduced locally: this machine has the pinned RetroArch 1.22.2 bundle, but
 LaunchServices rejected it with `kLSNoExecutableErr` before the app/core started. The failed local launch exited
@@ -388,8 +390,27 @@ repository budgets, shell syntax, fixture inventory ordering and `git diff --che
 `cmake --workflow --preset ci` exited 0: all 756 CI tests passed in 113.75 seconds, all three packages were
 produced, and all 8 release checks passed (1.82 seconds total). The same workflow had reached passing test and
 release reports before a computer restart obscured its shell status; it was rerun once to recover the exact
-exit status. The current classifier result remains `heavy=true`, `release_inputs=false`, `nightly_full=false`,
-`pbp_only=false`, preserving full PR CI while avoiding unrelated Nightly vectors, benchmarks and fuzzers.
+exit status. An isolated set of the RetroArch harness and its route-control test classifies as
+`heavy=true`, `release_inputs=false`, `nightly_full=false`, `pbp_only=false`; the full Phase 18 PR also changes
+Nightly-consumed core and game paths, so its PR-wide route remains `nightly_full=true`.
 The corrected candidate still needs an exact-head hosted run: in particular, Mac ARM64 must prove the scheduled
 runner PCM matches the real RetroArch capture, and the preserved extra-batch question remains open until that
 capture succeeds.
+
+## First exact-head run and preflight correction (2026-12-04)
+
+The first push of this correction, head `ad8353d842e67f7311df74d96d95405acb48a71f`, failed PR CI
+[run 47304059999](https://github.com/szTheory/schwaystation/actions/runs/47304059999) after 102 seconds. Its cheap
+preflight and hygiene gate found 4,814 lines against the existing 4,809-line repository-check budget; the
+platform matrix did not start. Nightly [run 47304059531](https://github.com/szTheory/schwaystation/actions/runs/47304059531)
+ran for 131 seconds and failed the same line-budget preflight in its fuzz job. Its PR-wide classifier selected
+full Nightly because this Phase 18 PR contains core and game changes; its four benchmark jobs and vector suite
+passed. GitHub's timing endpoint reported zero billable milliseconds for both runs, not a dollar estimate.
+
+The correction keeps the existing 4,809-line budget and all predicates. It removes incidental helper-line growth,
+keeps edits to the classifier itself on the full Nightly route, and narrows the Nightly skip to isolated
+RetroArch harness/control paths. Regression cases now cover the isolated harness paths and a mixed source+harness
+path. The exact CI preflight exited 0 locally, including the 4,809-line count, workflow pins/timeouts, sorted
+inventories, disc-registration route and document budgets. Focused classifier, RetroArch contract and shell
+syntax checks also passed. The next exact-head run is required to validate the corrected budget and then run the
+full hosted matrix and the real Mac capture.

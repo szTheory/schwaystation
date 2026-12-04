@@ -1,6 +1,6 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-04T08:59:16Z
+reviewed: 2026-12-04T09:33:26Z
 depth: standard
 files_reviewed: 13
 files_reviewed_list:
@@ -28,7 +28,7 @@ status: clean
 
 # Phase 18: Code Review Report
 
-**Reviewed:** 2026-12-04T08:59:16Z
+**Reviewed:** 2026-12-04T09:33:26Z
 **Depth:** standard
 **Files Reviewed:** 13
 **Status:** clean
@@ -41,7 +41,9 @@ The added PCM size diagnostic checks the existing `max_bytes` bound first, then 
 
 The Phase 18 input-audio follow-up found that the RetroArch capture played the canonical Cross schedule, while the runner PCM reference was generated without `--inputs`; the guest changes pitch at the first Cross edge. The runner reference command now uses the same input file. Its static control scopes the input and audio-hash assertions to the PCM-producing runner command. Independent review found no blocking issue; it noted only the expected maintenance cost of updating the guard if that command's arguments are rearranged. A local runner comparison with the schedule produced the same audio hash from the packaged runner and the reference-producing test runner. The pinned RetroArch app could not be launched through LaunchServices locally, so the hosted host integration remains required.
 
-The Nightly-routing follow-up classifies only RetroArch host-test tooling and its route-control test as irrelevant to the Nightly vectors, benchmarks and fuzzers; heavy PR CI remains enabled. The regression case also includes the classifier file itself and the route-control file, so the current correction avoids retriggering the 16m24s Nightly workload. Mixed changes containing Nightly-consumed paths still select the full route. Independent review found the skip safe and the route regression valid. It noted that the `tests/retroarch/*` pattern includes future files in that host-test directory; that matches the directory's current scope. `sh -n` and the focused route controls passed.
+The Nightly-routing correction classifies isolated `tests/retroarch/**` and route-control changes as unrelated to Nightly vectors, benchmarks and fuzzers while keeping them on heavy PR CI. The classifier script itself remains on the full Nightly route. Controls now cover the isolated harness/control set, a source-plus-harness set that must select full Nightly, and classifier changes selecting full Nightly. The whole Phase 18 PR still selects full Nightly because its other changes include Nightly-consumed core and game paths. Independent re-review found no remaining issue with the route boundary or its regression coverage.
+
+The first hosted correction attempt exposed the preflight's exact 4,809-line limit: the candidate counted 4,814 lines and failed before the CI matrix; Nightly fuzz also stopped at that preflight. The incidental helper growth was reduced without widening the limit or dropping any check. The final exact hosted preflight now passes at 4,809 lines. Focused shell syntax and route controls pass.
 
 ## Narrative Findings (AI reviewer)
 
@@ -49,6 +51,6 @@ All reviewed files meet quality standards. No blocking findings remain.
 
 ---
 
-_Reviewed: 2026-12-04T08:59:16Z_
+_Reviewed: 2026-12-04T09:33:26Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

@@ -5,12 +5,9 @@
 # .planning/ plus its maintainer-doc allowlist, or exact verified release metadata.
 # release_inputs=true for release paths and untrusted lists. Read all input before
 # writing, so this filter never meets a closed pipe.
-# RetroArch host tests and these routing controls stay on heavy PR CI but do
-# not trigger Nightly vectors, benchmarks or fuzzers, which do not consume them.
+# RetroArch tooling stays on PR CI but does not drive Nightly vectors, benchmarks or fuzzers.
 set -u
-# Paths are compared as bytes.
-LC_ALL=C
-export LC_ALL
+export LC_ALL=C # Paths are compared as bytes.
 paths=0
 heavy=false
 release=false
@@ -23,7 +20,7 @@ version=false
 nightly_full=true
 pbp_only=false
 all_pbp=true
-all_nightly_irrelevant=true
+all_nightly_irrelevant=true # Host-test-only changes skip unrelated Nightly work.
 case ${1-} in
   '' | *[!0-9]*) unknown=true ;;
   *) [ "$1" -le 3000 ] || unknown=true ;;
@@ -51,9 +48,7 @@ while IFS= read -r path || [ -n "$path" ]; do
   esac
   case "$path" in
     host/disc_pbp.c | host/disc_pbp.h | tests/disc/pbp.c | tests/fuzz/pbp.c) all_nightly_irrelevant=false ;;
-    .planning/* | docs/* | examples/* | quality.json | tests/retroarch/* | \
-      scripts/classify-changes.sh | tests/cmake/ci_route_controls.cmake)
-      all_pbp=false ;;
+    .planning/* | docs/* | examples/* | quality.json | tests/retroarch/* | tests/cmake/ci_route_controls.cmake) all_pbp=false ;;
     *) all_pbp=false; all_nightly_irrelevant=false ;;
   esac
   case "$path" in

@@ -1,8 +1,6 @@
-# Faults prevented: the owned game capture silently running with no digital
-# controller device or its PCM reference omitting scheduled inputs; replay-only
-# checkpoint failures hiding state diagnostics; capture failures hiding replay
-# diagnostics; runner PNG conversion depending on FFmpeg's disabled PNG decoder;
-# and comparisons with mismatched scaling.
+# Faults prevented: the capture lacks a digital pad or PCM inputs; replay or capture failures
+# hide diagnostics; runner PNG conversion needs FFmpeg's disabled decoder; frame comparison uses
+# mismatched scaling.
 if(NOT DEFINED PROJECT_ROOT OR "${PROJECT_ROOT}" STREQUAL "")
   message(FATAL_ERROR "RetroArch config controls require PROJECT_ROOT")
 endif()
