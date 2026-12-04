@@ -44,11 +44,11 @@ runs:
         set -eu
         runner_dir=build/ci/retroarch/game-runner
         ffmpeg=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
-        VIDEO_FRAME_OFFSET=1
+        VIDEO_INDEX_OFFSET=2
         trap 'rm -f "$runner_dir"/runner.*.native.bmp' EXIT
         mkdir -p "$runner_dir"
         for frame in 600 1200; do
-          runner_frame=$((frame + VIDEO_FRAME_OFFSET))
+          runner_frame=$((frame + VIDEO_INDEX_OFFSET))
           png="$runner_dir/runner.$frame.png"
           raw_bmp="$runner_dir/runner.$frame.native.bmp"
           bmp="$runner_dir/runner.$frame.bmp"
@@ -74,7 +74,7 @@ runs:
         -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
         -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe
         -DVERIFY=tests/retroarch/verify.py -DINPUTS=tests/fixtures/playable.inputs
-        -DINPUT_FRAME_OFFSET=2 -DVIDEO_FRAME_OFFSET=1 -DSAMPLE_PREFIX_FRAMES=0 -DRUNNER=build/runner/bin/schwaystation-run
+        -DINPUT_FRAME_OFFSET=2 -DCAPTURE_FRAME_OFFSET=1 -DVIDEO_INDEX_OFFSET=2 -DSAMPLE_PREFIX_FRAMES=0 -DRUNNER=build/runner/bin/schwaystation-run
         -DMODE=game -DFRAMES=1500
         -P tests/retroarch/run_retroarch.cmake
     - name: RetroArch plays and records game B
@@ -90,7 +90,7 @@ runs:
         -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
         -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe
         -DVERIFY=tests/retroarch/verify.py -DINPUTS=tests/fixtures/playable.inputs
-        -DINPUT_FRAME_OFFSET=2 -DVIDEO_FRAME_OFFSET=1 -DSAMPLE_PREFIX_FRAMES=0 -DRUNNER=build/runner/bin/schwaystation-run
+        -DINPUT_FRAME_OFFSET=2 -DCAPTURE_FRAME_OFFSET=1 -DVIDEO_INDEX_OFFSET=2 -DSAMPLE_PREFIX_FRAMES=0 -DRUNNER=build/runner/bin/schwaystation-run
         -DMODE=game -DFRAMES=1500
         -P tests/retroarch/run_retroarch.cmake
     - name: Compare named game results and write the job summary
@@ -101,7 +101,7 @@ runs:
         python3 tests/retroarch/verify.py game-results \
           tests/fixtures/playable.inputs build/ra-game-a build/ra-game-b \
           build/ci/retroarch/game-runner build/ci/retroarch/game-reference.pcm \
-          1500 2 1 0 build/ci/retroarch
+          1500 2 1 2 0 build/ci/retroarch
         {
           printf '%s\n\n' '## RetroArch playable game results'
           cat build/ci/retroarch/game-predicates.txt

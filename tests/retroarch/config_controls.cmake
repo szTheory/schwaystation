@@ -13,10 +13,13 @@ endif()
 file(STRINGS "${PROJECT_ROOT}/tests/retroarch/run_retroarch.cmake" runner_lines)
 file(READ "${PROJECT_ROOT}/tests/retroarch/run_retroarch.cmake" runner_script)
 file(READ "${PROJECT_ROOT}/tests/retroarch/action.yml" host_action)
+file(READ "${PROJECT_ROOT}/tests/retroarch/verify.py" game_verifier)
 string(FIND "${host_action}" "build/ci/tests/schwaystation-run-test" audio_reference_command_start)
 string(FIND "${host_action}" "--test-audio-file build/ci/retroarch/game-reference.pcm" audio_reference_command_end)
 string(FIND "${host_action}" "--frames 1501 --inputs tests/fixtures/playable.inputs" audio_reference_frame_count)
-string(FIND "${host_action}" "-DINPUT_FRAME_OFFSET=2 -DVIDEO_FRAME_OFFSET=1 -DSAMPLE_PREFIX_FRAMES=0" game_offsets)
+string(FIND "${host_action}" "-DINPUT_FRAME_OFFSET=2 -DCAPTURE_FRAME_OFFSET=1 -DVIDEO_INDEX_OFFSET=2 -DSAMPLE_PREFIX_FRAMES=0" game_offsets)
+string(FIND "${host_action}" "VIDEO_INDEX_OFFSET=2" selected_video_index_offset)
+string(FIND "${host_action}" "runner_frame=$((frame + VIDEO_INDEX_OFFSET))" selected_runner_reference)
 set(audio_reference_schedule -1)
 if(NOT audio_reference_command_start EQUAL -1 AND NOT audio_reference_command_end EQUAL -1
    AND audio_reference_command_start LESS audio_reference_command_end)
@@ -70,15 +73,17 @@ string(FIND "${host_action}" "sips -s format bmp \"\$png\" --out \"\$raw_bmp\"" 
 string(FIND "${host_action}" "scale=320:240:flags=neighbor" action_frame_scaling)
 string(FIND "${host_action}" "trap 'rm -f \"\$runner_dir\"/runner.*.native.bmp' EXIT" action_raw_cleanup)
 string(FIND "${runner_script}" "set(replay_probe_frames 60)" replay_probe_bound)
-string(FIND "${runner_script}" [=[math(EXPR replay_probe_runner_frame "${replay_probe_frames} + ${VIDEO_FRAME_OFFSET}")]=] replay_video_mapping)
+string(FIND "${runner_script}" [=[math(EXPR replay_probe_runner_frame "${replay_probe_frames} + ${CAPTURE_FRAME_OFFSET}")]=] replay_video_mapping)
 string(FIND "${runner_script}" [=[math(EXPR first_cross_capture_frame "${first_cross_frame} - ${INPUT_FRAME_OFFSET} + 1")]=] cross_capture_mapping)
-string(FIND "${runner_script}" [=[math(EXPR expected_runner_frame "${frame} + ${VIDEO_FRAME_OFFSET}")]=] edge_video_mapping)
+string(FIND "${runner_script}" [=[math(EXPR expected_runner_frame "${frame} + ${CAPTURE_FRAME_OFFSET}")]=] edge_video_mapping)
 string(FIND "${runner_script}" [=[--frames "${expected_runner_frame}" --inputs "${INPUTS}"]=] edge_runner_mapping)
 string(FIND "${runner_script}" [=[foreach(frame IN ITEMS "${frame_before_cross}" "${first_cross_capture_frame}")]=] edge_capture_pair)
-string(FIND "${runner_script}" [=[math(EXPR shifted_control_runner_frame "${frame_before_cross} + ${VIDEO_FRAME_OFFSET}")]=] shifted_video_mapping)
+string(FIND "${runner_script}" [=[math(EXPR shifted_control_runner_frame "${frame_before_cross} + ${CAPTURE_FRAME_OFFSET}")]=] shifted_video_mapping)
 string(FIND "${runner_script}" [=["${RA_DIR}/runner-${shifted_control_runner_frame}.bmp" "${shifted_bmp}"]=] shifted_runner_mapping)
 string(FIND "${runner_script}" [=[input_frame_offset=${INPUT_FRAME_OFFSET}]=] input_offset_manifest)
-string(FIND "${runner_script}" [=[video_frame_offset=${VIDEO_FRAME_OFFSET}]=] video_offset_manifest)
+string(FIND "${runner_script}" [=[capture_frame_offset=${CAPTURE_FRAME_OFFSET}]=] capture_offset_manifest)
+string(FIND "${runner_script}" [=[video_index_offset=${VIDEO_INDEX_OFFSET}]=] video_index_offset_manifest)
+string(FIND "${game_verifier}" [=[GAME_VIDEO_FRAMES[0] + video_index_offset]=] selected_runner_manifest)
 string(FIND "${runner_script}" [=[edge_capture_frames=${frame_before_cross},${first_cross_capture_frame}]=] edge_capture_manifest)
 string(FIND "${runner_script}" [=[edge_runner_frames=${pre_edge_runner_frame},${cross_runner_frame}]=] edge_runner_manifest)
 string(FIND "${runner_script}" "math(EXPR seed_log_start \"\${seed_log_length} - 8192\")" seed_log_tail)
@@ -125,10 +130,12 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR helper_frame_scaling EQUAL -1 OR helper_scale_result EQUAL -1
     OR helper_normal_raw_cleanup EQUAL -1 OR helper_scale_failure EQUAL -1
     OR audio_reference_schedule EQUAL -1 OR audio_reference_frame_count EQUAL -1
-    OR game_offsets EQUAL -1 OR replay_video_mapping EQUAL -1
+    OR game_offsets EQUAL -1 OR selected_video_index_offset EQUAL -1
+    OR selected_runner_reference EQUAL -1 OR replay_video_mapping EQUAL -1
     OR cross_capture_mapping EQUAL -1 OR edge_video_mapping EQUAL -1 OR edge_runner_mapping EQUAL -1
     OR edge_capture_pair EQUAL -1 OR shifted_video_mapping EQUAL -1 OR shifted_runner_mapping EQUAL -1
-    OR input_offset_manifest EQUAL -1 OR video_offset_manifest EQUAL -1
+    OR input_offset_manifest EQUAL -1 OR capture_offset_manifest EQUAL -1
+    OR video_index_offset_manifest EQUAL -1 OR selected_runner_manifest EQUAL -1
     OR edge_capture_manifest EQUAL -1 OR edge_runner_manifest EQUAL -1
     OR replay_screenshot_conversion EQUAL -1 OR replay_runner_conversion EQUAL -1
     OR runner_frame_conversion EQUAL -1 OR shifted_screenshot_conversion EQUAL -1

@@ -70,6 +70,24 @@ _Reviewed: 2026-12-04T09:33:26Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_
 
+## Selected video-index correction re-review (2026-12-04)
+
+The exact-head Mac run passed both Cross-edge comparisons and exact A/B and runner PCM equality, then failed only
+when comparing zero-based Matroska frame index 600 against runner frame 601. The edge path labels captures
+one-based, extracts video index `label - 1`, and matches labels 518/519 against runner frames 519/520. The
+selected index therefore maps to runner frame `index + 2`, not `index + 1`.
+
+The correction gives those domains separate names: `CAPTURE_FRAME_OFFSET=1` for one-based capture labels and
+`VIDEO_INDEX_OFFSET=2` for zero-based Matroska indexes. The action generates runner frames 602/1202 for selected
+indexes 600/1200; the per-run and consolidated manifests validate both offsets. Edge, replay-preflight and
+shifted-control mappings continue to use the capture-label offset. Static workflow/config controls and Python
+result controls assert these distinct mappings. No exact image, PCM, count, or motion predicate was weakened.
+
+Independent re-review found no missed offset consumer or remaining blocker. The repaired selected-frame
+mapping still requires exact hosted confirmation before phase verification.
+
+_Reviewer: phase18_offset_audio_candidate_review (independent re-review)_
+
 ## Plan 08 split-offset candidate review (2026-12-04)
 
 Reviewed the uncommitted input-offset 2 / video-offset 1 candidate and 1,501-frame runner PCM reference. The mapping split is propagated through BSV scheduling, replay preflight, selected frames, CLI arguments and manifest validation. PCM remains exact-count and exact-byte equality with a zero-sample prefix; the reference alone extends to 1,501 runner calls. The temporary libretro and runner trace hooks and their action steps have been removed.

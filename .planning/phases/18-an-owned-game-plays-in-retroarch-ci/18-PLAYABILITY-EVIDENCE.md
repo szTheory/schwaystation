@@ -535,3 +535,48 @@ The pinned RetroArch host remains unavailable locally, and the latest usable hos
 bytes. The next exact-head hosted run must pass both game sessions, both edge images, exact full-stream PCM,
 repeated A/V equality, all prior RetroArch predicates, every required CI platform/job, and the eight-file hash
 comparison before PLAY-01 or PLAY-02 can be completed. No generated capture bytes are committed.
+
+## Selected video-index correction (2026-12-04)
+
+PR #52 head `eaf491ed0c4325e0d733b7eccc4de3e5d9aad5a3` ran in PR CI
+[47356343587](https://github.com/szTheory/schwaystation/actions/runs/47356343587). The Mac ARM64
+build/test/package and release checks passed (756/756 tests and 8/8 release checks). The RetroArch run passed
+the BSV schedule and normalization, replay-only frame 61, shifted-input rejection, edge images for capture
+labels 518/519 against runner frames 519/520, repeated inputs/video/audio, exact-count nonzero PCM, and full
+PCM equality with the 1,501-frame runner reference. `game-results` then failed the selected frame comparison:
+`game video differs from the runner at frame 600`. Game A and B produced identical capture results; the failed
+frame was only compared to the selected runner reference after input and audio equality had passed. No captured
+image or raw PCM was uploaded.
+
+The failed reference used runner frame 601 for zero-based Matroska index 600. The already passing edge check
+uses one-based capture labels: it extracts index `label - 1` and compares label 518/519 to runner 519/520. In
+that same output stream, zero-based index `N` therefore maps to runner frame `N + 2`. The selected references
+are corrected to runner frames 602/1202. The harness now records `capture_frame_offset=1` separately from
+`video_index_offset=2`; no image or audio equality gate changes. This mapping remains a candidate until the
+next exact-head Mac host run proves both selected frames.
+
+The full CI workflow ran for 21m09s from start to the Mac failure. Mac ARM64 waited 9m49s for a runner, then
+spent 5m22s in build/test/package and 3m09s in RetroArch host integration. The perf job passed in 2m26s. The
+remaining sanitizer and big-endian jobs were canceled after the selected-head Mac failure, because the repaired
+head must repeat the required matrix. The completed Nightly run passed its four benchmark lanes, full vectors,
+and bounded fuzz job in 15m54s (fuzz job: 15m43s). GitHub's timing API reported zero billable milliseconds,
+which is not a dollar estimate. No duplicate run was started.
+
+Focused local checks on the offset-correction working tree:
+
+- `python3 -I tests/retroarch/verify.py game-results-self-test tests/fixtures/playable.inputs`: exit 0; both
+  capture-label and video-index offsets are checked, with runner frames 519/520 and 602/1202 respectively.
+- `python3 -I tests/retroarch/verify.py self-test`: exit 0; parser and PCM controls passed.
+- `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake`: exit 0; action, edge, and selected
+  runner references use separate offset domains.
+- `cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake`: exit 0; host action registration
+  is connected.
+- `actionlint -ignore 'label "ubuntu-26[.]04(-arm)?" is unknown' -oneline .github/workflows/ci.yml`:
+  exit 0.
+- `cmake -DROOT=. -P tests/cmake/budgets.cmake`, the exact 4,809-line check, sorted inventories, and
+  `git diff --check origin/main`: exit 0.
+
+The independent re-review and final local CI workflow on the repaired commit remain pending. The next hosted
+run must prove selected frames 600/1200 against runner frames 602/1202, then complete every required platform,
+the old RetroArch predicates, exact PCM equality, repeated A/V equality, and eight-file hash equality on one
+head. No generated capture bytes are committed.

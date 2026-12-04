@@ -16,20 +16,22 @@ two runner frames: movie frame N is checked against the canonical input at
 runner frame N+2. The normalized BSV snapshots must match that schedule on
 every frame. A one-frame-shifted input schedule must be rejected, and a host
 replay shifted by one frame must change the game image around the first Cross
-edge. For the current Cross at runner frame 520, the candidate host captures
-frames 518 and 519: the neutral frame must match runner frame 519, then the
-Cross frame must match runner frame 520. The shifted-input control ends at
-capture frame 518 and compares against that same-tick neutral runner frame.
+edge. For the current Cross at runner frame 520, the host captures labels 518
+and 519: the neutral frame must match runner frame 519, then the Cross frame
+must match runner frame 520. These one-based capture labels use a capture
+offset of one. The shifted-input control ends at capture label 518 and compares
+against that same-tick neutral runner frame.
 
 Each accepted session records lossless FFV1 video and native `pcm_s16le`
 stereo audio in Matroska. The gate checks all 1,500 video frames, the 320x240
 dimensions, the 44,100 Hz audio format, the exact sample count, nonzero audio,
 and two named moving frames. It compares the two sessions' named inputs, RGB
 frames, and PCM bytes, then compares the same outputs with the runner using
-the same disc, OpenBIOS, region, frame bound, and input file. Video uses a
-separate offset of one: the selected Matroska frame indices are zero-based 600
-and 1,200, and their runner references are frames 601 and 1,201. The runner
-PCM reference executes 1,501 frames because the hosted clock trace showed the
+the same disc, OpenBIOS, region, frame bound, and input file. It keeps two video
+domains explicit: one-based edge labels use capture offset one, while
+zero-based Matroska frame indices use video index offset two. The selected
+indices 600 and 1,200 therefore compare with runner frames 602 and 1,202. The
+runner PCM reference executes 1,501 frames because the hosted clock trace showed the
 1,500th RetroArch callback ending at the same tick as runner frame 1,501. The
 next successful pinned-host run must still prove exact whole-stream PCM
 equality and both Cross-edge image matches. No audio window search, silence
