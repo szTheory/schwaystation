@@ -306,6 +306,30 @@ def pcm_difference_summary(left, right):
             count += 1
     return f"diff_frames={count},first_diff_frame={first},last_diff_frame={last}"
 
+def pcm_single_insertion_summary(data, reference, excess_frames):
+    expected_frames = len(reference) // PCM_ALIGN
+    prefix_frames = 0
+    while prefix_frames < expected_frames:
+        offset = prefix_frames * PCM_ALIGN
+        if data[offset:offset + PCM_ALIGN] != reference[offset:offset + PCM_ALIGN]:
+            break
+        prefix_frames += 1
+    suffix_frames = 0
+    while suffix_frames < expected_frames:
+        data_offset = len(data) - (suffix_frames + 1) * PCM_ALIGN
+        reference_offset = len(reference) - (suffix_frames + 1) * PCM_ALIGN
+        if data[data_offset:data_offset + PCM_ALIGN] != reference[reference_offset:reference_offset + PCM_ALIGN]:
+            break
+        suffix_frames += 1
+    first_candidate = max(0, expected_frames - suffix_frames)
+    last_candidate = min(expected_frames, prefix_frames)
+    if first_candidate <= last_candidate:
+        summary = f"single_insert_exact=yes,inserted_stereo_sample_frames={excess_frames}"
+        if first_candidate == last_candidate:
+            return f"{summary},candidate_insert_frame={first_candidate}"
+        return f"{summary},candidate_insert_frames={first_candidate}-{last_candidate}"
+    return f"single_insert_exact=no,inserted_stereo_sample_frames={excess_frames}"
+
 def capture_pcm_window(data, reference, max_bytes):
     expected_bytes = len(reference)
     require(PCM_ALIGN <= expected_bytes <= max_bytes and expected_bytes % PCM_ALIGN == 0,
@@ -325,6 +349,7 @@ def capture_pcm_window(data, reference, max_bytes):
                 f"; reference_at_capture_start={'yes' if at_start else 'no'}"
                 f"; reference_at_capture_end={'yes' if at_end else 'no'}"
             )
+            size_error += f"; {pcm_single_insertion_summary(data, reference, excess_bytes // PCM_ALIGN)}"
             if not at_start and not at_end:
                 size_error += (
                     f"; capture_start[{pcm_difference_summary(start_window, reference)}]"
@@ -528,6 +553,15 @@ def raw_pcm_self_test():
                      "reference_at_capture_end=yes")
     expect_rejection(lambda: capture_pcm_window(edge + reference + edge, reference, 1024),
                      "capture_start[diff_frames=")
+    long_reference = b"".join(struct.pack("<HH", frame, frame ^ 0xA55A) for frame in range(1024))
+    inserted_batch = struct.pack("<HH", 0xFFFF, 0x5AA5) * 738
+    inserted_capture = long_reference[:512 * PCM_ALIGN] + inserted_batch + long_reference[512 * PCM_ALIGN:]
+    expect_rejection(lambda: capture_pcm_window(inserted_capture, long_reference, 8192),
+                     "single_insert_exact=yes,inserted_stereo_sample_frames=738,candidate_insert_frame=512")
+    changed_inserted_capture = bytearray(inserted_capture)
+    changed_inserted_capture[-1] ^= 1
+    expect_rejection(lambda: capture_pcm_window(changed_inserted_capture, long_reference, 8192),
+                     "single_insert_exact=no,inserted_stereo_sample_frames=738")
     expect_rejection(lambda: capture_pcm_window(edge + bytes(len(reference)), reference, 1024),
                      "one-extra-frame PCM has no exact window matching the runner reference")
     changed = bytearray(reference)

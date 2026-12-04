@@ -4757,8 +4757,21 @@ those paths behind other already-irrelevant files. The revised route controls co
 set and the harness combined with source; the source case expects full Nightly. The classifier itself also stays
 on the full route. No gate was widened. The exact hosted preflight now passes locally with 4,809 lines, and
 focused route, host-contract and shell-syntax checks exit 0. Independent re-review confirmed the route boundaries
-and coverage with no remaining finding.
+and coverage with no remaining finding. The post-review `cmake --workflow --preset ci` exited 0: 756/756 tests in
+77.76 seconds, all three packages, and 8/8 release checks in 1.67 seconds. This is the final local workflow after
+review.
 
-Next actor: the Phase 18 executor records the final read-only review, stages only task-owned files, commits the
-preflight correction and pushes it to PR #52. Then inspect exact-head required PR CI and Nightly; do not claim the
-real-host audio fix until Mac capture, both games and all existing predicates pass.
+### Phase 18 Plan 08: exact-head PCM follow-up (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Exact head `47f90d4de77f8953eab9000f23684c0e3baa485f`
+passed local CI before the latest test-harness diagnostic, but hosted Mac game A still failed exact PCM validation:
+the capture had 738 extra stereo pairs and first diverged at pair 382,101 near the first scheduled Cross pitch edge.
+No capture bytes were retained. Independent review approved the failure-only insertion diagnostic and check-order
+change. On the reviewed diagnostic diff, the focused PCM self-test and two RetroArch CTests passed, then
+`cmake --workflow --preset ci` exited 0: 756/756 tests in 77.01 seconds, three packages and 8/8 release checks in
+1.47 seconds. The cheap CI preflight also passed at exactly 4,809 repository-check lines with sorted inventories,
+workflow pins/timeouts, disc-registration routing and repository budgets.
+
+Next actor: the Phase 18 executor commits only task-owned phase files and pushes PR #52. Inspect exact-head CI and
+Nightly while/after they run. Phase verification and release remain gated on both integrated game runs and every
+existing host predicate passing; Phase 19 remains out of scope until Phase 18 release.

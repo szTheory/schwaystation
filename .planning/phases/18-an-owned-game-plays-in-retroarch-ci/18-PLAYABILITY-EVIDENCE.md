@@ -386,11 +386,12 @@ immediately, no app window or child remained, and no capture was produced. The h
 authority for this test.
 
 The corrected candidate passed the focused RetroArch static contract, parser/PCM self-tests, route controls,
-repository budgets, shell syntax, fixture inventory ordering and `git diff --check`. The final
-`cmake --workflow --preset ci` exited 0: all 756 CI tests passed in 113.75 seconds, all three packages were
-produced, and all 8 release checks passed (1.82 seconds total). The same workflow had reached passing test and
-release reports before a computer restart obscured its shell status; it was rerun once to recover the exact
-exit status. An isolated set of the RetroArch harness and its route-control test classifies as
+repository budgets, shell syntax, fixture inventory ordering and `git diff --check`. The first recovered
+`cmake --workflow --preset ci` exited 0: 756 tests passed in 113.75 seconds, all three packages were produced,
+and all 8 release checks passed in 1.82 seconds. That workflow had reached passing reports before a computer
+restart obscured its shell status; it was rerun once to recover the exact exit status. After final route-boundary
+review, the selected tree passed the workflow again: 756/756 in 77.76 seconds, all three packages, and 8/8
+release checks in 1.67 seconds. An isolated set of the RetroArch harness and its route-control test classifies as
 `heavy=true`, `release_inputs=false`, `nightly_full=false`, `pbp_only=false`; the full Phase 18 PR also changes
 Nightly-consumed core and game paths, so its PR-wide route remains `nightly_full=true`.
 The corrected candidate still needs an exact-head hosted run: in particular, Mac ARM64 must prove the scheduled
@@ -414,3 +415,23 @@ path. The exact CI preflight exited 0 locally, including the 4,809-line count, w
 inventories, disc-registration route and document budgets. Focused classifier, RetroArch contract and shell
 syntax checks also passed. The next exact-head run is required to validate the corrected budget and then run the
 full hosted matrix and the real Mac capture.
+
+## Exact-head PCM follow-up and diagnostic (2026-12-04)
+
+PR #52 head `47f90d4de77f8953eab9000f23684c0e3baa485f` ran in PR CI
+[47308163431](https://github.com/szTheory/schwaystation/actions/runs/47308163431) and Nightly
+[47308163430](https://github.com/szTheory/schwaystation/actions/runs/47308163430). Both were canceled after the
+Mac host failure was known. The PR run lasted 14m32s; the Mac build/test/package stage passed 756/756 tests and
+8/8 release tests, then its RetroArch host integration failed during game A. Nightly vectors and all four
+benchmark jobs passed; fuzz was canceled during its bounded campaign after 13m56s. The timing endpoint reported
+zero billable milliseconds for both runs, which is not a dollar estimate. Exact run results:
+
+- `cmake --workflow --preset ci` on the preceding head: exit 0; 756/756 tests, three packages, 8/8 release checks.
+- `python3 -I tests/retroarch/verify.py self-test`: exit 0; parser and PCM controls.
+- `ctest --test-dir build/ci --output-on-failure --no-tests=error -R '^fixtures[.]retroarch[.](parsers|capture_config)$'`: exit 0; 2/2.
+- `cmake -DROOT=. -P tests/cmake/budgets.cmake`: exit 0.
+- `git diff --check -- tests/retroarch/verify.py tests/retroarch/run_retroarch.cmake`: exit 0.
+
+On the hosted Mac, the scheduled runner reference hash was `fec27be9c36d8461c204b19f08ae3ada5760941a43bd551faa231d4ba4cf574a`. The generated BSV normalized to 1,499 frames at runner offset 1 with its first scheduled Cross at frame 520, and the replay-only screenshot matched runner frame 61. The 1,500-frame Matroska video and PCM stream metadata checks passed. Extracted PCM was 4,421,388 bytes (1,105,347 stereo pairs) versus the 4,418,436-byte runner reference (1,104,609 pairs), an excess of 738 pairs. Neither the capture-start nor capture-end window matched the reference; the capture-start comparison first differed at sample-pair index 382,101. This is the same index where local no-input and scheduled-input runner PCM first diverge, tying the transition to the guest's first Cross-driven pitch change. The capture bytes were not uploaded, so this does not prove whether the excess forms one inserted batch or establish whether RetroArch actually applied that edge at the expected frame.
+
+The reviewed follow-up adds a failure-only prefix/suffix check that can report whether deleting the excess at a contiguous position reproduces the reference. It never trims or accepts the capture; exact PCM equality remains required. Synthetic positive and negative insertion controls passed locally. The existing selected-frame, Cross-edge and shifted-control image checks now run before PCM validation so the PCM failure cannot hide their results. After the independent review, `cmake --workflow --preset ci` exited 0 on the diagnostic change: 756/756 tests passed in 77.01 seconds, all three packages were produced, and 8/8 release checks passed in 1.47 seconds. The workflow pins/timeouts, exact 4,809-line repository-check budget, sorted inventories, disc-registration route and repository budgets also passed. A new exact-head hosted run remains pending; no phase or playability requirement is complete yet.
