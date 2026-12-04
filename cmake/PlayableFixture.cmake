@@ -223,7 +223,7 @@ if(CMAKE_SCRIPT_MODE_FILE)
       message(FATAL_ERROR "playable disc does not contain the same executable as the direct runner test")
     endif()
     file(READ "${disc_cnf}" disc_cnf_text)
-    set(expected_cnf [=[BOOT = cdrom:\PLAY.EXE;1
+    set(expected_cnf [=[BOOT = cdrom:\SWAY_000.01;1
 TCB = 4
 EVENT = 10
 ]=])
@@ -432,7 +432,7 @@ set(schway__playable_cue "${schway__playable_dir}/playable.cue")
 file(MAKE_DIRECTORY "${schway__playable_dir}")
 configure_file("${PROJECT_SOURCE_DIR}/tests/fixtures/playable.xml" "${schway__playable_xml}" COPYONLY)
 file(CONFIGURE OUTPUT "${schway__playable_cnf}"
-  CONTENT [=[BOOT = cdrom:\PLAY.EXE;1
+  CONTENT [=[BOOT = cdrom:\SWAY_000.01;1
 TCB = 4
 EVENT = 10
 ]=]

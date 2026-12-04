@@ -4,12 +4,12 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
-current_plan: 6
+current_plan: 8
 status: executing
-last_updated: "2026-12-03T22:58:56Z"
-last_activity: 2026-12-03
-last_activity_desc: Plan 18-05 passed exact-head Windows ARM64 hash parity, RetroArch capture, required CI, release rehearsal and cleanup; Plan 18-06 is next
-state_head: 01a396b
+last_updated: "2026-12-04T03:30:44Z"
+last_activity: 2026-12-04
+last_activity_desc: Replaced the unsafe serialless save-state fix with a reviewed synthetic-serial playable fixture; local CI passes, exact-head hosted retry is next
+state_head: 766b2a5
 progress:
   total_phases: 3
   completed_phases: 1
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
-Current Plan: 6
+Current Plan: 8
 Total Plans in Phase: 9
-Plan 18-05: prove actual pinned-app audio capture and clean finalization early — COMPLETE
-Status: The raw-byte playable CUE fix passed on exact head 01a396b; Windows ARM64 hash equality, the pinned RetroArch A/V capture, all required jobs, release rehearsal and cleanup passed. Plan 18-06 is next.
-Last activity: 2026-12-03 -- closed Plan 18-05 after changed-head CI and Nightly completed successfully
+Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
+Status: Plan 18-08 review and local verification are complete. The first exact-head run failed because the playable fixture had no recognized disc serial; the reviewed fixture-only repair passes the full local workflow. Push it for the required hosted retry.
+Last activity: 2026-12-04 -- diagnosed the hosted BSV capture failure and verified the synthetic-serial fixture repair locally
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
@@ -4486,3 +4486,42 @@ Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent sourc
 ### Phase 18 Plan 08 local review and verification (2026-12-03)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent review found no source issues across the authored guest, normal-disc runner path, RetroArch mapping/results, exact-run OpenBIOS cache, and prior HOST-CONTRACT predicates. Preflight confirmed 763 CTest registrations, sorted fixture inventory, generated playable outputs of 66,030 bytes, existing no-upload host routing, and the unchanged 4,809-line repository-check limit. The first `cmake --workflow --preset ci` run exited 8 after 754/755 tests because a quality-timing control still mutated the removed `MODE=game-av-capture` string; the action had changed to `MODE=game`, so the test's supposed host-action mutation was a no-op. It was corrected to change the actual `FRAME_OFFSET=1` setting used by both game runs. Independent review confirmed that this produces an unbaselined fingerprint as intended; `policy.quality_metrics` passed 1/1 in 37.13 seconds. On the corrected head, `cmake --workflow --preset ci` exited 0: 755/755 tests passed in 80.15 seconds, all three packages were produced, and release checks passed 8/8 in 1.69 seconds. The new result-control case contributes about one second; no coverage or quality bound was reduced. The PR has not yet been updated and no new hosted run has started. The configured frame offset 1 and sample prefix 0 still need the pinned hosted measurement. Next actor: the Phase 18 executor commits the reviewed documentation and evidence setup, updates PR #52 once, then inspects the exact-head CI/RetroArch results and timing.
+
+### Phase 18 Plan 08 disc-identity repair (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. A focused independent source review found that the initial libretro repair draft treated the probe's `PSX.EXE` fallback as a serial; the final code requires `probe.serial` and returns to the existing no-identity behavior otherwise. The host test now checks a recognized-serial ISO's byte-identical save/load/save round trip and confirms a PSX.EXE-only image cannot be serialized. A second review found and fixed cleanup for partial ISO output; final review reports no remaining findings. `cmake --build --preset ci --target schwaystation-test-libretro-host`, the `libretro.content.boot` selector (3/3 including its two fixture preflights), `cmake -DROOT=. -P tests/cmake/budgets.cmake`, and `git diff --check` passed. The final `cmake --workflow --preset ci` passed 755/755 tests in 81.48 seconds, built all three packages, and passed the release selector 8/8 in 1.68 seconds. CI run 47246574228 failed on the old head only in the macOS arm64 RetroArch capture; the local regression identified missing disc identity as the cause. Its BE32 tail was canceled after 44 minutes because the failed head could no longer pass; the apt install step measured 25m26s versus 12s on a prior successful run and logs showed a slow Azure mirror, so no unmeasured CI change was made. Nightly run 47246574044 passed. Repair commit `766b2a58d32417a0403b446fe40ccecc99a6d8ab` is on PR #52. Exact-head CI run 47254202328 is running; hosted predicate evidence and efficiency review remain pending. Next actor: the Phase 18 executor inspects the exact-head run, records all RetroArch predicates and timing, then completes phase verification and ship under the standing authorization.
+
+### Phase 18 Plan 08 GitHub-returned fixture identity follow-up (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The independent reviewer rejected the generic
+serialless identity relaxation because distinct discs could share its inputs. Its findings and disposition
+remain in the identity review addendum. The safe replacement preserves the established identity policy: the
+playable ISO now names the unchanged homebrew executable SWAY_000.01, and both generated and checked
+SYSTEM.CNF boot paths use that recognized synthetic serial. The XML digest in the fixture manifest matches.
+
+The exact-head run on 766b2a58d32417a0403b446fe40ccecc99a6d8ab,
+[CI run 47254202328](https://github.com/szTheory/schwaystation/actions/runs/47254202328), confirmed the
+failure: the BSV parser accepted 1,499 frames at offset 1, first Cross frame 520, and rejected the shifted
+schedule, but the generated PLAY.EXE disc had no recognized serial. FFprobe found only two video and two
+audio packets after RetroArch reported 1,500 frontend frames. The host job failed after 9m47s; the 68-second
+RetroArch step stopped before Game B and older host predicates. The failed run ended at 12m39s after the
+remaining build, BE32, ASan, WASM and release jobs were canceled around 11m30s. No workflow edit is justified:
+the cause was missing test-fixture identity, not CI routing or runner performance. GitHub's timing endpoint
+reported zero billable milliseconds, not a cost estimate.
+
+Nightly run [47254202272](https://github.com/szTheory/schwaystation/actions/runs/47254202272) completed in
+16m33s, including a 16m22s fuzz lane plus vectors and benchmarks. This PR head also changed libretro
+implementation and test code, so the full Nightly route was reasonable; no skip or classifier change is
+supported by this run.
+
+Local verification of the selected fixture repair passed: the manifest hash preflight, git diff --check, the
+playable-fixture and libretro-host build targets, eight targeted CTest cases including fixture prerequisites,
+and cmake --workflow --preset ci (755/755, three packages, release checks 8/8). The CTest workflow reported
+82.19 seconds and the release selector 1.69 seconds. All bounded processes exited; no Docker resources or
+task-owned scratch outputs remain. The CI workflow and Act routing were unchanged, so the existing dry-run
+still applies; Act cannot establish the pinned macOS RetroArch host behavior.
+
+This follow-up supersedes the earlier note that run 47254202328 was still running. Next actor: the Phase 18
+executor commits and pushes this reviewed fixture repair, then inspects the exact-head required CI and Nightly
+runs. PLAY-01/02 remain unverified until both hosted game runs, every existing host predicate, parity,
+packaging and all required jobs pass.

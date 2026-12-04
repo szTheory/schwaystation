@@ -6,7 +6,7 @@
       copyright="FIRST_PARTY" creation_date="2026010100000000" modification_date="2026010100000000" />
     <directory_tree>
       <file name="SYSTEM.CNF" source="SYSTEM.CNF" type="data" date="20260101000000" />
-      <file name="PLAY.EXE" source="PLAY.EXE" type="data" date="20260101000000" />
+      <file name="SWAY_000.01" source="PLAY.EXE" type="data" date="20260101000000" />
     </directory_tree>
   </track>
 </iso_project>
