@@ -1,6 +1,7 @@
 # Faults prevented: the owned game capture silently running with no digital
-# controller device, runner PNG conversion depending on FFmpeg's disabled PNG
-# decoder, and pixel comparisons failing after mismatched capture scaling.
+# controller device, BSV checkpoint output failing only after FFmpeg capture,
+# runner PNG conversion depending on FFmpeg's disabled PNG decoder, and pixel
+# comparisons failing after mismatched capture scaling.
 if(NOT DEFINED PROJECT_ROOT OR "${PROJECT_ROOT}" STREQUAL "")
   message(FATAL_ERROR "RetroArch config controls require PROJECT_ROOT")
 endif()
@@ -32,25 +33,46 @@ endforeach()
 if(NOT empty_default OR NOT digital_pad_in_capture)
   message(FATAL_ERROR "RetroArch game capture must select the digital port-1 core device")
 endif()
-string(FIND "${runner_script}" "COMMAND sips --deleteColorManagementProperties \"\${runner_png}\"" runner_metadata_normalization)
-string(FIND "${runner_script}" "COMMAND sips -s format bmp \"\${runner_png}\" --out \"\${runner_raw_bmp}\"" runner_sips_conversion)
-string(FIND "${runner_script}" "-vf scale=320:240:flags=neighbor -frames:v 1 -y \"\${runner_bmp}\"" runner_frame_scaling)
-string(FIND "${runner_script}" "COMMAND sips --deleteColorManagementProperties \"\${shifted_shot}\"" shifted_metadata_normalization)
-string(FIND "${runner_script}" "COMMAND sips -s format bmp \"\${shifted_shot}\" --out \"\${shifted_bmp}\"" shifted_sips_conversion)
+string(FIND "${runner_script}" "COMMAND sips --deleteColorManagementProperties \"\${png}\"" helper_metadata_normalization)
+string(FIND "${runner_script}" "COMMAND sips -s format bmp \"\${png}\" --out \"\${raw_bmp}\"" helper_sips_conversion)
+string(FIND "${runner_script}" "-vf scale=320:240:flags=neighbor -frames:v 1 -y \"\${bmp}\"" helper_frame_scaling)
+string(FIND "${runner_script}" "RESULT_VARIABLE scale_result OUTPUT_VARIABLE scale_output ERROR_VARIABLE scale_error)" helper_scale_result)
+if(helper_scale_result EQUAL -1)
+  set(helper_normal_raw_cleanup -1)
+  set(helper_scale_failure -1)
+else()
+  string(SUBSTRING "${runner_script}" ${helper_scale_result} -1 helper_after_scale)
+  string(FIND "${helper_after_scale}" "file(REMOVE \"\${raw_bmp}\")" helper_normal_raw_cleanup)
+  string(FIND "${helper_after_scale}" "if(NOT scale_result STREQUAL \"0\" OR NOT EXISTS \"\${bmp}\")" helper_scale_failure)
+endif()
+string(FIND "${runner_script}" "schway__retroarch_png_to_bmp(\"\${replay_probe_shot}\"" replay_screenshot_conversion)
+string(FIND "${runner_script}" "schway__retroarch_png_to_bmp(\"\${replay_probe_runner_png}\"" replay_runner_conversion)
+string(FIND "${runner_script}" "schway__retroarch_png_to_bmp(\"\${runner_png}\"" runner_frame_conversion)
+string(FIND "${runner_script}" "schway__retroarch_png_to_bmp(\"\${shifted_shot}\"" shifted_screenshot_conversion)
 string(FIND "${host_action}" "sips -s format bmp \"\$png\" --out \"\$raw_bmp\"" action_sips_conversion)
 string(FIND "${host_action}" "scale=320:240:flags=neighbor" action_frame_scaling)
 string(FIND "${host_action}" "trap 'rm -f \"\$runner_dir\"/runner.*.native.bmp' EXIT" action_raw_cleanup)
-string(FIND "${runner_script}" "if(NOT runner_bmp_result STREQUAL \"0\" OR NOT EXISTS \"\${runner_raw_bmp}\")" runner_sips_failure)
-string(FIND "${runner_script}" "file(REMOVE \"\${runner_raw_bmp}\")" runner_raw_cleanup)
-string(FIND "${runner_script}" "message(FATAL_ERROR \"sips could not convert runner frame" runner_sips_failure_message)
-if(runner_metadata_normalization EQUAL -1 OR runner_sips_conversion EQUAL -1
-    OR runner_frame_scaling EQUAL -1 OR shifted_metadata_normalization EQUAL -1
-    OR shifted_sips_conversion EQUAL -1 OR action_sips_conversion EQUAL -1
+string(FIND "${runner_script}" "set(replay_probe_frames 60)" replay_probe_bound)
+string(FIND "${runner_script}" "RetroArch replay-only preflight differed from runner frame" replay_probe_assertion)
+string(FIND "${runner_script}" "RetroArch replay-only preflight matched runner frame" replay_probe_success)
+string(FIND "${runner_script}" "foreach(mode IN LISTS modes)" capture_start)
+string(FIND "${runner_script}" "RetroArch replay/state diagnostics:" replay_failure_diagnostics)
+string(FIND "${runner_script}" "RetroArch \${mode} requested \${frames} frames" requested_frame_label)
+if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
+    OR helper_frame_scaling EQUAL -1 OR helper_scale_result EQUAL -1
+    OR helper_normal_raw_cleanup EQUAL -1 OR helper_scale_failure EQUAL -1
+    OR replay_screenshot_conversion EQUAL -1 OR replay_runner_conversion EQUAL -1
+    OR runner_frame_conversion EQUAL -1 OR shifted_screenshot_conversion EQUAL -1
+    OR action_sips_conversion EQUAL -1
     OR action_frame_scaling EQUAL -1 OR action_raw_cleanup EQUAL -1
-    OR runner_sips_failure EQUAL -1 OR runner_raw_cleanup EQUAL -1
-    OR runner_sips_failure_message EQUAL -1
-    OR NOT runner_sips_failure LESS runner_raw_cleanup
-    OR NOT runner_raw_cleanup LESS runner_sips_failure_message)
-  message(FATAL_ERROR "RetroArch frame references must strip PNG metadata, use the pinned point-scaling route and remove native-resolution BMP intermediates")
+    OR replay_probe_bound EQUAL -1
+    OR replay_probe_assertion EQUAL -1 OR replay_probe_success EQUAL -1
+    OR capture_start EQUAL -1 OR replay_failure_diagnostics EQUAL -1
+    OR requested_frame_label EQUAL -1
+    OR NOT helper_normal_raw_cleanup LESS helper_scale_failure
+    OR NOT replay_probe_bound LESS replay_probe_assertion
+    OR NOT replay_probe_assertion LESS replay_probe_success
+    OR NOT replay_probe_success LESS capture_start)
+  message(FATAL_ERROR "RetroArch controls must preflight BSV replay output before FFmpeg capture, report replay diagnostics on packet-count failure, label requested frames accurately, strip PNG metadata, use pinned point scaling and remove BMP intermediates")
 endif()
-message(STATUS "RetroArch game capture and replay select a digital port-1 device")
+message(STATUS "RetroArch capture selects a digital port-1 device and preflights BSV output before recording")

@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 review and local verification are complete. The first exact-head run failed because the playable fixture had no recognized disc serial; the reviewed fixture-only repair passes the full local workflow. Push it for the required hosted retry.
-Last activity: 2026-12-04 -- diagnosed the hosted BSV capture failure and verified the synthetic-serial fixture repair locally
+Status: Plan 18-08 remains active. The reviewed synthetic-serial fixture repair did not resolve the hosted BSV capture failure. A reviewed replay-only output preflight and failure diagnostics pass the full local workflow; push this candidate for the next exact-head hosted probe.
+Last activity: 2026-12-04 -- corrected the failed-candidate diagnosis, added a bounded replay-only preflight, and passed the reviewed local workflow
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
@@ -4525,3 +4525,38 @@ This follow-up supersedes the earlier note that run 47254202328 was still runnin
 executor commits and pushes this reviewed fixture repair, then inspects the exact-head required CI and Nightly
 runs. PLAY-01/02 remain unverified until both hosted game runs, every existing host predicate, parity,
 packaging and all required jobs pass.
+
+### Phase 18 Plan 08 replay-only preflight (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. The exact-head CI run 47260483359 repeated
+the prior two-packet RetroArch capture failure after the safe synthetic-disc-serial repair. This disproved the
+previous diagnosis that serialless fixture identity explained the capture failure. CMake's “ran 1500 frames”
+message was only an echo of the requested limit after process exit and screenshot existence; it did not measure
+core frame calls. RetroArch's BSV replay logs were captured privately and not included in the FFprobe failure.
+
+Focused source review of pinned RetroArch 1.22.2 established that playback loads the initial BSV checkpoint
+through `core_unserialize` and emits a specific diagnostic on failure. Independent investigation ranked a
+checkpoint/output failure and a replay-plus-recorder interaction highest; the exact cause remains unknown.
+The reviewed change adds a 60-frame replay-only run before FFmpeg capture, compares it to runner frame 61 at
+the selected frame offset, includes filtered replay/state log lines on the video packet-contract failure, and
+labels the command's frame count as requested. Screenshot conversion is consolidated and temporary native BMP
+files are removed after each attempt. The reviewer found and the executor corrected a static-test weakness so
+the cleanup check now requires removal after FFmpeg completes and before its failure branch.
+
+The final reviewed local `cmake --workflow --preset ci` exited 0: 755/755 tests, all three packages, and 8/8
+release checks. CTest reported 79.29 seconds and release checks 1.47 seconds. The initial full local run began
+while the review was in progress; after review identified the static cleanup assertion weakness, that assertion
+was tightened and the full workflow was rerun successfully on the reviewed result. No app-only RetroArch
+verification is available locally because its previous LaunchServices attempt aborted before core startup.
+The hosted workflow routing is unchanged, so the existing Act dry-run remains applicable; it cannot establish
+the pinned macOS host behavior. The Nightly run 47260483228 passed in 16m17s; fuzz was the critical path at
+16m06s, vectors and benchmarks passed, and GitHub's timing endpoint reported zero billed milliseconds (not a
+cost estimate). No coverage reduction or low-risk duplicate-work removal was supported by these runs.
+
+No source or test process, Docker resource, or disposable local log remains; the GH API cache under
+`/private/tmp/schwaystation-phase18-gh-cache-47260483359` still contains the CI log used for diagnosis and
+must be removed before closeout. The current runtime preflight source is reviewed and its local workflow is
+green, but it has not yet been pushed or tested on the pinned macOS runner. Next actor: the Phase 18 executor
+updates PR #52 with this candidate, inspects its required CI/Nightly outcomes and timing, then continues Plan
+18-08 verification only after both game captures and every existing host predicate pass. PLAY-01/02 remain
+unverified.

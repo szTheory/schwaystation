@@ -3,9 +3,10 @@
 ## Selected implementation
 
 The reviewed libretro change at 766b2a58d32417a0403b446fe40ccecc99a6d8ab correctly refuses save states when a
-disc probe cannot provide the serial required by the settled identity policy. The generated playable disc had
-an ISO boot member named PLAY.EXE, so the probe returned no serial and RetroArch could not restore the BSV
-checkpoint used by MODE=game.
+disc probe cannot provide the serial required by the settled identity policy. The original playable fixture
+used an ISO boot member named PLAY.EXE, so the probe returned no serial. Adding a synthetic serial to the
+fixture was a safe identity-policy repair, but the following exact-head host run failed in the same way; it did
+not establish that missing identity was the capture root cause.
 
 The attempted generic serialless identity relaxation was rejected after review because its inputs could collide
 across different discs. The selected repair leaves libretro identity code unchanged and names this first-party
@@ -27,21 +28,36 @@ PR: [#52](https://github.com/szTheory/schwaystation/pull/52)
 | cmake --build --preset ci --target schwaystation-playable-fixture schwaystation-test-libretro-host | Passed; regenerated the playable disc and rebuilt the state test. |
 | ctest --test-dir build/ci -R '^(fixtures\.playable\.(cue_controls\|disc\|repeat\|output_controls\|input_mapping)\|libretro\.content\.boot)$' --output-on-failure | Exit 0; 8/8 including fixture dependencies. |
 | cmake --workflow --preset ci | Exit 0; 755/755 tests, all three packages, and 8/8 release checks. CTest reported 82.19 seconds; release checks took 1.69 seconds. |
+| cmake --workflow --preset ci (reviewed replay-preflight head) | Exit 0; 755/755 tests, all three packages, and 8/8 release checks. CTest reported 79.29 seconds; release checks took 1.47 seconds. |
 
 The CI workflow and routing were unchanged from the previous Act dry-run. Act cannot execute the pinned
 macOS RetroArch host integration; that required hosted gate remains in place. The local RetroArch app is not a
 reliable substitute on this machine because its LaunchServices startup previously aborted before core startup.
-The full local workflow completed and no task-owned process or Docker resource remains.
+Independent review approved the replay-only preflight and found one weak cleanup assertion in its static
+control. That assertion was tightened, and the final full local workflow then passed on the reviewed files.
+The 79.29-second CTest run is the latest result; it has no obvious duplicate work to remove while retaining all
+required coverage. No task-owned process or Docker resource remains.
 
-## Previous exact-head attempt and diagnosis
+## Exact-head attempts and current diagnosis
 
 PR #52 head 766b2a58d32417a0403b446fe40ccecc99a6d8ab failed in
 [CI run 47254202328](https://github.com/szTheory/schwaystation/actions/runs/47254202328). The canonical schedule
-was accepted with 1,499 replay frames, runner frame offset 1 and first Cross frame 520. Its one-frame-shifted
-negative control was rejected. RetroArch advanced 1,500 frontend frames, but the captured FFV1/bgr0 video and
-PCM s16le streams each contained only two packets. The BSV checkpoint had no usable disc identity because the
-old generated ISO still booted PLAY.EXE, which has no recognized serial. The host step failed at the packet
-count assertion after 68 seconds; Game B and subsequent prior host predicates were skipped.
+was accepted with 1,499 replay frames, runner frame offset 1 and first Cross frame 520; the parser rejected its
+one-frame-shifted negative control. FFprobe found only two FFV1/bgr0 video frames and two PCM packets. The
+candidate's generated ISO still used PLAY.EXE, which had no recognized serial, but the run did not show whether
+RetroArch started replay or restored the BSV checkpoint.
+
+The fixture-only identity repair was reviewed and pushed at
+9ef9625770fb03b40ab1b11ec43558639066eba0. It assigns the unchanged homebrew executable the synthetic ISO member
+name SWAY_000.01 and updates the generated/checker SYSTEM.CNF path and fixture digest. Its exact-head run
+[47260483359](https://github.com/szTheory/schwaystation/actions/runs/47260483359) failed at the same FFprobe
+contract with two video frames and two audio packets; the screenshot was 259 bytes. This disproves the earlier
+claim that the serial repair fixed the capture cause. The `RetroArch game ran 1500 frames` line in that run was
+only a CMake echo of the requested frame limit after process exit and screenshot existence; it did not measure
+frame-loop calls. The full RetroArch log remained in the runner directory and was not included in the failure.
+No current evidence identifies whether replay startup/checkpoint restore or the replay-plus-recorder path
+suppressed output. The current candidate adds a 60-frame replay-only screenshot comparison before FFmpeg
+capture and emits filtered replay/state diagnostics if the packet contract fails.
 
 Linux x64 and Linux ARM64 completed successfully. macOS ARM64 failed after 9m47s; the remaining native,
 Windows, WASM, ASan and BE32 jobs were canceled after about 11m30s. The required aggregator failed and the run
@@ -52,8 +68,13 @@ dollar estimate. The concurrently triggered
 implementation and test code, so the full Nightly route was reasonable. No recurring CI bottleneck is
 established by this failure; inspect the new run before changing workflow behavior.
 
-The failed host run uploaded ordinary build archives and hash records only; it did not upload the generated
-game capture, replay, PCM, screenshot, BIOS or disc. Its runner was cleaned up by the hosted job.
+The failed host runs uploaded ordinary build archives and hash records only; they did not upload the generated
+game capture, replay, PCM, screenshot, BIOS or disc. Their runners were cleaned up by the hosted job. The second
+CI run ended after 12m18s when the remaining matrix tail was canceled after the macOS capture failure. Its
+Nightly run [47260483228](https://github.com/szTheory/schwaystation/actions/runs/47260483228) passed in 16m17s;
+the fuzz job took 16m06s and the vector and benchmark jobs passed. The full Nightly route remains justified for
+the cumulative libretro source/test changes. GitHub reported 0 billable milliseconds, which is not a cost
+estimate. No safe required-coverage reduction or duplicate job was identified.
 
 ## Required hosted predicates
 

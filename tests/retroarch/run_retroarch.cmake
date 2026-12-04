@@ -136,6 +136,39 @@ set(content_args "${CONTENT}")
 if(NOT "${PROBE_CONTENT}" STREQUAL "")
   set(content_args "${PROBE_CONTENT}")
 endif()
+if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
+  get_filename_component(ffmpeg_bin_dir "${FFMPEG}" DIRECTORY)
+  get_filename_component(ffmpeg_prefix "${ffmpeg_bin_dir}" DIRECTORY)
+  set(ffmpeg_lib_dir "${ffmpeg_prefix}/lib")
+  if(APPLE)
+    set(media_env "DYLD_LIBRARY_PATH=${ffmpeg_lib_dir}")
+  elseif(WIN32)
+    set(media_env "PATH=${ffmpeg_bin_dir};$ENV{PATH}")
+  else()
+    set(media_env "LD_LIBRARY_PATH=${ffmpeg_lib_dir}")
+  endif()
+endif()
+function(schway__retroarch_png_to_bmp png raw_bmp bmp label)
+  execute_process(COMMAND sips --deleteColorManagementProperties "${png}"
+    RESULT_VARIABLE metadata_result OUTPUT_VARIABLE metadata_output ERROR_VARIABLE metadata_error)
+  if(NOT metadata_result STREQUAL "0")
+    message(FATAL_ERROR "sips could not normalize ${label} metadata (${metadata_result}): ${metadata_output}${metadata_error}")
+  endif()
+  execute_process(COMMAND sips -s format bmp "${png}" --out "${raw_bmp}"
+    RESULT_VARIABLE bmp_result OUTPUT_VARIABLE bmp_output ERROR_VARIABLE bmp_error)
+  if(NOT bmp_result STREQUAL "0" OR NOT EXISTS "${raw_bmp}")
+    file(REMOVE "${raw_bmp}")
+    message(FATAL_ERROR "sips could not convert ${label} (${bmp_result}): ${bmp_output}${bmp_error}")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
+      -hide_banner -v error -i "${raw_bmp}"
+      -vf scale=320:240:flags=neighbor -frames:v 1 -y "${bmp}"
+    RESULT_VARIABLE scale_result OUTPUT_VARIABLE scale_output ERROR_VARIABLE scale_error)
+  file(REMOVE "${raw_bmp}")
+  if(NOT scale_result STREQUAL "0" OR NOT EXISTS "${bmp}")
+    message(FATAL_ERROR "Pinned FFmpeg could not normalize ${label} (${scale_result}): ${scale_output}${scale_error}")
+  endif()
+endfunction()
 if(MODE STREQUAL "game")
   set(neutral_movie "${RA_DIR}/neutral.bsv")
   set(neutral_shot "${SHOT}.neutral.png")
@@ -191,6 +224,54 @@ if(MODE STREQUAL "game")
   endif()
   message(STATUS "One-frame shifted schedule rejected: ${shifted_control_output}")
 endif()
+if(MODE STREQUAL "game")
+  # Load the exact normal-disc BSV checkpoint and compare one short replay-only
+  # run before starting the expensive FFmpeg capture. This distinguishes a
+  # core/checkpoint output failure from a replay-plus-recorder interaction.
+  set(replay_probe_frames 60)
+  math(EXPR replay_probe_runner_frame "${replay_probe_frames} + ${FRAME_OFFSET}")
+  set(replay_probe_shot "${RA_DIR}/replay-preflight.png")
+  set(replay_probe_raw_bmp "${RA_DIR}/replay-preflight-native.bmp")
+  set(replay_probe_bmp "${RA_DIR}/replay-preflight.bmp")
+  set(replay_probe_runner_png "${RA_DIR}/runner-replay-preflight.png")
+  set(replay_probe_runner_raw_bmp "${RA_DIR}/runner-replay-preflight-native.bmp")
+  set(replay_probe_runner_bmp "${RA_DIR}/runner-replay-preflight.bmp")
+  file(REMOVE "${replay_probe_shot}" "${replay_probe_raw_bmp}" "${replay_probe_bmp}"
+    "${replay_probe_runner_png}" "${replay_probe_runner_raw_bmp}" "${replay_probe_runner_bmp}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env "HOME=${RA_DIR}/home" "CFFIXED_USER_HOME=${RA_DIR}/home"
+      "${RETROARCH}" --verbose --config "${RA_DIR}/test.cfg" -L "${CORE}"
+      "--play-replay=${playable_movie}" "--max-frames=${replay_probe_frames}"
+      --max-frames-ss "--max-frames-ss-path=${replay_probe_shot}" "${CONTENT}"
+    RESULT_VARIABLE replay_probe_result OUTPUT_VARIABLE replay_probe_output
+    ERROR_VARIABLE replay_probe_error TIMEOUT 50)
+  string(APPEND replay_probe_output "${replay_probe_error}")
+  string(SUBSTRING "${replay_probe_output}" 0 8192 replay_probe_output)
+  file(WRITE "${RA_DIR}/replay-preflight.log" "${replay_probe_output}")
+  if(NOT replay_probe_result STREQUAL "0" OR NOT EXISTS "${replay_probe_shot}")
+    message(FATAL_ERROR "RetroArch replay-only preflight failed (${replay_probe_result}) or wrote no screenshot: ${replay_probe_output}")
+  endif()
+  execute_process(COMMAND "${RUNNER}" --region ntsc-u --bios "${SYSTEM_BIOS}"
+      --disc "${CONTENT}" --boot full --frames "${replay_probe_runner_frame}" --inputs "${INPUTS}"
+      --png "${replay_probe_runner_frame}:${replay_probe_runner_png}"
+    RESULT_VARIABLE replay_runner_result OUTPUT_VARIABLE replay_runner_output
+    ERROR_VARIABLE replay_runner_error TIMEOUT 50)
+  if(NOT replay_runner_result STREQUAL "0" OR NOT EXISTS "${replay_probe_runner_png}")
+    message(FATAL_ERROR "Runner could not capture replay-only preflight frame ${replay_probe_runner_frame} (${replay_runner_result}): ${replay_runner_output}${replay_runner_error}")
+  endif()
+  schway__retroarch_png_to_bmp("${replay_probe_shot}" "${replay_probe_raw_bmp}"
+    "${replay_probe_bmp}" "replay-only screenshot")
+  schway__retroarch_png_to_bmp("${replay_probe_runner_png}" "${replay_probe_runner_raw_bmp}"
+    "${replay_probe_runner_bmp}" "replay-only runner reference")
+  execute_process(COMMAND python3 "${VERIFY}" compare "${replay_probe_runner_bmp}" "${replay_probe_bmp}" 320 240
+    RESULT_VARIABLE replay_compare_result OUTPUT_VARIABLE replay_compare_output ERROR_VARIABLE replay_compare_error)
+  if(NOT replay_compare_result STREQUAL "0")
+    message(FATAL_ERROR "RetroArch replay-only preflight differed from runner frame ${replay_probe_runner_frame}: ${replay_compare_output}${replay_compare_error}")
+  endif()
+  file(REMOVE "${replay_probe_shot}" "${replay_probe_bmp}" "${replay_probe_runner_png}"
+    "${replay_probe_runner_bmp}")
+  message(STATUS "RetroArch replay-only preflight matched runner frame ${replay_probe_runner_frame}: ${replay_compare_output}")
+endif()
 foreach(mode IN LISTS modes)
   set(run_shot "${SHOT}.${mode}.png")
   set(frames "${FRAMES}")
@@ -221,7 +302,7 @@ foreach(mode IN LISTS modes)
     message(FATAL_ERROR "RetroArch ${mode} exited '${result}' or wrote no screenshot at ${run_shot}. Log:\n${log}")
   endif()
   file(SIZE "${run_shot}" size)
-  message(STATUS "RetroArch ${mode} ran ${frames} frames and wrote ${run_shot} (${size} bytes)")
+  message(STATUS "RetroArch ${mode} requested ${frames} frames and wrote ${run_shot} (${size} bytes)")
   if(MODE STREQUAL "cards")
     set(expected_slots "01;02")
     if(mode STREQUAL "card2")
@@ -254,16 +335,6 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
   file(SIZE "${AUDIO_FILE}" container_bytes)
   if(container_bytes LESS 1024 OR container_bytes GREATER max_container_bytes)
     message(FATAL_ERROR "RetroArch Matroska size ${container_bytes} is outside the bounded game capture contract")
-  endif()
-  get_filename_component(ffmpeg_bin_dir "${FFMPEG}" DIRECTORY)
-  get_filename_component(ffmpeg_prefix "${ffmpeg_bin_dir}" DIRECTORY)
-  set(ffmpeg_lib_dir "${ffmpeg_prefix}/lib")
-  if(APPLE)
-    set(media_env "DYLD_LIBRARY_PATH=${ffmpeg_lib_dir}")
-  elseif(WIN32)
-    set(media_env "PATH=${ffmpeg_bin_dir};$ENV{PATH}")
-  else()
-    set(media_env "LD_LIBRARY_PATH=${ffmpeg_lib_dir}")
   endif()
   execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFPROBE}"
       -v error -show_entries format=format_name -of default=noprint_wrappers=1:nokey=1 "${AUDIO_FILE}"
@@ -306,7 +377,18 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
   if(NOT video_codec STREQUAL "ffv1" OR NOT video_pixel_format STREQUAL "bgr0" OR
      NOT video_width STREQUAL "320" OR NOT video_height STREQUAL "240" OR
      NOT video_frames STREQUAL "${FRAMES}")
-    message(FATAL_ERROR "Pinned FFprobe video contract differed: ${streams_output}")
+    set(replay_log_summary "unavailable")
+    if(MODE STREQUAL "game" AND EXISTS "${RA_DIR}/game.log")
+      file(STRINGS "${RA_DIR}/game.log" replay_log_lines
+        REGEX "[Rr]eplay|[Uu]nserial|[Dd]eserial|[Ss]tate|[Ww]arning|[Ee]rror|[Ff]ailed"
+        LIMIT_COUNT 80)
+      if(replay_log_lines)
+        string(REPLACE ";" "\n" replay_log_summary "${replay_log_lines}")
+      else()
+        set(replay_log_summary "no replay or core-state warning lines")
+      endif()
+    endif()
+    message(FATAL_ERROR "Pinned FFprobe video contract differed: ${streams_output}\nRetroArch replay/state diagnostics:\n${replay_log_summary}")
   endif()
   set(video_output "codec=${video_codec},pix_fmt=${video_pixel_format},width=${video_width},height=${video_height},frames=${video_frames}")
   string(JSON audio_codec GET "${streams_output}" streams ${audio_index} codec_name)
@@ -372,27 +454,8 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
     if(NOT runner_frame_result STREQUAL "0" OR NOT EXISTS "${runner_png}")
       message(FATAL_ERROR "Runner could not capture canonical frame ${frame} (${runner_frame_result}): ${runner_frame_output}${runner_frame_error}")
     endif()
-    execute_process(COMMAND sips --deleteColorManagementProperties "${runner_png}"
-      RESULT_VARIABLE runner_metadata_result OUTPUT_VARIABLE runner_metadata_output
-      ERROR_VARIABLE runner_metadata_error)
-    if(NOT runner_metadata_result STREQUAL "0")
-      message(FATAL_ERROR "sips could not normalize runner frame ${frame} metadata (${runner_metadata_result}): ${runner_metadata_output}${runner_metadata_error}")
-    endif()
-    execute_process(COMMAND sips -s format bmp "${runner_png}" --out "${runner_raw_bmp}"
-      RESULT_VARIABLE runner_bmp_result OUTPUT_VARIABLE runner_bmp_output ERROR_VARIABLE runner_bmp_error)
-    if(NOT runner_bmp_result STREQUAL "0" OR NOT EXISTS "${runner_raw_bmp}")
-      file(REMOVE "${runner_raw_bmp}")
-      message(FATAL_ERROR "sips could not convert runner frame ${frame} (${runner_bmp_result}): ${runner_bmp_output}${runner_bmp_error}")
-    endif()
-    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
-        -hide_banner -v error -i "${runner_raw_bmp}"
-        -vf scale=320:240:flags=neighbor -frames:v 1 -y "${runner_bmp}"
-      RESULT_VARIABLE runner_bmp_result OUTPUT_VARIABLE runner_bmp_output ERROR_VARIABLE runner_bmp_error)
-    if(NOT runner_bmp_result STREQUAL "0" OR NOT EXISTS "${runner_bmp}")
-      file(REMOVE "${runner_raw_bmp}")
-      message(FATAL_ERROR "Pinned FFmpeg could not normalize runner frame ${frame} (${runner_bmp_result}): ${runner_bmp_output}${runner_bmp_error}")
-    endif()
-    file(REMOVE "${runner_raw_bmp}")
+    schway__retroarch_png_to_bmp("${runner_png}" "${runner_raw_bmp}" "${runner_bmp}"
+      "runner frame ${frame}")
     math(EXPR video_index "${frame} - 1")
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
         -hide_banner -v error -i "${AUDIO_FILE}" -map 0:v:0
@@ -424,17 +487,9 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
   if(NOT shifted_run_result STREQUAL "0" OR NOT EXISTS "${shifted_shot}")
     message(FATAL_ERROR "RetroArch one-frame-shifted replay failed (${shifted_run_result}) or wrote no pre-edge screenshot: ${shifted_run_output}")
   endif()
-  execute_process(COMMAND sips --deleteColorManagementProperties "${shifted_shot}"
-    RESULT_VARIABLE shifted_metadata_result OUTPUT_VARIABLE shifted_metadata_output
-    ERROR_VARIABLE shifted_metadata_error)
-  if(NOT shifted_metadata_result STREQUAL "0")
-    message(FATAL_ERROR "sips could not normalize the shifted control screenshot metadata (${shifted_metadata_result}): ${shifted_metadata_output}${shifted_metadata_error}")
-  endif()
-  execute_process(COMMAND sips -s format bmp "${shifted_shot}" --out "${shifted_bmp}"
-    RESULT_VARIABLE shifted_bmp_result OUTPUT_VARIABLE shifted_bmp_output ERROR_VARIABLE shifted_bmp_error)
-  if(NOT shifted_bmp_result STREQUAL "0" OR NOT EXISTS "${shifted_bmp}")
-    message(FATAL_ERROR "sips could not convert the shifted control screenshot (${shifted_bmp_result}): ${shifted_bmp_output}${shifted_bmp_error}")
-  endif()
+  set(shifted_raw_bmp "${RA_DIR}/shifted-pre-edge-native.bmp")
+  schway__retroarch_png_to_bmp("${shifted_shot}" "${shifted_raw_bmp}" "${shifted_bmp}"
+    "shifted control screenshot")
   execute_process(COMMAND python3 "${VERIFY}" compare
       "${RA_DIR}/runner-${frame_before_cross}.bmp" "${shifted_bmp}" 320 240
     RESULT_VARIABLE shifted_compare_result OUTPUT_VARIABLE shifted_compare_output ERROR_VARIABLE shifted_compare_error)
