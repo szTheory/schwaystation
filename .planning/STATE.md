@@ -4587,3 +4587,38 @@ Docker resources or task-owned scratch outputs remain.
 The diagnostic candidate still requires an exact-head hosted host probe. Next actor: the Phase 18 executor commits
 and pushes only the reviewed diagnostic and planning evidence changes, then inspects that run. PLAY-01/02 remain
 unverified until actual game runs and every old and new hosted predicate pass.
+
+### Phase 18 Plan 08 frame-bound diagnosis checkpoint (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. PR #52 head
+`02c148d0159fb725e6133c26ff1f73e66be0fe4d` failed required CI
+[run 47276233506](https://github.com/szTheory/schwaystation/actions/runs/47276233506). Replay scheduling and the
+shifted-input rejection passed, but replay frame 61 remained black (`000000` versus runner `00425A`); RetroArch's
+state warning named `instance.frame_bounds`. The captured detail did not contain the compared values, so the
+underlying stale/inconsistent deadline cause remains unproven. The same run's WASI producer measured 1,001,040
+bytes against the stale exact 1,014,665 bound. The macOS ARM64 host job failed after about nine minutes; the run
+ended cancelled after 667 seconds with `CI required` failed and no valid critical-path measurement. Nightly
+[47276233530](https://github.com/szTheory/schwaystation/actions/runs/47276233530) was canceled after 649 seconds;
+vectors and four benchmark lanes had passed and fuzz was stopped after about 7m36s. GitHub's timing endpoint
+reported zero billable milliseconds, not a dollar estimate. No coverage-preserving CI job reduction was supported.
+
+The current diagnostic follow-up preserves the frame-bound rejection and adds stack-local values (`ticks`,
+`frame_end`, and `frame_max`) to the libretro warning. Core and libretro tests cover those values and the formatted
+host log. The focused build and CTest selector passed 2/2 after correcting the test probe to provide its required
+allocator callbacks. Cheap preflights (`git diff --check`, repository budgets and RetroArch config controls)
+passed. A task-named x86_64 Ubuntu 26.04 Docker container with the pinned Clang/LLD 21.1.8, wasi-libc,
+compiler-rt, Wasmtime 48.0.7 and CMake 4.4.3 reproduced the tests-enabled CHD-on Release WASI runner. The
+`size.wasm` producer measured 1,000,998 bytes and passed after the exact floor/ceiling were set to that local
+measurement; the hosted runner remains required. The task container and temporary build/archive directory were
+removed and verified absent.
+
+After review, cheap preflights passed for workflow action pins and timeouts, sorted inventories, the 4,809-line
+repository-check budget, disc-registration routing, repository budgets and RetroArch config controls.
+`cmake --workflow --preset ci` exited 0: 755/755 tests in 81.11 seconds, all three packages, and release checks
+8/8 in 1.69 seconds. `cmake --workflow --preset hygiene` exited 0: 22/22 checks in 56.18 seconds. The longest
+individual CI tests were `policy.quality_metrics` (46.28s), `libretro.host` (36.31s) and
+`libretro.input.movies` (25.86s); they cover separate behavior, so no safe duplicate-work reduction is indicated.
+The hygiene tree scan took 56.18 seconds. Workflow files and routing are unchanged; the previous Act dry-run
+still applies and cannot execute the pinned macOS RetroArch integration. All bounded local commands and child
+processes exited. Next actor: the Phase 18 executor commits only task-owned source, test, metric and evidence
+files, pushes once to PR #52, and inspects the exact-head hosted result. PLAY-01/02 remain unverified.

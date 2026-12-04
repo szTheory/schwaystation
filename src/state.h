@@ -57,6 +57,10 @@ struct schway__state_io {
     size_t n;                         /* SIZE and RECORD: bytes counted so far */
     int bad;                          /* VALIDATE: a range or cross-field rule failed */
     const char *bad_detail;           /* VALIDATE: first field or failed rule */
+    uint32_t bad_frame_bounds;        /* VALIDATE: failed frame-bound rule has values */
+    uint64_t bad_ticks;               /* VALIDATE: ticks attached to frame-bound failure */
+    uint64_t bad_frame_end;           /* VALIDATE: deadline attached to frame-bound failure */
+    uint64_t bad_frame_max;           /* VALIDATE: frame maximum attached to failure */
     int disc_mismatch;                /* VALIDATE: host disc identity differs */
     uint32_t cpu_cause;               /* VALIDATE: CAUSE bits carried to the IRQ fields */
     uint32_t irq_stat, irq_mask;      /* VALIDATE: the saved interrupt registers */
@@ -81,6 +85,20 @@ static inline void schway__state_mark_bad(struct schway__state_io *io, const cha
     if (io->mode == SCHWAY__STATE_VALIDATE && io->bad == 0) {
         io->bad = 1;
         io->bad_detail = detail;
+    }
+}
+
+static inline void schway__state_mark_bad_frame_bounds(struct schway__state_io *io,
+                                                       const char *detail, uint64_t ticks,
+                                                       uint64_t frame_end, uint64_t frame_max)
+{
+    if (io->mode == SCHWAY__STATE_VALIDATE && io->bad == 0) {
+        io->bad = 1;
+        io->bad_detail = detail;
+        io->bad_frame_bounds = 1u;
+        io->bad_ticks = ticks;
+        io->bad_frame_end = frame_end;
+        io->bad_frame_max = frame_max;
     }
 }
 

@@ -95,12 +95,14 @@ static void body_io(struct schway__state_io *io, schway *inst)
     (void)schway__state_u64(io, name_tick_acc, &inst->tick_acc, 0u, den - 1u);
     /* The frame ends at or after the tick the state is at, and within one
        frame of it, so a run from a loaded state is bounded. */
+    uint64_t frame_max = schway__instance_frame_max(inst->region);
     uint64_t frame_end =
         schway__state_u64(io, name_frame_end, &inst->frame_end, 0u,
-                          SCHWAY__STATE_TICKS_MAX + schway__instance_frame_max(inst->region));
-    schway__state_check_named(io, "instance.frame_bounds", ticks <= frame_end &&
-                                  frame_end - ticks <=
-                                      schway__instance_frame_max(inst->region));
+                          SCHWAY__STATE_TICKS_MAX + frame_max);
+    if (!(ticks <= frame_end && frame_end - ticks <= frame_max)) {
+        schway__state_mark_bad_frame_bounds(io, "instance.frame_bounds", ticks, frame_end,
+                                            frame_max);
+    }
     schway__gpu_state_io(io, inst, ticks);
     uint64_t cycle = schway__cpu_state_io(io, inst);
     schway__gte_state_io(io, inst, cycle);
@@ -224,11 +226,11 @@ schway_status schway_save_state(const schway *inst, void *buf, size_t size)
 }
 
 schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_t size,
-                                            const char **detail)
+                                            struct schway__state_diagnostic *diagnostic)
 {
     const uint8_t *b = (const uint8_t *)buf;
-    if (detail != NULL) {
-        *detail = NULL;
+    if (diagnostic != NULL) {
+        memset(diagnostic, 0, sizeof *diagnostic);
     }
     if (inst == NULL || b == NULL) {
         return SCHWAY_STATUS_ERR_ARGUMENT;
@@ -260,8 +262,12 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
     io.r = b;
     state_io(&io, inst, (uint32_t)need);
     if (io.bad) {
-        if (detail != NULL) {
-            *detail = io.bad_detail;
+        if (diagnostic != NULL) {
+            diagnostic->detail = io.bad_detail;
+            diagnostic->has_frame_bounds = io.bad_frame_bounds;
+            diagnostic->ticks = io.bad_ticks;
+            diagnostic->frame_end = io.bad_frame_end;
+            diagnostic->frame_max = io.bad_frame_max;
         }
         return SCHWAY_STATUS_ERR_STATE_FIELD;
     }

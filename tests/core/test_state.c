@@ -1116,11 +1116,13 @@ static void test_record_sweep(void)
             } else {
                 expect_refused(fd->name, target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
                 if (diagnostic_checked == 0) {
-                    const char *field = NULL;
+                    struct schway__state_diagnostic diagnostic;
                     CHECK_EQ_U64(schway__state_load_diagnostic(
-                                     target, bad, n, &field),
+                                     target, bad, n, &diagnostic),
                                  SCHWAY_STATUS_ERR_STATE_FIELD);
-                    CHECK(field != NULL && strcmp(field, fd->name) == 0);
+                    CHECK(diagnostic.detail != NULL &&
+                          strcmp(diagnostic.detail, fd->name) == 0);
+                    CHECK_EQ_U64(diagnostic.has_frame_bounds, 0u);
                     diagnostic_checked = 1;
                 }
                 swept_body++;
@@ -1134,6 +1136,22 @@ static void test_record_sweep(void)
     CHECK(swept_body >= 5u);
     CHECK(swept_header >= 8u);
     CHECK_EQ_U64(diagnostic_checked, 1u);
+    uint32_t frame_end_offset = offset_of(src, "instance.frame_end");
+    uint64_t frame_max = schway__instance_frame_max(src->region);
+    uint64_t invalid_frame_end = src->ticks + frame_max + 1u;
+    memcpy(bad, good, n);
+    put_le(bad + frame_end_offset, invalid_frame_end, 8u);
+    reseal(bad, n);
+    expect_refused("instance.frame_bounds", target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
+    struct schway__state_diagnostic frame_diagnostic;
+    CHECK_EQ_U64(schway__state_load_diagnostic(target, bad, n, &frame_diagnostic),
+                 SCHWAY_STATUS_ERR_STATE_FIELD);
+    CHECK(frame_diagnostic.detail != NULL &&
+          strcmp(frame_diagnostic.detail, "instance.frame_bounds") == 0);
+    CHECK_EQ_U64(frame_diagnostic.has_frame_bounds, 1u);
+    CHECK_EQ_U64(frame_diagnostic.ticks, src->ticks);
+    CHECK_EQ_U64(frame_diagnostic.frame_end, invalid_frame_end);
+    CHECK_EQ_U64(frame_diagnostic.frame_max, frame_max);
     /* A stamp ahead of a clock is refused at its recorded maximum, so each
        such field must record one below the type's: the probe above then
        reached the bound and refused the stamp one past it. */

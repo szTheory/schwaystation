@@ -42,6 +42,7 @@
 #include "disc_probe.h"
 #include "region.h"
 #include "xrgb8888.h"
+#include "../../src/state.h"
 
 #ifndef SCHWAYSTATION_CHD
 #define SCHWAYSTATION_CHD 0
@@ -57,6 +58,7 @@
 #define LR_TEST_STATE_CHEAT_SIZE (16u + 32u * (8u + 64u * 8u))
 #define LR_TEST_STATE_CORE_OFFSET (LR_TEST_STATE_HEADER_SIZE + LR_TEST_STATE_CHEAT_SIZE)
 #define LR_TEST_STATE_CHECKSUM_OFFSET 20u
+#define LR_TEST_STATE_MAX_FIELDS 1024u
 
 /* a == b as doubles, printed with every digit. */
 #define CHECK_EQ_DBL(a, b)                                                                         \
@@ -165,12 +167,28 @@ static uint32_t libretro_state_get_u32(const uint8_t *bytes)
            ((uint32_t)bytes[2] << 16u) | ((uint32_t)bytes[3] << 24u);
 }
 
+static uint64_t libretro_state_get_u64(const uint8_t *bytes)
+{
+    uint64_t value = 0u;
+    for (unsigned i = 0u; i < 8u; i++) {
+        value |= (uint64_t)bytes[i] << (8u * i);
+    }
+    return value;
+}
+
 static void libretro_state_put_u32(uint8_t *bytes, uint32_t value)
 {
     bytes[0] = (uint8_t)value;
     bytes[1] = (uint8_t)(value >> 8u);
     bytes[2] = (uint8_t)(value >> 16u);
     bytes[3] = (uint8_t)(value >> 24u);
+}
+
+static void libretro_state_put_u64(uint8_t *bytes, uint64_t value)
+{
+    for (unsigned i = 0u; i < 8u; i++) {
+        bytes[i] = (uint8_t)(value >> (8u * i));
+    }
 }
 
 static uint32_t libretro_state_checksum(const uint8_t *bytes, size_t size)
@@ -211,6 +229,9 @@ static const uint8_t *libretro_state_core_payload(const uint8_t *bytes, size_t t
 
 static char log_message[512];
 
+static void *ref_alloc(void *user, size_t size);
+static void ref_free(void *user, void *ptr, size_t size);
+
 static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t candidate_size,
                                                const uint8_t *baseline, size_t baseline_size,
                                                const char *label)
@@ -240,6 +261,86 @@ static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t 
         check_failures++;
     }
     free(after);
+}
+
+static void libretro_state_frame_bounds_log(const uint8_t *baseline, size_t baseline_size,
+                                            size_t core_size)
+{
+    struct schway__state_field fields[LR_TEST_STATE_MAX_FIELDS];
+    schway_config config;
+    schway *probe = NULL;
+    unsigned char *damaged = NULL;
+    uint32_t ticks_offset = UINT32_MAX;
+    uint32_t frame_end_offset = UINT32_MAX;
+    uint64_t ticks_max = 0u;
+    uint64_t frame_end_max = 0u;
+    size_t field_count;
+    const uint8_t *core;
+    uint64_t ticks;
+    uint64_t frame_max;
+    uint64_t invalid_frame_end;
+    char expected[192];
+
+    CHECK(baseline != NULL && baseline_size == LR_TEST_STATE_CORE_OFFSET + core_size);
+    if (baseline == NULL || baseline_size != LR_TEST_STATE_CORE_OFFSET + core_size) return;
+    core = libretro_state_core_payload(baseline, baseline_size, core_size);
+    CHECK(core != NULL);
+    if (core == NULL) return;
+
+    memset(&config, 0, sizeof config);
+    config.size = (uint32_t)sizeof config;
+    config.allocator.alloc = ref_alloc;
+    config.allocator.free = ref_free;
+    CHECK_EQ_U64(schway_create(&config, &probe), SCHWAY_STATUS_OK);
+    if (probe == NULL) return;
+    field_count = schway__state_record(probe, fields, LR_TEST_STATE_MAX_FIELDS);
+    CHECK(field_count > 0u && field_count <= LR_TEST_STATE_MAX_FIELDS);
+    for (size_t i = 0u; i < field_count && i < LR_TEST_STATE_MAX_FIELDS; i++) {
+        if (strcmp(fields[i].name, "instance.ticks") == 0) {
+            ticks_offset = fields[i].offset;
+            ticks_max = fields[i].max;
+        } else if (strcmp(fields[i].name, "instance.frame_end") == 0) {
+            frame_end_offset = fields[i].offset;
+            frame_end_max = fields[i].max;
+        }
+    }
+    CHECK(ticks_offset != UINT32_MAX && frame_end_offset != UINT32_MAX);
+    CHECK(frame_end_max > ticks_max);
+    if (ticks_offset == UINT32_MAX || frame_end_offset == UINT32_MAX ||
+        frame_end_max <= ticks_max) {
+        schway_destroy(probe);
+        return;
+    }
+
+    ticks = libretro_state_get_u64(core + ticks_offset);
+    frame_max = frame_end_max - ticks_max;
+    invalid_frame_end = ticks + frame_max + 1u;
+    CHECK(invalid_frame_end <= frame_end_max);
+    if (invalid_frame_end > frame_end_max) {
+        schway_destroy(probe);
+        return;
+    }
+
+    damaged = (unsigned char *)malloc(baseline_size);
+    CHECK(damaged != NULL);
+    if (damaged == NULL) {
+        schway_destroy(probe);
+        return;
+    }
+    memcpy(damaged, baseline, baseline_size);
+    libretro_state_put_u64(damaged + LR_TEST_STATE_CORE_OFFSET + frame_end_offset,
+                           invalid_frame_end);
+    schway__state_seal(damaged + LR_TEST_STATE_CORE_OFFSET, core_size);
+    libretro_state_refresh_checksum(damaged, baseline_size);
+    libretro_state_rejection_preserves(damaged, baseline_size, baseline, baseline_size,
+                                       "frame-bound diagnostic values");
+    (void)snprintf(expected, sizeof expected,
+                   "detail: instance.frame_bounds; ticks=%llu frame_end=%llu frame_max=%llu",
+                   (unsigned long long)ticks, (unsigned long long)invalid_frame_end,
+                   (unsigned long long)frame_max);
+    CHECK(strstr(log_message, expected) != NULL);
+    free(damaged);
+    schway_destroy(probe);
 }
 
 static void libretro_state_expect_byte_rejection(const uint8_t *baseline, size_t state_size,
@@ -7089,6 +7190,7 @@ static void test_cheats_state_rejections(size_t state_size)
     core_payload = libretro_state_core_payload(baseline, baseline_size, core_size);
     CHECK(core_payload != NULL);
     if (core_payload == NULL) goto cleanup;
+    libretro_state_frame_bounds_log(baseline, baseline_size, core_size);
 
     libretro_state_expect_byte_rejection(baseline, state_size, 4u, 2u, 1,
                                          "unknown envelope version");

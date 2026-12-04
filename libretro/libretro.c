@@ -2144,17 +2144,28 @@ static void lr_log_state_rejection(const char *operation, const char *reason)
 }
 
 static void lr_log_state_detail_rejection(const char *operation, const char *reason,
-                                          const char *detail)
+                                          const struct schway__state_diagnostic *diagnostic)
 {
     struct retro_log_callback callback;
-    if (env_cb == NULL || operation == NULL || reason == NULL || detail == NULL) {
+    if (env_cb == NULL || operation == NULL || reason == NULL || diagnostic == NULL ||
+        diagnostic->detail == NULL) {
         lr_log_state_rejection(operation, reason);
         return;
     }
     memset(&callback, 0, sizeof callback);
     if (env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) && callback.log != NULL) {
-        callback.log(RETRO_LOG_WARN, "schwaystation: %s rejected: %s (detail: %s)\n",
-                     operation, reason, detail);
+        if (diagnostic->has_frame_bounds != 0u) {
+            callback.log(RETRO_LOG_WARN,
+                         "schwaystation: %s rejected: %s (detail: %s; ticks=%llu "
+                         "frame_end=%llu frame_max=%llu)\n",
+                         operation, reason, diagnostic->detail,
+                         (unsigned long long)diagnostic->ticks,
+                         (unsigned long long)diagnostic->frame_end,
+                         (unsigned long long)diagnostic->frame_max);
+        } else {
+            callback.log(RETRO_LOG_WARN, "schwaystation: %s rejected: %s (detail: %s)\n",
+                         operation, reason, diagnostic->detail);
+        }
     }
 }
 
@@ -2236,7 +2247,7 @@ bool retro_unserialize(const void *data, size_t len)
     const size_t cheat_size = SCHWAY_HOST_CHEAT_SERIALIZED_SIZE;
     const size_t cheat_offset = LR_STATE_HEADER_SIZE;
     const size_t core_offset = cheat_offset + cheat_size;
-    const char *core_detail = NULL;
+    struct schway__state_diagnostic core_diagnostic;
     const char *envelope_rejection = lr_state_envelope_rejection(
         bytes, len, serialized_size, core_size, cheat_size);
     if (envelope_rejection != NULL) {
@@ -2250,9 +2261,10 @@ bool retro_unserialize(const void *data, size_t len)
         return false;
     }
     schway_status status = schway__state_load_diagnostic(
-        inst, bytes + core_offset, core_size, &core_detail);
+        inst, bytes + core_offset, core_size, &core_diagnostic);
     if (status != SCHWAY_STATUS_OK) {
-        lr_log_state_detail_rejection("load state", schway_status_string(status), core_detail);
+        lr_log_state_detail_rejection("load state", schway_status_string(status),
+                                      &core_diagnostic);
         return false;
     }
     lr_cheats = candidate;
