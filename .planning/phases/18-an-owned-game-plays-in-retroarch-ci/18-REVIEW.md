@@ -69,3 +69,35 @@ All reviewed files meet quality standards. No blocking findings remain.
 _Reviewed: 2026-12-04T09:33:26Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_
+
+## Plan 08 split-offset candidate review (2026-12-04)
+
+Reviewed the uncommitted input-offset 2 / video-offset 1 candidate and 1,501-frame runner PCM reference. The mapping split is propagated through BSV scheduling, replay preflight, selected frames, CLI arguments and manifest validation. PCM remains exact-count and exact-byte equality with a zero-sample prefix; the reference alone extends to 1,501 runner calls. The temporary libretro and runner trace hooks and their action steps have been removed.
+
+### WR-01: Exact edge comparison no longer checks the neutral frame before Cross
+
+**Severity:** WARNING
+**File:** `tests/retroarch/run_retroarch.cmake:452-456`
+**Issue:** With input offset 2, the schedule's Cross at runner frame 520 is recorded at BSV movie frame 518 and applied on RetroArch callback 519. The current `frame_before_cross = first_cross_frame - 1` still starts the image checks at capture label 519, then checks 520. Both captures occur after Cross; the exact positive predicate no longer checks the neutral frame immediately before the edge. The separate shifted-input negative control does not substitute for that positive pre-edge equality and can leave an early-by-one canonical mapping undetected.
+**Fix:** Derive the first captured Cross frame from the BSV/input mapping (`first_cross_frame - input_frame_offset + 1` for the current one-based callback labels), then compare the preceding and Cross frames. Keep the shifted replay's stop frame and its neutral runner reference in explicitly named frame domains.
+
+### IN-01: Edge result labels still report input-frame numbers as runner video frames
+
+**Severity:** INFO
+**File:** `tests/retroarch/verify.py:443,523`
+**Issue:** `edge_runner_frames` is emitted as `first_cross_frame - 1, first_cross_frame` (`519,520`), while the current edge loop compares capture labels 519 and 520 to runner frames 520 and 521 because of video offset 1. The failure message in `run_retroarch.cmake:468` likewise calls the expected runner frame `${frame}` although it invokes the runner at `${expected_runner_frame}`. These labels would misstate or obscure the measured frames in the job summary and failure output.
+**Fix:** Compute and report input-schedule edges, captured-video labels, and runner reference frames separately; use `expected_runner_frame` in the runner failure message. Assert `edge_runner_frames=520,521` in the game-result self-test after correcting the positive edge window.
+
+---
+
+_Reviewed: 2026-12-04_
+_Reviewer: the agent (gsd-code-reviewer)_
+_Depth: standard_
+
+## Plan 08 split-offset candidate re-review (2026-12-04)
+
+**WR-01 disposition: RESOLVED.** The first captured Cross label is now derived from the schedule edge and input offset (`first_cross_frame - INPUT_FRAME_OFFSET + 1`). With the fixture edge at runner frame 520 and input offset 2, the compared capture labels are 518 (neutral pre-edge) and 519 (Cross post-edge); video offset 1 maps them to runner frames 519 and 520. The one-frame-shifted replay stops at pre-edge label 518 and compares against that same-tick neutral runner frame 519.
+
+**IN-01 disposition: RESOLVED.** Both the per-run `game-predicates.txt` and consolidated result manifest report `edge_capture_frames=518,519` and `edge_runner_frames=519,520`; `verify.py` derives and checks those pairs from the BSV schedule and the distinct offsets. Selected game video indices remain zero-based 600 and 1200, with runner global frames 601 and 1201.
+
+The PCM reference still comes from 1,501 runner frames while each host capture is bounded to 1,500 callbacks. With the configured zero-frame prefix, the game-path capture requires `exact-count`, and result validation requires the raw capture length to equal the reference length and the complete byte streams to match. The one-extra-frame diagnostic path does not accept that alignment in game mode. Temporary Phase 18 trace instrumentation is removed from `libretro/libretro.c`, `libretro/CMakeLists.txt`, and `runner/main.c`; the unrelated existing runner `--trace` feature remains. `git diff --check` passes. No blocking findings remain.

@@ -1,4 +1,4 @@
-# Faults prevented: frame mismatches accept a neighbor or hide later PCM/control failures;
+# Faults prevented: input/video offsets collapse, frame mismatches accept a neighbor, or failures hide later checks;
 # diagnostic images leak; captures lack a digital pad or PCM inputs; replay failures hide logs;
 # PNG conversion needs FFmpeg's disabled decoder or frame comparisons use mismatched scaling.
 if(NOT DEFINED PROJECT_ROOT OR "${PROJECT_ROOT}" STREQUAL "")
@@ -15,6 +15,8 @@ file(READ "${PROJECT_ROOT}/tests/retroarch/run_retroarch.cmake" runner_script)
 file(READ "${PROJECT_ROOT}/tests/retroarch/action.yml" host_action)
 string(FIND "${host_action}" "build/ci/tests/schwaystation-run-test" audio_reference_command_start)
 string(FIND "${host_action}" "--test-audio-file build/ci/retroarch/game-reference.pcm" audio_reference_command_end)
+string(FIND "${host_action}" "--frames 1501 --inputs tests/fixtures/playable.inputs" audio_reference_frame_count)
+string(FIND "${host_action}" "-DINPUT_FRAME_OFFSET=2 -DVIDEO_FRAME_OFFSET=1 -DSAMPLE_PREFIX_FRAMES=0" game_offsets)
 set(audio_reference_schedule -1)
 if(NOT audio_reference_command_start EQUAL -1 AND NOT audio_reference_command_end EQUAL -1
    AND audio_reference_command_start LESS audio_reference_command_end)
@@ -68,6 +70,17 @@ string(FIND "${host_action}" "sips -s format bmp \"\$png\" --out \"\$raw_bmp\"" 
 string(FIND "${host_action}" "scale=320:240:flags=neighbor" action_frame_scaling)
 string(FIND "${host_action}" "trap 'rm -f \"\$runner_dir\"/runner.*.native.bmp' EXIT" action_raw_cleanup)
 string(FIND "${runner_script}" "set(replay_probe_frames 60)" replay_probe_bound)
+string(FIND "${runner_script}" [=[math(EXPR replay_probe_runner_frame "${replay_probe_frames} + ${VIDEO_FRAME_OFFSET}")]=] replay_video_mapping)
+string(FIND "${runner_script}" [=[math(EXPR first_cross_capture_frame "${first_cross_frame} - ${INPUT_FRAME_OFFSET} + 1")]=] cross_capture_mapping)
+string(FIND "${runner_script}" [=[math(EXPR expected_runner_frame "${frame} + ${VIDEO_FRAME_OFFSET}")]=] edge_video_mapping)
+string(FIND "${runner_script}" [=[--frames "${expected_runner_frame}" --inputs "${INPUTS}"]=] edge_runner_mapping)
+string(FIND "${runner_script}" [=[foreach(frame IN ITEMS "${frame_before_cross}" "${first_cross_capture_frame}")]=] edge_capture_pair)
+string(FIND "${runner_script}" [=[math(EXPR shifted_control_runner_frame "${frame_before_cross} + ${VIDEO_FRAME_OFFSET}")]=] shifted_video_mapping)
+string(FIND "${runner_script}" [=["${RA_DIR}/runner-${shifted_control_runner_frame}.bmp" "${shifted_bmp}"]=] shifted_runner_mapping)
+string(FIND "${runner_script}" [=[input_frame_offset=${INPUT_FRAME_OFFSET}]=] input_offset_manifest)
+string(FIND "${runner_script}" [=[video_frame_offset=${VIDEO_FRAME_OFFSET}]=] video_offset_manifest)
+string(FIND "${runner_script}" [=[edge_capture_frames=${frame_before_cross},${first_cross_capture_frame}]=] edge_capture_manifest)
+string(FIND "${runner_script}" [=[edge_runner_frames=${pre_edge_runner_frame},${cross_runner_frame}]=] edge_runner_manifest)
 string(FIND "${runner_script}" "math(EXPR seed_log_start \"\${seed_log_length} - 8192\")" seed_log_tail)
 string(FIND "${runner_script}" "string(SUBSTRING \"\${seed_log}\" \${seed_log_start} 8192 seed_log)" seed_log_tail_slice)
 string(FIND "${runner_script}" "math(EXPR replay_probe_output_start \"\${replay_probe_output_length} - 8192\")" replay_probe_log_tail)
@@ -111,7 +124,12 @@ string(FIND "${runner_script}" "RetroArch game predicates failed:" aggregate_fai
 if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR helper_frame_scaling EQUAL -1 OR helper_scale_result EQUAL -1
     OR helper_normal_raw_cleanup EQUAL -1 OR helper_scale_failure EQUAL -1
-    OR audio_reference_schedule EQUAL -1
+    OR audio_reference_schedule EQUAL -1 OR audio_reference_frame_count EQUAL -1
+    OR game_offsets EQUAL -1 OR replay_video_mapping EQUAL -1
+    OR cross_capture_mapping EQUAL -1 OR edge_video_mapping EQUAL -1 OR edge_runner_mapping EQUAL -1
+    OR edge_capture_pair EQUAL -1 OR shifted_video_mapping EQUAL -1 OR shifted_runner_mapping EQUAL -1
+    OR input_offset_manifest EQUAL -1 OR video_offset_manifest EQUAL -1
+    OR edge_capture_manifest EQUAL -1 OR edge_runner_manifest EQUAL -1
     OR replay_screenshot_conversion EQUAL -1 OR replay_runner_conversion EQUAL -1
     OR runner_frame_conversion EQUAL -1 OR shifted_screenshot_conversion EQUAL -1
     OR action_sips_conversion EQUAL -1
@@ -134,7 +152,11 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR aggregate_condition EQUAL -1 OR aggregate_pcm EQUAL -1 OR aggregate_failure EQUAL -1
     OR requested_frame_label EQUAL -1
     OR NOT helper_normal_raw_cleanup LESS helper_scale_failure
-    OR NOT replay_probe_bound LESS replay_probe_assertion
+    OR NOT replay_probe_bound LESS replay_video_mapping
+    OR NOT replay_video_mapping LESS replay_probe_assertion
+    OR NOT cross_capture_mapping LESS edge_capture_pair
+    OR NOT edge_video_mapping LESS edge_runner_mapping
+    OR NOT shifted_video_mapping LESS shifted_runner_mapping
     OR NOT seed_log_tail LESS seed_state_log_filter
     OR NOT seed_log_tail_slice LESS seed_state_log_filter
     OR NOT replay_probe_log_tail LESS replay_probe_log_filter
@@ -158,6 +180,6 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR NOT pcm_check LESS aggregate_condition
     OR NOT aggregate_condition LESS aggregate_pcm
     OR NOT aggregate_pcm LESS aggregate_failure)
-  message(FATAL_ERROR "RetroArch controls must preserve exact frames and aggregate adjacent-frame, shifted-control and PCM failures; indexes: frame=${exact_frame_gate}, neighbors=${neighbor_probe}/${neighbor_compare}/${neighbor_cleanup}, record=${edge_failure_record}/${edge_failure_after_neighbors}, shifted=${shifted_failure_init}/${shifted_control_check}, PCM=${pcm_check}, aggregate=${aggregate_condition}/${aggregate_pcm}/${aggregate_failure}")
+  message(FATAL_ERROR "RetroArch controls must map both Cross-edge captures around the shifted input, keep input/video offsets distinct, use a 1,501-frame PCM reference, and preserve exact-frame, adjacent-frame and PCM checks; indexes: offsets=${game_offsets}/${input_offset_manifest}/${video_offset_manifest}, edge=${cross_capture_mapping}/${edge_capture_pair}/${edge_video_mapping}/${edge_runner_mapping}, shifted=${shifted_video_mapping}/${shifted_runner_mapping}/${shifted_control_check}, neighbors=${neighbor_probe}/${neighbor_compare}/${neighbor_cleanup}, record=${edge_failure_record}/${edge_failure_after_neighbors}, PCM=${pcm_check}, aggregate=${aggregate_condition}/${aggregate_pcm}/${aggregate_failure}")
 endif()
 message(STATUS "RetroArch capture selects a digital port-1 device and preflights BSV output before recording")

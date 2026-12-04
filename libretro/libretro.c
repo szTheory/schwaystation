@@ -82,52 +82,6 @@ static retro_audio_sample_t audio_cb;
 static retro_audio_sample_batch_t audio_batch_cb;
 static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
-#if defined(SCHWAY_LIBRETRO_TRACE)
-static struct {
-    uint64_t runs, frames, video_calls, audio_drains, audio_batches;
-    uint64_t drained_pairs, submitted_pairs, consumed_pairs, last_ticks;
-    uint32_t last_audio_pairs;
-    unsigned cross;
-} lr_trace;
-
-static void lr_trace_frame(unsigned cross, const schway_run_result *result)
-{
-    struct retro_log_callback logger;
-    if (env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logger) &&
-        logger.log != NULL && result != NULL) {
-        logger.log(RETRO_LOG_INFO,
-                   "[LIBRETRO_TRACE] run=%llu frame=%llu cross=%llu lag=%llu video=%llu "
-                   "audio_pairs=%llu total_pairs=%llu audio_drains=%llu ticks=%llu\n",
-                   (unsigned long long)lr_trace.runs, (unsigned long long)result->frame,
-                   (unsigned long long)cross, (unsigned long long)result->lag,
-                   (unsigned long long)lr_trace.video_calls,
-                   (unsigned long long)lr_trace.last_audio_pairs,
-                   (unsigned long long)lr_trace.submitted_pairs,
-                   (unsigned long long)lr_trace.audio_drains,
-                   (unsigned long long)result->ticks);
-    }
-}
-
-static void lr_trace_totals(void)
-{
-    struct retro_log_callback logger;
-    if (env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &logger) &&
-        logger.log != NULL) {
-        logger.log(RETRO_LOG_INFO,
-                   "[LIBRETRO_TRACE] totals runs=%llu frames=%llu video=%llu "
-                   "audio_drains=%llu batches=%llu drained_pairs=%llu "
-                   "submitted_pairs=%llu consumed_pairs=%llu final_ticks=%llu\n",
-                   (unsigned long long)lr_trace.runs, (unsigned long long)lr_trace.frames,
-                   (unsigned long long)lr_trace.video_calls,
-                   (unsigned long long)lr_trace.audio_drains,
-                   (unsigned long long)lr_trace.audio_batches,
-                   (unsigned long long)lr_trace.drained_pairs,
-                   (unsigned long long)lr_trace.submitted_pairs,
-                   (unsigned long long)lr_trace.consumed_pairs,
-                   (unsigned long long)lr_trace.last_ticks);
-    }
-}
-#endif
 static schway *inst;
 static schway__host_cheats lr_cheats;
 static schway_info info;
@@ -1407,9 +1361,6 @@ static void lr_queue_input(unsigned gun_source)
     };
     schway_input snapshot;
 
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace.cross = 0u;
-#endif
     memset(&snapshot, 0, sizeof snapshot);
     snapshot.size = (uint32_t)sizeof snapshot;
     for (unsigned port = 0u; port < 2u; port++) {
@@ -1628,9 +1579,6 @@ static void lr_queue_input(unsigned gun_source)
             snapshot.analog_button[port] = controller->analog_button;
         }
     }
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace.cross = (snapshot.controllers[0][0].buttons & 0x4000u) != 0u;
-#endif
     (void)schway_set_input(inst, &snapshot);
 }
 
@@ -2044,34 +1992,15 @@ static void lr_audio(void)
     io.size = (uint32_t)sizeof io;
     io.samples = samples;
     io.capacity = info.max_audio_frames;
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace.audio_drains++;
-    lr_trace.last_audio_pairs = 0u;
-#endif
     if (schway_get_audio(inst, &io) != SCHWAY_STATUS_OK || io.written == 0u) {
         return;
     }
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace.audio_batches++;
-    lr_trace.drained_pairs += io.written;
-    lr_trace.last_audio_pairs = io.written;
-#endif
     if (audio_batch_cb != NULL) {
-#if defined(SCHWAY_LIBRETRO_TRACE)
-        size_t consumed = audio_batch_cb(samples, io.written);
-        lr_trace.submitted_pairs += io.written;
-        lr_trace.consumed_pairs += consumed;
-#else
         (void)audio_batch_cb(samples, io.written);
-#endif
     } else if (audio_cb != NULL) {
         for (i = 0; i < io.written; i++) {
             audio_cb(samples[2u * i], samples[2u * i + 1u]);
         }
-#if defined(SCHWAY_LIBRETRO_TRACE)
-        lr_trace.submitted_pairs += io.written;
-        lr_trace.consumed_pairs += io.written;
-#endif
     }
 }
 
@@ -2099,9 +2028,6 @@ void retro_run(void)
     if (inst == NULL) {
         return;
     }
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace.runs++;
-#endif
     lr_check_options();
     gun_source = lr_gun_host_source();
     lr_queue_input(gun_source);
@@ -2113,10 +2039,6 @@ void retro_run(void)
     if (schway_run_frame(inst, &result) != SCHWAY_STATUS_OK) {
         return;
     }
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace.frames++;
-    lr_trace.last_ticks = result.ticks;
-#endif
     for (unsigned port = 0u; port < 2u; port++) {
         uint8_t small = (uint8_t)(result.rumble[port] & 0xFFu);
         uint8_t large = (uint8_t)(result.rumble[port] >> 8);
@@ -2144,17 +2066,9 @@ void retro_run(void)
     geometry_width = video.width;
     geometry_height = video.height;
     if (video_cb != NULL) {
-#if defined(SCHWAY_LIBRETRO_TRACE)
-        lr_trace.video_calls++;
-#endif
         video_cb(pixels, video.width, video.height, (size_t)video.width * sizeof pixels[0]);
     }
     lr_audio();
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    if (lr_trace.runs >= 518u && lr_trace.runs <= 522u) {
-        lr_trace_frame(lr_trace.cross, &result);
-    }
-#endif
 }
 
 static void lr_state_put_u16(uint8_t *bytes, uint16_t value)
@@ -2418,9 +2332,6 @@ bool retro_load_game(const struct retro_game_info *game)
     uint32_t disc_licence_area = SCHWAY_LICENCE_NONE;
     char identity_serial[16] = "";
 
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    memset(&lr_trace, 0, sizeof lr_trace);
-#endif
     memset(card_paths, 0, sizeof card_paths);
 
     lr_acquire_rumble();
@@ -2592,9 +2503,6 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *g
 /* L9057: the instance goes with the game. */
 void retro_unload_game(void)
 {
-#if defined(SCHWAY_LIBRETRO_TRACE)
-    lr_trace_totals();
-#endif
     lr_unload();
 }
 

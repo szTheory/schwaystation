@@ -3,7 +3,7 @@
 The required `retroarch` job builds the self-authored `playable` disc in its
 build tree, then runs the pinned RetroArch 1.22.2 core on macOS arm64. Both
 accepted runs use that generated CUE, the checked OpenBIOS image, full boot,
-the same 1,500-frame bound, and [`tests/fixtures/playable.inputs`](../tests/fixtures/playable.inputs).
+the same 1,500-callback bound, and [`tests/fixtures/playable.inputs`](../tests/fixtures/playable.inputs).
 The host config selects a digital controller on port 1. Each run gets a fresh
 RetroArch home, save, replay, screenshot, and recording directory.
 
@@ -11,22 +11,29 @@ RetroArch home, save, replay, screenshot, and recording directory.
 
 Each run first records a neutral BSV movie, validates its bounded frame and
 joypad records, and rewrites only the validated controller values from the
-canonical runner schedule. The normalized BSV snapshots must match that
-schedule on every frame. A one-frame-shifted input schedule must be rejected,
-and a host replay shifted by one frame must change the game image around the
-first Cross edge.
+canonical runner schedule. Input scheduling uses its own measured offset of
+two runner frames: movie frame N is checked against the canonical input at
+runner frame N+2. The normalized BSV snapshots must match that schedule on
+every frame. A one-frame-shifted input schedule must be rejected, and a host
+replay shifted by one frame must change the game image around the first Cross
+edge. For the current Cross at runner frame 520, the candidate host captures
+frames 518 and 519: the neutral frame must match runner frame 519, then the
+Cross frame must match runner frame 520. The shifted-input control ends at
+capture frame 518 and compares against that same-tick neutral runner frame.
 
 Each accepted session records lossless FFV1 video and native `pcm_s16le`
 stereo audio in Matroska. The gate checks all 1,500 video frames, the 320x240
 dimensions, the 44,100 Hz audio format, the exact sample count, nonzero audio,
 and two named moving frames. It compares the two sessions' named inputs, RGB
 frames, and PCM bytes, then compares the same outputs with the runner using
-the same disc, OpenBIOS, region, frame bound, and input file. The selected
-Matroska frame indices are zero-based 600 and 1,200; the runner references are
-frames 601 and 1,201. The current gate expects BSV runner-frame offset `1` and
-PCM prefix `0`; these fixed values must be confirmed by the selected-head
-hosted run and updated from its measured evidence if the host reports otherwise.
-No audio window search, silence trimming, resampling, or tolerance is used.
+the same disc, OpenBIOS, region, frame bound, and input file. Video uses a
+separate offset of one: the selected Matroska frame indices are zero-based 600
+and 1,200, and their runner references are frames 601 and 1,201. The runner
+PCM reference executes 1,501 frames because the hosted clock trace showed the
+1,500th RetroArch callback ending at the same tick as runner frame 1,501. The
+next successful pinned-host run must still prove exact whole-stream PCM
+equality and both Cross-edge image matches. No audio window search, silence
+trimming, resampling, or tolerance is used.
 
 The job summary keeps only `game-predicates.txt` and named SHA-256 lines in
 `game-results.sha256`. Matroska recordings, raw PCM, BSV movies, screenshots,

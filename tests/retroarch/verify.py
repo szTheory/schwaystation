@@ -218,14 +218,14 @@ def read_schedule(path):
     require(bool(schedule), "input schedule has no records")
     return schedule
 
-def expected_movie_snapshots(schedule, frame_count, runner_frame_offset):
-    require(-MAX_MOVIE_FRAMES <= runner_frame_offset <= MAX_MOVIE_FRAMES,
-            "runner frame offset is outside the bounded movie")
+def expected_movie_snapshots(schedule, frame_count, input_frame_offset):
+    require(-MAX_MOVIE_FRAMES <= input_frame_offset <= MAX_MOVIE_FRAMES,
+            "input frame offset is outside the bounded movie")
     snapshots = []
     event_index = 0
     current = ((0,) * len(JOY_IDS), (0,) * len(JOY_IDS))
     for movie_frame in range(1, frame_count + 1):
-        runner_frame = movie_frame + runner_frame_offset
+        runner_frame = movie_frame + input_frame_offset
         while event_index < len(schedule) and schedule[event_index][0] <= runner_frame:
             current = schedule[event_index][1]
             event_index += 1
@@ -242,8 +242,8 @@ def normalized_movie_snapshots(frames):
         snapshots.append(tuple(tuple(values) for values in ports))
     return snapshots
 
-def compare_movie_schedule(frames, schedule, runner_frame_offset):
-    expected = expected_movie_snapshots(schedule, len(frames), runner_frame_offset)
+def compare_movie_schedule(frames, schedule, input_frame_offset):
+    expected = expected_movie_snapshots(schedule, len(frames), input_frame_offset)
     actual = normalized_movie_snapshots(frames)
     for frame_index, (wanted, got) in enumerate(zip(expected, actual), 1):
         for port in range(2):
@@ -251,19 +251,19 @@ def compare_movie_schedule(frames, schedule, runner_frame_offset):
                 if wanted[port][ident] != got[port][ident]:
                     raise ValueError(
                         f"input snapshot differs at movie frame {frame_index}, "
-                        f"runner frame {frame_index + runner_frame_offset}, "
+                        f"runner frame {frame_index + input_frame_offset}, "
                         f"port {port + 1} id {ident}: expected {wanted[port][ident]}, got {got[port][ident]}"
                     )
     digest = hashlib.sha256(bytes(value for frame in actual for port in frame for value in port)).hexdigest()
     return digest
 
-def schedule_bsv(source, inputs_path, destination, runner_frame_offset, expected_frame_count):
+def schedule_bsv(source, inputs_path, destination, input_frame_offset, expected_frame_count):
     require(Path(source).resolve() != Path(destination).resolve(), "neutral BSV seed and replay destination must differ")
     data, frames = parse_movie(source, require_neutral=True)
     require(len(frames) == expected_frame_count,
             f"unexpected replay frame count: expected {expected_frame_count}, got {len(frames)}")
     schedule = read_schedule(inputs_path)
-    expected = expected_movie_snapshots(schedule, len(frames), runner_frame_offset)
+    expected = expected_movie_snapshots(schedule, len(frames), input_frame_offset)
     changed = bytearray(data)
     mutable = set()
     for frame_index, events in enumerate(frames):
@@ -274,18 +274,18 @@ def schedule_bsv(source, inputs_path, destination, runner_frame_offset, expected
     require(all(index in mutable for index in differences), "replay edit changed bytes outside validated joypad values")
     Path(destination).write_bytes(changed)
     _data, scheduled_frames = parse_movie(destination)
-    digest = compare_movie_schedule(scheduled_frames, schedule, runner_frame_offset)
+    digest = compare_movie_schedule(scheduled_frames, schedule, input_frame_offset)
     first_cross = next((frame for frame, snapshot in schedule if snapshot[0][0] == 1), None)
     require(first_cross is not None, "input schedule has no port-1 Cross press")
-    print(f"replay v2: frames={len(frames)} runner_frame_offset={runner_frame_offset} changed_values={len(differences)} first_cross_frame={first_cross} snapshots_sha256={digest}")
+    print(f"replay v2: frames={len(frames)} input_frame_offset={input_frame_offset} changed_values={len(differences)} first_cross_frame={first_cross} snapshots_sha256={digest}")
 
-def normalize_bsv(source, inputs_path, runner_frame_offset, expected_frame_count):
+def normalize_bsv(source, inputs_path, input_frame_offset, expected_frame_count):
     _data, frames = parse_movie(source)
     require(len(frames) == expected_frame_count,
             f"unexpected replay frame count: expected {expected_frame_count}, got {len(frames)}")
     schedule = read_schedule(inputs_path)
-    digest = compare_movie_schedule(frames, schedule, runner_frame_offset)
-    print(f"replay v2: frames={len(frames)} runner_frame_offset={runner_frame_offset} snapshots_sha256={digest}")
+    digest = compare_movie_schedule(frames, schedule, input_frame_offset)
+    print(f"replay v2: frames={len(frames)} input_frame_offset={input_frame_offset} snapshots_sha256={digest}")
 
 def expect_rejection(action, reason):
     try:
@@ -417,19 +417,23 @@ def read_game_manifest(path):
         require(key and value and key not in manifest, "invalid or duplicate game predicate summary field")
         manifest[key] = value
     expected_keys = {
-        "schema", "frontend_frames", "runner_frame_offset", "sample_prefix_frames",
-        "first_cross_frame", "edge_frames", "normal_disc_boot", "canonical_inputs",
+        "schema", "frontend_frames", "input_frame_offset", "video_frame_offset", "sample_prefix_frames",
+        "first_cross_frame", "edge_capture_frames", "edge_runner_frames",
+        "normal_disc_boot", "canonical_inputs",
         "edge_alignment", "shifted_control", "video_motion", "session_audio",
     }
     require(set(manifest) == expected_keys, "game predicate summary fields differ from the contract")
     return manifest
 
 def game_results(inputs_path, game_a_dir, game_b_dir, runner_dir, reference_pcm_path,
-                 frontend_frames, runner_frame_offset, sample_prefix_frames, output_dir):
+                 frontend_frames, input_frame_offset, video_frame_offset,
+                 sample_prefix_frames, output_dir):
     require(1201 <= frontend_frames <= MAX_MOVIE_FRAMES,
             "game result frontend frame count is outside the bounded capture")
-    require(-MAX_MOVIE_FRAMES <= runner_frame_offset <= MAX_MOVIE_FRAMES,
-            "runner frame offset is outside the bounded movie")
+    require(-MAX_MOVIE_FRAMES <= input_frame_offset <= MAX_MOVIE_FRAMES,
+            "input frame offset is outside the bounded movie")
+    require(0 <= video_frame_offset <= MAX_MOVIE_FRAMES,
+            "video frame offset is outside the bounded movie")
     require(0 <= sample_prefix_frames <= 1,
             "fixed PCM prefix must be zero or one stereo sample frame")
     expected_movie_frames = frontend_frames - 1
@@ -437,14 +441,23 @@ def game_results(inputs_path, game_a_dir, game_b_dir, runner_dir, reference_pcm_
     first_cross = next((frame for frame, snapshot in schedule if snapshot[0][0] == 1), None)
     require(first_cross is not None and first_cross > 1,
             "canonical schedule has no bounded port-1 Cross edge")
-    expected_edge_frames = f"{first_cross - 1},{first_cross}"
+    first_cross_capture = first_cross - input_frame_offset + 1
+    require(2 <= first_cross_capture <= frontend_frames,
+            "first Cross does not map to a bounded capture frame with a preceding frame")
+    expected_edge_capture_frames = f"{first_cross_capture - 1},{first_cross_capture}"
+    expected_edge_runner_frames = ",".join(
+        str(frame + video_frame_offset)
+        for frame in (first_cross_capture - 1, first_cross_capture)
+    )
     expected_manifest = {
         "schema": "1",
         "frontend_frames": str(frontend_frames),
-        "runner_frame_offset": str(runner_frame_offset),
+        "input_frame_offset": str(input_frame_offset),
+        "video_frame_offset": str(video_frame_offset),
         "sample_prefix_frames": str(sample_prefix_frames),
         "first_cross_frame": str(first_cross),
-        "edge_frames": expected_edge_frames,
+        "edge_capture_frames": expected_edge_capture_frames,
+        "edge_runner_frames": expected_edge_runner_frames,
     }
     expected_predicates = (
         "normal_disc_boot", "canonical_inputs", "edge_alignment",
@@ -467,7 +480,7 @@ def game_results(inputs_path, game_a_dir, game_b_dir, runner_dir, reference_pcm_
         _movie_data, movie_frames = parse_movie(directory / "playable.bsv")
         require(len(movie_frames) == expected_movie_frames,
                 f"{label} BSV frame count is {len(movie_frames)}, expected {expected_movie_frames}")
-        input_digests[label] = compare_movie_schedule(movie_frames, schedule, runner_frame_offset)
+        input_digests[label] = compare_movie_schedule(movie_frames, schedule, input_frame_offset)
         raw_audio = read_bounded(directory / "game.pcm", max_audio_bytes, f"{label} raw PCM")
         selected = fixed_pcm_prefix(raw_audio, reference, sample_prefix_frames, max_audio_bytes)
         require(any(sample != 0 for (sample,) in struct.iter_unpack("<h", selected)),
@@ -512,12 +525,14 @@ def game_results(inputs_path, game_a_dir, game_b_dir, runner_dir, reference_pcm_
     predicate_lines = [
         f"frontend_frames={frontend_frames}",
         f"bsv_movie_frames={expected_movie_frames}",
-        f"runner_frame_offset={runner_frame_offset}",
+        f"input_frame_offset={input_frame_offset}",
+        f"video_frame_offset={video_frame_offset}",
         f"sample_prefix_frames={sample_prefix_frames}",
         f"native_pcm_samples={len(reference) // PCM_ALIGN}",
-        f"edge_runner_frames={expected_edge_frames}",
+        f"edge_capture_frames={expected_edge_capture_frames}",
+        f"edge_runner_frames={expected_edge_runner_frames}",
         f"video_frame_indices={GAME_VIDEO_FRAMES[0]},{GAME_VIDEO_FRAMES[1]}",
-        f"runner_global_frames={GAME_VIDEO_FRAMES[0] + 1},{GAME_VIDEO_FRAMES[1] + 1}",
+        f"runner_global_frames={GAME_VIDEO_FRAMES[0] + video_frame_offset},{GAME_VIDEO_FRAMES[1] + video_frame_offset}",
     ]
     predicate_lines.extend(f"{predicate}=pass" for predicate in expected_predicates)
     predicate_lines.extend((
@@ -528,7 +543,8 @@ def game_results(inputs_path, game_a_dir, game_b_dir, runner_dir, reference_pcm_
     (output / "game-predicates.txt").write_text("\n".join(predicate_lines) + "\n", encoding="ascii")
     print(
         f"game-results: frames={frontend_frames} movie_frames={expected_movie_frames} "
-        f"runner_frame_offset={runner_frame_offset} sample_prefix_frames={sample_prefix_frames} "
+        f"input_frame_offset={input_frame_offset} video_frame_offset={video_frame_offset} "
+        f"sample_prefix_frames={sample_prefix_frames} "
         f"audio_samples={len(reference) // PCM_ALIGN} audio_sha256={audio_digest} "
         f"input_snapshots_sha256={input_digests['game-a']} "
         + " ".join(f"video_{frame}_sha256={hashlib.sha256(video_pixels[('game-a', frame)]).hexdigest()}"
@@ -702,15 +718,21 @@ def write_synthetic_bmp(path, rgb):
     dib = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, image_size, 0, 0, 0, 0)
     Path(path).write_bytes(header + dib + pixels)
 
-def write_game_manifest(directory, inputs_path, runner_frame_offset, sample_prefix_frames):
+def write_game_manifest(directory, inputs_path, input_frame_offset, video_frame_offset,
+                        sample_prefix_frames):
     first_cross = next(frame for frame, snapshot in read_schedule(inputs_path)
                        if snapshot[0][0] == 1)
     values = (
         ("schema", "1"), ("frontend_frames", str(MAX_MOVIE_FRAMES)),
-        ("runner_frame_offset", str(runner_frame_offset)),
+        ("input_frame_offset", str(input_frame_offset)),
+        ("video_frame_offset", str(video_frame_offset)),
         ("sample_prefix_frames", str(sample_prefix_frames)),
         ("first_cross_frame", str(first_cross)),
-        ("edge_frames", f"{first_cross - 1},{first_cross}"),
+        ("edge_capture_frames",
+         f"{first_cross - input_frame_offset},{first_cross - input_frame_offset + 1}"),
+        ("edge_runner_frames",
+         f"{first_cross - input_frame_offset + video_frame_offset},"
+         f"{first_cross - input_frame_offset + 1 + video_frame_offset}"),
         ("normal_disc_boot", "pass"), ("canonical_inputs", "pass"),
         ("edge_alignment", "pass"), ("shifted_control", "pass"),
         ("video_motion", "pass"), ("session_audio", "pass"),
@@ -730,14 +752,14 @@ def prepare_game_result_fixture(root, inputs_path, reference, sample_prefix_fram
             synthetic_movie(MAX_MOVIE_FRAMES - 1, checkpoint=b"game result controls"))
         with redirect_stdout(io.StringIO()):
             schedule_bsv(directory / "neutral.bsv", inputs_path, directory / "playable.bsv",
-                         1, MAX_MOVIE_FRAMES - 1)
+                         2, MAX_MOVIE_FRAMES - 1)
         raw_audio = reference
         if sample_prefix_frames:
             raw_audio = struct.pack("<2h", -31, 47) + reference
         (directory / "game.pcm").write_bytes(raw_audio)
         write_synthetic_bmp(directory / "game.600.bmp", (12, 34, 56))
         write_synthetic_bmp(directory / "game.1200.bmp", (78, 90, 12))
-        write_game_manifest(directory, inputs_path, 1, sample_prefix_frames)
+        write_game_manifest(directory, inputs_path, 2, 1, sample_prefix_frames)
     write_synthetic_bmp(runner / "runner.600.bmp", (12, 34, 56))
     write_synthetic_bmp(runner / "runner.1200.bmp", (78, 90, 12))
     return game_a, game_b, runner, reference_path, root / "results"
@@ -751,38 +773,46 @@ def game_results_self_test(inputs_path):
             root, inputs_path, reference)
         with redirect_stdout(io.StringIO()):
             game_results(inputs_path, game_a, game_b, runner, reference_path,
-                         MAX_MOVIE_FRAMES, 1, 0, output)
+                         MAX_MOVIE_FRAMES, 2, 1, 0, output)
         result_hashes = (output / "game-results.sha256").read_text(encoding="ascii")
         predicates = (output / "game-predicates.txt").read_text(encoding="ascii")
         require("video_frame_index_600_rgb_sha256" in result_hashes and
                 "video_frame_index_1200_rgb_sha256" in result_hashes and
                 "native_pcm_sha256" in result_hashes,
                 "game result summary omitted a named result")
-        require("runner_audio_equality=pass" in predicates and
+        require("input_frame_offset=2" in predicates and
+                "video_frame_offset=1" in predicates and
+                "edge_capture_frames=518,519" in predicates and
+                "edge_runner_frames=519,520" in predicates and
+                "runner_global_frames=601,1201" in predicates and
+                "runner_audio_equality=pass" in predicates and
                 "repeat_video_equality=pass" in predicates,
                 "game predicate summary omitted a required equality")
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 0, 0, output),
-                         "game-a game predicate summary has wrong runner_frame_offset")
+                                              MAX_MOVIE_FRAMES, 1, 1, 0, output),
+                         "game-a game predicate summary has wrong input_frame_offset")
+        expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
+                                              MAX_MOVIE_FRAMES, 2, 2, 0, output),
+                         "game-a game predicate summary has wrong video_frame_offset")
 
         movie_path = game_a / "playable.bsv"
         movie_data = movie_path.read_bytes()
         movie_path.write_bytes(synthetic_movie(729))
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "game-a BSV frame count is 729, expected 1499")
         movie_path.write_bytes(movie_data)
 
         audio_path = game_a / "game.pcm"
         audio_path.write_bytes(reference[:-PCM_ALIGN])
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "raw PCM byte count")
         audio_path.write_bytes(reference)
 
         audio_path.write_bytes(struct.pack("<2h", -31, 47) + reference)
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "raw PCM byte count")
         audio_path.write_bytes(reference)
 
@@ -790,13 +820,13 @@ def game_results_self_test(inputs_path):
         changed_audio[-1] ^= 1
         audio_path.write_bytes(changed_audio)
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "captured PCM differs from the runner reference")
         audio_path.write_bytes(reference)
         wrong_reference = root / "altered-runner-reference.pcm"
         wrong_reference.write_bytes(changed_audio)
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, wrong_reference,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "captured PCM differs from the runner reference")
 
         frame_path = game_b / "game.600.bmp"
@@ -804,14 +834,14 @@ def game_results_self_test(inputs_path):
         frame_data[-1] ^= 0xFF
         frame_path.write_bytes(frame_data)
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "repeated game video differs at frame 600")
         write_synthetic_bmp(frame_path, (12, 34, 56))
 
         runner_frame = runner / "runner.1200.bmp"
         write_synthetic_bmp(runner_frame, (78, 90, 13))
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "game video differs from the runner at frame 1200")
         write_synthetic_bmp(runner_frame, (78, 90, 12))
 
@@ -819,29 +849,29 @@ def game_results_self_test(inputs_path):
         movie_data, movie_frames = parse_movie(movie_path)
         changed_movie = bytearray(movie_data)
         struct.pack_into("<h", changed_movie,
-                         event_value_offset(movie_frames, 520 - 1 - 1, 0, 0), 0)
+                         event_value_offset(movie_frames, 520 - 2 - 1, 0, 0), 0)
         movie_path.write_bytes(changed_movie)
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
-                         "input snapshot differs at movie frame 519")
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
+                         "input snapshot differs at movie frame 518")
         movie_path.write_bytes(movie_data)
 
         game_a, game_b, runner, reference_path, output = prepare_game_result_fixture(
             root / "fixed-prefix", inputs_path, reference, sample_prefix_frames=1)
         with redirect_stdout(io.StringIO()):
             game_results(inputs_path, game_a, game_b, runner, reference_path,
-                         MAX_MOVIE_FRAMES, 1, 1, output)
+                         MAX_MOVIE_FRAMES, 2, 1, 1, output)
         audio_path = game_a / "game.pcm"
         audio_path.write_bytes(reference + struct.pack("<2h", -2, 3))
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 1, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 1, output),
                          "captured PCM differs from the runner reference at the fixed sample prefix")
 
         silent_root = root / "silent"
         game_a, game_b, runner, reference_path, output = prepare_game_result_fixture(
             silent_root, inputs_path, bytes(len(reference)))
         expect_rejection(lambda: game_results(inputs_path, game_a, game_b, runner, reference_path,
-                                              MAX_MOVIE_FRAMES, 1, 0, output),
+                                              MAX_MOVIE_FRAMES, 2, 1, 0, output),
                          "game-a game PCM is silent")
     print("RetroArch game result controls passed")
 
@@ -875,8 +905,9 @@ def main(args):
         "capture-pcm": (3, lambda a: raw_pcm_capture(a[0], a[1], int(a[2]))),
         "input-mapping-self-test": (1, lambda a: input_mapping_self_test(a[0])),
         "game-results-self-test": (1, lambda a: game_results_self_test(a[0])),
-        "game-results": (9, lambda a: game_results(a[0], a[1], a[2], a[3], a[4],
-                                                     int(a[5]), int(a[6]), int(a[7]), a[8])),
+        "game-results": (10, lambda a: game_results(a[0], a[1], a[2], a[3], a[4],
+                                                      int(a[5]), int(a[6]), int(a[7]),
+                                                      int(a[8]), a[9])),
         "schedule-bsv": (5, lambda a: schedule_bsv(a[0], a[1], a[2], int(a[3]), int(a[4]))),
         "normalize-bsv": (4, lambda a: normalize_bsv(a[0], a[1], int(a[2]), int(a[3])))}
     require(bool(args) and args[0] in commands and len(args[1:]) == commands[args[0]][0], usage)

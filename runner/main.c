@@ -2290,11 +2290,6 @@ static int run(const options *opt)
         memset(&res, 0, sizeof res);
         res.size = (uint32_t)sizeof res;
         st = opt->exe != NULL ? schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
-        if (getenv("SCHWAYSTATION_PHASE18_RUNNER_TRACE") != NULL &&
-            ((n >= 518u && n <= 522u) || n == opt->frames)) {
-            fprintf(stderr, "[RUNNER_TICK_TRACE] run=%u frame=%llu ticks=%llu\n", n,
-                    (unsigned long long)res.frame, (unsigned long long)res.ticks);
-        }
         if (opt->bench) {
             samples[ran] = schway__bench_us(schway__clock_ns() - start_ns);
         }

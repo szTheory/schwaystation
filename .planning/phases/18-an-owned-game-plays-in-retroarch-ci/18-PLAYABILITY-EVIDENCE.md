@@ -480,3 +480,58 @@ zero billable milliseconds for both runs, which is not a dollar estimate. Exact 
 On the hosted Mac, the scheduled runner reference hash was `fec27be9c36d8461c204b19f08ae3ada5760941a43bd551faa231d4ba4cf574a`. The generated BSV normalized to 1,499 frames at runner offset 1 with its first scheduled Cross at frame 520, and the replay-only screenshot matched runner frame 61. The 1,500-frame Matroska video and PCM stream metadata checks passed. Extracted PCM was 4,421,388 bytes (1,105,347 stereo pairs) versus the 4,418,436-byte runner reference (1,104,609 pairs), an excess of 738 pairs. Neither the capture-start nor capture-end window matched the reference; the capture-start comparison first differed at sample-pair index 382,101. This is the same index where local no-input and scheduled-input runner PCM first diverge, tying the transition to the guest's first Cross-driven pitch change. The capture bytes were not uploaded, so this does not prove whether the excess forms one inserted batch or establish whether RetroArch actually applied that edge at the expected frame.
 
 The reviewed follow-up adds a failure-only prefix/suffix check that can report whether deleting the excess at a contiguous position reproduces the reference. It never trims or accepts the capture; exact PCM equality remains required. Synthetic positive and negative insertion controls passed locally. The existing selected-frame, Cross-edge and shifted-control image checks now run before PCM validation so the PCM failure cannot hide their results. After the independent review, `cmake --workflow --preset ci` exited 0 on the diagnostic change: 756/756 tests passed in 77.01 seconds, all three packages were produced, and 8/8 release checks passed in 1.47 seconds. The workflow pins/timeouts, exact 4,809-line repository-check budget, sorted inventories, disc-registration route and repository budgets also passed. A new exact-head hosted run remains pending; no phase or playability requirement is complete yet.
+
+## Clock-aligned input/video candidate (2026-12-04)
+
+PR #52 diagnostic head `79a11eacac567347e0e03f05b4f5d0fd7482b6ee` ran in PR CI
+[47346677020](https://github.com/szTheory/schwaystation/actions/runs/47346677020); the run and its redundant Nightly
+[47346677408](https://github.com/szTheory/schwaystation/actions/runs/47346677408) are both cancelled. The Mac ARM64
+job reached the callback trace and reproduced the frame/audio mismatch. Its CI run started the Mac job 31 seconds
+after workflow start; the pinned media tool build took 55 seconds, legacy fixture generation 23 seconds, and
+Mac build/test/package 4m34s before the host predicate. The host mismatch ended that run before a complete
+critical-path measurement. The timing API returned zero billable milliseconds, not a cost estimate.
+
+The trace makes the two offsets distinct. Runner call 520 and RetroArch call 519 ended at the same emulated tick
+(`293460745`); runner input already had Cross, while RetroArch had not applied it until call 520. RetroArch call
+520 then matched runner call 521's tick within one cycle (`294026949` versus `294026950`), and its captured video
+frame 520 exactly matched runner frame 521. The candidate therefore schedules BSV input at input offset 2 and
+maps captured video with offset 1. With the fixture's first Cross at runner frame 520, movie frame 518 is applied
+on RetroArch callback 519. The exact edge pair is capture frame 518 (neutral) → runner frame 519, followed by
+capture frame 519 (Cross) → runner frame 520. The shifted-input control ends at capture frame 518 and compares
+against runner frame 519 at the same tick. The selected zero-based Matroska indices 600 and 1,200 continue to
+use runner frames 601 and 1,201.
+
+At 1,500 RetroArch callbacks, the final tick was `848906649`; runner frame 1,501 ends at that same tick. The
+hosted capture contained 1,105,347 stereo sample pairs (4,421,388 bytes), while the earlier 1,500-frame runner
+reference contained 1,104,609 pairs. The candidate now generates the runner reference for 1,501 frames. The
+captured PCM bytes were not uploaded, so exact PCM equality remains unproven and is still required on the next
+host run. No PCM trimming, prefix allowance, tolerance, or quality-bound increase is introduced.
+
+The prior diagnostic instrumentation also caused unrelated CI failures: Cachegrind exceeded its per-frame
+ceilings by 101 cycles, the WASM runner was 4,485 bytes above its size ceiling, and MSVC rejected `getenv` under
+its deprecation warning policy. Those diagnostic hooks and the extra callback-core build are removed from the
+candidate; no perf or WASM bound was widened. The canceled run did not establish the complete CI critical path.
+
+Independent review initially found that the offset change left the Cross checks one frame late and that the
+summary labels described input frames as output frames. Both findings are resolved in `18-REVIEW.md`. The
+candidate now derives the capture edge from the input offset, checks both neutral and Cross output against
+runner frames 519/520, reports separate capture and runner frame pairs, and preserves exact image/PCM equality.
+
+Local evidence on the reviewed candidate:
+
+- `python3 -I tests/retroarch/verify.py game-results-self-test tests/fixtures/playable.inputs` and
+  `python3 -I tests/retroarch/verify.py self-test`: exit 0; offset, result, parser and PCM negative controls passed.
+- `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake`: exit 0; the two offset domains,
+  neutral/Cross frame pair, same-tick shifted control, and strict PCM checks are connected.
+- `cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake`: exit 0; host action and workflow
+  registration are connected.
+- `ctest --test-dir build/ci --output-on-failure --no-tests=error --parallel 2 -R '^(fixtures[.]retroarch[.](capture_config|parsers)|fixtures[.]playable[.](input_mapping|output_controls))$'`:
+  exit 0; 4/4 passed in 1.13 seconds.
+- `cmake --workflow --preset ci`: exit 0; 756/756 tests passed in 83.69 seconds, all three packages were
+  produced, and 8/8 release checks passed in 1.67 seconds. `policy.quality_metrics` passed in 48.98 seconds.
+- `cmake -DROOT=. -P tests/cmake/budgets.cmake` and `git diff --check origin/main`: exit 0.
+
+The pinned RetroArch host remains unavailable locally, and the latest usable host capture did not retain PCM
+bytes. The next exact-head hosted run must pass both game sessions, both edge images, exact full-stream PCM,
+repeated A/V equality, all prior RetroArch predicates, every required CI platform/job, and the eight-file hash
+comparison before PLAY-01 or PLAY-02 can be completed. No generated capture bytes are committed.
