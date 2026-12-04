@@ -33,8 +33,11 @@ zero-based Matroska frame indices use video index offset two. The selected
 indices 600 and 1,200 therefore compare with runner frames 602 and 1,202. The
 runner PCM reference executes 1,501 frames because the hosted clock trace showed the
 1,500th RetroArch callback ending at the same tick as runner frame 1,501. The
-next successful pinned-host run must still prove exact whole-stream PCM
-equality and both Cross-edge image matches. No audio window search, silence
+exact-head [PR run](https://github.com/szTheory/schwaystation/actions/runs/47364699451)
+proved exact whole-stream PCM equality and both Cross-edge image matches in its
+[RetroArch host job](https://github.com/szTheory/schwaystation/actions/runs/47364699451/job/145151513502).
+The [Phase 18 evidence record](../.planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-PLAYABILITY-EVIDENCE.md)
+lists the measured mappings and hashes. No audio window search, silence
 trimming, resampling, or tolerance is used.
 
 The job summary keeps only `game-predicates.txt` and named SHA-256 lines in

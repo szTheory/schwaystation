@@ -4802,3 +4802,24 @@ workflow pins/timeouts, disc-registration routing and repository budgets.
 Next actor: the Phase 18 executor commits only task-owned phase files and pushes PR #52. Inspect exact-head CI and
 Nightly while/after they run. Phase verification and release remain gated on both integrated game runs and every
 existing host predicate passing; Phase 19 remains out of scope until Phase 18 release.
+
+### Phase 18 Plan 08 exact-head proof complete (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The corrected code head
+`e1f561c03b7ccce62674d7f0bc7023a3fa754df8` passed local `cmake --workflow --preset ci` (756/756 tests, three
+packages, 8/8 release checks, and the existing quality bound). PR CI
+[47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451) and Nightly
+[47364699336](https://github.com/szTheory/schwaystation/actions/runs/47364699336) both completed successfully on
+that exact head. The pinned RetroArch host job proved both 1,500-frame normal-disc game sessions, exact PCM
+equality and repeated A/V equality, and selected zero-based video indexes 600/1200 against runner frames
+602/1202. All older host predicates and the eight-file hash comparison passed. Generated game captures and PCM
+bytes were not retained. The CI efficiency review found BE32 media at 42m58s as the PR critical path and Nightly
+fuzz at 15m34s; no safe coverage-preserving change supported by this run would shorten either path.
+
+Plan 18-08 now has its required summary and PLAY-01/PLAY-02 evidence. The active standard-depth code review found
+one stale pending statement in `docs/playability-testing.md`; it now links the exact passing PR/host run, and
+`18-REVIEW-DISPOSITION.md` records it fixed. The documentation-only correction passed the repository budget and
+diff checks. The manifest-required regression gate reran `cmake --workflow --preset ci`: 756/756 tests passed in
+83.58 seconds, all three packages were produced, and 8/8 release checks passed. Source and workflow code are
+unchanged. Next: dispatch the Phase 18 goal verifier. Only a passed verifier routes to the already-authorized
+ship/release workflow. Phase 19 remains gated on Phase 18 release. No owner action is needed before those steps.

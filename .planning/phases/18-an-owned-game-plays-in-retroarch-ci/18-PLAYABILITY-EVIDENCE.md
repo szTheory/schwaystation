@@ -575,8 +575,47 @@ Focused local checks on the offset-correction working tree:
   exit 0.
 - `cmake -DROOT=. -P tests/cmake/budgets.cmake`, the exact 4,809-line check, sorted inventories, and
   `git diff --check origin/main`: exit 0.
+- `cmake --workflow --preset ci` on repaired commit `e1f561c0`: exit 0; 756/756 tests passed in 82.86 seconds,
+  all three macOS arm64 packages were produced, and 8/8 release checks passed in 1.68 seconds. The local
+  `policy.quality_metrics` producer passed in 48.50 seconds against its existing bound. No quality limit changed.
 
-The independent re-review and final local CI workflow on the repaired commit remain pending. The next hosted
+The independent re-review is clear, and the repaired commit passes the full local CI workflow. The next hosted
 run must prove selected frames 600/1200 against runner frames 602/1202, then complete every required platform,
 the old RetroArch predicates, exact PCM equality, repeated A/V equality, and eight-file hash equality on one
 head. No generated capture bytes are committed.
+
+## Corrected video-index mapping on the exact head (2026-12-04)
+
+PR run [47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451) used head
+`e1f561c03b7ccce62674d7f0bc7023a3fa754df8`. Its macOS ARM64 `RetroArch host integration` step completed with
+success in 3m48s (job [145151513502](https://github.com/szTheory/schwaystation/actions/runs/47364699451/job/145151513502)).
+The host log shows the selected zero-based Matroska indexes 600 and 1,200 generating runner references at
+frames 602 and 1,202 (`VIDEO_INDEX_OFFSET=2`). Both 1,500-frame game runs and `verify.py game-results` passed
+with input/capture/video offsets 2/1/2. Each run produced 1,105,347 nonzero stereo PCM sample pairs and the
+same PCM SHA-256 `36f17079b13f086bbae31437590888737d89d49d97d203eb20ed19178f4084bb`; the verifier's exact
+runner PCM and selected video comparisons exited successfully. The resulting selected video hashes are
+`8c8777b5479dfa4da9aa3926031b2a1aadc4dc04b7ae316df28b366c40bca50e` (index 600) and
+`a8670408218c943b9709aac908df9462bd5eae4713c5244a57667eac3bce370a` (index 1,200). Replay-only frame 61,
+shifted-input rejection, card save/resume, replay video, tone capture, and the existing runner-image comparisons
+also passed in that host step. Captures and PCM bytes were not uploaded.
+
+Exact-head PR CI [47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451) completed
+success in 43m47s on the same SHA. All six native build/package legs, WASI, ASan, both BE32 shards, perf,
+no-FP, OpenBIOS, GPU reference, hygiene, release rehearsal and the required roll-up passed. The Mac ARM host
+job completed in 11m18s, including the 3m48s RetroArch step. BE32 broad took 35m39s and BE32 media took
+42m58s. The exact-head hash-equality job completed in 8s and reported `hashes: 8 identical files`; the
+required roll-up passed in 6s. No generated capture or PCM bytes were uploaded.
+
+Nightly PR run [47364699336](https://github.com/szTheory/schwaystation/actions/runs/47364699336) completed
+success in 15m45s. The full-vector job took 1m10s, benchmark lanes took 39–78s, and bounded fuzz took 15m34s.
+Both workflows started their substantive jobs promptly and ran independent lanes in parallel. The GitHub timing
+endpoint reported zero billable milliseconds for both runs; that is not a dollar estimate.
+
+CI efficiency review: the previous successful BE32 run took 26m30s broad and 39m03s media; this run took
+35m39s and 42m58s after Phase 18 changed the workload. The increase merits tracking but does not identify a safe
+case to drop; the two required shards run in parallel and cover distinct selectors. The bounded fuzz campaign
+is the Nightly long pole, and no quality-preserving reduction was supported. Windows ARM's standalone
+quality-metric preflight took 2m31s (Windows x64: 47s), but the full required test suite still runs that metric
+on both Windows legs; removing only the ARM early preflight would save runner time without shortening this
+run's critical path, which was BE32 media. No workflow edit or extra full matrix was justified by this exact-head
+run. GitHub's zero billable-millisecond report does not establish a monetary cost.

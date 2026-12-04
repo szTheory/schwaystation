@@ -1,39 +1,76 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-reviewed: 2026-12-04T09:33:26Z
+reviewed: 2026-12-04T16:31:05Z
 depth: standard
-files_reviewed: 13
+files_reviewed: 27
 files_reviewed_list:
+  - .github/workflows/ci.yml
+  - cmake/FixtureMediaToolchain.cmake
+  - cmake/PlayableFixture.cmake
+  - docs/testing.md
+  - docs/playability-testing.md
+  - docs/embedding.md
+  - libretro/libretro.c
+  - quality.json
+  - scripts/classify-changes.sh
   - src/state.c
+  - src/state.h
+  - src/state_diagnostic.h
+  - tests/cmake/ci_route_controls.cmake
+  - tests/cmake/quality_controls.cmake
+  - tests/cmake/workflows.cmake
+  - tests/core/inventory.txt
   - tests/core/test_state.c
   - tests/core/tests.cmake
-  - tests/core/inventory.txt
-  - .github/workflows/ci.yml
-  - tests/cmake/workflows.cmake
-  - docs/embedding.md
-  - quality.json
-  - tests/retroarch/verify.py
+  - tests/fixtures/media_generator.py
+  - tests/fixtures/media_toolchain_controls.cmake
+  - tests/fixtures/playable.xml
+  - tests/fixtures/manifest.txt
+  - tests/libretro/host.c
   - tests/retroarch/action.yml
+  - tests/retroarch/run_retroarch.cmake
   - tests/retroarch/config_controls.cmake
-  - scripts/classify-changes.sh
-  - tests/cmake/ci_route_controls.cmake
+  - tests/retroarch/verify.py
 findings:
   critical: 0
-  warning: 0
+  warning: 1
   info: 0
-  total: 0
+  total: 1
   necessity: 0
-status: clean
+status: issues_found
 ---
 
 # Phase 18: Code Review Report
 
-**Reviewed:** 2026-12-04T09:33:26Z
+**Reviewed:** 2026-12-04T16:31:05Z
 **Depth:** standard
-**Files Reviewed:** 13
-**Status:** clean
+**Files Reviewed:** 27
+**Status:** issues_found
 
-## Summary
+## Current selected-head review (2026-12-04)
+
+Reviewed the current Phase 08 implementation scope at standard depth. The selected source head is
+`e1f561c03b7ccce62674d7f0bc7023a3fa754df8`, with no source changes after it. No code, security, or CI
+correctness defect was confirmed. One current documentation statement is stale: the exact selected-head
+hosted run already established the PCM and Cross-edge predicates that the guide says remain pending.
+
+## Narrative Findings (AI reviewer)
+
+### WR-02: Stale hosted-proof wording in playability guidance
+
+**Severity:** WARNING
+**File:** `docs/playability-testing.md:36-37`
+**Issue:** The guide says the next successful pinned-host run must prove exact whole-stream PCM equality and
+both Cross-edge image matches. PR CI run [47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451),
+RetroArch job [145151513502](https://github.com/szTheory/schwaystation/actions/runs/47364699451/job/145151513502),
+already proved those predicates on the selected head. The wording misstates the evidence and can prompt an
+unnecessary hosted rerun.
+**Fix:** State that the exact-head run proved these predicates and link the run or its evidence artifact.
+
+The dated review history and dispositions below are preserved as historical records; this finding is the
+current standard-depth result.
+
+## Prior review summary (2026-12-04T09:33:26Z)
 
 The targeted re-review confirms both prior findings are resolved. The WASI job now builds and copies the external CHD helper before configuring the CHD-enabled preset, while media and fixture creation remain later. The frame-bound comment now describes the deferred cross-field check, and the following comment explains the loaded-state overrun exception alongside the no-content rule.
 
@@ -60,7 +97,7 @@ checks post-comparison cleanup, records the original mismatch outside the neighb
 initialization and checks before PCM, and requires all three failure categories in the final aggregate. Focused
 verification passed after fixing the test's relative-to-absolute source offset calculation.
 
-## Narrative Findings (AI reviewer)
+## Prior narrative findings (AI reviewer)
 
 All reviewed files meet quality standards. No blocking findings remain.
 
