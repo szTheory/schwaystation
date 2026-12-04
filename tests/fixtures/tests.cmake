@@ -1071,6 +1071,12 @@ schway_add_test(NAME fixtures.playable.input_mapping
     input-mapping-self-test "${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs"
   LABELS fixtures portable TIMEOUT 30)
 
+# Fault prevented: repeated RetroArch game captures or their runner reference drifting in named A/V results.
+schway_add_test(NAME fixtures.playable.output_controls
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py"
+    game-results-self-test "${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs"
+  LABELS fixtures portable TIMEOUT 30)
+
 # The stub kernel in the core, white-box: the test sees src/ to read the committed array.
 add_executable(schwaystation-test-boot ${CMAKE_CURRENT_LIST_DIR}/boot_tests.c)
 target_include_directories(schwaystation-test-boot PRIVATE ${PROJECT_SOURCE_DIR}/src)

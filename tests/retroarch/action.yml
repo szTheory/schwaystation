@@ -38,27 +38,81 @@ runs:
         version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/RetroArch.app/Contents/Info.plist)
         echo "RetroArch $version"
         test "$version" = 1.22.2
-    - name: RetroArch captures lossless game video and audio
-      id: game_av
-      if: ${{ !cancelled() }}
+    - name: Runner references for selected game frames
+      shell: bash
+      run: |
+        set -eu
+        runner_dir=build/ci/retroarch/game-runner
+        ffmpeg=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
+        mkdir -p "$runner_dir"
+        for frame in 600 1200; do
+          runner_frame=$((frame + 1))
+          png="$runner_dir/runner.$frame.png"
+          bmp="$runner_dir/runner.$frame.bmp"
+          rm -f "$png" "$bmp"
+          build/runner/bin/schwaystation-run --region ntsc-u --bios build/ci/openbios/openbios.bin \
+            --disc build/ci/fixtures/playable/playable.cue --boot full --frames "$runner_frame" \
+            --inputs tests/fixtures/playable.inputs --png "$runner_frame:$png"
+          DYLD_LIBRARY_PATH=build/ci/phase18-media-tools/encoder/ffmpeg/install/lib \
+            "$ffmpeg" -hide_banner -v error -i "$png" -frames:v 1 -y "$bmp"
+        done
+    - name: RetroArch plays and records game A
+      id: game_a
       shell: bash
       run: >-
         cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
         -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
-        -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-av"
-        "-DSHOT=$PWD/build/frames/game-av" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
+        -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-a"
+        "-DSHOT=$PWD/build/ra-game-a/game" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
         -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
         -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
         -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe
-        -DVERIFY=tests/retroarch/verify.py -DMODE=game-av-capture -DFRAMES=1500
+        -DVERIFY=tests/retroarch/verify.py -DINPUTS=tests/fixtures/playable.inputs
+        -DFRAME_OFFSET=1 -DSAMPLE_PREFIX_FRAMES=0 -DRUNNER=build/runner/bin/schwaystation-run
+        -DMODE=game -DFRAMES=1500
         -P tests/retroarch/run_retroarch.cmake
-    - name: Require finalized native audio and unified capture
+    - name: RetroArch plays and records game B
+      id: game_b
+      if: ${{ steps.game_a.outcome == 'success' && !cancelled() }}
+      shell: bash
+      run: >-
+        cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
+        -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
+        -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-game-b"
+        "-DSHOT=$PWD/build/ra-game-b/game" -DSYSTEM_BIOS=build/ci/openbios/openbios.bin
+        -DCONTENT=build/ci/fixtures/playable/playable.cue -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm
+        -DFFMPEG=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
+        -DFFPROBE=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe
+        -DVERIFY=tests/retroarch/verify.py -DINPUTS=tests/fixtures/playable.inputs
+        -DFRAME_OFFSET=1 -DSAMPLE_PREFIX_FRAMES=0 -DRUNNER=build/runner/bin/schwaystation-run
+        -DMODE=game -DFRAMES=1500
+        -P tests/retroarch/run_retroarch.cmake
+    - name: Compare named game results and write the job summary
+      id: game_results
+      shell: bash
+      run: |
+        set -eu
+        python3 tests/retroarch/verify.py game-results \
+          tests/fixtures/playable.inputs build/ra-game-a build/ra-game-b \
+          build/ci/retroarch/game-runner build/ci/retroarch/game-reference.pcm \
+          1500 1 0 build/ci/retroarch
+        {
+          printf '%s\n\n' '## RetroArch playable game results'
+          cat build/ci/retroarch/game-predicates.txt
+          printf '\n'
+          cat build/ci/retroarch/game-results.sha256
+        } >> "$GITHUB_STEP_SUMMARY"
+    - name: Require both complete integrated game runs
       if: ${{ !cancelled() }}
       shell: bash
       env:
-        AV_OUTCOME: ${{ steps.game_av.outcome }}
+        GAME_A_OUTCOME: ${{ steps.game_a.outcome }}
+        GAME_B_OUTCOME: ${{ steps.game_b.outcome }}
+        RESULTS_OUTCOME: ${{ steps.game_results.outcome }}
       run: |
-        test "$AV_OUTCOME" = success
+        test "$GAME_A_OUTCOME" = success
+        test "$GAME_B_OUTCOME" = success
+        test "$RESULTS_OUTCOME" = success
     - name: RetroArch saves and resumes both cards
       shell: bash
       run: >-
