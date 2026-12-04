@@ -2130,6 +2130,43 @@ static size_t lr_state_serialized_size(void)
     return envelope_size + core_size;
 }
 
+static void lr_log_state_rejection(const char *operation, const char *reason)
+{
+    struct retro_log_callback callback;
+    if (env_cb == NULL || operation == NULL || reason == NULL) {
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) && callback.log != NULL) {
+        callback.log(RETRO_LOG_WARN, "schwaystation: %s rejected: %s\n", operation, reason);
+    }
+}
+
+static const char *lr_state_envelope_rejection(const uint8_t *bytes, size_t len,
+                                                size_t serialized_size, size_t core_size,
+                                                size_t cheat_size)
+{
+    if (inst == NULL) return "no loaded instance";
+    if (bytes == NULL) return "null state buffer";
+    if (serialized_size == 0u) return "state size unavailable";
+    if (len != serialized_size) return "unexpected state length";
+    if (len < LR_STATE_HEADER_SIZE) return "truncated state header";
+    if (memcmp(bytes, "SCHL", 4u) != 0) return "invalid state magic";
+    if (lr_state_get_u16(bytes + 4u) != LR_STATE_VERSION) return "unsupported state version";
+    if (lr_state_get_u16(bytes + 6u) != LR_STATE_HEADER_SIZE) return "invalid state header size";
+    if (lr_state_get_u32(bytes + 8u) != serialized_size) return "invalid declared state length";
+    if (lr_state_get_u32(bytes + 12u) != core_size) return "invalid declared core state length";
+    if (lr_state_get_u32(bytes + 16u) != cheat_size) return "invalid declared cheat state length";
+    if (!lr_state_zero_bytes(bytes + 24u, LR_STATE_HEADER_SIZE - 24u)) {
+        return "nonzero reserved state header bytes";
+    }
+    if (lr_state_get_u32(bytes + LR_STATE_CHECKSUM_OFFSET) !=
+        lr_state_checksum(bytes, serialized_size)) {
+        return "state envelope checksum mismatch";
+    }
+    return NULL;
+}
+
 /* L8953-9007: a fixed-size little-endian host envelope saves the canonical
    cheat table beside the unchanged, validated library state. The .info
    savestate claim remains disabled until release evidence covers RetroArch. */
@@ -2144,8 +2181,12 @@ bool retro_serialize(void *data, size_t len)
     const size_t serialized_size = lr_state_serialized_size();
     const size_t core_size = inst != NULL ? schway_state_size(inst) : 0u;
     const size_t cheat_size = SCHWAY_HOST_CHEAT_SERIALIZED_SIZE;
-    if (inst == NULL || bytes == NULL || serialized_size == 0u || len != serialized_size ||
-        !schway__host_cheats_validate(&lr_cheats)) {
+    if (inst == NULL || bytes == NULL || serialized_size == 0u || len != serialized_size) {
+        lr_log_state_rejection("save state", "invalid buffer or state size");
+        return false;
+    }
+    if (!schway__host_cheats_validate(&lr_cheats)) {
+        lr_log_state_rejection("save state", "invalid cheat state");
         return false;
     }
 
@@ -2156,9 +2197,14 @@ bool retro_serialize(void *data, size_t len)
     lr_state_put_u32(bytes + 8u, (uint32_t)serialized_size);
     lr_state_put_u32(bytes + 12u, (uint32_t)core_size);
     lr_state_put_u32(bytes + 16u, (uint32_t)cheat_size);
-    if (!schway__host_cheats_encode(&lr_cheats, bytes + LR_STATE_HEADER_SIZE, cheat_size) ||
-        schway_save_state(inst, bytes + LR_STATE_HEADER_SIZE + cheat_size, core_size) !=
-            SCHWAY_STATUS_OK) {
+    if (!schway__host_cheats_encode(&lr_cheats, bytes + LR_STATE_HEADER_SIZE, cheat_size)) {
+        lr_log_state_rejection("save state", "could not encode cheat state");
+        return false;
+    }
+    schway_status status = schway_save_state(inst, bytes + LR_STATE_HEADER_SIZE + cheat_size,
+                                              core_size);
+    if (status != SCHWAY_STATUS_OK) {
+        lr_log_state_rejection("save state", schway_status_string(status));
         return false;
     }
     lr_state_put_u32(bytes + LR_STATE_CHECKSUM_OFFSET,
@@ -2174,22 +2220,21 @@ bool retro_unserialize(const void *data, size_t len)
     const size_t cheat_size = SCHWAY_HOST_CHEAT_SERIALIZED_SIZE;
     const size_t cheat_offset = LR_STATE_HEADER_SIZE;
     const size_t core_offset = cheat_offset + cheat_size;
-    if (inst == NULL || bytes == NULL || serialized_size == 0u || len != serialized_size ||
-        len < LR_STATE_HEADER_SIZE || memcmp(bytes, "SCHL", 4u) != 0 ||
-        lr_state_get_u16(bytes + 4u) != LR_STATE_VERSION ||
-        lr_state_get_u16(bytes + 6u) != LR_STATE_HEADER_SIZE ||
-        lr_state_get_u32(bytes + 8u) != serialized_size ||
-        lr_state_get_u32(bytes + 12u) != core_size ||
-        lr_state_get_u32(bytes + 16u) != cheat_size ||
-        !lr_state_zero_bytes(bytes + 24u, LR_STATE_HEADER_SIZE - 24u) ||
-        lr_state_get_u32(bytes + LR_STATE_CHECKSUM_OFFSET) !=
-            lr_state_checksum(bytes, serialized_size)) {
+    const char *envelope_rejection = lr_state_envelope_rejection(
+        bytes, len, serialized_size, core_size, cheat_size);
+    if (envelope_rejection != NULL) {
+        lr_log_state_rejection("load state", envelope_rejection);
         return false;
     }
 
     schway__host_cheats candidate;
-    if (!schway__host_cheats_decode(&candidate, bytes + cheat_offset, cheat_size) ||
-        schway_load_state(inst, bytes + core_offset, core_size) != SCHWAY_STATUS_OK) {
+    if (!schway__host_cheats_decode(&candidate, bytes + cheat_offset, cheat_size)) {
+        lr_log_state_rejection("load state", "invalid cheat state");
+        return false;
+    }
+    schway_status status = schway_load_state(inst, bytes + core_offset, core_size);
+    if (status != SCHWAY_STATUS_OK) {
+        lr_log_state_rejection("load state", schway_status_string(status));
         return false;
     }
     lr_cheats = candidate;

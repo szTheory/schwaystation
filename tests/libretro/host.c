@@ -209,11 +209,15 @@ static const uint8_t *libretro_state_core_payload(const uint8_t *bytes, size_t t
     return bytes + LR_TEST_STATE_CORE_OFFSET;
 }
 
+static char log_message[512];
+
 static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t candidate_size,
                                                const uint8_t *baseline, size_t baseline_size,
                                                const char *label)
 {
+    static const char rejection_prefix[] = "schwaystation: load state rejected: ";
     unsigned char *after = baseline_size != 0u ? (unsigned char *)malloc(baseline_size) : NULL;
+    const char *rejection;
     int saved = 0;
 
     CHECK(candidate != NULL);
@@ -224,7 +228,11 @@ static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t 
         return;
     }
 
+    log_message[0] = '\0';
     CHECK_EQ_U64(p_unserialize(candidate, candidate_size), false);
+    rejection = strstr(log_message, rejection_prefix);
+    CHECK(rejection != NULL);
+    CHECK(rejection != NULL && rejection[sizeof rejection_prefix - 1u] != '\0');
     saved = p_serialize(after, baseline_size) ? 1 : 0;
     CHECK(saved);
     if (saved && memcmp(after, baseline, baseline_size) != 0) {
@@ -332,7 +340,6 @@ static const char *option_value; /* what GET_VARIABLE answers */
 static const char *machine_option_value = "pu18";
 static const char *boot_option_value = "full";
 static bool option_updated;      /* what GET_VARIABLE_UPDATE answers, once */
-static char log_message[512];
 static unsigned av_info_calls;
 static struct retro_system_av_info av_info_sent;
 static unsigned geometry_calls;

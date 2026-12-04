@@ -180,7 +180,11 @@ if(MODE STREQUAL "game")
       --max-frames-ss "--max-frames-ss-path=${neutral_shot}" "${CONTENT}"
     RESULT_VARIABLE seed_result OUTPUT_VARIABLE seed_log ERROR_VARIABLE seed_error TIMEOUT 50)
   string(APPEND seed_log "${seed_error}")
-  string(SUBSTRING "${seed_log}" 0 8192 seed_log)
+  string(LENGTH "${seed_log}" seed_log_length)
+  if(seed_log_length GREATER 8192)
+    math(EXPR seed_log_start "${seed_log_length} - 8192")
+    string(SUBSTRING "${seed_log}" ${seed_log_start} 8192 seed_log)
+  endif()
   file(WRITE "${RA_DIR}/neutral.log" "${seed_log}")
   if(NOT seed_result STREQUAL "0" OR NOT EXISTS "${neutral_movie}" OR NOT EXISTS "${neutral_shot}")
     message(FATAL_ERROR "RetroArch neutral game seed failed (${seed_result}); BSV or screenshot missing. Log:\n${seed_log}")
@@ -270,6 +274,14 @@ if(MODE STREQUAL "game")
   execute_process(COMMAND python3 "${VERIFY}" compare "${replay_probe_runner_bmp}" "${replay_probe_bmp}" 320 240
     RESULT_VARIABLE replay_compare_result OUTPUT_VARIABLE replay_compare_output ERROR_VARIABLE replay_compare_error)
   if(NOT replay_compare_result STREQUAL "0")
+    file(STRINGS "${RA_DIR}/neutral.log" seed_state_log_lines
+      REGEX "[Ss]erial|[Ss]tate|[Ww]arning|[Ee]rror|[Ff]ailed"
+      LIMIT_COUNT 80)
+    if(seed_state_log_lines)
+      string(REPLACE ";" "\n" seed_state_log_summary "${seed_state_log_lines}")
+    else()
+      set(seed_state_log_summary "no state or serialization warning lines")
+    endif()
     file(STRINGS "${RA_DIR}/replay-preflight.log" replay_probe_log_lines
       REGEX "[Rr]eplay|[Uu]nserial|[Dd]eserial|[Ss]tate|[Ww]arning|[Ee]rror|[Ff]ailed"
       LIMIT_COUNT 80)
@@ -278,7 +290,7 @@ if(MODE STREQUAL "game")
     else()
       set(replay_probe_log_summary "no replay or core-state warning lines")
     endif()
-    message(FATAL_ERROR "RetroArch replay-only preflight differed from runner frame ${replay_probe_runner_frame}: ${replay_compare_output}${replay_compare_error}\nRetroArch replay-only/state diagnostics:\n${replay_probe_log_summary}")
+    message(FATAL_ERROR "RetroArch replay-only preflight differed from runner frame ${replay_probe_runner_frame}: ${replay_compare_output}${replay_compare_error}\nRetroArch neutral seed state/serialization diagnostics:\n${seed_state_log_summary}\nRetroArch replay-only/state diagnostics:\n${replay_probe_log_summary}")
   endif()
   file(REMOVE "${replay_probe_shot}" "${replay_probe_bmp}" "${replay_probe_runner_png}"
     "${replay_probe_runner_bmp}")

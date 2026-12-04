@@ -125,3 +125,51 @@ alone is insufficient.
 When the repaired exact-head run completes, record its URL, actual predicates, duration, slowest jobs, repeated
 work and billing-data availability here. Preserve every required job, platform, case, assertion and quality
 bound. Do not retain raw logs or media bytes.
+
+## Checkpoint rejection and diagnostic candidate (2026-12-04)
+
+PR #52 head `cd74006210c9b637ab6810318a7264cac8f8f7cf` reached the new replay-only comparison in
+[CI run 47268736920](https://github.com/szTheory/schwaystation/actions/runs/47268736920). The canonical schedule
+still normalized to 1,499 frames at runner offset 1, the first Cross edge remained at movie frame 520, and the
+one-frame-shifted control was rejected. The replay screenshot remained black. The now-visible RetroArch message
+was `[Replay] Failed to deserialize checkpoint`, followed by a core-state load failure. This localizes the
+failure to the initial BSV checkpoint restore; capture ordering and the edited joypad schedule are not the cause.
+The core log still collapsed all libretro rejection branches to `false`, so it did not identify whether the
+host envelope, canonical cheat table, or library state was rejected.
+
+The macOS ARM64 host job failed after 10m05s. The run ended as cancelled after 717 seconds (11m57s) when the
+remaining matrix was stopped; `CI required` failed, so there was no valid critical-path result. The timing API
+reported zero billable milliseconds for Ubuntu, macOS and Windows, which is not a cost estimate. The failing run
+did not upload replay, screenshot, PCM, BIOS or disc bytes.
+
+Nightly [run 47268736997](https://github.com/szTheory/schwaystation/actions/runs/47268736997) was stopped after
+144 seconds (2m24s). Its vector and four benchmark jobs had completed; fuzz had run for 132 seconds. A changed-file
+check showed this head changed the RetroArch harness and planning evidence but not emulator source, fixtures,
+vectors or fuzz inputs, and the unchanged emulator inputs had passed the previous Nightly
+[run 47265602855](https://github.com/szTheory/schwaystation/actions/runs/47265602855). Stopping the duplicate
+fuzz work preserved the required pull-request host gate. The timing API again reported zero billable milliseconds,
+not a cost estimate.
+
+The diagnostic candidate now logs save-state failures with the library's status text, identifies each rejected
+host-state envelope condition, and separately reports invalid cheat state or core-state status. The RetroArch
+failure includes filtered state/serialization lines from both the seed and replay logs; both logs retain their
+last 8 KiB so startup output cannot clip the relevant failure. The host integration now requires a nonempty
+rejection reason. This is diagnostic only: disc identity and serialized data validation remain unchanged.
+
+Independent review found and resolved two gaps: seed output originally retained its first 8 KiB, and the host
+assertion initially checked only the diagnostic prefix. The final reviewed delta had no findings. Local checks:
+
+| Command | Result |
+| --- | --- |
+| `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake` | Exit 0; seed and replay tail retention, filtering and failure ordering checked. |
+| `cmake --build --preset ci --target schwaystation-test-libretro-host` | Exit 0; libretro core and rejection test rebuilt. |
+| `build/ci/tests/schwaystation-test-libretro-host build/ci/libschwaystation-libretro-card-test.so cheats-state` | Exit 0; state rejection diagnostics and state preservation passed. |
+| `cmake --workflow --preset ci` | Exit 0; 755/755 tests in 86.48 seconds, all three packages, and 8/8 release checks in 1.69 seconds. |
+| `cmake --workflow --preset hygiene` | Exit 0; 22/22 checks in 56.84 seconds. |
+
+The workflow routing did not change, and the prior Act dry-run still covers it. Act cannot run the pinned macOS
+RetroArch host integration; the required hosted check remains. The longest local checks were the quality metric
+(50.56s), `libretro.host` (38.82s) and `libretro.input.movies` (26.38s); they cover different behavior, so no
+safe duplicate-work removal was found. No task-owned process or Docker resource remains. The next exact-head CI
+run must report the specific checkpoint rejection reason before any identity or state-validation change is
+considered; the required playability predicates above remain pending.

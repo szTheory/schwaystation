@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 8
 status: executing
-last_updated: "2026-12-04T04:41:07Z"
+last_updated: "2026-12-04T05:15:17Z"
 last_activity: 2026-12-04
-last_activity_desc: Replaced the unsafe serialless save-state fix with a reviewed synthetic-serial playable fixture; local CI passes, exact-head hosted retry is next
-state_head: 766b2a5
+last_activity_desc: Diagnosed RetroArch BSV checkpoint rejection, added reviewed libretro state-rejection diagnostics, and passed local CI and hygiene; exact-head hosted probe is next
+state_head: cd740062
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. The replay-only preflight proved the BSV playback screenshot is black before recording but did not reveal why; the hosted error path hid RetroArch's state log. The reviewed diagnostic patch retains and reports the bounded log tail, passes the full local workflow, and needs the next exact-head hosted host probe.
-Last activity: 2026-12-04 -- diagnosed black replay-only output, exposed bounded RetroArch state diagnostics, and passed review plus local CI
+Status: Plan 18-08 remains active. Exact-head CI exposed that RetroArch fails while restoring the BSV checkpoint; the new reviewed candidate reports the libretro envelope or core-state rejection reason and includes bounded seed/replay logs. Focused checks, full local CI and hygiene passed. Run the exact-head hosted probe next; leave disc identity and state validation unchanged until its reason is known.
+Last activity: 2026-12-04 -- identified BSV checkpoint restore as the failure, added state-rejection diagnostics, and passed review, local CI and hygiene
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
