@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 8
 status: executing
-last_updated: "2026-12-04T07:48:22Z"
+last_updated: "2026-12-04T07:57:19Z"
 last_activity: 2026-12-04
-last_activity_desc: Reproduced a bounded loaded-state frame overrun, committed the reviewed correction and early WASI metric step; local CI and hygiene passed; exact-head hosted verification is next
-state_head: 77ba7f6d
+last_activity_desc: Exact changed-head WASI producer measured 1001090 bytes; updated the bound locally while the original run continues its host lanes
+state_head: 61346ec9
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,30 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. CI run 47283452004 identified `instance.frame_bounds`: loaded execution ended 19 cycles after the frame deadline. Commit `77ba7f6d` accepts only a maximum-instruction overrun for loaded execution and keeps the no-content path strict. It also moves the WASI size producer before fixture media generation. The code review is clean; focused tests, the full local CI workflow and hygiene passed. Push the candidate to PR #52 for exact-head RetroArch and WASI verification; the playability requirements remain pending.
-Last activity: 2026-12-04 -- committed the reviewed frame-bound correction and early WASI metric check after local CI, hygiene and routing preflights passed
+Status: Plan 18-08 remains active. CI run 47283452004 identified `instance.frame_bounds`: loaded execution ended 19 cycles after the frame deadline. Commit `77ba7f6d` accepts only a maximum-instruction overrun for loaded execution and keeps the no-content path strict. The exact changed-head WASI producer in run 47292362417 measured 1,001,090 bytes, 60 above the previous bound; commit `61346ec9` updates the bound to that measurement. The original run is still checking the core fix on its Mac and other build lanes. Its Nightly vector and benchmark checks passed; Nightly fuzz is retained because its GPU, SPU and memory-card harnesses load states. The next exact-head run must verify the new bound and complete all required jobs. Playability requirements remain pending.
+Last activity: 2026-12-04 -- recorded the changed-head WASI measurement and kept the still-running state-related nightly fuzz check
+
+### Phase 18 Plan 08 exact hosted WASI bound update (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Active time was not separately measured; the
+previous exact-head CI run remains active while its Mac and matrix checks finish.
+
+PR #52 head `fe3e3fc669a6e25c743a19dd83dc0fad6b6ee42a` started
+[CI run 47292362417](https://github.com/szTheory/schwaystation/actions/runs/47292362417). WASI job
+144903775479 measured 1,001,090 linked bytes and failed only because `quality.json` still held the previous
+1,001,030 ceiling. The new ordering reached that producer in 63 seconds; its predecessor run 47283452004 took
+152 seconds to reach the same class of measurement failure, a measured 89-second improvement. Fixture media
+and CHD-fixture creation were skipped after the early failure. The exact measurement is recorded in
+`quality.json`, and commit `61346ec9` sets the floor and ceiling to 1,001,090. Local JSON validation and
+`policy.quality_metrics` passed; no local WASI artifact was available, so no value was inferred locally.
+
+At this checkpoint the Linux ARM64 and all short preflight/no-FP/GPU/performance lanes passed. Mac ARM64,
+Linux x64, Windows, ASan and both BE32 shards remained active. Nightly vectors and all four benchmark jobs
+passed. The fuzz job remains useful: `tests/fuzz/gpu.c`, `tests/fuzz/spu.c` and `tests/fuzz/memcard.c` load saved
+states, so cancellation would discard relevant coverage. Its bounded run remains active. The code and state fix
+are unchanged from the reviewed and locally verified candidate; only the exact measured quality bound changed.
+Next: inspect the outstanding host and platform outcomes, then push the corrected bound and require a complete
+exact-head run with the full WASI tests. PLAY-01/02 remain pending.
 
 ### Phase 18 Plan 08 loaded-frame overrun correction before exact-head CI (2026-12-04)
 
