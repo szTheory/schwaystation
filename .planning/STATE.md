@@ -4853,6 +4853,21 @@ run [47402506398](https://github.com/szTheory/schwaystation/actions/runs/4740250
 the `edited` event. The ship-note commit will supersede it under the PR concurrency rule and provide the required
 check on the final head; no second description edit is needed.
 
-Next: commit and push the ship note on `phase/18-an-owned-game-plays-in-retroarch-ci`, inspect exact-head CI and
-Nightly, enable squash auto-merge, and confirm the automatic release PR is green and published before starting
-Phase 19. No owner action is needed.
+Next: finish the exact-head CI/Nightly check, let squash auto-merge complete, and confirm the automatic release PR
+is green and published before starting Phase 19. No owner action is needed.
+
+### Phase 18 WASI timeout correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. On ship-note head `a1d03b68d315e1c128beba3a1f0e1ede8a401674`,
+PR CI [47403045907](https://github.com/szTheory/schwaystation/actions/runs/47403045907) reached the 12-minute WASI job
+limit while portable tests were still running: setup took 3m45s and the test step ran 8m24s before cancellation.
+The prior successful WASI jobs completed in 8m30s and 10m16s total, including 5m41s and 6m58s in the portable
+test step. Independent review recommended a 20-minute allowance. Only `timeout-minutes` changed; every test,
+assertion, and parallelism setting stays intact. Local `cmake --workflow --preset hygiene` passed 22/22, including
+workflow and timeout-comment checks. The next exact-head run must confirm the wider allowance; squash auto-merge
+remains enabled and will wait for its required CI check.
+
+CI efficiency review: the PR description edit triggered full PR CI, and the ship-note commit triggered the full
+PR matrix and Nightly because both classifiers use the cumulative source diff. Reusing a prior success safely
+would require checking exact-head success and proving no test-relevant input changed. Defer that routing design
+to the first later phase that needs it; do not bypass the current required jobs.

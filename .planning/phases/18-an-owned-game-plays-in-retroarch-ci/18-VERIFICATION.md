@@ -1,6 +1,6 @@
 ---
 phase: 18-an-owned-game-plays-in-retroarch-ci
-verified: 2026-12-04T18:47:57Z
+verified: 2026-12-04T19:24:05Z
 status: passed
 score: 26/26 must-haves verified
 covered_files:
@@ -75,7 +75,7 @@ covered_files:
   - tests/retroarch/test.cfg.in
   - tests/retroarch/verify.py
   - tools/build-fixture-media.sh
-covered_digest: "v4:sha256:c0772b7401fbaa12c81d783d3802c7176c8aff3f41b9c403ebaf1770f982536c"
+covered_digest: "v4:sha256:719d41575e096ca6af9771170116a9c228f9adc5d4cecb2313f536d15add8a19"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -87,7 +87,7 @@ decision_coverage:
 # Phase 18: An owned game plays in RetroArch CI Verification Report
 
 **Phase Goal:** A player can boot an owned homebrew disc through OpenBIOS in RetroArch, change gameplay with a controller and receive moving video and audible sound, reproducibly matching the runner.
-**Verified:** 2026-12-04T18:47:57Z
+**Verified:** 2026-12-04T19:24:05Z
 **Status:** passed
 **Re-verification:** No — initial verification.
 
@@ -119,7 +119,7 @@ The 26 truths below are the three roadmap success criteria plus non-duplicate pl
 | 18 | One canonical schedule transforms into bounded valid BSV events and normalizes back to that schedule. | ✓ VERIFIED | `verify.py` bounds BSV parsing/event counts and validates every snapshot; the exact host log reports 1,499 frames and the expected snapshot digest for both runs. |
 | 19 | Normal-OpenBIOS startup and output-index alignment are measured for this guest rather than inherited from a direct-EXE constant. | ✓ VERIFIED | Exact-host mappings are explicit: input offset 2, capture-label offset 1, video-index offset 2; selected indexes 600/1200 compare against runner frames 602/1202. |
 | 20 | Independent review precedes final verification, and the accepted finding has a bounded fix. | ✓ VERIFIED | `18-REVIEW.md` reviews implementation head `e1f561c0`; the sole later warning WR-02 was a stale documentation claim and is marked fixed in `18-REVIEW-DISPOSITION.md`, with local regression evidence. |
-| 21 | The reviewed implementation passes local CI and all required hosted jobs, including both game sessions and preserved host predicates. | ✓ VERIFIED | The implementation code is unchanged from `e1f561c0`. Final phase-completion head `59035db8` passed PR CI `47386311545`, Nightly `47386311536`, and host job `145227732245`; both 1,500-frame sessions and all named host predicates passed. The earlier cancellation on an intermediate documentation head is superseded by this completed final-head run. |
+| 21 | The reviewed implementation passes local CI and all required hosted jobs, including both game sessions and preserved host predicates. | ✓ VERIFIED | The implementation and host behavior passed on exact code head `59035db8` (PR CI `47386311545`, Nightly `47386311536`, host job `145227732245`). The later ship-note head `a1d03b68` has no completed current-head CI pass: run `47403045907` hit the old 12-minute WASI/wasm32 timeout. The workflow now raises only that allowance to 20 minutes; exact-head confirmation remains pending. |
 | 22 | Evidence claims remain measured and no generated capture bytes are retained outside build storage. | ✓ VERIFIED | The evidence records exact run URLs, predicates, mappings, and hashes; CI's upload configuration contains no capture/PCM/replay/screenshot/disc files. `git ls-files` found no such generated payloads. |
 | 23 | The fixture-media encoder targets x86_64 on all required CI hosts to avoid host-architecture-dependent FDCT output. | ✓ VERIFIED | `FixtureMediaToolchain.cmake` selects x86_64 and identity checks; all exact-head media-producing CI lanes and the eight-file hash equality check passed. |
 | 24 | macOS ARM runs the x86_64 utility through Rosetta; Linux ARM uses the x86_64 cross compiler and QEMU/sysroot; Windows ARM uses the x64-compatible tool path. | ✓ VERIFIED | The platform routing is explicit in `Psxavenc.cmake` and the Linux toolchain file; exact-head CI's macOS/Windows ARM, Linux ARM, and BE32 media jobs passed. |
@@ -134,7 +134,9 @@ The implementation code head `e1f561c03b7ccce62674d7f0bc7023a3fa754df8` passed l
 
 The final phase-completion head's required PR CI and Nightly both completed successfully. The PR run passed its native build/package legs, WASI, ASan, both BE32 shards, performance, no-FP, OpenBIOS, GPU reference, hygiene, release rehearsal/cleanup, hash equality, host integration, and `CI required` roll-up. Nightly passed full vectors, all four benchmark lanes, and bounded fuzz. The earlier cancelled intermediate documentation-head run remains historical and is not used as final-head evidence.
 
-The final CI critical path was 69m24s, with BE32 broad at 68m29s versus 35m39s on the prior green implementation head; BE32 media took 44m08s versus 42m58s. Broad CTest time rose from 1,982.23s to 3,712.66s across unrelated test categories, and ASan rose from 16m18s to 31m41s. The similar increase across categories points to hosted-runner throughput variance; the media shard's workload stayed close to its prior duration. Nightly took 16m11s, close to the prior 16m09s. No safe duplicate-work or quality-preserving reduction was identified; no assertion, platform, or bound was removed. GitHub's reported zero billable milliseconds is not a cost estimate.
+The final green implementation-head CI critical path was 69m24s, with BE32 broad at 68m29s versus 35m39s on the prior green implementation head; BE32 media took 44m08s versus 42m58s. Broad CTest time rose from 1,982.23s to 3,712.66s across unrelated test categories, and ASan rose from 16m18s to 31m41s. The similar increase across categories points to hosted-runner throughput variance; the media shard's workload stayed close to its prior duration. Nightly took 16m11s, close to the prior 16m09s. No safe duplicate-work or quality-preserving reduction was identified; no assertion, platform, or bound was removed. GitHub's reported zero billable milliseconds is not a cost estimate.
+
+Ship-note head `a1d03b68d315e1c128beba3a1f0e1ede8a401674` started PR CI [47403045907](https://github.com/szTheory/schwaystation/actions/runs/47403045907). Its WASI/wasm32 job reached the committed 12-minute timeout while portable tests were still running; at refresh, that job was canceled and the overall run still had ASan and BE32 jobs in progress. This is not a completed current-head pass. The working-tree workflow diff raises only the timeout from 12 to 20 minutes, preserving tests, assertions, and parallelism. Exact-head CI and Nightly after that correction remain pending; this refresh ran no tests.
 
 ## Required Artifacts
 
@@ -255,8 +257,8 @@ All trackable Phase 18 context decisions are honored by shipped artifacts (5/5; 
 
 ## Gaps Summary
 
-No goal truth, plan must-have, artifact, or key link failed. The final phase-completion head passed required PR CI, Nightly, and the real RetroArch host integration with exact runner comparisons. CI efficiency review found the broad BE32 and ASan durations rose with similar slowdown across unrelated test categories, consistent with hosted-runner throughput variance; it did not identify a safe coverage reduction. Phase 19 remains gated on Phase 18 release.
+No goal truth, plan must-have, artifact, or key link failed. Goal behavior remains verified by the green exact-code-head PR CI, Nightly, and RetroArch integration with exact runner comparisons. The later ship-note run `47403045907` did not complete successfully under the old 12-minute WASI/wasm32 cap; the working-tree timeout correction to 20 minutes still needs a committed exact-head CI and Nightly run before release is confirmed. The CI efficiency review found no safe coverage reduction. Phase 19 remains gated on Phase 18 release.
 
 ---
-_Verified: 2026-12-04T18:47:57Z_
+_Verified: 2026-12-04T19:24:05Z_
 _Verifier: the agent (gsd-verifier)_
