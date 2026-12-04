@@ -56,6 +56,11 @@ struct schway__state_io {
     const uint8_t *r;                 /* VALIDATE and APPLY cursor */
     size_t n;                         /* SIZE and RECORD: bytes counted so far */
     int bad;                          /* VALIDATE: a range or cross-field rule failed */
+    const char *bad_detail;           /* VALIDATE: first field or failed rule */
+    uint32_t bad_frame_bounds;        /* VALIDATE: failed frame-bound rule has values */
+    uint64_t bad_ticks;               /* VALIDATE: ticks attached to frame-bound failure */
+    uint64_t bad_frame_end;           /* VALIDATE: deadline attached to frame-bound failure */
+    uint64_t bad_frame_max;           /* VALIDATE: frame maximum attached to failure */
     int disc_mismatch;                /* VALIDATE: host disc identity differs */
     uint32_t cpu_cause;               /* VALIDATE: CAUSE bits carried to the IRQ fields */
     uint32_t irq_stat, irq_mask;      /* VALIDATE: the saved interrupt registers */
@@ -74,6 +79,28 @@ struct schway__state_io {
     schway_state_visitor visitor;     /* VISIT */
     void *user;                       /* VISIT */
 };
+
+static inline void schway__state_mark_bad(struct schway__state_io *io, const char *detail)
+{
+    if (io->mode == SCHWAY__STATE_VALIDATE && io->bad == 0) {
+        io->bad = 1;
+        io->bad_detail = detail;
+    }
+}
+
+static inline void schway__state_mark_bad_frame_bounds(struct schway__state_io *io,
+                                                       const char *detail, uint64_t ticks,
+                                                       uint64_t frame_end, uint64_t frame_max)
+{
+    if (io->mode == SCHWAY__STATE_VALIDATE && io->bad == 0) {
+        io->bad = 1;
+        io->bad_detail = detail;
+        io->bad_frame_bounds = 1u;
+        io->bad_ticks = ticks;
+        io->bad_frame_end = frame_end;
+        io->bad_frame_max = frame_max;
+    }
+}
 
 static inline void schway__state_record_one(struct schway__state_io *io, const char *name,
                                             uint32_t width, uint32_t count, uint64_t min,
@@ -121,19 +148,22 @@ static inline uint64_t schway__state_field_io(struct schway__state_io *io, const
         }
         io->r += width;
         if (io->mode == SCHWAY__STATE_VALIDATE && (v < min || v > max)) {
-            io->bad = 1;
+            schway__state_mark_bad(io, name);
         }
         return v;
     }
 }
 
-/* A cross-field rule: in VALIDATE, a false ok marks the state invalid. */
-static inline void schway__state_check(struct schway__state_io *io, int ok)
+/* A cross-field rule: in VALIDATE, a false check records its source expression. */
+static inline void schway__state_check_named(struct schway__state_io *io, const char *detail,
+                                             int ok)
 {
-    if (io->mode == SCHWAY__STATE_VALIDATE && !ok) {
-        io->bad = 1;
+    if (!ok) {
+        schway__state_mark_bad(io, detail);
     }
 }
+
+#define schway__state_check(io, ok) schway__state_check_named((io), #ok, (ok))
 
 static inline uint32_t schway__state_u32(struct schway__state_io *io, const char *name,
                                          uint32_t *v, uint32_t min, uint32_t max)
@@ -192,7 +222,7 @@ static inline void schway__state_u16_array(struct schway__state_io *io, const ch
             if (io->mode == SCHWAY__STATE_APPLY) {
                 a[i] = x;
             } else if (x < min || x > max) {
-                io->bad = 1;
+                schway__state_mark_bad(io, name);
             }
         }
         io->r += (size_t)count * 2u;
@@ -232,7 +262,7 @@ static inline void schway__state_u32_array(struct schway__state_io *io, const ch
             if (io->mode == SCHWAY__STATE_APPLY) {
                 a[i] = x;
             } else if (x < min || x > max) {
-                io->bad = 1;
+                schway__state_mark_bad(io, name);
             }
         }
         io->r += (size_t)count * 4u;
@@ -265,7 +295,7 @@ static inline void schway__state_u8_array(struct schway__state_io *io, const cha
             if (io->mode == SCHWAY__STATE_APPLY) {
                 a[i] = x;
             } else if (x < min || x > max) {
-                io->bad = 1;
+                schway__state_mark_bad(io, name);
             }
         }
         io->r += count;
@@ -291,7 +321,7 @@ static inline void schway__state_match_u8_array(struct schway__state_io *io, con
     } else if (io->mode == SCHWAY__STATE_VALIDATE) {
         for (uint32_t i = 0; i < count; i++) {
             uint64_t value = schway__state_field_io(io, name, bytes[i], 1u, 0u, UINT8_MAX);
-            schway__state_check(io, value == bytes[i]);
+            schway__state_check_named(io, name, value == bytes[i]);
         }
     } else if (io->mode == SCHWAY__STATE_APPLY) {
         io->r += count;

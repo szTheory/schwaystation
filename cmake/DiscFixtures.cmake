@@ -94,7 +94,9 @@ else()
       "-DBUILD_ROOT=${PROJECT_BINARY_DIR}/pins/psxavenc"
       "-DEXECUTABLE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}"
       -P "${PROJECT_SOURCE_DIR}/cmake/Psxavenc.cmake"
-    DEPENDS "${PROJECT_SOURCE_DIR}/cmake/Psxavenc.cmake" "${PROJECT_SOURCE_DIR}/pins.txt"
+    DEPENDS "${PROJECT_SOURCE_DIR}/cmake/Psxavenc.cmake"
+      "${PROJECT_SOURCE_DIR}/cmake/FixtureMediaToolchain.cmake"
+      "${PROJECT_SOURCE_DIR}/cmake/PsxavencMsvc.cmake" "${PROJECT_SOURCE_DIR}/pins.txt"
     COMMENT "Build pinned psxavenc"
     VERBATIM)
   add_custom_command(OUTPUT "${schway__disc_media_dir}/media.sha256"

@@ -19,6 +19,7 @@ retroarch-dmg 1.22.2 https://buildbot.libretro.com/stable/1.22.2/apple/osx/unive
 # GCC 12.3.0 cross compiler for the Linux-only OpenBIOS CI build; build tool only.
 gcc-mipsel-none-elf-linux 12.3.0 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/gcc-mipsel-none-elf-12.3.0-linux.zip 228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
 
+
 # ps1-tests build-158 GPU clipping reference. Nightly fetches the archive with this digest;
 # only the test executable and captured PNG are used from build/nightly (fetch-only, not shipped).
 ps1-tests-gpu-captures build-158 https://github.com/JaCzekanski/ps1-tests/releases/download/build-158/tests.zip 5de0e82854c1a511697a7ade381c2d778ec4b2fff4a7d7ac79e8098c35eb859b
@@ -90,7 +91,10 @@ armips 62adab4ef30d https://github.com/Kingcom/armips/archive/62adab4ef30da765f5
 
 # Build-only disc media tools. mkpsxiso's source archive contains gitlinks, so its required
 # permissive submodules are pinned and fetched separately; FLAC is disabled (mkpsxiso is the only target).
-# psxavenc is built once by the Ubuntu media producer and its output is handed to each platform leg.
+# psxavenc is built per native consumer against the pinned LGPL-only FFmpeg closure below.
+# FFmpeg archive SHA-256 is measured from the official release URL; signed n8.0.3 tag object
+# 3b9813e76f3d2a6663de825ccebbef3968d7a576 resolves to source commit 8ae0b34901ba60a802f183ee75a250a9fc3e09a5.
+ffmpeg-fixture-8.0.3 8.0.3 https://ffmpeg.org/releases/ffmpeg-8.0.3.tar.xz 6136812ea6d4e68bdba27e33c2a94382711cdf4f8602ffef056ff792bd6f9818
 libchdr 47d794151b2b64f6aba60304e6480f4f5a2bc24b https://api.github.com/repos/rtissera/libchdr/tarball/47d794151b2b64f6aba60304e6480f4f5a2bc24b d2f1756ba5dced374ea1288943fecee92fcab2351ea99add5c726e42d3561957
 libchdman-rs 7f71bdf3d4099dc38bded49c6745e453005d6e41 https://github.com/danifunker/libchdman-rs/archive/7f71bdf3d4099dc38bded49c6745e453005d6e41.tar.gz 7346f16486f114af808c6b361228ce9c816156bfd910c8ca8f7727a21d2b6a89
 mkpsxiso 54fb1644ed8741223583e2dcda358b75a205e214 https://github.com/Lameguy64/mkpsxiso/archive/refs/tags/v2.30.tar.gz b44778180d239a586c13762322a1f4b9692c787db8772790ddd2fa255a75d9e0

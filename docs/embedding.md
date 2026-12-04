@@ -695,6 +695,11 @@ host-supplied disc identity in the size-tagged descriptor.
 | `SCHWAY_STATUS_ERR_STATE_FIELD` | wrong size, a field out of range, or another region's state |
 | `SCHWAY_STATUS_ERR_STATE_DISC` | the state and currently attached disc have different or unavailable identities |
 
+For loaded guest execution, `ticks` may be up to one maximum instruction past the nominal frame deadline:
+`schway_run_frame` stops at an instruction boundary, so that bounded overrun can be part of a saved state. A
+no-content state must keep its frame deadline at or after `ticks`, because that path uses the deadline as its stop
+point.
+
 A successful load restores the saved SPU sample phase and CD input queues, rebuilds derived deadlines, and empties
 the host-delivery PCM ring. That output ring is not part of a save state. Saving, loading and saving again gives the
 same bytes.

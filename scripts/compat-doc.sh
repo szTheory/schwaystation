@@ -73,7 +73,12 @@ awk -F, 'NR > 1 { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, $4, $5,
 } > "$prefix.generated"
 if [ "$mode" = write ]; then
     cp "$prefix.generated" "$output"
-elif ! cmp -s "$prefix.generated" "$output"; then
-    printf '%s\n' 'compatibility: generated documentation is stale' >&2
+elif git -c core.autocrlf=false -c core.safecrlf=false diff --no-index --quiet --no-ext-diff --no-textconv --text --ignore-cr-at-eol -- "$prefix.generated" "$output"; then
+    :
+else
+    comparison=$?
+    reason='documentation comparison failed'
+    [ "$comparison" -eq 1 ] && reason='generated documentation is stale'
+    printf 'compatibility: %s; comparator_status=%s generated_bytes=%s current_bytes=%s\n' "$reason" "$comparison" "$(wc -c < "$prefix.generated")" "$(wc -c < "$output")" >&2
     exit 1
 fi
