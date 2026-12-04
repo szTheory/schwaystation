@@ -50,8 +50,13 @@ gh attestation verify schwaystation-runner-linux-x64.zip --repo szTheory/schways
   --signer-workflow szTheory/schwaystation/.github/workflows/release.yml --source-ref refs/heads/main
 ```
 
-Release runs queue behind each other and are never cancelled. A version moves to 1.0.0 only through a final
-`Release-As: 1.0.0` line in the body of the pull request that should cut it.
+Release runs queue behind each other and are never cancelled. If a phase needs a release but its honest
+Conventional Commit type does not trigger one (for example, a `test:` phase), put `Release-As: X.Y.Z` in the
+resulting commit body to tell Release Please which version to open. For a squash merge, put the footer at the end
+of the pull request body and pass that same body to `gh pr merge --auto --squash --subject ... --body-file ...`
+so it reaches the commit body. Keep the pull request's Conventional Commit type honest. If the phase already
+merged without the footer, a follow-up pull request can carry it. Use `Release-As: 1.0.0` for the final 1.0.0
+release.
 
 ## Fast preflight and CI cost review
 
