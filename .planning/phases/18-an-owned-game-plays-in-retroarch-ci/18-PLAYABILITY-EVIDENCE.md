@@ -314,3 +314,33 @@ CHD-fixture generation; all later WASI test steps were skipped after the bound m
 benchmarks passed while its WASM benchmark, vectors and fuzz remained active. The Mac ARM64 build and host
 integration had not yet completed at this checkpoint, so exact-head playability remains pending. The required
 workflow must run again after the measured-bound update, including the complete WASI suite and all host predicates.
+
+## Replay capture PCM mismatch and diagnostic follow-up
+
+PR #52 exact-head CI [run 47292362417](https://github.com/szTheory/schwaystation/actions/runs/47292362417)
+tested `fe3e3fc669a6e25c743a19dd83dc0fad6b6ee42a`. The Mac ARM64 game A replay-only preflight matched runner
+frame 61 exactly at 320x240. FFprobe then validated the integrated capture as 1,500 FFV1/bgr0 video frames and
+native `pcm_s16le`, 44,100 Hz, stereo, 16-bit audio. Exact PCM validation failed because the extracted audio
+was 4,421,388 bytes while the runner reference was 4,418,436 bytes: 738 extra stereo sample frames, one native
+NTSC audio batch. Game B and result comparison did not run. The raw capture was not uploaded or retained.
+
+The cause and the extra batch's position are not established. The saved-state loader clears the host audio
+queue, which makes stale queued PCM less likely; the current CI log does not compare capture edges. The PCM
+contract remains exact: no batch trimming or expanded allowance was introduced.
+
+The reviewed local diagnostic in `tests/retroarch/verify.py` now reports whether a reference-sized window occurs
+at the beginning or end of an oversized capture. When neither matches, it reports only bounded difference
+counts and first/last differing frame indexes. It checks the existing capture byte bound first and still rejects
+every overlong capture. `python3 -I tests/retroarch/verify.py self-test` exited 0, covering exact, one-sample-edge,
+two-sample-edge and nonmatching overlong controls. Independent review in `18-REVIEW.md` found no issue.
+
+The same CI run's WASI producer measured 1,001,090 linked bytes but failed against the old 1,001,030 ceiling;
+the exact value is now in `quality.json`. Linux x64/ARM64 and Windows x64/ARM64 passed. The Mac ARM64 job failed
+at the PCM size check. The two BE32 shards, ASan, macOS x64, hash equality and release rehearsal were canceled
+after the run was known to fail, at 23m41s elapsed. The timing endpoint reported zero billable milliseconds,
+not a dollar estimate; this canceled run has no completed critical-path measurement. The corrected head still
+requires the full CI matrix and complete WASI suite.
+
+Nightly [run 47292362616](https://github.com/szTheory/schwaystation/actions/runs/47292362616) passed in 16m24s:
+vectors, all four benchmark lanes and fuzz. Fuzz took 16m10s and exercised state-loading harnesses relevant to
+the frame-bound change.

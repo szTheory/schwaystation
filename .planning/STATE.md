@@ -33,8 +33,8 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. CI run 47283452004 identified `instance.frame_bounds`: loaded execution ended 19 cycles after the frame deadline. Commit `77ba7f6d` accepts only a maximum-instruction overrun for loaded execution and keeps the no-content path strict. The exact changed-head WASI producer in run 47292362417 measured 1,001,090 bytes, 60 above the previous bound; commit `61346ec9` updates the bound to that measurement. The original run is still checking the core fix on its Mac and other build lanes. Its Nightly vector and benchmark checks passed; Nightly fuzz is retained because its GPU, SPU and memory-card harnesses load states. The next exact-head run must verify the new bound and complete all required jobs. Playability requirements remain pending.
-Last activity: 2026-12-04 -- recorded the changed-head WASI measurement and kept the still-running state-related nightly fuzz check
+Status: Plan 18-08 remains active. CI run 47292362417's changed-head WASI producer measured 1,001,090 bytes, and the local quality bound now matches that exact hosted measurement. Its Mac ARM64 replay-only preflight matched runner frame 61, confirming the loaded-frame correction, but the integrated capture had 4,421,388 PCM bytes versus the 4,418,436-byte runner reference: one extra 738-sample native batch. Exact equality remains required. The run was canceled after 23m41s because the WASI ceiling and Mac capture had already failed; Linux x64/ARM64 and Windows x64/ARM64 passed. Nightly run 47292362616 passed vectors, four benchmarks and state-related fuzz. A reviewed failure-only diagnostic now reports whether a reference-sized PCM window occurs at either capture edge while still rejecting the extra batch. Its focused self-test passed. Next: commit the measured bound and diagnostics, push once, and use the next pinned-host output to locate the extra batch before fixing its source. PLAY-01/02 remain pending.
+Last activity: 2026-12-04 -- confirmed replay video equality, localized the remaining failure to one extra native audio batch, and canceled the known-failing CI tail
 
 ### Phase 18 Plan 08 exact hosted WASI bound update (2026-12-04)
 
@@ -57,6 +57,38 @@ states, so cancellation would discard relevant coverage. Its bounded run remains
 are unchanged from the reviewed and locally verified candidate; only the exact measured quality bound changed.
 Next: inspect the outstanding host and platform outcomes, then push the corrected bound and require a complete
 exact-head run with the full WASI tests. PLAY-01/02 remain pending.
+
+### Phase 18 Plan 08 replay PCM mismatch and diagnostics (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent PCM diagnosis and code review used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+PR #52 exact-head CI [run 47292362417](https://github.com/szTheory/schwaystation/actions/runs/47292362417)
+tested head `fe3e3fc669a6e25c743a19dd83dc0fad6b6ee42a`. The Mac ARM64 host's replay-only preflight matched
+runner frame 61 at 320x240 with every pixel equal. The integrated game A recording then failed exact PCM
+validation: 4,421,388 captured bytes versus the 4,418,436-byte runner reference, an excess of 738 stereo
+sample frames (one native NTSC audio batch). The capture still had 1,500 FFV1/bgr0 video frames. No capture
+bytes were retained. The cause and whether the extra batch leads or trails the reference remain unproven; no
+trimming, sample-count allowance or equality tolerance was added.
+
+The workflow's new WASI ordering measured 1,001,090 linked bytes in 63 seconds, then failed because the prior
+ceiling was 1,001,030. Commit `61346ec9` records the exact hosted measurement in `quality.json`; the full WASI
+tests still need a run under that corrected bound. Linux x64, Linux ARM64, Windows x64 and Windows ARM64 jobs
+passed. The Mac ARM64 job failed only after the replay-only match, at the game A PCM length check. The two BE32
+shards, ASan, macOS x64, hash equality and release rehearsal were canceled after those known failures; the run
+lasted 23m41s and produced no completed critical-path measurement. The GitHub timing API returned zero billable
+milliseconds, which is not a dollar estimate.
+
+Nightly [run 47292362616](https://github.com/szTheory/schwaystation/actions/runs/47292362616) passed in
+16m24s: full vectors, four benchmark lanes and the state-related fuzz campaign (16m10s). The fuzz harnesses
+load states, so this completed coverage was useful for the frame-bound fix. The CI tail was canceled only after
+the required run was already known to fail; the corrected final head still needs every required CI job.
+
+After independent review, `tests/retroarch/verify.py` gained failure-only diagnostics for aligned overlong PCM:
+excess stereo sample-frame count, exact runner-window matches at capture start/end, or bounded first/last
+difference summaries. The validator still accepts only exact count/equality or the prior one-extra-stereo-sample
+case. `python3 -I tests/retroarch/verify.py self-test` exited 0, including leading, trailing and nonmatching
+overlong controls. `git diff --check origin/main` exited 0. No generated PCM or captures are retained.
 
 ### Phase 18 Plan 08 loaded-frame overrun correction before exact-head CI (2026-12-04)
 

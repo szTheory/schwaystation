@@ -310,8 +310,27 @@ def capture_pcm_window(data, reference, max_bytes):
     expected_bytes = len(reference)
     require(PCM_ALIGN <= expected_bytes <= max_bytes and expected_bytes % PCM_ALIGN == 0,
             "runner PCM reference size is invalid")
-    require(len(data) in (expected_bytes, expected_bytes + PCM_ALIGN) and len(data) <= max_bytes,
-            f"raw PCM size is {len(data)}, expected {expected_bytes} or one extra stereo sample frame")
+    require(len(data) <= max_bytes, "raw PCM capture exceeds byte limit")
+    if len(data) not in (expected_bytes, expected_bytes + PCM_ALIGN):
+        size_error = (f"raw PCM size is {len(data)}, expected {expected_bytes} or one extra "
+                      "stereo sample frame")
+        if len(data) > expected_bytes and (len(data) - expected_bytes) % PCM_ALIGN == 0:
+            excess_bytes = len(data) - expected_bytes
+            start_window = data[:expected_bytes]
+            end_window = data[excess_bytes:]
+            at_start = start_window == reference
+            at_end = end_window == reference
+            size_error += (
+                f"; excess_stereo_sample_frames={excess_bytes // PCM_ALIGN}"
+                f"; reference_at_capture_start={'yes' if at_start else 'no'}"
+                f"; reference_at_capture_end={'yes' if at_end else 'no'}"
+            )
+            if not at_start and not at_end:
+                size_error += (
+                    f"; capture_start[{pcm_difference_summary(start_window, reference)}]"
+                    f"; capture_end[{pcm_difference_summary(end_window, reference)}]"
+                )
+        raise ValueError(size_error)
     if len(data) == expected_bytes:
         require(data == reference, "captured PCM differs from the runner reference")
         return data, "exact-count"
@@ -501,11 +520,16 @@ def raw_pcm_self_test():
     require(selected == reference and alignment == "one-extra-leading-frame", "leading PCM frame alignment differs")
     selected, alignment = capture_pcm_window(reference + edge, reference, 1024)
     require(selected == reference and alignment == "one-extra-trailing-frame", "trailing PCM frame alignment differs")
-    for data in (reference[:-PCM_ALIGN], reference + edge + edge,
-                 edge + bytes(len(reference))):
-        expect_rejection(lambda: capture_pcm_window(data, reference, 1024),
-                         "raw PCM size" if len(data) != len(reference) + PCM_ALIGN else
-                         "one-extra-frame PCM has no exact window matching the runner reference")
+    expect_rejection(lambda: capture_pcm_window(reference[:-PCM_ALIGN], reference, 1024),
+                     "raw PCM size")
+    expect_rejection(lambda: capture_pcm_window(reference + edge + edge, reference, 1024),
+                     "reference_at_capture_start=yes")
+    expect_rejection(lambda: capture_pcm_window(edge + edge + reference, reference, 1024),
+                     "reference_at_capture_end=yes")
+    expect_rejection(lambda: capture_pcm_window(edge + reference + edge, reference, 1024),
+                     "capture_start[diff_frames=")
+    expect_rejection(lambda: capture_pcm_window(edge + bytes(len(reference)), reference, 1024),
+                     "one-extra-frame PCM has no exact window matching the runner reference")
     changed = bytearray(reference)
     changed[-1] ^= 1
     expect_rejection(lambda: capture_pcm_window(changed, reference, 1024),
