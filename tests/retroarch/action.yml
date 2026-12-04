@@ -24,7 +24,7 @@ runs:
         test -s build/ci/fixtures/playable/playable.bin
         mkdir -p build/ci/retroarch
         build/ci/tests/schwaystation-run-test --region ntsc-u --bios build/ci/openbios/openbios.bin \
-          --disc build/ci/fixtures/playable/playable.cue --boot full --frames 1500 --hash-audio \
+          --disc build/ci/fixtures/playable/playable.cue --boot full --frames 1500 --inputs tests/fixtures/playable.inputs --hash-audio \
           --test-audio-file build/ci/retroarch/game-reference.pcm
     - name: RetroArch 1.22.2 from the pinned DMG
       shell: bash

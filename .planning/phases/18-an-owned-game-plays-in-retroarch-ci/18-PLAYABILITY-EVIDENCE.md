@@ -324,9 +324,10 @@ native `pcm_s16le`, 44,100 Hz, stereo, 16-bit audio. Exact PCM validation failed
 was 4,421,388 bytes while the runner reference was 4,418,436 bytes: 738 extra stereo sample frames, one native
 NTSC audio batch. Game B and result comparison did not run. The raw capture was not uploaded or retained.
 
-The cause and the extra batch's position are not established. The saved-state loader clears the host audio
-queue, which makes stale queued PCM less likely; the current CI log does not compare capture edges. The PCM
-contract remains exact: no batch trimming or expanded allowance was introduced.
+Run 47292362417 reported only the byte-count mismatch, so the content cause and extra batch position were not
+then established. The follow-up run below compares capture edges and identifies why the PCM content diverges;
+the extra batch position remains unresolved. The PCM contract remains exact: no trimming or expanded allowance
+has been introduced.
 
 The reviewed local diagnostic in `tests/retroarch/verify.py` now reports whether a reference-sized window occurs
 at the beginning or end of an oversized capture. When neither matches, it reports only bounded difference
@@ -344,3 +345,51 @@ requires the full CI matrix and complete WASI suite.
 Nightly [run 47292362616](https://github.com/szTheory/schwaystation/actions/runs/47292362616) passed in 16m24s:
 vectors, all four benchmark lanes and fuzz. Fuzz took 16m10s and exercised state-loading harnesses relevant to
 the frame-bound change.
+
+## Input-aware PCM reference and Nightly routing correction (2026-12-04)
+
+PR #52 head `fb7fe528928004b4a50eef6a36c0af37ae9e3f7e` failed required CI in
+[run 47296296854](https://github.com/szTheory/schwaystation/actions/runs/47296296854). Mac ARM64 replay-only video
+matched runner frame 61 and canonical BSV scheduling passed. The exact PCM diagnostic reported 4,421,388 capture
+bytes versus 4,418,436 reference bytes, an excess of 738 stereo sample pairs. Capture-start comparison matched
+through sample frame 382,837 and first diverged at frame 382,838; that is the first scheduled Cross press at game
+frame 520. The runner reference producer in `tests/retroarch/action.yml` had omitted `--inputs
+tests/fixtures/playable.inputs`, so it produced neutral audio while the captured game changed voice pitch on Cross.
+This explains the PCM content mismatch. Whether the extra 738-pair batch is leading, trailing or inserted remains
+unproven; exact byte equality remains required.
+
+The fix passes the same canonical input schedule to the runner reference command. Its static check is scoped to
+the command producing `game-reference.pcm`. The local test runner and the exact packaged macOS ARM64 runner both
+produced audio hash `fec27be9c36d8461c204b19f08ae3ada5760941a43bd551faa231d4ba4cf574a` with that schedule. Without
+inputs, the runner produced `080d87f30e74d34ca3374fa193a22e5bb553dbed83d509ad871c86b8c423eb72`, matching the hosted
+reference hash. Independent review approved the fix and its scoped control.
+
+Run 47296296854's WASI lane passed its full tests in 6m27s; hygiene, perf, GPU reference, OpenBIOS, no-FP lanes
+and Linux ARM64 passed. Mac ARM64 failed at the game A PCM check, so the required aggregate failed and the
+remaining matrix was canceled. The run ended 12m34s after start; GitHub's timing API again reported zero billable
+milliseconds, not a dollar estimate. The duplicate Nightly run
+[47296296858](https://github.com/szTheory/schwaystation/actions/runs/47296296858) was canceled after 1m57s because
+the changed verifier/test documentation did not affect Nightly's vectors, benchmarks or fuzzers.
+
+That classifier result exposed a repeatable waste: test-only `tests/retroarch/**` changes were routed to the full
+Nightly workload, although those jobs do not consume the host integration harness. `scripts/classify-changes.sh`
+now leaves such changes on heavy PR CI but skips only Nightly benchmarks, vectors and fuzz. Its route regression
+keeps source changes on the full Nightly path. The measured successful Nightly run 47292362616 took 16m24s; no
+required PR coverage is removed. Local shell syntax and all route cases passed, and the exact modified-file set
+classified as `heavy=true`, `release_inputs=false`, `nightly_full=false`, `pbp_only=false`.
+
+The host integration could not be reproduced locally: this machine has the pinned RetroArch 1.22.2 bundle, but
+LaunchServices rejected it with `kLSNoExecutableErr` before the app/core started. The failed local launch exited
+immediately, no app window or child remained, and no capture was produced. The hosted Mac job remains the
+authority for this test.
+
+The corrected candidate passed the focused RetroArch static contract, parser/PCM self-tests, route controls,
+repository budgets, shell syntax, fixture inventory ordering and `git diff --check`. The final
+`cmake --workflow --preset ci` exited 0: all 756 CI tests passed in 113.75 seconds, all three packages were
+produced, and all 8 release checks passed (1.82 seconds total). The same workflow had reached passing test and
+release reports before a computer restart obscured its shell status; it was rerun once to recover the exact
+exit status. The current classifier result remains `heavy=true`, `release_inputs=false`, `nightly_full=false`,
+`pbp_only=false`, preserving full PR CI while avoiding unrelated Nightly vectors, benchmarks and fuzzers.
+The corrected candidate still needs an exact-head hosted run: in particular, Mac ARM64 must prove the scheduled
+runner PCM matches the real RetroArch capture, and the preserved extra-batch question remains open until that
+capture succeeds.

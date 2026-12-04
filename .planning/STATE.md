@@ -4711,3 +4711,29 @@ The hygiene tree scan took 56.18 seconds. Workflow files and routing are unchang
 still applies and cannot execute the pinned macOS RetroArch integration. All bounded local commands and child
 processes exited. Next actor: the Phase 18 executor commits only task-owned source, test, metric and evidence
 files, pushes once to PR #52, and inspects the exact-head hosted result. PLAY-01/02 remain unverified.
+
+### Phase 18 Plan 08 input-aware PCM reference and Nightly routing correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. The exact-head PR run
+[47296296854](https://github.com/szTheory/schwaystation/actions/runs/47296296854) established that replay-only video
+matches runner frame 61 and canonical BSV input scheduling works, but PCM capture differs at sample frame
+382,838, the first scheduled Cross press. The runner PCM reference omitted the shared input schedule, so it
+captured neutral audio. The reviewed correction passes `tests/fixtures/playable.inputs` to that reference and
+adds a scoped static control. A packaged-runner comparison confirms its scheduled-input PCM hash matches the
+reference-producing runner; exact equality remains mandatory. The unexplained 738-sample-pair capture excess
+still needs the corrected real-host comparison.
+
+The same CI episode showed that verifier-only `tests/retroarch/**` changes trigger a full Nightly despite not
+affecting its vectors, benchmarks or fuzzers. The classifier now keeps such changes on heavy PR CI while
+skipping only those unrelated Nightly workloads, with a regression case proving mixed/source changes still use
+the full Nightly route. Independent review approved the reference and routing corrections. Focused preflights
+passed: RetroArch contract and self-tests, budgets, sorted fixture inventory, `git diff --check`, shell syntax
+and CI route controls. `cmake --workflow --preset ci` exited 0: 756/756 tests passed in 113.75 seconds, all three
+packages were produced, and release checks passed 8/8 in 1.82 seconds. The in-progress run before the computer
+restart had completed reports but lost its shell status; this exact workflow was run once more to capture exit 0.
+The local RetroArch app could not start because LaunchServices returned `kLSNoExecutableErr` before core launch.
+The hosted pinned Mac integration remains required.
+
+Next actor: the Phase 18 executor commits only the reviewed phase files, pushes the candidate to PR #52, and
+inspects exact-head required CI plus Nightly routing/timing. Preserve exact PCM comparison; do not trim or relax
+the unexplained excess. PLAY-01/02 remain unverified until both games and every existing host predicate pass.

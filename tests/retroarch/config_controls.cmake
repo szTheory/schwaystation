@@ -1,7 +1,8 @@
 # Faults prevented: the owned game capture silently running with no digital
-# controller device, replay-only checkpoint failures hiding their state
-# diagnostics, capture failures hiding replay diagnostics, runner PNG conversion
-# depending on FFmpeg's disabled PNG decoder, and comparisons with mismatched scaling.
+# controller device or its PCM reference omitting scheduled inputs; replay-only
+# checkpoint failures hiding state diagnostics; capture failures hiding replay
+# diagnostics; runner PNG conversion depending on FFmpeg's disabled PNG decoder;
+# and comparisons with mismatched scaling.
 if(NOT DEFINED PROJECT_ROOT OR "${PROJECT_ROOT}" STREQUAL "")
   message(FATAL_ERROR "RetroArch config controls require PROJECT_ROOT")
 endif()
@@ -14,6 +15,22 @@ endif()
 file(STRINGS "${PROJECT_ROOT}/tests/retroarch/run_retroarch.cmake" runner_lines)
 file(READ "${PROJECT_ROOT}/tests/retroarch/run_retroarch.cmake" runner_script)
 file(READ "${PROJECT_ROOT}/tests/retroarch/action.yml" host_action)
+string(FIND "${host_action}" "build/ci/tests/schwaystation-run-test" audio_reference_command_start)
+string(FIND "${host_action}" "--test-audio-file build/ci/retroarch/game-reference.pcm" audio_reference_command_end)
+set(audio_reference_schedule -1)
+if(NOT audio_reference_command_start EQUAL -1 AND NOT audio_reference_command_end EQUAL -1
+   AND audio_reference_command_start LESS audio_reference_command_end)
+  math(EXPR audio_reference_command_length
+    "${audio_reference_command_end} - ${audio_reference_command_start}")
+  string(SUBSTRING "${host_action}" ${audio_reference_command_start}
+    ${audio_reference_command_length} audio_reference_command)
+  string(FIND "${audio_reference_command}" "--inputs tests/fixtures/playable.inputs" audio_reference_inputs)
+  string(FIND "${audio_reference_command}" "--hash-audio" audio_reference_hash)
+  if(NOT audio_reference_inputs EQUAL -1 AND NOT audio_reference_hash EQUAL -1
+     AND audio_reference_inputs LESS audio_reference_hash)
+    set(audio_reference_schedule 0)
+  endif()
+endif()
 set(empty_default FALSE)
 set(in_game_capture FALSE)
 set(digital_pad_in_capture FALSE)
@@ -72,6 +89,7 @@ string(FIND "${runner_script}" "RetroArch \${mode} requested \${frames} frames" 
 if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR helper_frame_scaling EQUAL -1 OR helper_scale_result EQUAL -1
     OR helper_normal_raw_cleanup EQUAL -1 OR helper_scale_failure EQUAL -1
+    OR audio_reference_schedule EQUAL -1
     OR replay_screenshot_conversion EQUAL -1 OR replay_runner_conversion EQUAL -1
     OR runner_frame_conversion EQUAL -1 OR shifted_screenshot_conversion EQUAL -1
     OR action_sips_conversion EQUAL -1
@@ -102,6 +120,6 @@ if(helper_metadata_normalization EQUAL -1 OR helper_sips_conversion EQUAL -1
     OR NOT replay_probe_log_diagnostics LESS replay_probe_success
     OR NOT replay_probe_assertion LESS replay_probe_success
     OR NOT replay_probe_success LESS capture_start)
-  message(FATAL_ERROR "RetroArch controls must preflight BSV replay output before FFmpeg capture, report replay diagnostics on packet-count failure, label requested frames accurately, strip PNG metadata, use pinned point scaling and remove BMP intermediates")
+  message(FATAL_ERROR "RetroArch controls must use scheduled inputs for the PCM reference, preflight BSV replay output before FFmpeg capture, report replay diagnostics on packet-count failure, label requested frames accurately, strip PNG metadata, use pinned point scaling and remove BMP intermediates")
 endif()
 message(STATUS "RetroArch capture selects a digital port-1 device and preflights BSV output before recording")
