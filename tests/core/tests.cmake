@@ -51,7 +51,9 @@ schway_add_test(NAME core.audio.pairs
 
 # Save states and the field visitor. Fault prevented: a state that does not
 # round-trip byte for byte, a corruption applied before it is refused, or a
-# visitor that misses a field a save writes.
+# visitor that misses a field a save writes. The loaded-frame boundary case
+# keeps a normal instruction overrun loadable without allowing it to unbound
+# the no-content frame path.
 add_executable(schwaystation-test-state ${CMAKE_CURRENT_LIST_DIR}/test_state.c)
 target_include_directories(schwaystation-test-state PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(schwaystation-test-state PRIVATE schwaystation::schwaystation)
@@ -60,7 +62,7 @@ set_target_properties(schwaystation-test-state PROPERTIES
 schway_warnings(schwaystation-test-state)
 
 foreach(case IN ITEMS state.cpu_fields state.device_fields state.profile state.round_trip state.stable_bytes state.rejects state.visit
-    state.record_sweep state.run_bounds)
+    state.record_sweep state.run_bounds state.loaded_frame_overshoot)
   set(timeout 10)
   if(case STREQUAL "state.record_sweep")
     # This state-wide sweep exceeds 20 seconds on the hosted Intel macOS lane.

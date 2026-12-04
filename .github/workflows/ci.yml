@@ -793,8 +793,6 @@ jobs:
         run: |
           cmake -DOPENBIOS_INPUT=build/wasm32/openbios/openbios.bin -DEXPECTED_FILE=tests/built/expected.txt -P cmake/OpenBIOS.cmake
           cmake -DOPENBIOS_INPUT=build/wasm32/openbios/openbios-fast.bin -DEXPECTED_FILE=tests/built/fast-expected.txt -P cmake/OpenBIOS.cmake
-      - name: Build and verify x86_64 fixture media
-        run: tools/build-fixture-media.sh "build/wasm32/phase18-media-tools" "build/wasm32/disc-media"
       - name: WASI sysroot and runtime
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends wasi-libc libclang-rt-21-dev-wasm32
@@ -808,6 +806,16 @@ jobs:
           cmake -E make_directory build/wasm32/tests
           cmake -E copy build/chd-tool/tools/schwaystation-chd-tool build/wasm32/tests/schwaystation-chd-tool
           test -x build/wasm32/tests/schwaystation-chd-tool
+      - name: Configure, build and measure WASI runner before fixtures
+        run: |
+          set -eu
+          cmake --preset wasm32-chd
+          cmake --build build/wasm32 --target schwaystation-run
+          # QUALITY_WASM_COMPARE_BEGIN
+          cmake "-DQUALITY=${QUALITY_FILE:-quality.json}" -DMETRIC=size.wasm "-DARTIFACT=${WASM_MODULE:-build/wasm32/schwaystation-run}" -P tests/cmake/quality.cmake
+          # QUALITY_WASM_COMPARE_END
+      - name: Build and verify x86_64 fixture media
+        run: tools/build-fixture-media.sh "build/wasm32/phase18-media-tools" "build/wasm32/disc-media"
       - name: Configure target and create checked CHD fixture
         env:
           SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/wasm32/disc-media
@@ -820,15 +828,6 @@ jobs:
             -DOUTPUT_CHD=build/wasm32/fixtures/disc_boot.chd \
             -DMANIFEST=build/wasm32/tests/disc_boot.chd.manifest \
             -P cmake/CHDFixtures.cmake
-      - name: Build target before WASI size check
-        env:
-          SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/wasm32/disc-media
-        run: cmake --build build/wasm32 --target schwaystation-run
-      - name: Measure linked WASI module
-        run: |
-          # QUALITY_WASM_COMPARE_BEGIN
-          cmake "-DQUALITY=${QUALITY_FILE:-quality.json}" -DMETRIC=size.wasm "-DARTIFACT=${WASM_MODULE:-build/wasm32/schwaystation-run}" -P tests/cmake/quality.cmake
-          # QUALITY_WASM_COMPARE_END
       - name: Build WASI portable test targets
         run: cmake --build --preset wasm32-chd
       - name: WASI persistence preflight

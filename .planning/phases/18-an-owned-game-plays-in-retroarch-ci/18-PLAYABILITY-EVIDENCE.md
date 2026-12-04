@@ -251,3 +251,50 @@ named Docker container exited or were removed, and the temporary build/archive d
 diagnostic source, tests and evidence are ready for commit. Next actor: the Phase 18 executor commits only
 task-owned files, pushes once to PR #52 and inspects the exact-head host and WASI results. PLAY-01/02 and all
 hosted playability predicates remain pending.
+
+## Loaded-frame overrun correction and local verification (2026-12-04)
+
+PR #52 head `f9e490e0c0659236a19c750fa2c49f21701804f7` failed in
+[CI run 47283452004](https://github.com/szTheory/schwaystation/actions/runs/47283452004). The replay-only
+preflight still found black frame 61 (`000000`, expected runner pixel `00425A`). The core diagnostic named
+`instance.frame_bounds` and measured `ticks=566222`, `frame_end=566203`, `frame_max=566204`: ticks were 19
+cycles beyond the nominal frame deadline after loaded guest execution stopped at an instruction boundary.
+The loaded-state validator now accepts only that normal bounded overrun, up to
+`SCHWAY__INSN_CYCLES_MAX`; the no-content path remains strict because it uses the deadline as its stop point.
+The serialized field order is unchanged. `core.state.loaded_frame_overshoot` exercises the observed overrun,
+rejects a larger one, and preserves the no-content rejection.
+
+The same exact-head run's WASI producer measured `1,001,030` linked bytes, 32 bytes above the local `1,000,998`
+measurement from the previous diagnostic head. `quality.json` now records the exact hosted value and links the
+producer run. The Mac does not have the pinned `clang-21` compiler, so no current-head WASI artifact was produced
+locally. A task-named Ubuntu probe confirmed that the available package CMake 4.2.3 cannot read this repository's
+CMake preset schema version 11; a checksum-verified CMake 4.4.3 archive could not be extracted by the container
+filesystem before configure. Both containers were auto-removed and their temporary outputs deleted. The exact
+changed-head hosted WASI producer remains the authority for this revision.
+
+That run took 688 seconds before cancellation. Its WASI lane spent about 75 seconds building x86 fixture media,
+34 seconds configuring and generating the CHD fixture, then built and measured the runner; the size failure came
+after those unrelated inputs. The workflow now measures the runner immediately after the required WASI runtime
+and CHD-tool setup, before media and CHD-fixture generation. Based on those measured steps, a size failure should
+arrive about 109 seconds earlier. The checked step-order assertion and a successful `act` dry-run cover the new
+order and PR job routing. No jobs, platforms, fixtures, tests, or assertions were removed. The timing API again
+reported zero billable milliseconds, not a cost estimate.
+
+Local evidence for the reviewed candidate:
+
+| Command | Result |
+| --- | --- |
+| `cmake --build build/ci --target schwaystation-test-state -j2` | Exit 0; state library and test executable rebuilt. |
+| `ctest --test-dir build/ci --output-on-failure -R '^(core\.state\.loaded_frame_overshoot|core\.state\.record_sweep|ci\.classify_policy)$'` | Exit 0; 3/3 in 10.35 seconds. |
+| `act pull_request --dryrun --pull=false --container-architecture linux/amd64 --action-cache-path /private/tmp/schwaystation-phase18-act-dryrun-47283452004/actions -W .github/workflows/ci.yml -P ubuntu-26.04=catthehacker/ubuntu:act-latest -P ubuntu-26.04-arm=catthehacker/ubuntu:act-latest -P macos-15=catthehacker/ubuntu:act-latest -P macos-15-intel=catthehacker/ubuntu:act-latest -P windows-2025=catthehacker/ubuntu:act-latest -P windows-11-arm=catthehacker/ubuntu:act-latest` | Exit 0; PR workflow jobs and routing validated without creating containers. |
+| `cmake --workflow --preset ci` | Exit 0; 756/756 tests in 77.62 seconds, all three packages, and 8/8 release checks in 1.69 seconds. |
+| `cmake --workflow --preset hygiene` | Exit 0; 22/22 checks in 58.97 seconds from a temporary clean checkout. |
+| `cmake -DROOT=. -P tests/cmake/budgets.cmake` and `git diff --check origin/main` | Exit 0; document budgets and diff whitespace are clean. |
+
+The longest local CI checks were `policy.quality_metrics` (43.35 seconds), `libretro.host` (33.81 seconds),
+and `libretro.input.movies` (25.68 seconds). They cover different behavior and no safe duplication was found.
+The hygiene full-tree scan took 58.96 seconds; the other hygiene checks took about 10 seconds combined and
+protect separate faults. No check was removed. The task-named temporary hygiene checkout, failed local WASI
+probe, prior diagnostic logs, frame probe, and `act` action cache have been removed. No task-owned process,
+container, or volume remains. Next: commit the reviewed candidate and push it to PR #52 for exact-head RetroArch
+and WASI verification. PLAY-01/02 and the hosted game-playability predicates remain pending.
