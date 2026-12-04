@@ -1,0 +1,48 @@
+# Owned-game playability check
+
+The required `retroarch` job builds the self-authored `playable` disc in its
+build tree, then runs the pinned RetroArch 1.22.2 core on macOS arm64. Both
+accepted runs use that generated CUE, the checked OpenBIOS image, full boot,
+the same 1,500-frame bound, and [`tests/fixtures/playable.inputs`](../tests/fixtures/playable.inputs).
+The host config selects a digital controller on port 1. Each run gets a fresh
+RetroArch home, save, replay, screenshot, and recording directory.
+
+## Input and output checks
+
+Each run first records a neutral BSV movie, validates its bounded frame and
+joypad records, and rewrites only the validated controller values from the
+canonical runner schedule. The normalized BSV snapshots must match that
+schedule on every frame. A one-frame-shifted input schedule must be rejected,
+and a host replay shifted by one frame must change the game image around the
+first Cross edge.
+
+Each accepted session records lossless FFV1 video and native `pcm_s16le`
+stereo audio in Matroska. The gate checks all 1,500 video frames, the 320x240
+dimensions, the 44,100 Hz audio format, the exact sample count, nonzero audio,
+and two named moving frames. It compares the two sessions' named inputs, RGB
+frames, and PCM bytes, then compares the same outputs with the runner using
+the same disc, OpenBIOS, region, frame bound, and input file. The selected
+Matroska frame indices are zero-based 600 and 1,200; the runner references are
+frames 601 and 1,201. The current gate expects BSV runner-frame offset `1` and
+PCM prefix `0`; these fixed values must be confirmed by the selected-head
+hosted run and updated from its measured evidence if the host reports otherwise.
+No audio window search, silence trimming, resampling, or tolerance is used.
+
+The job summary keeps only `game-predicates.txt` and named SHA-256 lines in
+`game-results.sha256`. Matroska recordings, raw PCM, BSV movies, screenshots,
+and generated disc bytes stay in the job's build storage and are not uploaded.
+
+## Local controls and scope
+
+After `cmake --preset ci`, run the deterministic controls with:
+
+```sh
+ctest --test-dir build/ci -R '^(fixtures[.]retroarch[.](parsers|capture_config)|fixtures[.]playable[.].*)$' --output-on-failure --no-tests=error --parallel 2
+```
+
+These tests cover BSV parsing and input mapping, result equality, mutations,
+wrong offsets and counts, silent/truncated/extra PCM, and malformed images.
+They do not replace the pinned hosted RetroArch run, which establishes the
+real frame and sample mapping. The evidence applies to this generated
+homebrew fixture and pinned host configuration; it makes no retail-title,
+commercial-disc, Sony-BIOS, or physical-console compatibility claim.

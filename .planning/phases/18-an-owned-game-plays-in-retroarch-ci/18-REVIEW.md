@@ -139,3 +139,27 @@ The runner's normal-disc fixture separately checks the BIOS digest, guest
 mailbox and authored `PLAY` entry record. The remaining frame/sample mapping
 still requires the pinned hosted RetroArch run; it is not inferred from these
 local controls.
+
+## Final source review: Plan 18-08 (2026-12-03)
+
+**Scope:** The selected Phase 18 implementation, including
+`tests/fixtures/src/playable.asm`, `cmake/PlayableFixture.cmake`, the RetroArch
+parser/mapping/results path, the composite host action, the pinned workflow
+routes, and the predicates inventoried in `18-HOST-CONTRACT.md`.
+
+**Result: No findings.** The guest mailbox checks scheduled Cross edges, score,
+position, pitch and frame progress. The host path preserves the existing
+no-content, cards, record/replay, tone, fast-disc, parser, pixel and dimension
+checks, and validates normal-disc frames against the full-boot runner. The
+OpenBIOS restore key is scoped to repository, run, attempt, source commit and
+pinned build inputs; consumers require that exact cache hit and have no
+fallback key. Generated captures remain in job-local build storage, with no
+host media upload. The pinned hosted frame/sample mapping remains an execution
+measurement, not an unresolved source-review finding.
+
+The first final-workflow attempt exposed a stale mutation in the CI timing
+control: it still changed a removed `MODE=game-av-capture` string and therefore
+expected a new fingerprint after a no-op edit. The mutation now changes the
+live `FRAME_OFFSET` in both accepted game commands; the focused quality test
+passes and still verifies semantic host-action changes. This is a harness
+repair, not a new playability requirement.
