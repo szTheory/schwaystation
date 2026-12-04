@@ -619,3 +619,22 @@ quality-metric preflight took 2m31s (Windows x64: 47s), but the full required te
 on both Windows legs; removing only the ARM early preflight would save runner time without shortening this
 run's critical path, which was BE32 media. No workflow edit or extra full matrix was justified by this exact-head
 run. GitHub's zero billable-millisecond report does not establish a monetary cost.
+
+## Documentation-only current-head runs (2026-12-04)
+
+PR CI [47378868012](https://github.com/szTheory/schwaystation/actions/runs/47378868012) ran on documentation/evidence head
+`2d46cc692b5ef35aacd59f37d899ea4f9ec21136`. Its WASI test and artifact-upload steps completed successfully, but
+GitHub marked the job cancelled; the run still had BE32 and hash jobs active. I requested run cancellation at
+17:12:49 UTC before pushing the final phase-completion metadata head, so those remaining jobs would not consume
+runner time on a head that could no longer merge. This run is not counted as passing required CI. The timing API
+reported zero billable milliseconds, which is not a monetary estimate.
+
+Nightly run [47378867995](https://github.com/szTheory/schwaystation/actions/runs/47378867995) on the same head
+completed successfully in 16m09s: full vectors, all four benchmark lanes and bounded fuzz passed; the report job
+was skipped by workflow design. Its timing API also reported zero billable milliseconds, not a dollar estimate.
+
+CI efficiency review: although this head's added commit was documentation-only, the PR workflow selected its full
+route because the overall PR diff still contains source changes. A lighter current-head route would need to prove
+that the previous successful code checks still cover the new head; this run alone did not establish a safe,
+reusable mechanism. No required job was dropped. The final phase-completion metadata head still needs its own
+required PR CI result; exact implementation and host behavior remain covered by successful run `47364699451`.

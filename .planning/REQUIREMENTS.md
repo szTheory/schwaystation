@@ -59,8 +59,8 @@ this evidence-backed ceiling; ratchet it to the measured total at ship.
 
 ### Automated playability
 
-- [ ] **PLAY-01**: A self-authored, generated bootable disc reaches an interactive homebrew game through the normal OpenBIOS handoff in the hosted RetroArch job; within one session, scripted controller input changes gameplay, the picture changes over time, and audible output is present.
-- [ ] **PLAY-02**: Replaying the same homebrew input sequence produces deterministic output, and named RetroArch video/audio results agree with the runner's reference for the same guest and inputs.
+- [x] **PLAY-01**: A self-authored, generated bootable disc reaches an interactive homebrew game through the normal OpenBIOS handoff in the hosted RetroArch job; within one session, scripted controller input changes gameplay, the picture changes over time, and audible output is present.
+- [x] **PLAY-02**: Replaying the same homebrew input sequence produces deterministic output, and named RetroArch video/audio results agree with the runner's reference for the same guest and inputs.
 
 ### Retail playability and compatibility evidence
 
@@ -92,8 +92,8 @@ this evidence-backed ceiling; ratchet it to the measured total at ship.
 | TUNE-09 | Phase 17 | Complete |
 | TUNE-10 | Phase 17 | Complete |
 | TUNE-11 | Phase 17 | Complete |
-| PLAY-01 | Phase 18 | Pending |
-| PLAY-02 | Phase 18 | Pending |
+| PLAY-01 | Phase 18 | Complete |
+| PLAY-02 | Phase 18 | Complete |
 | RETAIL-01 | Phase 19 | Pending |
 | COMPAT-04 | Phase 19 | Pending |
 

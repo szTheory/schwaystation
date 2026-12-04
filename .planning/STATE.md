@@ -2,20 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Prove a game plays
-current_phase: 18
-current_phase_name: An owned game plays in RetroArch CI
-current_plan: 8
-status: executing
-last_updated: "2026-12-04T11:17:25Z"
+current_phase: 19
+current_phase_name: One retail game plays locally
+current_plan: Not started
+status: planning
+stopped_at: Phase 18 verified; complete its ship/release before planning Phase 19
+last_updated: "2026-12-04T17:04:41.865Z"
 last_activity: 2026-12-04
-last_activity_desc: Exact-head CI finished in 56m31s; the Mac frame-edge failure and one transient FFmpeg timeout are recorded, and the reviewed diagnostic commit is ready to push
-state_head: 61346ec9
+last_activity_desc: Phase 18 goal verification passed 26/26; PR #52 needs exact-head CI and ship/release
+state_head: 2d46cc692b5ef35aacd59f37d899ea4f9ec21136
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 31
-  completed_plans: 28
-  percent: 33
+  completed_plans: 31
+  percent: 67
 ---
 
 # Project State
@@ -29,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
-Current Plan: 8
-Total Plans in Phase: 9
-Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. Head `7c1b1f0` passed the Mac build/tests/packages, then its host integration failed at captured global frame 519 versus runner frame 519 (pixel `(269,140)`: expected `00FF00`, actual `000000`) beside the first Cross at frame 520. This does not prove a frame offset. The local reviewed follow-up compares runner frames 518/520 only for diagnosis, continues through shifted-control and exact PCM checks, and aggregates failures without relaxing acceptance. The local `cmake --workflow --preset ci` passed after its regression: 756/756 in 76.52 seconds, three packages, 8/8 release checks in 1.67 seconds. PR CI 47313553113 completed in 56m31s and failed because the Mac frame predicate failed and the WASI media setup hit a 15-second pinned-FFmpeg connection timeout; ASan, both BE32 shards and the other platform jobs passed, while hash equality and release rehearsal were skipped. BE32 media was the critical path at 55m56s; its two tests remain serial by explicit `RUN_SERIAL` policy after prior timeout failures. No safe cost-neutral parallelization or coverage reduction is supported by this run. Nightly 47313553364 passed vectors, four benchmarks and fuzz in 15m46s (fuzz 15m37s). The timing API reported 0 billable milliseconds, which is not a dollar estimate. The reviewed diagnostic commit is local and ready to push. Next: push it to PR #52, inspect its exact-head Mac neighbor/PCM results, then fix the measured cause. PLAY-01/02 remain pending.
-Last activity: 2026-12-04 -- recorded the 56m31 exact-head run and its 55m56 BE32 media critical path; prepared the reviewed next-head diagnostic
+Phase: 19 — One retail game plays locally (not started; wait for Phase 18 release)
+Current Plan: Not started
+Total Plans in Phase: Not planned
+Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
+Status: Phase 18 is verified; do not plan Phase 19 until Phase 18 ships and releases
+Last activity: 2026-12-04 — Phase 18 passed verification; waiting for ship/release before Phase 19
 
 ### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
 
@@ -1327,7 +1328,7 @@ Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh p
 
 Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
-Progress: [███░░░░░░░] 33%
+Progress: [███████░░░] 67%
 
 ### Phase 17 fresh verification (2026-11-30)
 
@@ -3174,7 +3175,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 342
+- Total plans completed: 351
 - Average duration: Not measured
 - Total execution time: Not measured (active time is not tracked consistently)
 
@@ -3199,6 +3200,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | 15 | 12 | - | - |
 | 16 | 18 | - | - |
 | 17 | 22 | - | - |
+| 18 | 9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -4250,7 +4252,7 @@ come from `AGENTS.md`.
 ## Session Continuity
 
 Last session: 2026-12-01T05:06:29.085Z
-Stopped at: Completed 18-01-PLAN.md; runtime Codex, model GPT-6 Luna
+Stopped at: Phase 18 complete, ready to plan Phase 19
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
@@ -4820,6 +4822,18 @@ Plan 18-08 now has its required summary and PLAY-01/PLAY-02 evidence. The active
 one stale pending statement in `docs/playability-testing.md`; it now links the exact passing PR/host run, and
 `18-REVIEW-DISPOSITION.md` records it fixed. The documentation-only correction passed the repository budget and
 diff checks. The manifest-required regression gate reran `cmake --workflow --preset ci`: 756/756 tests passed in
-83.58 seconds, all three packages were produced, and 8/8 release checks passed. Source and workflow code are
-unchanged. Next: dispatch the Phase 18 goal verifier. Only a passed verifier routes to the already-authorized
-ship/release workflow. Phase 19 remains gated on Phase 18 release. No owner action is needed before those steps.
+83.58 seconds, all three packages were produced, and 8/8 release checks passed. Goal-backward verification then
+passed 26/26 truths and `phase.complete` updated ROADMAP/REQUIREMENTS. Phase 19 is still not started: Phase 18
+must ship and release first. Documentation-head Nightly
+[47378867995](https://github.com/szTheory/schwaystation/actions/runs/47378867995) passed in 16m09s. PR CI
+[47378868012](https://github.com/szTheory/schwaystation/actions/runs/47378868012) on that documentation head was
+cancelled at 17:12:49 UTC before BE32/hash finished because the phase-completion metadata would supersede it; the
+WASI test and artifact steps had succeeded but the job conclusion was cancelled. Its timing API reported zero
+billable milliseconds, not a dollar estimate. The exact implementation head's required CI/Nightly remain green.
+The final metadata head still needs its own required PR CI result; no safe shortcut was identified because the
+PR-wide diff retains source changes. Next: push phase-completion artifacts, inspect the exact-head runs, then ship
+and release PR #52. No owner action is needed.
+
+The phase-completion command emitted six non-blocking file-reference warnings for command strings in prior plan
+summaries (for example, `LC_ALL=C sort -c ...` and Python/CMake invocations). The referenced scripts and
+inventories are present; these are parser false positives, not missing deliverables.
