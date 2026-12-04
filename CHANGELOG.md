@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/szTheory/schwaystation/compare/v0.17.0...v0.18.0) (2026-12-04)
+
+
+### Documentation
+
+* **release:** document phase version overrides ([723867d](https://github.com/szTheory/schwaystation/commit/723867d2a10b14d4c045c896a477c734e6361030))
+
 ## [0.17.0](https://github.com/szTheory/schwaystation/compare/v0.16.0...v0.17.0) (2026-11-30)
 
 
