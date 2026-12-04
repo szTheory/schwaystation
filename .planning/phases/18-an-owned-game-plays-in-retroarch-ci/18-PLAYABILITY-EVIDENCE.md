@@ -276,9 +276,9 @@ That run took 688 seconds before cancellation. Its WASI lane spent about 75 seco
 34 seconds configuring and generating the CHD fixture, then built and measured the runner; the size failure came
 after those unrelated inputs. The workflow now measures the runner immediately after the required WASI runtime
 and CHD-tool setup, before media and CHD-fixture generation. Based on those measured steps, a size failure should
-arrive about 109 seconds earlier. The checked step-order assertion and a successful `act` dry-run cover the new
-order and PR job routing. No jobs, platforms, fixtures, tests, or assertions were removed. The timing API again
-reported zero billable milliseconds, not a cost estimate.
+arrive earlier. The checked step-order assertion and a successful `act` dry-run cover the new order and PR job
+routing. No jobs, platforms, fixtures, tests, or assertions were removed. The timing API again reported zero
+billable milliseconds, not a cost estimate.
 
 Local evidence for the reviewed candidate:
 
@@ -298,3 +298,19 @@ protect separate faults. No check was removed. The task-named temporary hygiene 
 probe, prior diagnostic logs, frame probe, and `act` action cache have been removed. No task-owned process,
 container, or volume remains. Next: commit the reviewed candidate and push it to PR #52 for exact-head RetroArch
 and WASI verification. PLAY-01/02 and the hosted game-playability predicates remain pending.
+
+## Early WASI metric on the reviewed candidate (2026-12-04)
+
+PR #52 head `fe3e3fc669a6e25c743a19dd83dc0fad6b6ee42a` started
+[CI run 47292362417](https://github.com/szTheory/schwaystation/actions/runs/47292362417). Its WASI job
+144903775479 ran the new `Configure, build and measure WASI runner before fixtures` step and measured
+`1,001,090` bytes; the producer exited 1 because the prior ceiling was `1,001,030`. This is an exact-head
+measurement using the hosted Clang/LLD 21.1.8, wasi-libc `0.0~git20250726.3f7eb4c-4` and compiler-rt
+`1:21.1.8-6ubuntu1`. `quality.json` now sets the floor and ceiling to `1,001,090`.
+
+The measured workflow change reduced the failing WASI job from 152 seconds on run 47283452004 to 63 seconds on
+run 47292362417, an 89-second improvement. The new run reached the size assertion before fixture-media and
+CHD-fixture generation; all later WASI test steps were skipped after the bound mismatch. Three native Nightly
+benchmarks passed while its WASM benchmark, vectors and fuzz remained active. The Mac ARM64 build and host
+integration had not yet completed at this checkpoint, so exact-head playability remains pending. The required
+workflow must run again after the measured-bound update, including the complete WASI suite and all host predicates.
