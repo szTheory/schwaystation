@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: An owned game plays in RetroArch CI
 current_plan: 8
 status: executing
-last_updated: "2026-12-04T05:42:47Z"
+last_updated: "2026-12-04T07:48:22Z"
 last_activity: 2026-12-04
-last_activity_desc: Exact-head CI identified a core state-field rejection; added reviewed first-failing-field diagnostics and passed local CI and hygiene; exact-head probe is next
-state_head: 46ec908c
+last_activity_desc: Reproduced a bounded loaded-state frame overrun, committed the reviewed correction and early WASI metric step; local CI and hygiene passed; exact-head hosted verification is next
+state_head: 77ba7f6d
 progress:
   total_phases: 3
   completed_phases: 1
@@ -33,8 +33,43 @@ Phase: 18 (An owned game plays in RetroArch CI) — EXECUTING
 Current Plan: 8
 Total Plans in Phase: 9
 Plan 18-07: two normal-disc RetroArch runs and parity controls — COMPLETE
-Status: Plan 18-08 remains active. Exact-head CI reports `state field out of range` while RetroArch restores the BSV checkpoint, disproving the disc-identity hypothesis. The new reviewed candidate reports the first rejected state field or cross-field check; it does not alter state validation. Focused checks, full local CI and hygiene passed. Run the next exact-head hosted probe to identify the specific rejected state item before considering any state compatibility change.
-Last activity: 2026-12-04 -- localized the BSV rejection to state validation, added first-failure detail, and passed review, local CI and hygiene
+Status: Plan 18-08 remains active. CI run 47283452004 identified `instance.frame_bounds`: loaded execution ended 19 cycles after the frame deadline. Commit `77ba7f6d` accepts only a maximum-instruction overrun for loaded execution and keeps the no-content path strict. It also moves the WASI size producer before fixture media generation. The code review is clean; focused tests, the full local CI workflow and hygiene passed. Push the candidate to PR #52 for exact-head RetroArch and WASI verification; the playability requirements remain pending.
+Last activity: 2026-12-04 -- committed the reviewed frame-bound correction and early WASI metric check after local CI, hygiene and routing preflights passed
+
+### Phase 18 Plan 08 loaded-frame overrun correction before exact-head CI (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. The independent code review used gpt-6-luna
+xhigh. Active time was not separately measured; no hosted wait has begun for this candidate.
+
+PR #52's prior head `f9e490e0c0659236a19c750fa2c49f21701804f7` failed in
+[CI run 47283452004](https://github.com/szTheory/schwaystation/actions/runs/47283452004). RetroArch's replay-only
+frame 61 was black. The core reported `ticks=566222`, `frame_end=566203`, `frame_max=566204`, a 19-cycle loaded
+instruction-boundary overrun. The reviewed `src/state.c` fix now accepts an overrun no larger than
+`SCHWAY__INSN_CYCLES_MAX` only when guest execution is loaded; no-content states still require the deadline at
+or after `ticks`. The state field order is unchanged. The new `core.state.loaded_frame_overshoot` regression
+checks the observed case, a too-large overrun, and no-content strictness.
+
+That run's exact WASI producer measured 1,001,030 linked bytes, 32 above the prior local measurement. The quality
+bound records the hosted result. The workflow now builds the WASI runner and measures it before the roughly
+75-second fixture-media build and 34-second CHD-fixture generation, moving a size failure forward about 109
+seconds based on the measured steps. The routing assertion and `act pull_request --dryrun` passed; required jobs,
+platforms and checks were preserved. The run lasted 688 seconds before cancellation; GitHub reported zero
+billable milliseconds, not a cost estimate.
+
+Commit `77ba7f6d` contains the reviewed implementation, regression, documentation, quality measurement, workflow
+reorder and current playability evidence. `cmake --workflow --preset ci` passed 756/756 tests in 77.62 seconds,
+created all three packages and passed 8/8 release checks in 1.69 seconds. `cmake --workflow --preset hygiene`
+passed 22/22 in 58.97 seconds from a temporary clean checkout that excluded the owner's untracked prompt file
+and local configuration change. `policy.quality_metrics` (43.35 seconds), `libretro.host` (33.81 seconds) and
+`libretro.input.movies` (25.68 seconds) cover distinct checks; no safe duplicate work was found. The hygiene tree
+scan took 58.96 seconds; its other checks were quick and prevent separate faults.
+
+Cheap inventory, JSON, workflow routing, repository budgets, staged hygiene and diff checks passed. Local WASI
+reproduction was unavailable: the Mac lacks `clang-21`, and the task container's official CMake 4.4.3 archive
+could not be extracted before configure. The exact changed-head hosted measurement remains necessary. Task-owned
+temporary directories and the named Docker containers are gone; no Docker image or volume was created, and no
+task-owned process remains. Next actor: the Phase 18 executor pushes the candidate to PR #52 and inspects the
+exact-head required jobs and predicates. PLAY-01/02 remain pending.
 
 ### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
 
