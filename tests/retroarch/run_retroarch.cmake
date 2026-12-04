@@ -360,9 +360,10 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
   set(edge_summary "")
   foreach(frame IN ITEMS "${frame_before_cross}" "${first_cross_frame}")
     set(runner_png "${RA_DIR}/runner-${frame}.png")
+    set(runner_raw_bmp "${RA_DIR}/runner-${frame}-native.bmp")
     set(runner_bmp "${RA_DIR}/runner-${frame}.bmp")
     set(captured_bmp "${SHOT}.${frame}.bmp")
-    file(REMOVE "${runner_png}" "${runner_bmp}" "${captured_bmp}")
+    file(REMOVE "${runner_png}" "${runner_raw_bmp}" "${runner_bmp}" "${captured_bmp}")
     execute_process(COMMAND "${RUNNER}" --region ntsc-u --bios "${SYSTEM_BIOS}"
         --disc "${CONTENT}" --boot full --frames "${frame}" --inputs "${INPUTS}"
         --png "${frame}:${runner_png}"
@@ -371,12 +372,27 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
     if(NOT runner_frame_result STREQUAL "0" OR NOT EXISTS "${runner_png}")
       message(FATAL_ERROR "Runner could not capture canonical frame ${frame} (${runner_frame_result}): ${runner_frame_output}${runner_frame_error}")
     endif()
+    execute_process(COMMAND sips --deleteColorManagementProperties "${runner_png}"
+      RESULT_VARIABLE runner_metadata_result OUTPUT_VARIABLE runner_metadata_output
+      ERROR_VARIABLE runner_metadata_error)
+    if(NOT runner_metadata_result STREQUAL "0")
+      message(FATAL_ERROR "sips could not normalize runner frame ${frame} metadata (${runner_metadata_result}): ${runner_metadata_output}${runner_metadata_error}")
+    endif()
+    execute_process(COMMAND sips -s format bmp "${runner_png}" --out "${runner_raw_bmp}"
+      RESULT_VARIABLE runner_bmp_result OUTPUT_VARIABLE runner_bmp_output ERROR_VARIABLE runner_bmp_error)
+    if(NOT runner_bmp_result STREQUAL "0" OR NOT EXISTS "${runner_raw_bmp}")
+      file(REMOVE "${runner_raw_bmp}")
+      message(FATAL_ERROR "sips could not convert runner frame ${frame} (${runner_bmp_result}): ${runner_bmp_output}${runner_bmp_error}")
+    endif()
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
-        -hide_banner -v error -i "${runner_png}" -frames:v 1 -y "${runner_bmp}"
+        -hide_banner -v error -i "${runner_raw_bmp}"
+        -vf scale=320:240:flags=neighbor -frames:v 1 -y "${runner_bmp}"
       RESULT_VARIABLE runner_bmp_result OUTPUT_VARIABLE runner_bmp_output ERROR_VARIABLE runner_bmp_error)
     if(NOT runner_bmp_result STREQUAL "0" OR NOT EXISTS "${runner_bmp}")
-      message(FATAL_ERROR "Pinned FFmpeg could not convert runner frame ${frame} (${runner_bmp_result}): ${runner_bmp_output}${runner_bmp_error}")
+      file(REMOVE "${runner_raw_bmp}")
+      message(FATAL_ERROR "Pinned FFmpeg could not normalize runner frame ${frame} (${runner_bmp_result}): ${runner_bmp_output}${runner_bmp_error}")
     endif()
+    file(REMOVE "${runner_raw_bmp}")
     math(EXPR video_index "${frame} - 1")
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
         -hide_banner -v error -i "${AUDIO_FILE}" -map 0:v:0
@@ -408,11 +424,16 @@ if(MODE STREQUAL "game-av-capture" OR MODE STREQUAL "game")
   if(NOT shifted_run_result STREQUAL "0" OR NOT EXISTS "${shifted_shot}")
     message(FATAL_ERROR "RetroArch one-frame-shifted replay failed (${shifted_run_result}) or wrote no pre-edge screenshot: ${shifted_run_output}")
   endif()
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_env}" "${FFMPEG}"
-      -hide_banner -v error -i "${shifted_shot}" -frames:v 1 -y "${shifted_bmp}"
+  execute_process(COMMAND sips --deleteColorManagementProperties "${shifted_shot}"
+    RESULT_VARIABLE shifted_metadata_result OUTPUT_VARIABLE shifted_metadata_output
+    ERROR_VARIABLE shifted_metadata_error)
+  if(NOT shifted_metadata_result STREQUAL "0")
+    message(FATAL_ERROR "sips could not normalize the shifted control screenshot metadata (${shifted_metadata_result}): ${shifted_metadata_output}${shifted_metadata_error}")
+  endif()
+  execute_process(COMMAND sips -s format bmp "${shifted_shot}" --out "${shifted_bmp}"
     RESULT_VARIABLE shifted_bmp_result OUTPUT_VARIABLE shifted_bmp_output ERROR_VARIABLE shifted_bmp_error)
   if(NOT shifted_bmp_result STREQUAL "0" OR NOT EXISTS "${shifted_bmp}")
-    message(FATAL_ERROR "Pinned FFmpeg could not convert the shifted control screenshot (${shifted_bmp_result}): ${shifted_bmp_output}${shifted_bmp_error}")
+    message(FATAL_ERROR "sips could not convert the shifted control screenshot (${shifted_bmp_result}): ${shifted_bmp_output}${shifted_bmp_error}")
   endif()
   execute_process(COMMAND python3 "${VERIFY}" compare
       "${RA_DIR}/runner-${frame_before_cross}.bmp" "${shifted_bmp}" 320 240

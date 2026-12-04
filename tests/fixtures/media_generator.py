@@ -13,8 +13,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 import unittest
+from unittest import mock
 
 
 sys.dont_write_bytecode = True
@@ -86,7 +88,7 @@ EXPECTED_LGPL_OPTIONS = (
     "--disable-static", "--enable-avformat", "--enable-avcodec", "--enable-avutil", "--enable-avfilter",
     "--enable-swresample", "--enable-swscale", "--enable-ffmpeg", "--enable-ffprobe",
     "--enable-protocol=file", "--enable-demuxer=image2,matroska,wav",
-    "--enable-decoder=ffv1,pcm_s16le,ppm", "--enable-encoder=bmp",
+    "--enable-decoder=bmp,ffv1,pcm_s16le,ppm", "--enable-encoder=bmp",
     "--enable-filter=scale,select", "--enable-muxer=image2,pcm_s16le",
 )
 
@@ -118,16 +120,22 @@ def immutable_write(path, payload):
 
 
 def run_capture(command, *, cwd=PROJECT_ROOT, env=None, timeout=180):
-    try:
-        result = subprocess.run(command, cwd=cwd, env=env, check=False, capture_output=True,
-                                text=True, encoding="utf-8", errors="replace", timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise MediaVerificationError(f"command could not complete: {command[0]} ({error})") from error
-    if result.returncode != 0:
+    retry_api = command[:2] == ["gh", "api"]
+    for attempt in range(3):
+        try:
+            result = subprocess.run(command, cwd=cwd, env=env, check=False, capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise MediaVerificationError(f"command could not complete: {command[0]} ({error})") from error
+        if result.returncode == 0:
+            return result.stdout, result.stderr
         detail = (result.stderr or result.stdout).strip().splitlines()
         tail = " | ".join(detail[-4:])
-        raise MediaVerificationError(f"command failed ({result.returncode}): {command[0]}: {tail}")
-    return result.stdout, result.stderr
+        retryable = retry_api and re.search(r"\bHTTP 50[234]\b", tail, re.IGNORECASE)
+        if not retryable or attempt == 2:
+            raise MediaVerificationError(f"command failed ({result.returncode}): {command[0]}: {tail}")
+        time.sleep(0.5 * (2 ** attempt))
+    raise AssertionError("unreachable GitHub API retry state")
 
 
 def run_logged(command, log_path, *, cwd=PROJECT_ROOT, env=None):
@@ -558,6 +566,12 @@ def validate_runtime_configuration(version_output, required_options):
             raise MediaVerificationError(f"FFmpeg runtime is missing required configure option {option}")
 
 
+def validate_runtime_decoder(output, name):
+    row = re.compile(rf"(?m)^\s*V[.A-Z]{{5}}\s+{re.escape(name)}(?:\s|$)")
+    if not row.search(output):
+        raise MediaVerificationError(f"FFmpeg runtime is missing required video decoder {name}")
+
+
 def shell_single_quote(value):
     return "'" + str(value).replace("'", "'\\''") + "'"
 
@@ -622,6 +636,9 @@ def current_encoder_identity(encoder_path):
     if libraries != expected_libraries:
         raise MediaVerificationError("FFmpeg library versions differ from the official 8.0.3 release")
     validate_runtime_configuration(version_output, EXPECTED_LGPL_OPTIONS)
+    decoder_output, _ = run_capture(media_runtime_command(config, ffmpeg_executable, "-decoders"),
+                                    env=runtime_environment, timeout=30)
+    validate_runtime_decoder(decoder_output, "bmp")
     psxavenc_pin = pins["psxavenc"]
     config_sha = sha256_bytes(config_identity_path.read_bytes())
     encoder_sha = sha256_bytes(encoder.read_bytes())
@@ -1074,6 +1091,29 @@ def expected_normalized(source):
 
 
 class MediaNormalizationTests(unittest.TestCase):
+    def test_github_api_retries_transient_server_errors(self):
+        failure = subprocess.CompletedProcess(["gh", "api"], 1, "", "gh: Server Error (HTTP 502)")
+        success = subprocess.CompletedProcess(["gh", "api"], 0, '{"ok":true}', "")
+        with mock.patch("subprocess.run", side_effect=(failure, success)) as run, \
+                mock.patch("time.sleep") as sleep:
+            output, _ = run_capture(["gh", "api", "repos/szTheory/schwaystation/actions/runs/1"], timeout=10)
+        self.assertEqual(json.loads(output), {"ok": True})
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_called_once_with(0.5)
+
+    def test_github_api_does_not_retry_nontransient_or_non_api_failures(self):
+        for command, error_text in (
+            (["gh", "api", "repos/szTheory/schwaystation/actions/runs/1"], "HTTP 401"),
+            (["python3", "probe"], "HTTP 502"),
+        ):
+            with self.subTest(command=command), \
+                    mock.patch("subprocess.run", return_value=subprocess.CompletedProcess(
+                        command, 1, "", error_text)) as run, mock.patch("time.sleep") as sleep:
+                with self.assertRaises(MediaVerificationError):
+                    run_capture(command, timeout=10)
+                run.assert_called_once()
+                sleep.assert_not_called()
+
     def test_runtime_configuration_accepts_shell_quoted_component_lists(self):
         configuration = (
             "ffmpeg version 8.0.3\nconfiguration: --disable-everything "
@@ -1084,6 +1124,11 @@ class MediaNormalizationTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(MediaVerificationError, "missing required configure option --enable-decoder=ffv1"):
             validate_runtime_configuration(configuration, ("--enable-decoder=ffv1",))
+
+    def test_runtime_decoder_check_requires_the_named_video_decoder(self):
+        validate_runtime_decoder(" V..... bmp BMP decoder\n", "bmp")
+        with self.assertRaisesRegex(MediaVerificationError, "missing required video decoder bmp"):
+            validate_runtime_decoder(" V..... ppm PPM decoder\n", "bmp")
 
     def test_runtime_environment_adds_the_pinned_ffmpeg_path(self):
         with tempfile.TemporaryDirectory(prefix="runtime-env-") as temporary:

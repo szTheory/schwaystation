@@ -206,7 +206,7 @@ function(schway__fixture_media_dependencies)
     --enable-ffprobe
     --enable-protocol=file
     --enable-demuxer=image2,matroska,wav
-    --enable-decoder=ffv1,pcm_s16le,ppm
+    --enable-decoder=bmp,ffv1,pcm_s16le,ppm
     --enable-encoder=bmp
     --enable-filter=scale,select
     --enable-muxer=image2,pcm_s16le)
@@ -489,9 +489,15 @@ function(schway__fixture_media_dependencies)
     ${media_launcher} ${media_launcher_args}
     "${prefix}/bin/ffprobe${CMAKE_EXECUTABLE_SUFFIX}" ${version_args}
     RESULT_VARIABLE ffprobe_result OUTPUT_VARIABLE ffprobe_version ERROR_VARIABLE ffprobe_error)
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "${media_runtime_environment}"
+    ${media_launcher} ${media_launcher_args}
+    "${prefix}/bin/ffmpeg${CMAKE_EXECUTABLE_SUFFIX}" -decoders
+    RESULT_VARIABLE ffmpeg_decoders_result OUTPUT_VARIABLE ffmpeg_decoders ERROR_VARIABLE ffmpeg_decoders_error)
+  string(REGEX MATCH "V[.A-Z]+[ \t]+bmp[ \t]" bmp_decoder_row "${ffmpeg_decoders}")
   if(NOT ffmpeg_result EQUAL 0 OR NOT ffprobe_result EQUAL 0
+      OR NOT ffmpeg_decoders_result EQUAL 0 OR bmp_decoder_row STREQUAL ""
       OR NOT ffmpeg_version MATCHES "^ffmpeg version 8[.]0[.]3")
-    message(FATAL_ERROR "fixture media: pinned FFmpeg runtime/version check failed (${ffmpeg_result}, ${ffprobe_result}): ${ffmpeg_error}${ffprobe_error}")
+    message(FATAL_ERROR "fixture media: pinned FFmpeg runtime/version/decoder check failed (${ffmpeg_result}, ${ffprobe_result}, ${ffmpeg_decoders_result}): ${ffmpeg_error}${ffprobe_error}${ffmpeg_decoders_error}")
   endif()
   foreach(required_config IN ITEMS
       "--disable-gpl" "--disable-nonfree" "--disable-version3" "--disable-autodetect"

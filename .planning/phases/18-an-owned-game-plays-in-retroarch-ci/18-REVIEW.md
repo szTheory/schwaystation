@@ -163,3 +163,25 @@ expected a new fingerprint after a no-op edit. The mutation now changes the
 live `FRAME_OFFSET` in both accepted game commands; the focused quality test
 passes and still verifies semantic host-action changes. This is a harness
 repair, not a new playability requirement.
+
+### Plan 18-08 integration follow-up review (2026-12-03)
+
+**Scope:** The selected-frame conversion in `tests/retroarch/action.yml` and
+`tests/retroarch/run_retroarch.cmake`, pinned FFmpeg decoder capability checks,
+their CMake/workflow regressions, the bounded GitHub API retry, and cleanup of
+native-resolution BMP intermediates.
+
+**Result: Findings resolved.** The first hosted failure was caused by passing
+PNG to a minimal FFmpeg build without a PNG decoder. The follow-up review then
+found that the authored runner image was 256x240 while the recorder contract is
+320x240. The runner reference now uses the pinned FFmpeg BMP decoder and point
+scaler to match RetroArch 1.22.2's recorder scaling path; the shifted-control
+image strips color metadata before comparison. The exact-run media helper also
+checks that FFmpeg advertises the decoder it needs. A final cleanup review found
+that a partial `sips` output could remain on failure; the CMake failure branch
+now removes it and the composite action uses a task-scoped exit trap. The
+conversion, sizing and cleanup paths have focused regression checks. The
+independent reviewer reported no remaining findings. The scaled pixel equality
+and actual host-to-runner frame mapping still require the selected hosted run.
+The scaling decision is supported by the pinned
+[RetroArch v1.22.2 recorder source](https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_ffmpeg.c#L1253-L1272).

@@ -44,17 +44,22 @@ runs:
         set -eu
         runner_dir=build/ci/retroarch/game-runner
         ffmpeg=build/ci/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg
+        trap 'rm -f "$runner_dir"/runner.*.native.bmp' EXIT
         mkdir -p "$runner_dir"
         for frame in 600 1200; do
           runner_frame=$((frame + 1))
           png="$runner_dir/runner.$frame.png"
+          raw_bmp="$runner_dir/runner.$frame.native.bmp"
           bmp="$runner_dir/runner.$frame.bmp"
-          rm -f "$png" "$bmp"
+          rm -f "$png" "$raw_bmp" "$bmp"
           build/runner/bin/schwaystation-run --region ntsc-u --bios build/ci/openbios/openbios.bin \
             --disc build/ci/fixtures/playable/playable.cue --boot full --frames "$runner_frame" \
             --inputs tests/fixtures/playable.inputs --png "$runner_frame:$png"
+          sips --deleteColorManagementProperties "$png" > /dev/null
+          sips -s format bmp "$png" --out "$raw_bmp" > /dev/null
           DYLD_LIBRARY_PATH=build/ci/phase18-media-tools/encoder/ffmpeg/install/lib \
-            "$ffmpeg" -hide_banner -v error -i "$png" -frames:v 1 -y "$bmp"
+            "$ffmpeg" -hide_banner -v error -i "$raw_bmp" \
+            -vf scale=320:240:flags=neighbor -frames:v 1 -y "$bmp"
         done
     - name: RetroArch plays and records game A
       id: game_a

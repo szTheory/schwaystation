@@ -186,7 +186,7 @@ if(msvc_fp_precise EQUAL -1)
 endif()
 foreach(required_component IN ITEMS
     --disable-everything --enable-avfilter --enable-protocol=file
-    --enable-demuxer=image2,matroska,wav --enable-decoder=ffv1,pcm_s16le,ppm
+    --enable-demuxer=image2,matroska,wav --enable-decoder=bmp,ffv1,pcm_s16le,ppm
     --enable-encoder=bmp --enable-filter=scale,select --enable-muxer=image2,pcm_s16le)
   string(FIND "${fixture_media_toolchain}" "${required_component}" component_position)
   if(component_position EQUAL -1)
