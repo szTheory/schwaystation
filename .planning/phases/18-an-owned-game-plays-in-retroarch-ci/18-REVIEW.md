@@ -121,3 +121,21 @@ _Depth: standard_
 - **WR-P06-01:** addressed by exact expected-frame arguments to both mapping commands and a short-movie negative control.
 - **WR-P06-03:** addressed by removing the neutral screenshot before its producing run.
 - **WR-P06-02:** the host path now compares runner and captured frames immediately before and at the scheduled Cross edge, then runs a one-frame-shifted replay and requires its pre-edge frame to differ. The structural control is implemented; the finding stays pending until the pinned hosted capture establishes the actual mapping.
+
+## Focused review addendum: Plan 18-07 (2026-12-03)
+
+**Scope:** Plan 18-07 changes in `tests/retroarch/action.yml`,
+`tests/retroarch/run_retroarch.cmake`, `tests/retroarch/verify.py`,
+`tests/cmake/workflows.cmake`, `tests/fixtures/tests.cmake` and
+`tests/fixtures/inventory.txt`.
+
+**Result: No findings.** An initial concern that `normal_disc_boot=pass` was
+unconditional was withdrawn after reviewing the complete accepted-run path.
+Each session uses the generated disc, copies OpenBIOS, and configures full boot.
+Before its pass summary is written, it must match RetroArch frames around the
+first Cross edge exactly against runner frames produced with the same disc,
+BIOS and canonical inputs; it must also reject the one-frame-shifted replay.
+The runner's normal-disc fixture separately checks the BIOS digest, guest
+mailbox and authored `PLAY` entry record. The remaining frame/sample mapping
+still requires the pinned hosted RetroArch run; it is not inferred from these
+local controls.
