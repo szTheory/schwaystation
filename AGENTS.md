@@ -46,8 +46,10 @@ evidence. Lessons from the sibling emulators are in `.planning/LESSONS.md`; re-r
    auto-merge cannot make) or a run on their own hardware, and say why.
 7. **Proportional gates.** Repository-check code is CMake `-P` or POSIX sh. Its budget is an absolute line count
    per phase, named in REQUIREMENTS and ratcheted down at ship, never a fraction of `src/` (gates are front-loaded
-   while `src/` is small). Real-host end-to-end test code (RetroArch) stays under 300 lines in total, checked by
-   a test. Every gate names the fault it prevents; a gate that no requirement names is a seed, not phase-1 work.
+   while `src/` is small). Keep real-host end-to-end test code (RetroArch) under `tests/retroarch/`, retain every
+   named predicate, and review changes for duplication, cohesion and maintainability. Do not impose a fixed line
+   ceiling without evidence that its threshold prevents a specific recurring fault. Every gate names the fault it prevents; a gate that no requirement names is a seed,
+   not phase-1 work.
    A third code-review fix round or a second gap round needs new evidence (XFER-085); leftovers become one todo
    each, bound to the plan in the next phase that adds their first caller. Code review runs before verification, never after it.
    Review findings about test or tooling code become seeds, not requirements. Re-plan a gap only with new

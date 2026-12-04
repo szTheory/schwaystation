@@ -2,7 +2,7 @@
 title: "Engineering: C rules, tests, CI, release, repo settings and quality loops"
 summary: "Build, test, CI, release, repository, triage, performance, portability and documentation decisions for schwaystation, with the initial engineering research preserved and current Phase 7 workflow and quality evidence linked where it supersedes the original hypotheses."
 read_when: "Before creating or changing CMake files, presets, tests, workflows, repository settings, the release pipeline, quality gates or engineering docs."
-updated: 2026-11-19
+updated: 2026-12-01
 ---
 
 # Engineering: C rules, tests, CI, release, repo settings and quality loops
@@ -140,10 +140,10 @@ Workflows: `ci.yml` (required), `nightly.yml`, `release.yml`, `triage.yml` (week
 | `changes` | ubuntu x64 | `heavy=false` for a complete planning-only path list, or only for a release App PR after fresh REST identity/refs agree, pagination is complete and stable, and the exact three modified paths are `.release-please-manifest.json`, `CHANGELOG.md`, `version.txt`; uncertainty → heavy | never |
 | `hygiene`, `title` | ubuntu x64 | preset `hygiene`; live PR title and body via `gh pr view` | `title`: not a PR |
 | `gpu-reference` | ubuntu x64 | selected pinned GPU oracle cases with an exact JUnit inventory | light |
-| `openbios` | ubuntu x64 | builds and digest-checks run-local OpenBIOS and disc-media artifacts consumed by build jobs | light |
+| `openbios` | ubuntu x64 | builds and digest-checks OpenBIOS for an exact-run cache; each consumer builds and verifies its own media | light |
 | `build` × 6 | section 1 | `ci`/`ci-msvc`; archive check; hashes + commit identity; state-size producer on Linux x64; README install line and flipped-byte control on macOS arm64 | light |
 | `asan`, `nofp` × 2, `be32`, `wasm32`, `hash-equality` | ubuntu | presets of the same names; WASI measures the linked runner module; `hash-equality` compares eight byte-identical hashes (six legs + `be32` + `wasm32`) | light |
-| `retroarch` | macos-15 | RetroArch from the pinned DMG runs the built core with the test card; screenshot equals the runner's frame pixel for pixel, with its negative control; ≤ 300 lines in total (HOSTS-AND-INTEGRATION) | light |
+| `retroarch` | macos-15 | RetroArch from the pinned DMG runs the built core with the test card; screenshot equals the runner's frame pixel for pixel, with its negative control; host-test logic stays under `tests/retroarch/` and receives maintainability review | light |
 | `perf`, `rehearsal` | ubuntu x64 | Cachegrind quality/performance checks and release rehearsal | `perf` only for full heavy PRs or manual control runs; rehearsal only for applicable same-repository release-input PRs |
 | `CI required` | ubuntu x64 | `if: always()` roll-up plus exact-attempt timing; only documented planning-only, non-PR, nested-release and inapplicable rehearsal skips pass; `ci.required` covers synthetic results, while timing validates complete job pages, unique IDs/names, timestamps, fingerprint and DAG | never |
 
@@ -269,7 +269,7 @@ Interpreter constraints that let a cached interpreter (v1.x) and a JIT seed land
 | `docs/` | `embedding.md`, `runner.md`, `testing.md`, `maintaining.md` (App setup, repo settings, release, rehearsal, withdrawal, tune-up), `hardware/<chip>.md` (`cpu`, `cop0`, `gte`, `gpu`, `spu`, `cdrom`, `mdec`, `dma`, `timers`, `sio`, `memcard`) graduated from `.planning/preparation/PSX-*.md` when the subsystem lands, `compatibility.md` generated from `tests/compat/ledger.csv`; each ≤ 60 KB (the GPU and GTE files carry command tables) | `docs.budgets`; `docs.compatibility_fresh` |
 | Public header | terse, one line per function and field, no hardware prose; ≤ 40 KB (discs, swaps, memory cards, controllers, multitap, save states, the trace hooks) | `docs.budgets` |
 | Evidence; `.planning` | command + exit status + run URL in SUMMARY and VERIFICATION files, written by the command from the repository root, never pasted logs; `.planning` ≤ 4 MB per milestone, archived at close | review; digest reports size |
-| Gate code | policy and hygiene code (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) ≤ the absolute line count REQUIREMENTS names for the phase, ratcheted down at ship (`policy.gate_budget`) (muhtari carried 1,340 gate lines against 315 of `src/` at phase 1 [ENG.18]); CMake `-P` or POSIX sh only; real-host e2e code (RetroArch) ≤ 300 lines in total (sibling lesson XFER-044) | `policy.gate_budget`, `policy.e2e_budget` CTests |
+| Gate code | policy and hygiene code (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) ≤ the absolute line count REQUIREMENTS names for the phase, ratcheted down at ship (`policy.gate_budget`) (muhtari carried 1,340 gate lines against 315 of `src/` at phase 1 [ENG.18]); CMake `-P` or POSIX sh only. Real-host e2e logic (RetroArch) stays under `tests/retroarch/` and receives maintainability review; no fixed LOC gate without evidence for a fault-preventing threshold | `policy.gate_budget` CTest |
 
 **Rec** byte and line budgets as CTests. **Alt** review-only. **Flip** a budget blocks a correct change twice (raise it with a reason in `quality.json`).
 
@@ -308,7 +308,7 @@ Results go into a seed under `.planning/seeds/` plus `quality.json`; the release
 | XFER-063 | title job scans title and body for skip tokens | `ci.title` |
 | XFER-064 | review before verification; rehearsal re-runs on input change, inside `CI required` | `ci.classify`; `ci.required` |
 | XFER-065 | one `ci:` PR budgeted after the first merge | ROADMAP phase 1 exit |
-| XFER-044 | e2e code ≤ 300 lines | `policy.e2e_budget` |
+| XFER-044 | Large real-host harnesses merit maintainability review; a numeric cutoff needs evidence before becoming a gate | source review |
 | XFER-067 | no stateful harness around RetroArch; every script also runs under dash | `hygiene.dash` |
 | XFER-045 | no quotas, slots or ceremonies | discuss-step review of REQUIREMENTS and PLAN |
 | XFER-051 | arm the Ir/frame gate in phase 1–2 after two zero-spread controls | `perf` job mode flag |

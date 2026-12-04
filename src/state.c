@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "state.h"
+#include "state_diagnostic.h"
 
 #define H_FORMAT 8u
 #define H_TOTAL 12u
@@ -92,33 +93,44 @@ static void body_io(struct schway__state_io *io, schway *inst)
     uint32_t board = schway__state_u32(io, name_board, &inst->board, 0u, SCHWAY_BOARD_PM41_2);
     uint64_t ticks = schway__state_u64(io, name_ticks, &inst->ticks, 0u, SCHWAY__STATE_TICKS_MAX);
     (void)schway__state_u64(io, name_tick_acc, &inst->tick_acc, 0u, den - 1u);
-    /* The frame ends at or after the tick the state is at, and within one
-       frame of it, so a run from a loaded state is bounded. */
+    /* Keep the saved frame horizon for the cross-field check after the
+       execution mode is read below. */
+    uint64_t frame_max = schway__instance_frame_max(inst->region);
     uint64_t frame_end =
         schway__state_u64(io, name_frame_end, &inst->frame_end, 0u,
-                          SCHWAY__STATE_TICKS_MAX + schway__instance_frame_max(inst->region));
-    schway__state_check(io, ticks <= frame_end &&
-                                frame_end - ticks <= schway__instance_frame_max(inst->region));
+                          SCHWAY__STATE_TICKS_MAX + frame_max);
     schway__gpu_state_io(io, inst, ticks);
     uint64_t cycle = schway__cpu_state_io(io, inst);
     schway__gte_state_io(io, inst, cycle);
     uint32_t profile_flags = schway__state_u32(io, name_profile_flags, &inst->profile_flags, 0u,
                                                 31u);
-    schway__state_check(io, (profile_flags & ~(SCHWAY_PROFILE_DEBUG_PORT |
-                                                SCHWAY_PROFILE_CD_LICENSED |
-                                                SCHWAY_PROFILE_GPU_V0 |
-                                                SCHWAY_PROFILE_CD_UNLOCK |
-                                                SCHWAY_PROFILE_FAST_BOOT)) == 0u);
+    schway__state_check_named(io, name_profile_flags,
+                              (profile_flags & ~(SCHWAY_PROFILE_DEBUG_PORT |
+                                                 SCHWAY_PROFILE_CD_LICENSED |
+                                                 SCHWAY_PROFILE_GPU_V0 |
+                                                 SCHWAY_PROFILE_CD_UNLOCK |
+                                                 SCHWAY_PROFILE_FAST_BOOT)) == 0u);
     /* Explicit board/GPU pairs are checked when selected. Older profile
        sizes can change the GPU flag while inheriting the current board, so
        both values must be valid independently when loading a state. */
-    schway__state_check(io, schway__instance_board_valid(board));
-    (void)schway__state_u32(io, name_exe_loaded, &inst->exe_loaded, 0u, 1u);
+    schway__state_check_named(io, "instance.board", schway__instance_board_valid(board));
+    uint32_t exe_loaded = schway__state_u32(io, name_exe_loaded, &inst->exe_loaded, 0u, 1u);
+    /* Loaded execution can stop at the first instruction boundary after the
+       nominal frame deadline. Keep that normal overrun bounded by one maximum
+       instruction. The no-content path uses frame_end as its actual stop
+       point, so its state must keep the deadline ahead of ticks. */
+    if (!((ticks <= frame_end && frame_end - ticks <= frame_max) ||
+          (exe_loaded != 0u && ticks > frame_end &&
+           ticks - frame_end <= SCHWAY__INSN_CYCLES_MAX))) {
+        schway__state_mark_bad_frame_bounds(io, "instance.frame_bounds", ticks, frame_end,
+                                            frame_max);
+    }
     schway__state_disc_identity_io(io, &inst->disc_host.identity_valid,
                                    inst->disc_host.identity_sha256);
     schway__bus_state_io(io, inst);
-    schway__state_check(io, ((io->cpu_cause & 0x00000400u) != 0u) ==
-                                ((io->irq_stat & io->irq_mask & SCHWAY__IRQ_BITS) != 0u));
+    schway__state_check_named(io, "irq.cause_status_mask",
+                              ((io->cpu_cause & 0x00000400u) != 0u) ==
+                                  ((io->irq_stat & io->irq_mask & SCHWAY__IRQ_BITS) != 0u));
     schway__dma_state_io(io, inst, ticks);
     schway__timers_state_io(io, inst);
     fault_io(io, &inst->fault);
@@ -219,9 +231,13 @@ schway_status schway_save_state(const schway *inst, void *buf, size_t size)
     return SCHWAY_STATUS_OK;
 }
 
-schway_status schway_load_state(schway *inst, const void *buf, size_t size)
+schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_t size,
+                                            struct schway__state_diagnostic *diagnostic)
 {
     const uint8_t *b = (const uint8_t *)buf;
+    if (diagnostic != NULL) {
+        memset(diagnostic, 0, sizeof *diagnostic);
+    }
     if (inst == NULL || b == NULL) {
         return SCHWAY_STATUS_ERR_ARGUMENT;
     }
@@ -252,6 +268,13 @@ schway_status schway_load_state(schway *inst, const void *buf, size_t size)
     io.r = b;
     state_io(&io, inst, (uint32_t)need);
     if (io.bad) {
+        if (diagnostic != NULL) {
+            diagnostic->detail = io.bad_detail;
+            diagnostic->has_frame_bounds = io.bad_frame_bounds;
+            diagnostic->ticks = io.bad_ticks;
+            diagnostic->frame_end = io.bad_frame_end;
+            diagnostic->frame_max = io.bad_frame_max;
+        }
         return SCHWAY_STATUS_ERR_STATE_FIELD;
     }
     if (io.disc_mismatch != 0) {
@@ -266,6 +289,11 @@ schway_status schway_load_state(schway *inst, const void *buf, size_t size)
     schway__sched_recalc(inst);
     schway__frame_audio_clear(inst);
     return SCHWAY_STATUS_OK;
+}
+
+schway_status schway_load_state(schway *inst, const void *buf, size_t size)
+{
+    return schway__state_load_diagnostic(inst, buf, size, NULL);
 }
 
 schway_status schway_state_visit(const schway *inst, schway_state_visitor visitor, void *user)

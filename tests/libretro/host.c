@@ -42,6 +42,7 @@
 #include "disc_probe.h"
 #include "region.h"
 #include "xrgb8888.h"
+#include "../../src/state.h"
 
 #ifndef SCHWAYSTATION_CHD
 #define SCHWAYSTATION_CHD 0
@@ -57,6 +58,7 @@
 #define LR_TEST_STATE_CHEAT_SIZE (16u + 32u * (8u + 64u * 8u))
 #define LR_TEST_STATE_CORE_OFFSET (LR_TEST_STATE_HEADER_SIZE + LR_TEST_STATE_CHEAT_SIZE)
 #define LR_TEST_STATE_CHECKSUM_OFFSET 20u
+#define LR_TEST_STATE_MAX_FIELDS 1024u
 
 /* a == b as doubles, printed with every digit. */
 #define CHECK_EQ_DBL(a, b)                                                                         \
@@ -165,12 +167,28 @@ static uint32_t libretro_state_get_u32(const uint8_t *bytes)
            ((uint32_t)bytes[2] << 16u) | ((uint32_t)bytes[3] << 24u);
 }
 
+static uint64_t libretro_state_get_u64(const uint8_t *bytes)
+{
+    uint64_t value = 0u;
+    for (unsigned i = 0u; i < 8u; i++) {
+        value |= (uint64_t)bytes[i] << (8u * i);
+    }
+    return value;
+}
+
 static void libretro_state_put_u32(uint8_t *bytes, uint32_t value)
 {
     bytes[0] = (uint8_t)value;
     bytes[1] = (uint8_t)(value >> 8u);
     bytes[2] = (uint8_t)(value >> 16u);
     bytes[3] = (uint8_t)(value >> 24u);
+}
+
+static void libretro_state_put_u64(uint8_t *bytes, uint64_t value)
+{
+    for (unsigned i = 0u; i < 8u; i++) {
+        bytes[i] = (uint8_t)(value >> (8u * i));
+    }
 }
 
 static uint32_t libretro_state_checksum(const uint8_t *bytes, size_t size)
@@ -209,11 +227,18 @@ static const uint8_t *libretro_state_core_payload(const uint8_t *bytes, size_t t
     return bytes + LR_TEST_STATE_CORE_OFFSET;
 }
 
+static char log_message[512];
+
+static void *ref_alloc(void *user, size_t size);
+static void ref_free(void *user, void *ptr, size_t size);
+
 static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t candidate_size,
                                                const uint8_t *baseline, size_t baseline_size,
                                                const char *label)
 {
+    static const char rejection_prefix[] = "schwaystation: load state rejected: ";
     unsigned char *after = baseline_size != 0u ? (unsigned char *)malloc(baseline_size) : NULL;
+    const char *rejection;
     int saved = 0;
 
     CHECK(candidate != NULL);
@@ -224,7 +249,11 @@ static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t 
         return;
     }
 
+    log_message[0] = '\0';
     CHECK_EQ_U64(p_unserialize(candidate, candidate_size), false);
+    rejection = strstr(log_message, rejection_prefix);
+    CHECK(rejection != NULL);
+    CHECK(rejection != NULL && rejection[sizeof rejection_prefix - 1u] != '\0');
     saved = p_serialize(after, baseline_size) ? 1 : 0;
     CHECK(saved);
     if (saved && memcmp(after, baseline, baseline_size) != 0) {
@@ -232,6 +261,86 @@ static void libretro_state_rejection_preserves(const uint8_t *candidate, size_t 
         check_failures++;
     }
     free(after);
+}
+
+static void libretro_state_frame_bounds_log(const uint8_t *baseline, size_t baseline_size,
+                                            size_t core_size)
+{
+    struct schway__state_field fields[LR_TEST_STATE_MAX_FIELDS];
+    schway_config config;
+    schway *probe = NULL;
+    unsigned char *damaged = NULL;
+    uint32_t ticks_offset = UINT32_MAX;
+    uint32_t frame_end_offset = UINT32_MAX;
+    uint64_t ticks_max = 0u;
+    uint64_t frame_end_max = 0u;
+    size_t field_count;
+    const uint8_t *core;
+    uint64_t ticks;
+    uint64_t frame_max;
+    uint64_t invalid_frame_end;
+    char expected[192];
+
+    CHECK(baseline != NULL && baseline_size == LR_TEST_STATE_CORE_OFFSET + core_size);
+    if (baseline == NULL || baseline_size != LR_TEST_STATE_CORE_OFFSET + core_size) return;
+    core = libretro_state_core_payload(baseline, baseline_size, core_size);
+    CHECK(core != NULL);
+    if (core == NULL) return;
+
+    memset(&config, 0, sizeof config);
+    config.size = (uint32_t)sizeof config;
+    config.allocator.alloc = ref_alloc;
+    config.allocator.free = ref_free;
+    CHECK_EQ_U64(schway_create(&config, &probe), SCHWAY_STATUS_OK);
+    if (probe == NULL) return;
+    field_count = schway__state_record(probe, fields, LR_TEST_STATE_MAX_FIELDS);
+    CHECK(field_count > 0u && field_count <= LR_TEST_STATE_MAX_FIELDS);
+    for (size_t i = 0u; i < field_count && i < LR_TEST_STATE_MAX_FIELDS; i++) {
+        if (strcmp(fields[i].name, "instance.ticks") == 0) {
+            ticks_offset = fields[i].offset;
+            ticks_max = fields[i].max;
+        } else if (strcmp(fields[i].name, "instance.frame_end") == 0) {
+            frame_end_offset = fields[i].offset;
+            frame_end_max = fields[i].max;
+        }
+    }
+    CHECK(ticks_offset != UINT32_MAX && frame_end_offset != UINT32_MAX);
+    CHECK(frame_end_max > ticks_max);
+    if (ticks_offset == UINT32_MAX || frame_end_offset == UINT32_MAX ||
+        frame_end_max <= ticks_max) {
+        schway_destroy(probe);
+        return;
+    }
+
+    ticks = libretro_state_get_u64(core + ticks_offset);
+    frame_max = frame_end_max - ticks_max;
+    invalid_frame_end = ticks + frame_max + 1u;
+    CHECK(invalid_frame_end <= frame_end_max);
+    if (invalid_frame_end > frame_end_max) {
+        schway_destroy(probe);
+        return;
+    }
+
+    damaged = (unsigned char *)malloc(baseline_size);
+    CHECK(damaged != NULL);
+    if (damaged == NULL) {
+        schway_destroy(probe);
+        return;
+    }
+    memcpy(damaged, baseline, baseline_size);
+    libretro_state_put_u64(damaged + LR_TEST_STATE_CORE_OFFSET + frame_end_offset,
+                           invalid_frame_end);
+    schway__state_seal(damaged + LR_TEST_STATE_CORE_OFFSET, core_size);
+    libretro_state_refresh_checksum(damaged, baseline_size);
+    libretro_state_rejection_preserves(damaged, baseline_size, baseline, baseline_size,
+                                       "frame-bound diagnostic values");
+    (void)snprintf(expected, sizeof expected,
+                   "detail: instance.frame_bounds; ticks=%llu frame_end=%llu frame_max=%llu",
+                   (unsigned long long)ticks, (unsigned long long)invalid_frame_end,
+                   (unsigned long long)frame_max);
+    CHECK(strstr(log_message, expected) != NULL);
+    free(damaged);
+    schway_destroy(probe);
 }
 
 static void libretro_state_expect_byte_rejection(const uint8_t *baseline, size_t state_size,
@@ -332,7 +441,6 @@ static const char *option_value; /* what GET_VARIABLE answers */
 static const char *machine_option_value = "pu18";
 static const char *boot_option_value = "full";
 static bool option_updated;      /* what GET_VARIABLE_UPDATE answers, once */
-static char log_message[512];
 static unsigned av_info_calls;
 static struct retro_system_av_info av_info_sent;
 static unsigned geometry_calls;
@@ -417,8 +525,8 @@ static const char *expected_valid_extensions(void)
 #endif
 }
 
-/* The version 2 definitions (L7747) must expose separate board and region
-   choices plus the no-content BIOS option. */
+/* The version 2 definitions (L7747) expose separate board and region
+   choices plus the no-content and checked OpenBIOS choices. */
 static void check_options_v2(const struct retro_core_options_v2 *o)
 {
     const struct retro_core_option_v2_definition *d = o != NULL ? o->definitions : NULL;
@@ -444,10 +552,11 @@ static void check_options_v2(const struct retro_core_options_v2 *o)
     check_string("BIOS option key", d[2].key, "schwaystation_bios");
     check_string("BIOS option default", d[2].default_value, "none");
     check_string("BIOS option value 0", d[2].values[0].value, "none");
-    check_string("BIOS option value 1", d[2].values[1].value, "scph5500.bin");
-    check_string("BIOS option value 2", d[2].values[2].value, "scph5501.bin");
-    check_string("BIOS option value 3", d[2].values[3].value, "scph5502.bin");
-    CHECK(d[2].values[4].value == NULL);
+    check_string("BIOS option value 1", d[2].values[1].value, "openbios.bin");
+    check_string("BIOS option value 2", d[2].values[2].value, "scph5500.bin");
+    check_string("BIOS option value 3", d[2].values[3].value, "scph5501.bin");
+    check_string("BIOS option value 4", d[2].values[4].value, "scph5502.bin");
+    CHECK(d[2].values[5].value == NULL);
     check_string("boot option key", d[3].key, "schwaystation_boot");
     check_string("boot option default", d[3].default_value, "full");
     check_string("boot option full", d[3].values[0].value, "full");
@@ -495,7 +604,7 @@ static void check_variables(const struct retro_variable *v)
     check_string("BIOS variable key", v[2].key, "schwaystation_bios");
     check_string("BIOS variable value",
                  v[2].value,
-                 "BIOS for discs and no-content runs; none|scph5500.bin|scph5501.bin|scph5502.bin");
+                 "BIOS for discs and no-content runs; none|openbios.bin|scph5500.bin|scph5501.bin|scph5502.bin");
     check_string("boot variable key", v[3].key, "schwaystation_boot");
     check_string("boot variable value", v[3].value, "Boot (reload content); full|fast");
     check_string("analog mode variable key", v[4].key, "schwaystation_analog_mode");
@@ -4127,16 +4236,29 @@ static size_t host_write_iso_record(uint8_t *bytes, uint32_t extent, uint32_t si
     return record_size;
 }
 
-static int write_nonboot_iso(const char *path)
+enum test_iso_boot {
+    TEST_ISO_NO_BOOT,
+    TEST_ISO_PSX_EXE_WITHOUT_SERIAL,
+    TEST_ISO_SERIAL_EXE
+};
+
+static int write_test_iso(const char *path, enum test_iso_boot boot)
 {
     static const uint8_t dot[] = {0u};
     static const uint8_t dotdot[] = {1u};
+    static const uint8_t psx_exe_name[] = "PSX.EXE;1";
+    static const uint8_t serial_exe_name[] = "SWAY_000.01;1";
+    static const uint8_t system_cnf_name[] = "SYSTEM.CNF;1";
+    static const uint8_t system_cnf[] = "BOOT = cdrom:\\SWAY_000.01;1\n";
     const size_t sector_size = 2048u;
     uint8_t *image = (uint8_t *)calloc(24u, sector_size);
     uint8_t *pvd;
     uint8_t *root;
     size_t root_size = 0u;
     int ok;
+    if (boot > TEST_ISO_SERIAL_EXE) {
+        return 0;
+    }
     if (image == NULL) {
         return 0;
     }
@@ -4159,10 +4281,36 @@ static int write_nonboot_iso(const char *path)
     root_size += host_write_iso_record(root + root_size, 18u,
                                        (uint32_t)sector_size, 2u,
                                        dotdot, sizeof dotdot);
+    if (boot == TEST_ISO_PSX_EXE_WITHOUT_SERIAL) {
+        root_size += host_write_iso_record(root + root_size, 19u, 16u, 0u,
+                                           psx_exe_name, sizeof psx_exe_name - 1u);
+    } else if (boot == TEST_ISO_SERIAL_EXE) {
+        root_size += host_write_iso_record(root + root_size, 19u,
+                                           (uint32_t)sizeof system_cnf - 1u, 0u,
+                                           system_cnf_name, sizeof system_cnf_name - 1u);
+        root_size += host_write_iso_record(root + root_size, 20u, 16u, 0u,
+                                           serial_exe_name, sizeof serial_exe_name - 1u);
+        memcpy(image + 19u * sector_size, system_cnf, sizeof system_cnf - 1u);
+    }
     ok = root_size <= sector_size &&
          write_test_file(path, image, 24u * sector_size);
     free(image);
     return ok;
+}
+
+static int write_nonboot_iso(const char *path)
+{
+    return write_test_iso(path, TEST_ISO_NO_BOOT);
+}
+
+static int write_psx_exe_iso_without_serial(const char *path)
+{
+    return write_test_iso(path, TEST_ISO_PSX_EXE_WITHOUT_SERIAL);
+}
+
+static int write_serial_iso(const char *path)
+{
+    return write_test_iso(path, TEST_ISO_SERIAL_EXE);
 }
 
 static void test_content_boot(const char *playlist_path,
@@ -4176,6 +4324,8 @@ static void test_content_boot(const char *playlist_path,
     unsigned char *ram;
     char ineligible_path[4096];
     char selected_no_boot_canonical[4096];
+    char no_serial_path[4096];
+    char serial_path[4096];
     struct retro_game_info game;
     unsigned full_frames = 0u;
     unsigned fast_frames = 0u;
@@ -4186,11 +4336,19 @@ static void test_content_boot(const char *playlist_path,
     memset(full_mailbox, 0, sizeof full_mailbox);
     memset(ineligible_image, 'S', sizeof ineligible_image);
     ineligible_path[0] = '\0';
+    no_serial_path[0] = '\0';
+    serial_path[0] = '\0';
     int path_ok = test_path(ineligible_path, sizeof ineligible_path, test_directory,
                             "ineligible.iso");
+    int no_serial_path_ok = test_path(no_serial_path, sizeof no_serial_path, test_directory,
+                                      "psx-exe-without-serial.iso");
+    int serial_path_ok = test_path(serial_path, sizeof serial_path, test_directory,
+                                   "serial-disc.iso");
     selected_no_boot_canonical[0] = '\0';
     CHECK(path_ok);
-    if (!path_ok) {
+    CHECK(no_serial_path_ok);
+    CHECK(serial_path_ok);
+    if (!path_ok || !no_serial_path_ok || !serial_path_ok) {
         return;
     }
     int image_written = write_test_file(ineligible_path, ineligible_image,
@@ -4198,6 +4356,21 @@ static void test_content_boot(const char *playlist_path,
     CHECK(image_written);
     if (!image_written) {
         (void)remove(ineligible_path);
+        return;
+    }
+    int no_serial_image_written = write_psx_exe_iso_without_serial(no_serial_path);
+    CHECK(no_serial_image_written);
+    if (!no_serial_image_written) {
+        (void)remove(ineligible_path);
+        (void)remove(no_serial_path);
+        return;
+    }
+    int serial_image_written = write_serial_iso(serial_path);
+    CHECK(serial_image_written);
+    if (!serial_image_written) {
+        (void)remove(ineligible_path);
+        (void)remove(no_serial_path);
+        (void)remove(serial_path);
         return;
     }
     int selected_image_written = write_nonboot_iso(selected_no_boot_path);
@@ -4208,6 +4381,8 @@ static void test_content_boot(const char *playlist_path,
     CHECK(selected_path_valid);
     if (!selected_image_written || !selected_path_valid) {
         (void)remove(ineligible_path);
+        (void)remove(no_serial_path);
+        (void)remove(serial_path);
         return;
     }
 
@@ -4273,7 +4448,63 @@ static void test_content_boot(const char *playlist_path,
     p_unload_game();
     option_value = "ntsc-u";
 
+    /* A recognized serial makes a same-disc save/load/save round trip valid. */
+    game.path = serial_path;
+    boot_option_value = "full";
+    loaded = p_load_game(&game);
+    CHECK_EQ_U64(loaded, 1u);
+    if (loaded) {
+        size_t state_size = p_serialize_size();
+        unsigned char *saved_state = state_size != 0u
+                                         ? (unsigned char *)malloc(state_size)
+                                         : NULL;
+        unsigned char *resaved_state = state_size != 0u
+                                           ? (unsigned char *)malloc(state_size)
+                                           : NULL;
+        CHECK(state_size != 0u);
+        CHECK(saved_state != NULL && resaved_state != NULL);
+        if (saved_state != NULL && resaved_state != NULL) {
+            int saved = p_serialize(saved_state, state_size);
+            CHECK(saved);
+            if (saved) {
+                int loaded_state = p_unserialize(saved_state, state_size);
+                CHECK(loaded_state);
+                if (loaded_state) {
+                    int resaved = p_serialize(resaved_state, state_size);
+                    CHECK(resaved);
+                    if (resaved) {
+                        CHECK(memcmp(saved_state, resaved_state, state_size) == 0);
+                    }
+                }
+            }
+        }
+        free(resaved_state);
+        free(saved_state);
+        p_unload_game();
+    }
+
+    /* The probe's PSX.EXE fallback has no recognized disc serial, so the
+       adapter must leave save-state identity unavailable for this disc. */
+    game.path = no_serial_path;
+    boot_option_value = "full";
+    loaded = p_load_game(&game);
+    CHECK_EQ_U64(loaded, 1u);
+    if (loaded) {
+        size_t state_size = p_serialize_size();
+        unsigned char *state = state_size != 0u
+                                   ? (unsigned char *)malloc(state_size)
+                                   : NULL;
+        CHECK(state_size != 0u);
+        CHECK(state != NULL);
+        if (state != NULL) {
+            CHECK(!p_serialize(state, state_size));
+            free(state);
+        }
+        p_unload_game();
+    }
+
     /* A selected but missing BIOS rejects fast mode before guest execution. */
+    boot_option_value = "fast";
     bios_option_value = "missing.bin";
     game.path = playlist_path;
     video_before = video_calls;
@@ -4290,6 +4521,8 @@ static void test_content_boot(const char *playlist_path,
     CHECK_EQ_U64(video_calls, video_before);
     p_unload_game();
     (void)remove(ineligible_path);
+    (void)remove(no_serial_path);
+    (void)remove(serial_path);
 }
 
 static int test_content_chd(const char *chd_path, const char *cue_path,
@@ -6957,6 +7190,7 @@ static void test_cheats_state_rejections(size_t state_size)
     core_payload = libretro_state_core_payload(baseline, baseline_size, core_size);
     CHECK(core_payload != NULL);
     if (core_payload == NULL) goto cleanup;
+    libretro_state_frame_bounds_log(baseline, baseline_size, core_size);
 
     libretro_state_expect_byte_rejection(baseline, state_size, 4u, 2u, 1,
                                          "unknown envelope version");

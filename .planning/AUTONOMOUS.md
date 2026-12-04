@@ -1,4 +1,4 @@
-# Autonomous runs for milestone v2.0 — The whole library
+# Autonomous runs for milestone v3.0 — Prove a game plays
 
 The owner authorized autonomous work through milestone v2.0, starting at Phase 7, with each phase shipped before
 the next and the milestone audit, completion and cleanup at the end (AGENTS.md rule 9). This file holds the
@@ -47,6 +47,8 @@ checks as well; diagnose background failures before considering any foreground c
 - Record what was automated in the phase's verification report so no later step revisits it.
 
 ## CI, ship and release steps: look for cheap speed-ups
+
+The owner reaffirmed on 2026-12-01 that this is standing practice across CI and release runs, even when an individual plan does not repeat it.
 
 For every CI run, inspect it while it is in progress and again after it finishes. For every ship or release step,
 inspect the required CI and release-pipeline runs as part of the same work. Look for evidence-backed wins in
@@ -166,9 +168,14 @@ Phase 4 API/state/behavior revision 4 is unreleased and is completed across its 
 
 The owner explicitly approved raising the Phase 4 repository-check ceiling to 2,700 lines after
 reviewing the complete 2,633-line library and host-claim proposal, including all counted control helpers.
-This supersedes older Phase 4 plan text naming 1,850 or 2,300. Preserve every named check, honest counting and
-the existing 300-line RetroArch limit; do not relocate or minify gate logic. Ratchet the actual counted
-total at ship. Plan 04-26 may resume from its verified patch without another budget question within this cap.
+This supersedes older Phase 4 plan text naming 1,850 or 2,300. Preserve every named check and honest counting.
+On 2026-12-01, the owner rejected a fixed line ceiling for the RetroArch harness after reviewing the 300-line
+cap and the proposed 1,000-line replacement. Neither threshold had evidence that it prevented a specific defect;
+the sibling's 10k-line harness is a reason to review for sprawl, not to block required checks at an estimated
+count. Keep all real-host logic under `tests/retroarch/`, retain every assertion, and review changes for
+duplication, cohesion and maintainability. Do not minify or relocate code to satisfy a count, and do not add a
+fixed LOC gate unless measured evidence ties its threshold to a recurring fault.
+Plan 04-26 may resume from its verified patch without another budget question within its cap.
 The owner also renewed permission to apply measured low-hanging efficiency improvements while preserving
 coverage. Count the entire shipping gate and its negative/self-test helpers in resource proposals; the
 earlier prototype sample omitted a 164-line registered-control helper.

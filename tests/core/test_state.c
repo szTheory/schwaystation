@@ -11,6 +11,7 @@
 #include "schwaystation.h"
 #include "internal.h"
 #include "state.h"
+#include "state_diagnostic.h"
 #include "../check.h"
 
 #define MAX_FIELDS 1024u
@@ -35,6 +36,7 @@ static struct schway__state_field fields[MAX_FIELDS];
 static uint32_t offset_of(const schway *inst, const char *name);
 static int field_record_matches(const schway *inst, const char *name, uint32_t width,
                                 uint32_t count);
+static void put_le(uint8_t *p, uint64_t v, uint32_t width);
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -114,6 +116,17 @@ static void run_to(schway *inst, uint64_t frame)
     while (inst->frame < frame) {
         CHECK_EQ_U64(schway_run_frame(inst, NULL), SCHWAY_STATUS_OK);
     }
+}
+
+static void load_tiny_loop(schway *inst)
+{
+    uint8_t exe[0x1000] = {0};
+    memcpy(exe, "PS-X EXE", 8u);
+    put_le(exe + 0x10u, 0x80010000u, 4u);
+    put_le(exe + 0x18u, 0x80010000u, 4u);
+    put_le(exe + 0x1Cu, 0x800u, 4u);
+    put_le(exe + 0x800u, 0x08004000u, 4u);
+    CHECK_EQ_U64(schway_load_exe(inst, exe, sizeof exe), SCHWAY_STATUS_OK);
 }
 
 static void bus_write(schway *inst, uint32_t addr, uint32_t width, uint32_t value)
@@ -1087,6 +1100,7 @@ static void test_record_sweep(void)
     size_t nf = schway__state_record(src, fields, MAX_FIELDS);
     CHECK(nf >= 5u && nf <= MAX_FIELDS);
     size_t swept_body = 0, swept_header = 0;
+    int diagnostic_checked = 0;
     for (size_t i = 0; i < nf && i < MAX_FIELDS; i++) {
         const struct schway__state_field *fd = &fields[i];
         CHECK(fd->name != NULL);
@@ -1113,6 +1127,16 @@ static void test_record_sweep(void)
                 swept_header++;
             } else {
                 expect_refused(fd->name, target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
+                if (diagnostic_checked == 0) {
+                    struct schway__state_diagnostic diagnostic;
+                    CHECK_EQ_U64(schway__state_load_diagnostic(
+                                     target, bad, n, &diagnostic),
+                                 SCHWAY_STATUS_ERR_STATE_FIELD);
+                    CHECK(diagnostic.detail != NULL &&
+                          strcmp(diagnostic.detail, fd->name) == 0);
+                    CHECK_EQ_U64(diagnostic.has_frame_bounds, 0u);
+                    diagnostic_checked = 1;
+                }
                 swept_body++;
             }
         }
@@ -1123,6 +1147,23 @@ static void test_record_sweep(void)
        instance.tick_acc; gpu.vram takes every halfword. */
     CHECK(swept_body >= 5u);
     CHECK(swept_header >= 8u);
+    CHECK_EQ_U64(diagnostic_checked, 1u);
+    uint32_t frame_end_offset = offset_of(src, "instance.frame_end");
+    uint64_t frame_max = schway__instance_frame_max(src->region);
+    uint64_t invalid_frame_end = src->ticks + frame_max + 1u;
+    memcpy(bad, good, n);
+    put_le(bad + frame_end_offset, invalid_frame_end, 8u);
+    reseal(bad, n);
+    expect_refused("instance.frame_bounds", target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
+    struct schway__state_diagnostic frame_diagnostic;
+    CHECK_EQ_U64(schway__state_load_diagnostic(target, bad, n, &frame_diagnostic),
+                 SCHWAY_STATUS_ERR_STATE_FIELD);
+    CHECK(frame_diagnostic.detail != NULL &&
+          strcmp(frame_diagnostic.detail, "instance.frame_bounds") == 0);
+    CHECK_EQ_U64(frame_diagnostic.has_frame_bounds, 1u);
+    CHECK_EQ_U64(frame_diagnostic.ticks, src->ticks);
+    CHECK_EQ_U64(frame_diagnostic.frame_end, invalid_frame_end);
+    CHECK_EQ_U64(frame_diagnostic.frame_max, frame_max);
     /* A stamp ahead of a clock is refused at its recorded maximum, so each
        such field must record one below the type's: the probe above then
        reached the bound and refused the stamp one past it. */
@@ -1157,6 +1198,46 @@ static void test_record_sweep(void)
     memcpy(bad, good, n);
     reseal(bad, n);
     CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_OK);
+    schway_destroy(target);
+    schway_destroy(src);
+}
+
+static void test_loaded_frame_overshoot(void)
+{
+    schway *src = make(SCHWAY_REGION_NTSC_U);
+    schway *target = make(SCHWAY_REGION_NTSC_U);
+    load_tiny_loop(src);
+    load_tiny_loop(target);
+    run_to(src, 1u);
+    CHECK(src->ticks >= 19u);
+    src->frame_end = src->ticks - 19u;
+    size_t n = save(src, good);
+    CHECK_EQ_U64(schway_load_state(target, good, n), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(target->ticks, src->ticks);
+    CHECK_EQ_U64(target->frame_end, src->frame_end);
+    CHECK_EQ_U64(schway_run_frame(target, NULL), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(target->frame, 2u);
+
+    uint32_t frame_end_offset = offset_of(src, "instance.frame_end");
+    uint64_t invalid_end = src->ticks - SCHWAY__INSN_CYCLES_MAX - 1u;
+    memcpy(bad, good, n);
+    put_le(bad + frame_end_offset, invalid_end, 8u);
+    reseal(bad, n);
+    expect_refused("instance.frame_bounds", target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
+
+    schway *idle = make(SCHWAY_REGION_NTSC_U);
+    schway *idle_target = make(SCHWAY_REGION_NTSC_U);
+    run_to(idle, 1u);
+    CHECK(idle->ticks > 0u);
+    idle->frame_end = idle->ticks - 1u;
+    n = save(idle, good);
+    memcpy(bad, good, n);
+    put_le(bad + offset_of(idle, "instance.frame_end"), idle->frame_end, 8u);
+    reseal(bad, n);
+    expect_refused("instance.frame_bounds", idle_target, bad, n,
+                   SCHWAY_STATUS_ERR_STATE_FIELD);
+    schway_destroy(idle_target);
+    schway_destroy(idle);
     schway_destroy(target);
     schway_destroy(src);
 }
@@ -2099,6 +2180,7 @@ static const struct {
     {"state.profile", test_profile},
     {"profile.fast_boot", test_fast_boot_profile},
     {"state.record_sweep", test_record_sweep},
+    {"state.loaded_frame_overshoot", test_loaded_frame_overshoot},
     {"state.rejects", test_rejects},
     {"state.round_trip", test_round_trip},
     {"state.run_bounds", test_run_bounds},

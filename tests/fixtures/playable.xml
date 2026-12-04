@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<iso_project image_name="playable.bin" cue_sheet="playable.cue">
+  <track type="data" cdvd_style="false">
+    <identifiers system="PLAYSTATION" application="PLAYSTATION" volume="SCHWAY_PLAYABLE"
+      volume_set="SCHWAY_PLAYABLE" publisher="SCHWAYSTATION" data_preparer="SCHWAYSTATION"
+      copyright="FIRST_PARTY" creation_date="2026010100000000" modification_date="2026010100000000" />
+    <directory_tree>
+      <file name="SYSTEM.CNF" source="SYSTEM.CNF" type="data" date="20260101000000" />
+      <file name="SWAY_000.01" source="PLAY.EXE" type="data" date="20260101000000" />
+    </directory_tree>
+  </track>
+</iso_project>

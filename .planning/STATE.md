@@ -2,20 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Prove a game plays
-current_phase: 18
-current_phase_name: An owned game plays in RetroArch CI
+current_phase: 19
+current_phase_name: One retail game plays locally
+current_plan: Not started
 status: planning
-stopped_at: Phase 17 complete, ready to plan Phase 18
-last_updated: "2026-11-30T17:28:14.713Z"
-last_activity: 2026-11-30
-last_activity_desc: "Phase 17 shipped as PR #50"
-state_head: 40ef8cb8268a7039c43ea5e5dd6e7f24976c4964
+stopped_at: Phase 18 verified; complete its ship/release before planning Phase 19
+last_updated: "2026-12-04T17:04:41.865Z"
+last_activity: 2026-12-04
+last_activity_desc: Phase 18 goal verification passed 26/26; PR #52 needs exact-head CI and ship/release
+state_head: 2d46cc692b5ef35aacd59f37d899ea4f9ec21136
 progress:
   total_phases: 3
-  completed_phases: 1
-  total_plans: 22
-  completed_plans: 22
-  percent: 33
+  completed_phases: 2
+  total_plans: 31
+  completed_plans: 31
+  percent: 67
 ---
 
 # Project State
@@ -25,14 +26,1287 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-30)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Release the verified Phase 17 baseline, then plan Phase 18.
+**Current focus:** Plan and deliver the integrated homebrew RetroArch proof in Phase 18.
 
 ## Current Position
 
-Phase: 18 — An owned game plays in RetroArch CI
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-30 -- Phase 17 shipped as PR #50
+Phase: 19 — One retail game plays locally (not started; wait for Phase 18 release)
+Current Plan: Not started
+Total Plans in Phase: Not planned
+Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
+Status: Phase 18 is verified; do not plan Phase 19 until Phase 18 ships and releases
+Last activity: 2026-12-04 — Phase 18 passed verification; waiting for ship/release before Phase 19
+
+### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
+
+Runtime/model: Codex / GPT-6. Independent read-only review used gpt-6-luna xhigh. Active time was not separately
+measured.
+
+Head `7c1b1f018697b572c8c15c88a9df894d8dc9c5fc` failed its Mac ARM64 real-host check at selected video frame
+519; the exact pixel and canonical Cross schedule are recorded in `18-PLAYABILITY-EVIDENCE.md`. Do not change
+frame selection based on this observation alone. The reviewed `tests/retroarch/run_retroarch.cmake` follow-up
+compares the two adjacent runner frames only as diagnostics and proceeds through exact frame, shifted-control
+and PCM checks before one aggregate failure. Its `config_controls.cmake` regression checks cleanup after
+comparison and that every failure remains gated.
+
+Verification on this candidate: the focused config-control command and CTest passed 1/1; the full
+`cmake --workflow --preset ci` exited 0 with 756/756 tests in 76.52 seconds, all three packages and 8/8 release
+checks in 1.67 seconds. Repository budgets, `git diff --check`, and the exact 4,809-line command budget passed.
+PR CI 47313553113 completed in 56m31s. BE32 broad passed 705/705 tests in 50m48s (CTest real time 47m35.82s);
+BE32 media passed 2/2 in 55m56s (CTest real time 51m36.84s). `libretro.host` took 1,735.72s and
+`libretro.input.movies` took 1,360.91s; the latter has an explicit RUN_SERIAL property from prior timeout
+failures. ASan passed in 23m08s. Mac ARM64 failed at frame 519 after its 756 tests, packages, and 8 release
+checks passed. WASI setup failed fetching pinned FFmpeg after 15 seconds; local HTTP returned 200 in 0.58s.
+The hash-equality and release-rehearsal jobs were skipped because their prerequisites failed. Nightly
+47313553364 passed in 15m46s. The timing endpoint reported zero billable milliseconds, not a cost estimate.
+
+The local full workflow and both hosted shards have exited. Temporary logs are retained until the new exact-head
+host diagnosis is complete. Next: push the reviewed diagnostic and use its Mac neighbor/PCM report to choose the
+behavior fix. PLAY-01/02 remain pending.
+
+### Phase 18 Plan 08 exact hosted WASI bound update (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Active time was not separately measured; the
+previous exact-head CI run remains active while its Mac and matrix checks finish.
+
+PR #52 head `fe3e3fc669a6e25c743a19dd83dc0fad6b6ee42a` started
+[CI run 47292362417](https://github.com/szTheory/schwaystation/actions/runs/47292362417). WASI job
+144903775479 measured 1,001,090 linked bytes and failed only because `quality.json` still held the previous
+1,001,030 ceiling. The new ordering reached that producer in 63 seconds; its predecessor run 47283452004 took
+152 seconds to reach the same class of measurement failure, a measured 89-second improvement. Fixture media
+and CHD-fixture creation were skipped after the early failure. The exact measurement is recorded in
+`quality.json`, and commit `61346ec9` sets the floor and ceiling to 1,001,090. Local JSON validation and
+`policy.quality_metrics` passed; no local WASI artifact was available, so no value was inferred locally.
+
+At this checkpoint the Linux ARM64 and all short preflight/no-FP/GPU/performance lanes passed. Mac ARM64,
+Linux x64, Windows, ASan and both BE32 shards remained active. Nightly vectors and all four benchmark jobs
+passed. The fuzz job remains useful: `tests/fuzz/gpu.c`, `tests/fuzz/spu.c` and `tests/fuzz/memcard.c` load saved
+states, so cancellation would discard relevant coverage. Its bounded run remains active. The code and state fix
+are unchanged from the reviewed and locally verified candidate; only the exact measured quality bound changed.
+Next: inspect the outstanding host and platform outcomes, then push the corrected bound and require a complete
+exact-head run with the full WASI tests. PLAY-01/02 remain pending.
+
+### Phase 18 Plan 08 replay PCM mismatch and diagnostics (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent PCM diagnosis and code review used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+PR #52 exact-head CI [run 47292362417](https://github.com/szTheory/schwaystation/actions/runs/47292362417)
+tested head `fe3e3fc669a6e25c743a19dd83dc0fad6b6ee42a`. The Mac ARM64 host's replay-only preflight matched
+runner frame 61 at 320x240 with every pixel equal. The integrated game A recording then failed exact PCM
+validation: 4,421,388 captured bytes versus the 4,418,436-byte runner reference, an excess of 738 stereo
+sample frames (one native NTSC audio batch). The capture still had 1,500 FFV1/bgr0 video frames. No capture
+bytes were retained. The cause and whether the extra batch leads or trails the reference remain unproven; no
+trimming, sample-count allowance or equality tolerance was added.
+
+The workflow's new WASI ordering measured 1,001,090 linked bytes in 63 seconds, then failed because the prior
+ceiling was 1,001,030. Commit `61346ec9` records the exact hosted measurement in `quality.json`; the full WASI
+tests still need a run under that corrected bound. Linux x64, Linux ARM64, Windows x64 and Windows ARM64 jobs
+passed. The Mac ARM64 job failed only after the replay-only match, at the game A PCM length check. The two BE32
+shards, ASan, macOS x64, hash equality and release rehearsal were canceled after those known failures; the run
+lasted 23m41s and produced no completed critical-path measurement. The GitHub timing API returned zero billable
+milliseconds, which is not a dollar estimate.
+
+Nightly [run 47292362616](https://github.com/szTheory/schwaystation/actions/runs/47292362616) passed in
+16m24s: full vectors, four benchmark lanes and the state-related fuzz campaign (16m10s). The fuzz harnesses
+load states, so this completed coverage was useful for the frame-bound fix. The CI tail was canceled only after
+the required run was already known to fail; the corrected final head still needs every required CI job.
+
+After independent review, `tests/retroarch/verify.py` gained failure-only diagnostics for aligned overlong PCM:
+excess stereo sample-frame count, exact runner-window matches at capture start/end, or bounded first/last
+difference summaries. The validator still accepts only exact count/equality or the prior one-extra-stereo-sample
+case. `python3 -I tests/retroarch/verify.py self-test` exited 0, including leading, trailing and nonmatching
+overlong controls. `git diff --check origin/main` exited 0. No generated PCM or captures are retained.
+
+### Phase 18 Plan 08 loaded-frame overrun correction before exact-head CI (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. The independent code review used gpt-6-luna
+xhigh. Active time was not separately measured; no hosted wait has begun for this candidate.
+
+PR #52's prior head `f9e490e0c0659236a19c750fa2c49f21701804f7` failed in
+[CI run 47283452004](https://github.com/szTheory/schwaystation/actions/runs/47283452004). RetroArch's replay-only
+frame 61 was black. The core reported `ticks=566222`, `frame_end=566203`, `frame_max=566204`, a 19-cycle loaded
+instruction-boundary overrun. The reviewed `src/state.c` fix now accepts an overrun no larger than
+`SCHWAY__INSN_CYCLES_MAX` only when guest execution is loaded; no-content states still require the deadline at
+or after `ticks`. The state field order is unchanged. The new `core.state.loaded_frame_overshoot` regression
+checks the observed case, a too-large overrun, and no-content strictness.
+
+That run's exact WASI producer measured 1,001,030 linked bytes, 32 above the prior local measurement. The quality
+bound records the hosted result. The workflow now builds the WASI runner and measures it before the roughly
+75-second fixture-media build and 34-second CHD-fixture generation, moving a size failure forward about 109
+seconds based on the measured steps. The routing assertion and `act pull_request --dryrun` passed; required jobs,
+platforms and checks were preserved. The run lasted 688 seconds before cancellation; GitHub reported zero
+billable milliseconds, not a cost estimate.
+
+Commit `77ba7f6d` contains the reviewed implementation, regression, documentation, quality measurement, workflow
+reorder and current playability evidence. `cmake --workflow --preset ci` passed 756/756 tests in 77.62 seconds,
+created all three packages and passed 8/8 release checks in 1.69 seconds. `cmake --workflow --preset hygiene`
+passed 22/22 in 58.97 seconds from a temporary clean checkout that excluded the owner's untracked prompt file
+and local configuration change. `policy.quality_metrics` (43.35 seconds), `libretro.host` (33.81 seconds) and
+`libretro.input.movies` (25.68 seconds) cover distinct checks; no safe duplicate work was found. The hygiene tree
+scan took 58.96 seconds; its other checks were quick and prevent separate faults.
+
+Cheap inventory, JSON, workflow routing, repository budgets, staged hygiene and diff checks passed. Local WASI
+reproduction was unavailable: the Mac lacks `clang-21`, and the task container's official CMake 4.4.3 archive
+could not be extracted before configure. The exact changed-head hosted measurement remains necessary. Task-owned
+temporary directories and the named Docker containers are gone; no Docker image or volume was created, and no
+task-owned process remains. Next actor: the Phase 18 executor pushes the candidate to PR #52 and inspects the
+exact-head required jobs and predicates. PLAY-01/02 remain pending.
+
+### Phase 18 Plan 05 Windows ARM64 playable CUE newline correction (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Focused standards and spec reviews used
+gpt-6-luna xhigh. The local checks ran before the first review; after review, the duplicate expected CUE text
+was consolidated and the focused producer/control checks were rerun. Active time was not separately measured.
+
+PR #52 CI [run 47187398956](https://github.com/szTheory/schwaystation/actions/runs/47187398956), head
+`abac1def9631cec2fbcb9251bbb36966323583b2`, passed every build/test lane, both BE32 shards, the pinned
+RetroArch A/V capture, release rehearsal, and release rehearsal cleanup. `hash-equality` alone failed:
+`playable/playable.cue` on Windows ARM64 differed from BE32. The Windows ARM64 digest
+`5ba7b96e910be46a720edbbc6a8666807977c07be795c796bba154ed84f1d007` is exactly the same three-line CUE
+with CRLF endings; the other platforms produced the 71-byte LF form with digest
+`dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. No other hash row differed.
+
+The run lasted 50m30s wall time. `be32 (media)` was the slowest lane at 49m37s, running its required
+`libretro.host` and `libretro.input.movies` suite; `be32 (broad)` completed in 35m26s. The failed required
+aggregate skipped the critical-path comparison, so this attempt has no valid quality metric. The GitHub timing
+endpoint returned zero billable milliseconds, which is not a cost estimate. The two BE32 jobs also build their
+own pinned media and disc inputs by design; per-consumer fixture generation and every required test were kept.
+
+Nightly [run 47187399239](https://github.com/szTheory/schwaystation/actions/runs/47187399239) was canceled 52
+seconds after its classifier. A changed-file comparison against the last complete Nightly head
+`919fb582337d4642561a054cf3a52c4befdd92a0` found no emulator, fixture, vector, or fuzz-input changes, so the
+scheduled vectors, fuzz and benchmark lanes would have repeated unaffected coverage. Its timing endpoint also
+reported zero billable milliseconds, not a cost estimate.
+
+The fix canonicalizes only the playable CUE's CRLF to LF, rejects bare CR and unexpected track layout, and
+checks that the generated CUE is already canonical in its inventoried fixture test. Focused review found no
+remaining standards or spec findings. Local `cmake --workflow --preset ci` passed 753/753 in 77.00s, packaged
+all three outputs, and passed 8/8 release checks in 1.65s. `cmake --workflow --preset hygiene` passed 22/22 in
+49.93s. The updated focused CUE control passed 1/1 in 0.03s; the rebuilt CUE has the expected 71-byte digest
+above. JUnit inventory checks passed for 754 CI entries (one named media-parity absence) and 8 release entries.
+
+The initial local full-workflow run preceded source review; the post-review duplicate-removal and actual-output
+assertion received focused checks only. A changed-head full hosted run is still required to establish Windows
+ARM64 parity and the required aggregate metric. No Docker or task-owned background process was used.
+
+### Phase 18 Plan 05 raw-byte CUE follow-up (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Focused code review used gpt-6-luna xhigh
+and found no findings. The local raw-byte controls and full CI workflow have passed for this correction.
+
+PR #52 CI [run 47201143238](https://github.com/szTheory/schwaystation/actions/runs/47201143238) ran on head
+`9f6ea6abb62d2894c6761868b43bd67ca0c8b896` and passed every native build, ASan, both BE32 shards, WASI,
+the pinned RetroArch A/V capture, release rehearsal, and cleanup. `hash-equality` alone failed: its only
+differing row was `fixture playable/playable.cue`, with Windows ARM64 digest
+`5ba7b96e910be46a720edbbc6a8666807977c07be795c796bba154ed84f1d007` and BE32/LF digest
+`dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. Every other row was identical.
+The earlier text-mode CMake read accepted CRLF after line-ending normalization, so its control did not detect
+the raw artifact that the hash comparison measures. The candidate now reads raw hexadecimal bytes, writes
+canonical output with explicit Unix newlines, and asserts the actual fixture and both normalized controls are
+exact LF bytes; it also confirms the CRLF control begins as CRLF bytes.
+
+The required CI run lasted 48m19s wall time. The GitHub timing endpoint returned zero billable milliseconds
+and did not produce a critical-path metric because the hash gate failed. Nightly [run
+47201143169](https://github.com/szTheory/schwaystation/actions/runs/47201143169) finished its vector and five
+benchmark jobs, then its fuzz job was canceled after the file classification showed no emulator, vector, or
+fuzz-input changes; the required CI suite already exercises the new fixture control. The Nightly run lasted
+2m51s wall time, and its timing endpoint also reported zero billable milliseconds. The local hygiene workflow
+completed with 22/22 checks passing. `act pull_request --workflows .github/workflows/ci.yml --dryrun
+--platform ubuntu-26.04=ubuntu:26.04 --action-cache-path /private/tmp/schwaystation-phase18-actdryrun`
+exited 0 and parsed the generic PR workflow graph. The synthetic event did not include GitHub PR file metadata,
+so this confirmed workflow routing syntax but did not expand the heavy platform matrix or execute actions; the
+full local workflow supplies executable evidence. The task-owned act cache was removed, and dry-run created no
+containers.
+
+Local configure and rebuild of `schwaystation-playable-fixture` passed; the generated CUE is 71 bytes with LF
+digest `dce13d866b9358149f4c1ec21987ef5b741979db04388a9fcc91eb7aeb6afe92`. The inventoried
+`fixtures.playable.cue_controls` test passed 1/1 in 0.03 seconds. `cmake --workflow --preset ci` exited 0:
+753/753 tests passed in 77.85 seconds, all three packages were produced, and release checks passed 8/8 in
+1.65 seconds. `cmake --workflow --preset hygiene` exited 0 with 22/22 checks passing in 50.61 seconds. The
+artifact-diff scratch directory and focused-control output were removed and verified absent; no Docker or
+task-owned background process remains active.
+
+### Phase 18 Plan 05 exact-head closeout (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Focused independent review used gpt-6-luna xhigh.
+Plan-wide active time was not measured; 37 commits followed the 18-04 head while Windows portability and
+cross-platform capture evidence exposed successive defects.
+
+PR #52 CI [run 47213079068](https://github.com/szTheory/schwaystation/actions/runs/47213079068) passed on exact
+head `01a396b66878b02fa67270d4059bb02c203de00a`. All six build/package labels, ASan, both BE32 shards, WASI,
+the pinned RetroArch host job, release rehearsal, cleanup, eight-file `hash-equality`, and `CI required` passed.
+The raw playable CUE row now matches across every producer; the previous run's sole Windows ARM64 CRLF mismatch
+is resolved. The macOS ARM64 host [job 144635558472](https://github.com/szTheory/schwaystation/actions/runs/47213079068/job/144635558472)
+captured 1,500 distinct FFV1/bgr0 320x240 frames and nonzero PCM s16le stereo at 44,100 Hz, 1,104,609 samples /
+4,418,436 bytes, exactly count-aligned with the runner reference at SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`.
+
+The hosted run took 50m48s wall time. `CI required` measured a 3,026-second critical path, dominated by
+`be32 (broad)` at 49m54s; `be32 (media)` took 39m19s. The existing 2,249–3,293 second bound was not formally
+compared because the exact workload fingerprint `e0bd71b5c456fd69c38460cf1bc412da101c90d3da08336a8ff7784c17f47290`
+differs from recorded `76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf`. The measurement is
+inside the existing interval, but no speedup or refreshed baseline is claimed. GitHub's timing endpoint
+reported zero billable milliseconds, not a cost estimate. Both BE32 shards, all platform jobs and every
+assertion were retained; this run did not establish a safe parallelization or skip.
+
+Nightly [run 47213079836](https://github.com/szTheory/schwaystation/actions/runs/47213079836) also passed its
+full classified route: vectors, four benchmark jobs and fuzz. It took 22m35s wall time, with fuzz at 22m09s;
+the timing endpoint again returned zero billable milliseconds. The classifier selected the full route for the
+CMake fixture change, so no Nightly work was canceled. Its report job is expectedly skipped on a PR event.
+
+Local post-review verification passed: `cmake --preset ci`, rebuilding `schwaystation-playable-fixture`, the
+byte-exact `fixtures.playable.cue_controls` selector, `cmake --workflow --preset ci` (753/753 tests and all
+three packages), `cmake --workflow --preset hygiene` (22/22), `git diff --check`, and the `act --dryrun`
+routing check. Act confirmed only the generic PR graph because it had no GitHub PR file payload; no container
+or image was created. Task-specific scratch and the Act/GitHub log caches were removed and verified absent.
+
+Phase 18 Plan 05 is complete. No owner action is needed; Plan 18-06 can proceed locally and coordinate its
+required hosted timeline measurement with Plan 18-07 as specified in the plan.
+
+### Phase 18 Plan 05 Windows CRLF repair after changed-head failure (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent review and diagnosis used
+gpt-6-luna xhigh. Wall time from resume at 11:29:01Z through local closeout at 12:01:26Z was 32m25s,
+including the hosted run/cancellation and local suite; active time was not separately measured.
+
+CI run [46870683671](https://github.com/szTheory/schwaystation/actions/runs/46870683671) on PR #52 head
+cb8595f8b833441655f3679d59fe97151572c8b6 proved the 1,500-frame game A/V capture: FFV1/bgr0 320x240,
+nonzero PCM s16le stereo 44.1 kHz, 1,104,609 samples, exact runner-reference alignment and SHA-256
+6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49; the 86-second RetroArch host step
+reported success. Both Windows architectures failed only policy.compat_doc_fresh with generated 10,601
+bytes versus CRLF-controlled 10,694 bytes. CI was canceled after 13m46s and 6,458 runner-seconds; the
+required checker stopped before its exact-attempt critical-path measurement, so this run has no final metric.
+
+Nightly [46870683847](https://github.com/szTheory/schwaystation/actions/runs/46870683847) was canceled after its
+vectors and all four benchmark lanes passed (852 runner-seconds total; fuzz used 506 seconds). The prior full
+Nightly [46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047) had already completed
+vectors, all benchmarks and fuzz on the same emulator/fixture source; the intervening source delta was only
+the docs normalizer/control. This avoided duplicating unaffected fuzz coverage.
+
+The reviewed candidate replaces the failing byte-normalization path with a POSIX read-r line normalizer and
+adds a terminal bare-CR negative control. Its measured repository-check inventory is exactly 4,730 lines; the
+budget is declared in REQUIREMENTS and wired through CI, Nightly, hygiene and workflow checks. Independent
+review found no source findings. Direct syntax, docs controls, workflow wiring, budget and diff checks passed.
+The full local CI workflow passed 752/752 in 83.07s, generated all three packages, and passed 8/8 release
+checks in 1.76s. Hygiene passed 22/22 in 51.25s. Act's dry-run exited 1 at its interactive default-image
+prompt before starting any job; it created no containers. A prior successful route dry-run remains applicable
+because only the budget value changed in workflow routing.
+
+Plan 18-05 remains active. The reviewed local repair must be committed and pushed for a changed-head Windows
+retest plus full required CI; Plan 18-06 stays blocked on that pass. No owner hardware or title input is needed.
+
+### Phase 18 Plan 05 Git comparator follow-up after Windows failure (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent diagnosis and source review used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+The first CRLF candidate, commit `7b258ba288cc2c99b6a5bda8ded8f7706ff2bc43`, failed again on Windows x64 in
+CI [46877342187](https://github.com/szTheory/schwaystation/actions/runs/46877342187), job duration 8m04s. The
+failure was only `policy.compat_doc_fresh`, with generated output 10,601 bytes versus the 10,694-byte CRLF
+control. Windows ARM64 was canceled before completion. The run ended canceled after 5,625 aggregate runner-
+seconds (93.8 runner-minutes); this is runner time, not a billing figure. The required-check gate stopped before
+the exact-attempt critical-path measurement, so no final critical-path metric is available. Nightly
+[46877342146](https://github.com/szTheory/schwaystation/actions/runs/46877342146) was canceled at 331 aggregate
+runner-seconds after its classifier and one ARM benchmark lane; the prior full Nightly had already completed
+vectors, all benchmarks and fuzz on unchanged emulator, fixture and fuzz inputs.
+
+The POSIX shell line normalizer was removed. `scripts/compat-doc.sh` now delegates CR-at-line-end comparison to
+Git with external diff and textconv disabled, explicitly treating exit 0 as fresh, exit 1 as stale and larger
+codes as comparator errors. Independent Git probes accept LF/CRLF and reject embedded and terminal bare CR.
+Review found no comparator/control findings; it caught an initially misdeclared 4,717-line bound, corrected to
+the measured 4,722 lines across REQUIREMENTS, CI, Nightly, hygiene and workflow assertions. The exact ceiling is
+eight lines above the 4,714-line start, with no headroom.
+
+Local verification passed: shell syntax and `git diff --check`; `sh scripts/compat-controls.sh docs "$PWD"
+"$task_root"`; `cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4722 -P
+tests/cmake/line_budget.cmake`; workflow route control `cmake -DCASE=disc_registration -DROOT="$PWD" -P
+tests/cmake/workflows.cmake`; focused `policy.compat_doc_fresh` 1/1 in 0.43s; full `cmake --workflow --preset
+ci` 752/752 in 89.59s, packages generated and release checks 8/8 in 1.55s; hygiene 22/22 in 59.80s. The docs
+control temp directory was removed and verified absent. An Act dry-run with explicit runner mappings succeeded
+for changes, hygiene, title and the required-job aggregator. The first attempt stopped at the sandboxed default
+action-cache path; the retry used a task-local XDG cache. Both attempts used `--dryrun`, started no jobs or
+containers, and their task caches were removed. No Windows behavior is claimed from local checks.
+
+Plan 18-05 remains active and Plan 18-06 cannot start until a reviewed successor head passes both Windows jobs
+and required CI. Next action: commit and push this reviewed local candidate on PR #52, then inspect the hosted
+run while it executes and after completion. No owner input is needed for this repair.
+
+### Phase 18 Plan 05 Windows comparator and timing-test follow-up (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Independent source review used gpt-6-luna xhigh.
+Active time was not separately measured.
+
+CI run [46882977009](https://github.com/szTheory/schwaystation/actions/runs/46882977009) ran on PR #52 head
+`53fe1ae5bbbf5bbeb49733bb67454c0c791be3db`. The macOS ARM64 job succeeded, including the actual pinned
+RetroArch session: `AV_OUTCOME=success`, 1,500 distinct FFV1/bgr0 320x240 frames, nonzero signed 16-bit stereo
+PCM at 44.1 kHz, 1,104,609 samples / 4,418,436 bytes, exact runner-reference match, SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The game capture step took 30 seconds.
+Windows x64 passed `policy.compat_doc_fresh` in 5.05 seconds, confirming the Git CR-at-EOL comparison on the
+hosted runner.
+
+Windows x64 later failed only `policy.quality_metrics`: its `required_match` case tried to write
+`/tmp/schway-ci-path.3611/jobs.json`, but that PID-named directory was missing. The same test passed on local
+macOS before and after the patch, so Windows/MSYS remained necessary validation. The run was canceled after
+6,355 aggregate runner-seconds (105.9 runner-minutes); this is runner time, not billing. Windows ARM64 and the
+remaining tail were canceled. The required-check gate did not produce a critical-path measurement. Nightly
+[46882977065](https://github.com/szTheory/schwaystation/actions/runs/46882977065) was canceled at 375 aggregate
+runner-seconds after the cheap classifier, vectors and three benchmark lanes; its changed-file comparison from
+the prior full Nightly found only workflow, compatibility-check and planning files, with no emulator, fixture or
+fuzz-input changes.
+
+The candidate now creates the timing scratch directory atomically with `mktemp -d` under `RUNNER_TEMP`, falling
+back to `TMPDIR`, and removes only that returned unique directory on exit. Independent review found no issues.
+The measured repository-check inventory is exactly 4,721 lines, seven over its 4,714-line start, with the bound
+declared and wired through REQUIREMENTS, CI, Nightly, hygiene and workflow controls.
+
+Current local verification: `policy.compat_doc_fresh` and `policy.quality_metrics` passed 2/2 in 37.28 seconds;
+the direct line-budget and workflow-registration checks passed; hygiene's `policy.gate_budget` passed 1/1 in
+0.01 seconds. The immediately preceding full local CI workflow passed 752/752, packaged all three deliverables
+and passed 8/8 release checks; it was not repeated for this narrowly scoped scratch-path change. No local CI,
+test or Act processes remain, and task temp roots were removed. The next action is to commit and push this
+reviewed fix, then complete the required hosted CI run before starting Plan 18-06.
+
+### Phase 18 Plan 05 Windows quality-test diagnosis (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Two read-only diagnosis/review agents used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+CI run [46887258218](https://github.com/szTheory/schwaystation/actions/runs/46887258218) ran on PR #52 head
+`95fdae9a83d98743ff440b5be8dae146b8d0314f`. Both Windows architectures reached `policy.quality_metrics`, then
+failed its nested check at `tests/cmake/quality_controls.cmake:301`: the timing script returned success and
+output containing `unbaselined`, but the test could not extract its workload fingerprint. The failing
+assertion discarded the subprocess output, so the Windows-specific cause is not yet identified. This is a
+test-harness failure; no emulator regression is established. Independent review approved adding the captured
+subprocess output to the failure message. Local
+`ctest --test-dir build/ci -R '^policy[.]quality_metrics$' --output-on-failure --no-tests=error` passed 1/1 in
+56.31 seconds on macOS; it does not establish Windows behavior.
+
+The same run's macOS ARM64 RetroArch job
+[143481848584](https://github.com/szTheory/schwaystation/actions/runs/46887258218/job/143481848584) passed
+the complete pinned-app capture on this head: 1,500 distinct FFV1/bgr0 320x240 frames and nonzero PCM s16le,
+stereo, 44,100 Hz, 1,104,609 samples / 4,418,436 bytes, exact runner-reference alignment, SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. The capture action took 32.60 seconds.
+After both Windows failures were confirmed, the remaining unrelated CI lanes were canceled. The run used 7,118
+aggregate runner-seconds (118.6 runner-minutes); CI required therefore produced no valid critical-path metric.
+Nightly [46887258125](https://github.com/szTheory/schwaystation/actions/runs/46887258125) was canceled after the
+changed-file classifier because no emulator, fixture or fuzz inputs changed.
+
+Plan 05 remains active. The captured-output diagnostic must be committed and pushed, then the exact Windows
+failure must be identified and fixed before the required changed-head matrix and Plan 06 can proceed.
+
+The failure-only diagnostic prints the nested timing script's captured output. A Windows-only
+`policy.quality_metrics` preflight runs after configure/legacy-fixture preparation and before the full CMake
+workflow on both Windows architectures; the same assertion remains in the complete required test suite. Its
+first run caught the failure in 7.62 seconds, before the long suite; see the next section.
+
+### Phase 18 Plan 05 GNU checksum filename-escape correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. A focused read-only review used gpt-6-luna
+xhigh. Active time was not separately measured.
+
+CI run [46914607567](https://github.com/szTheory/schwaystation/actions/runs/46914607567) on head
+`de5cc8db128654f3f322f44f115a92539730b2a3` failed the new x64 preflight in 7.62 seconds. Its captured output
+showed `fingerprint=\520801a...`: GNU `sha256sum` prepended a backslash when escaping the Windows temporary
+filename, and `awk` preserved it as part of the parsed field. The timing producer now hashes the stream through
+stdin with `sha256sum < "$stream"` or `shasum -a 256 < "$stream"`, so the filename cannot alter the digest
+field. Independent review approved this fix; the existing quality-metric control requires a lowercase hex
+fingerprint.
+
+The x64 job ended after 234 seconds, versus 599 seconds for the previous attempt that found the same issue only
+inside the full workflow, moving failure feedback about 6.1 minutes earlier. The run used 3,488 aggregate
+runner-seconds (58.1 runner-minutes), 3,630 fewer than that previous run; CI required produced no final
+critical-path metric. The Windows ARM64 lane was canceled before its preflight, and no new RetroArch host run
+completed. Nightly [46914607917](https://github.com/szTheory/schwaystation/actions/runs/46914607917) was canceled
+after its classifier; the 12 changed files were workflow, policy, compatibility and planning files, with no
+emulator, fixture or fuzz inputs. It used 279 aggregate runner-seconds.
+
+After the stdin-hash correction, `sh -n scripts/ci-critical-path.sh`, the exact 4,721-line budget,
+`git diff --check`, and focused `policy.quality_metrics` passed locally; the focused test passed 1/1 in 71.67
+seconds. The Windows workflow preflight, its wiring assertion and Act dry-run had already passed locally on the
+same workflow diff. The Act task cache was removed and its dry-run created no containers. The checksum fix was
+pushed as `69b4659b`; the next preflight exposed a separate Windows timestamp-output issue, documented below.
+
+### Phase 18 Plan 05 Windows jq timestamp-newline correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Focused read-only diagnosis and review used
+gpt-6-luna xhigh. Active time was not separately measured.
+
+CI run [46917006398](https://github.com/szTheory/schwaystation/actions/runs/46917006398) on head
+`69b4659bfdd2af027f67662e5a8cab9bcbcc306b` passed the fingerprint extraction and failed later in
+`policy.quality_metrics`' `required_match` control at `scripts/ci-critical-path.sh:70`: `invalid current gate
+start time`. The fixture contains a valid fixed ISO timestamp. The likely cause is CRLF stdout translation from
+Windows `jq -r`; the nearby job-time stream already removes CR before parsing, but this separate timestamp
+read did not. This is an inference because the test reports only the generic failing value.
+
+The correction removes exactly one trailing CR from `ci_started` using POSIX parameter expansion, then keeps
+the anchored UTC regex unchanged. Embedded CRs, multiple trailing CRs and other malformed timestamps remain
+rejected. Independent review approved the change. Local `sh -n scripts/ci-critical-path.sh`, the exact
+4,721-line budget, `git diff --check`, and focused `policy.quality_metrics` passed; the focused test passed 1/1
+in 54.53 seconds. The Windows x64 preflight failed after 19.24 seconds and the job ended after 228 seconds,
+about 6.2 minutes earlier than the prior 599-second full-workflow failure. The run used 3,743 aggregate
+runner-seconds; CI required produced no final critical-path metric. Windows ARM64 was canceled before its
+preflight, and no new RetroArch host integration completed. Nightly
+[46917006431](https://github.com/szTheory/schwaystation/actions/runs/46917006431) was canceled after its
+classifier because the changed files still contained no emulator, fixture or fuzz inputs; it used 279 runner-
+seconds.
+
+### Phase 18 Plan 05 Windows timestamp validation pipeline correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. Focused code review and CI-duration analysis
+used gpt-6-luna xhigh. Active time was not separately measured.
+
+CI run [46919348652](https://github.com/szTheory/schwaystation/actions/runs/46919348652) ran on PR #52 head
+`cfb55160fe84401b565cce4b98f378ef6844b65c`. Windows ARM64 passed `policy.quality_metrics`; x64 failed the
+same `required_match` check with `invalid current gate start time`, even after the exact-one-CR normalization.
+The log omits the captured value, so the remaining cause is inferred: the timestamp check's `printf | grep`
+pipeline likely received Windows-translated CRLF. The validator now uses a POSIX shell `case` against the
+normalized variable, preserving the exact fixed-width UTC shape and reporting bytes only on failure. Review
+confirmed the existing active-timestamp fixture runs the production shell under Git Bash in both Windows
+preflights, so it exercises the actual newline-conversion path without injecting malformed API data.
+
+The x64 job failed after 322 seconds; ARM64 completed in 952 seconds. Other completed matrix lanes passed. The
+remaining run was canceled after recording those results; aggregate job time was 9,948 runner-seconds (165.8
+runner-minutes), and the exact-attempt `CI required` job did not produce a valid critical-path measurement.
+Nightly [46919348437](https://github.com/szTheory/schwaystation/actions/runs/46919348437) was canceled after the
+classifier at 279 runner-seconds because emulator, fixture and fuzz inputs were unchanged.
+
+The canceled `be32 (broad)` lane spent about 3,100 seconds in build/test and had passed 672 of 701 tests. An
+earlier successful run that day completed the same 701 tests in 1,913 seconds; several long tests were roughly
+twice as slow in this run, with the same runner image and QEMU package but a different Azure region. This
+points to runner variability, not an evidenced code or test bottleneck, so no parallelism, sharding or cache
+change is justified from this run alone.
+
+Local checks on the current candidate: `sh -n scripts/ci-critical-path.sh`, `git diff --check`, the exact
+4,721-line repository-check budget, and `ctest --test-dir build/ci -R '^policy[.]quality_metrics$'
+--output-on-failure --no-tests=error` passed; the focused CTest passed 1/1 in 46.41 seconds. The workflow did
+not change, so the prior Act dry-run remains applicable. Next: commit and push the reviewed validator on PR #52,
+then inspect a clean changed-head CI run through completion, including current-head RetroArch capture. The
+commit is pushed; GitHub's official [Actions and Webhooks incident](https://www.githubstatus.com/incidents/121bhnw0ptrb)
+is delaying PR workflow creation, so recheck the incident and allow the existing PR synchronize event to run.
+
+### Phase 18 Plan 05 Windows numeric-sort compatibility (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact model ID unavailable. Active time was not separately measured. A read-only
+CI-efficiency review used gpt-6-luna xhigh.
+
+GitHub status had recovered, and PR #52's description edit triggered current-head CI run
+[47156911024](https://github.com/szTheory/schwaystation/actions/runs/47156911024) on `d7dff395`.
+Hygiene, routing, the title check, performance comparison, GPU references, OpenBIOS and both no-floating-point
+jobs passed. Windows x64's focused `policy.quality_metrics` preflight failed in 26.89 seconds (CTest exit 8):
+Windows resolved `sort -nr` to its native `sort`, which treated `-nr` as an input filename twice; the computed
+critical path was empty. This exposed a Windows shell-compatibility defect in the timing script, not a media or
+emulator failure. The obsolete matrix was canceled after 424 seconds elapsed and 3,874 aggregate runner-seconds;
+the run did not produce a critical-path measurement. GitHub's timing endpoint reported zero billable milliseconds
+for the available Ubuntu, Windows and macOS jobs.
+
+The read-only efficiency review measured Windows x64 media setup at 180 seconds, the existing configure at
+24.3 seconds, legacy fixture setup at about 44 seconds, and the preflight at 27 seconds. Moving the existing
+preflight to immediately after an early configure returns this class of failure about 252 seconds sooner for
+roughly 24 extra configure seconds per Windows leg, with the full suite retained.
+
+The final repair replaces the two numeric GNU `sort -nr` uses with numeric `awk` maxima and sorts workload paths
+through one jq JSON array. A one-time jq newline probe lets both file passes remove only a Windows transport CR,
+preserving literal CRs in paths. The existing `required_match` control remains, and the Windows preflight now runs
+after configure but before media generation; the full workflow suite remains later. Independent review found no
+remaining issues. The repository-check ceiling is 4,725 lines, with no coverage or metric-bound change.
+
+Verification: initial CR-path probes exposed an incorrect jq decode and a missing decode in the second path
+pass; both were fixed. The final synthetic CR-path producer passed, as did a temporary jq shim emitting CRLF for
+raw output; both exited 0. The final local workload producer used the tracked-file projection with the current
+tracked edits, excluded the unrelated `.claude/worktrees` file, exited 0 and measured 13 synthetic seconds; its
+fingerprint is `49b33ecae299645434b8408883a14840d3c5a8b4daf13e8ff4a85e09cff790eb`. A per-path jq implementation
+passed `policy.quality_metrics` in 101.36 seconds; the batched version passed in 35.87 seconds, 65.49 seconds
+faster with the same cases. `policy.media_registration` passed 1/1 in 0.06 seconds. Shell syntax, the quality
+registry check, exact 4,725-line budget, and `git diff --check` passed. The quality bounds remain 2,249–3,293
+seconds. The prior explicit-map `act pull_request --dryrun` passed; job routing has not changed and it creates no
+containers, but does not establish Windows behavior.
+
+Evidence commands: `gh run view 47156911024 --job 144433665637 --log` exited 0 and contains the Windows failure;
+`gh run cancel 47156911024` exited 0 and stopped the obsolete tail. Plan 18-05 remains incomplete until this
+reviewed candidate passes changed-head hosted CI, including both Windows jobs and the pinned RetroArch capture.
+Next action: commit and push the focused fix on PR #52, then inspect the complete required run.
+
+### Phase 18 Plan 05 Windows path transport follow-up (2026-12-03)
+
+Runtime/model: Codex/OpenGSD; primary runtime model ID unavailable; focused review by gsd-code-reviewer
+gpt-6-luna xhigh. Active time was not separately measured.
+
+The repaired `sort`/jq candidate on PR #52 head `ab3e8f9309d4fc1e89eadfbcb5bec8a8a6856623` failed earlier in
+both Windows jobs. CI run [47172098625](https://github.com/szTheory/schwaystation/actions/runs/47172098625)
+reported `timing: missing workload input: .github/workflows/ci.yml` in `checked_pr_baseline` on x64 and ARM64;
+the `CI required` aggregate then failed. The exact-head run ended canceled after 399 seconds wall time and
+3,164 aggregate runner-seconds, with no valid critical-path measurement. GitHub's timing endpoint returned zero
+billable milliseconds, not a dollar-cost estimate. Other completed lanes included hygiene, routing, title, perf,
+OpenBIOS, both no-float jobs and GPU reference.
+
+Nightly [run 47172098656](https://github.com/szTheory/schwaystation/actions/runs/47172098656) ran the full PR
+route because its classifier compares the entire PR against base. Relative to the preceding full successful
+Nightly [46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047), the exact file delta
+contained no emulator, fixture, vector or fuzz inputs. Vectors and all four benchmark jobs passed before the
+remaining fuzz job was canceled. Nightly used 747 aggregate runner-seconds over 371 seconds wall time; its
+timing endpoint also returned zero billable milliseconds. The duplicate campaign was stopped after confirming
+the changed-file delta.
+
+The Windows failure came from line-delimited jq paths whose record CR was ambiguous with a literal CR in the
+path. The producer now URI-encodes paths before line transport, removes only the record terminator, and decodes
+the original bytes under `LC_ALL=C`. The recurring test shim normalizes jq's own terminal CR before forcing
+CRLF. POSIX tests a non-ASCII path containing a literal CR and checks its fingerprint changes; Windows uses
+valid names and checks its fingerprint stays stable. The shim launches with PATH as a single quoted CMake env
+argument. The exact checker inventory is 4,784 lines, synchronized in CI, Nightly, hygiene and workflow
+assertions. The updated workload fingerprint is
+`4036d7a99f7f7a869e57828ee1187dee4cea2efe0c75a3d339a46c399de28c27`; the active 2,249–3,293-second bounds did
+not change.
+
+Local checks on the reviewed candidate passed: `cmake --preset ci`; `policy.quality_metrics` 1/1 in 35.69
+seconds; pin, timeout and disc-registration preflights; exact 4,784-line budget; shell syntax; quality JSON;
+and `git diff --check`. The synthetic timing producer measured 2,500 seconds on the new fingerprint and passed
+the existing bounds; it is not hosted run evidence. The focused review found no findings. The previous pinned
+RetroArch actual-session capture remains on head `95fdae9a` as recorded below; this failed CI run never reached
+the macOS host job. Plan 05 remains incomplete until the next reviewed head passes both Windows jobs and all
+required CI checks, including the actual-session capture.
+
+### Phase 18 Plan 05 Windows FIND collision and exact-head capture (2026-12-03)
+
+Runtime/model: Codex/OpenGSD; primary runtime model ID unavailable; focused read-only review by
+`gpt-6-luna xhigh`. Active implementation time was not separately instrumented.
+
+PR #52 head `c982deec3d1adcee8390a17f2dd64eef2da12289` passed the new early `policy.quality_metrics` preflight
+on Windows x64 (45.74 seconds) and ARM64 (155 seconds), and completed Windows ARM64, macOS/Linux builds, WASM,
+ASan, and the macOS ARM64 RetroArch integration. The pinned app captured 1,500 distinct FFV1/bgr0 320x240
+frames and exact nonzero PCM s16le stereo, 44,100 Hz: 1,104,609 samples / 4,418,436 bytes, matching the runner
+reference with SHA-256 `6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`. This must repeat on the
+corrected head before Plan 05 can close.
+
+The full Windows x64 CTest later failed `policy.quality_metrics` in `required_match` with `FIND: Parameter
+format not correct`; Windows resolved bare `find` to System32's text-search command, so the test-only input
+scan produced no paths. The production path uses `git ls-tree` and was unaffected. The regression fix consumes
+a sorted CMake-generated test path manifest and places a failing `find` shim first using the host's path
+separator. It passed local `policy.quality_metrics` 1/1 in 35.81 seconds and `compat.features.controls` plus
+its preflight 2/2 in 0.06 seconds. The exact checker inventory is 4,809/4,809, updated in requirements, CI,
+Nightly, hygiene and workflow assertions. The producer fingerprint is
+`76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf`; the 2,249–3,293 second bounds are
+unchanged. A synthetic 2,501-second timing producer run exited 0 against the refreshed fingerprint and bounds;
+it is wiring evidence, not hosted runtime measurement.
+
+CI [run 47178988299](https://github.com/szTheory/schwaystation/actions/runs/47178988299) ran for 35 minutes;
+Windows x64 was the only completed required build failure. The two Windows media setup steps took 294 seconds
+on x64 and 395 seconds on ARM64; they use separate host-native/cross-target compiler environments, so this run
+did not establish a safe shared-artifact shortcut. ASan and the remaining Linux/macOS lanes passed. BE32 jobs
+were canceled after the known x64 failure because the corrected head needs their required full rerun. The
+required aggregate therefore has no valid critical-path measurement; the Actions timing endpoint returned zero
+billable milliseconds, not an estimate. The completed run is canceled, and its temporary hosted capture files
+were not retained. Local scratch was removed; no Docker resources were used.
+
+The read-only review of the current manifest/shim diff found no findings. The fix is still uncommitted and Plan
+05 remains active. Next action: commit and push the reviewed fix on PR #52, then inspect one full successful
+exact-head CI run including Windows and RetroArch.
+
+### Phase 17 release reconciliation (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. Rechecked the remote before continuing the
+milestone: [Phase 17 PR #50](https://github.com/szTheory/schwaystation/pull/50) is merged, and required CI run
+[46474198337](https://github.com/szTheory/schwaystation/actions/runs/46474198337) passed on head
+`f327447bba8b8eafc86330c54b70b58c022bb38e`. Release PR
+[#51](https://github.com/szTheory/schwaystation/pull/51) is merged with its required CI check passing. Release
+workflow [46484122193](https://github.com/szTheory/schwaystation/actions/runs/46484122193) passed on
+`73c9bbfa8a853367d9b8170af0db0dd38488d4ad`; post-merge CI
+[46484122094](https://github.com/szTheory/schwaystation/actions/runs/46484122094) also passed. `v0.17.0` is
+published with 19 release assets. The release workflow's BE32 broad/media jobs were the critical path at about
+49 minutes each; the main push CI ran only hygiene and routing checks, so it duplicated no heavy release work.
+The release and current-main checks are complete; Phase 18 is the active phase.
+
+### Phase 18 Plan 05 harness-budget assessment before resolution (historical; superseded)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. This section records the brief assessment
+before the owner correction. An uncommitted Plan 05 draft was discarded while the 300-line ceiling was still
+being treated as active, and draft estimates were compared with it. The owner then rejected both the 300-line
+cap and the proposed 1,000-line replacement because neither threshold prevented a demonstrated recurring
+fault. No owner decision is pending: Phase 18 D-05 and DEC.70 require all checks under `tests/retroarch/` with
+normal maintainability review and no fixed LOC gate absent evidence of a recurring fault.
+
+### Phase 18 host-test LOC policy correction (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The owner challenged both the original
+300-line cap and the proposed 1,000-line replacement. Neither threshold had evidence tying it to prevention of
+a specific fault; the sibling's 10k-line harness is a review signal, not support for a numeric cutoff. Removed
+`policy.e2e_budget` and its negative control, and updated the current instructions, requirements, engineering
+reference, plans and test documentation. All host predicates remain under `tests/retroarch/`, with normal
+review for duplication, cohesion and maintainability; no code was minified or relocated. The fresh focused source
+review closed the FFprobe field-order, cancellation, and route-wiring findings. The `disc_registration` CMake
+workflow check and RetroArch parser CTest passed; the synthetic 1,500-frame FFV1/PCM CMake capture exercised
+stream validation, extraction and parsers successfully. `cmake --workflow --preset hygiene` passed 22/22 in
+160.59 seconds; `hygiene.tree` took 160.58 seconds, compared with 59.24 seconds on the prior run. This single
+slow local scan is recorded for comparison; no scanner rewrite or timeout increase is justified by one variable
+measurement. `act pull_request --dryrun -W .github/workflows/ci.yml` exited 0 and checked only changes, hygiene,
+title and required-aggregate routing because its synthetic event did not resolve the heavy-job outputs; it did
+not exercise the platform matrix or RetroArch. Its task-scoped cache was removed. Plan 05 remains active; the
+actual pinned-app capture still requires the changed-head hosted run.
+
+### Phase 18 Plan 05 first hosted run and portability repair (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. PR #52's title was corrected from the invalid
+`test(18):` scope to `test(phase18):`; the corrected-title run passed `title`. CI run
+[46726496675](https://github.com/szTheory/schwaystation/actions/runs/46726496675) exposed three shared setup
+defects before host capture: the media builder exported FFmpeg loader paths only after nested CMake had already
+run the FFmpeg version probe; Linux ARM's no-recommends package install omitted `libc6-dev-amd64-cross`, leaving
+`Scrt1.o` and `crti.o` unavailable; and Windows CMake could not parse `$ENV{ProgramFiles(x86)}`. ASan, BE32,
+WASM, the Linux build lanes, and Nightly fuzz all failed on the missing FFmpeg runtime library. The Nightly run
+[46726182757](https://github.com/szTheory/schwaystation/actions/runs/46726182757) completed failed after 5m35s;
+it provided no distinct failure beyond the same fixture-media setup defect. The Intel macOS build was still in
+the same long FFmpeg build when these failures were diagnosed.
+
+The worktree now exports platform loader paths before CMake runs its version probe, explicitly installs the
+cross libc development package, and searches standard Visual Studio installer paths without invalid CMake
+environment-variable syntax. The existing fixture media toolchain CTest now guards these setup conditions.
+Local `fixtures.media_toolchain.identity_cache` CTest passed; `bash -n tools/build-fixture-media.sh` and
+`git diff --check` passed; pinned local FFmpeg and FFprobe both returned success with the matching macOS loader
+path. Fresh focused source review found no actionable issue. The corrected changes need one new hosted CI run; Plan 05 remains
+active until the pinned RetroArch capture is proven.
+
+### Phase 18 Plan 05 second hosted run and corrected CI setup (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. PR #52 head `b53d60dc49024637c8f10d52d682071b87d4184d`
+failed CI run [46729443878](https://github.com/szTheory/schwaystation/actions/runs/46729443878) after 36 minutes
+and Nightly [46729443911](https://github.com/szTheory/schwaystation/actions/runs/46729443911) after 6 minutes.
+The six-platform build, ASan, WASM, BE32 broad, and RetroArch jobs failed; BE32 media passed after 26 minutes
+in its test step. The earlier CI failures showed three independent fixture setup faults: cross libc files were
+searched below the compiler sysroot twice on Linux ARM; Windows FFmpeg configure did not reliably expose the
+selected `cl.exe` through `PATH`; and FFmpeg/FFprobe launched directly from CMake lacked the pinned library
+runtime path. The direct media-parity test also used a skip code on non-x64 runners and received an empty
+runner value on other lanes. RetroArch failed downstream because a macOS archive was absent, so it did not
+produce capture evidence. Nightly fuzz failed on the same FFmpeg runtime-path setup; vectors and all four bench
+lanes passed.
+
+The current reviewed changes remove the cross compiler's duplicate `CMAKE_SYSROOT`/explicit `--sysroot`, pass
+Windows `PATH` as one quoted environment argument with `cl.exe` first, include bounded configure-log tails,
+and set the pinned runtime loader path for FFmpeg and FFprobe when CMake launches them. The parity test now
+registers only on `ubuntu-26.04`; other lanes prove it is absent through exact inventory handling, and JUnit
+explicitly permits absence only on those routes while continuing to reject skips and every other missing test.
+Local `cmake --preset ci` passed; the parity runner configuration registered the one intended test and the
+default configuration registered none. `fixtures.media_toolchain.identity_cache`, `ci.classify_policy`,
+`policy.no_skip` and `policy.check_junit.absent` passed 4/4 after the final read-only source review; shell syntax
+and `git diff --check` passed. A direct CMake `Psxavenc.cmake` build passed, and the complete local fixture-media
+producer exited 0 with its expected coverage and baseline hashes. The changed-head `act pull_request --dryrun`
+exited 0 for workflow routing; hosted platform, artifact and RetroArch checks remain necessary. The CI critical
+path was BE32 media at 35 minutes total, with no duplicate required job identified; removing required platform
+coverage or that shard would weaken the gate. No hosted RetroArch capture is proven yet; push the reviewed repair
+and continue Plan 05 on its new CI run.
+
+### Phase 18 Plan 05 repository-check budget correction (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact runtime model ID unavailable. The first repaired push, PR #52 head
+`a3b9b2fe72f00266388131de4868d0e18c277b61`, failed CI run
+[46737251033](https://github.com/szTheory/schwaystation/actions/runs/46737251033) after 81 seconds: the cheap
+source preflight and hygiene measured 4,749 repository-check lines against Phase 18's declared 4,703 ceiling.
+The changes gate correctly stopped the heavy platform matrix before the 35-minute BE32 media tail. Nightly
+[46737251055](https://github.com/szTheory/schwaystation/actions/runs/46737251055) also stopped fuzzing at the
+same preflight, while its vector and bench jobs passed in 2 minutes. The miss showed that the exact CI preflight
+had not been run locally before that push.
+
+Moved the JUnit absence control helper to `tools/` and simplified the allowlist membership check without
+changing its tested behavior; the counted source is now 4,702/4,703 lines. The exact CI source, inventory,
+route and budget preflight passed; `cmake --preset ci` and the four targeted CTests passed after a fresh
+read-only review. The review confirmed approved absence passes, unapproved absence fails, and empty reports
+still fail. `git diff --check` passed. No product matrix or fuzz campaign ran on the failed head. Before the next
+push, the exact changed-head preflight, including this budget check, is green; the required hosted matrix still
+needs to prove the media setup and actual RetroArch capture.
+
+### Phase 18 Plan 05 third hosted run diagnosis and media repair (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact model ID unavailable. CI run
+[46738787885](https://github.com/szTheory/schwaystation/actions/runs/46738787885) on PR #52 head
+`f09238d430ff9e4370dd5d82a13281b12b87a812` passed the cheap source/inventory preflight, hygiene, title, both
+no-float lanes, OpenBIOS, perf and GPU checks. Four matrix legs exposed distinct integration faults: Windows ARM
+selected an x64 compiler while the environment carried native ARM64 libraries; Windows x64's FFmpeg build failed
+without its captured build logs being printed; Linux x64's fixture-parity test had no `GH_TOKEN`; and Linux ARM's
+fixture verifier rejected the recorded `cross-root` field because it reads `sysroot`. macOS ARM passed. At
+20:51 UTC the failed CI run was still consuming BE32 media, ASan, BE32 broad and macOS x64 runner time, so the
+reviewed successor head will supersede this stale matrix instead of waiting on its long tail.
+
+The workflow now selects the ARM64-hosted x64 MSVC environment only for fixture-media construction, then restores
+native ARM64 before core tests; the package/test step gets a narrowly scoped GitHub read token. FFmpeg configure,
+build and install failures now print bounded log tails so the Windows x64 failure is diagnosable on the next
+attempt. Linux ARM now records the sysroot under the same identity key that its verifier checks, with a
+regression control. Local `cmake --preset ci` passed, focused
+`fixtures.media_toolchain.identity_cache` CTest passed 1/1, the exact cheap CI preflight passed at 4,702/4,703
+repository-check lines, and `git diff --check` passed. `act pull_request --dryrun` remains routing-only and did
+not exercise Windows or the platform matrix.
+
+Nightly run [46738787946](https://github.com/szTheory/schwaystation/actions/runs/46738787946) passed its four
+benchmark jobs and full vector job. Its 18-minute fuzz-job timeout interrupted the 11th of 13 61-second
+campaigns after ten completed; the final `sbi` campaign was terminated, with `ppf` and `cheat` not started. Setup
+took about seven minutes. Raised the provisional timeout to 23 minutes, enough for the remaining three campaigns
+plus two minutes of measured margin; this adds allowance and preserves every campaign. Plan 05 remains active:
+no actual pinned-RetroArch capture has been proven yet.
+
+### Phase 18 Plan 05 CI fast path and local review (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The host suite now runs inside the existing
+`build (macos-arm64)` job immediately after its packaged core and runner are produced. This removes the separate
+RetroArch runner and its duplicate fixture-media toolchain build while keeping every host predicate and the
+five-minute host-step bound. The existing `build` required check still includes the macOS ARM host suite.
+
+Canceled obsolete CI run [46743531112](https://github.com/szTheory/schwaystation/actions/runs/46743531112) on
+head `dd272331` after three platform builds had failed and the RetroArch job was canceled before capture. The
+run had used 220.1 runner-minutes over 63.0 minutes wall time; its remaining BE32 broad tail was still active.
+Nightly run [46743531050](https://github.com/szTheory/schwaystation/actions/runs/46743531050) completed all seven
+jobs successfully in 26.7 runner-minutes over 20.9 minutes wall time. No host capture was produced by the old CI.
+
+The focused source review passed after fixes to keep separate workflow/action fingerprint mutations, ignore
+composite-action metadata, and preserve all four replay/tone frame comparisons in the workflow inventory.
+Local `cmake --preset ci` and `cmake --preset hygiene` configurations passed. The CI selectors
+`fixtures.disc.media_normalize`, `fixtures.media_toolchain.identity_cache`, and `policy.quality_metrics` passed
+3/3 in 54.38 seconds. Hygiene selectors `policy.gate_budget`, `policy.media_registration`, and
+`hygiene.timeout_comments` passed 3/3 in 0.11 seconds; `git diff --check`, `bash -n scripts/ci-critical-path.sh`,
+the quality-registry parser, and the repository-check line gate passed. The measured repository-check total is
+4,714/4,714; the 4,714 ceiling covers the needed timing-fingerprint regression controls and will be ratcheted at
+ship. The unsupported 300-line RetroArch cap remains removed; all host code stays scoped under
+`tests/retroarch/` and receives normal maintainability review.
+
+The local exact-workload fingerprint producer returned
+`594bea0ce599cf8ee670daf56143a98cae25cf2d6b9f8a0e451a593dffc3c754` against a synthetic 22-job route whose
+runner labels match GitHub's latest CI jobs. Updated only `quality.json`'s workload fingerprint; its 2,249–3,293
+second measured critical-path bounds are unchanged. The numeric producer is hosted-only; the next changed-head
+CI run must compare its actual timing with those bounds and prove the pinned RetroArch capture before Plan 05
+can complete. `act pull_request --dryrun -W .github/workflows/ci.yml` with explicit per-runner mappings exited
+0; it performed routing validation only, created no containers, and its task-scoped cache was removed.
+
+### Phase 18 Plan 05 failed host run, corrective review and local preflight (2026-12-01)
+
+Runtime/model: Codex / GPT-6; focused reviewer gpt-6-luna xhigh. CI run
+[46758205697](https://github.com/szTheory/schwaystation/actions/runs/46758205697) on head `f07dfd5c` did not
+produce capture evidence. The macOS ARM job packaged the core and launched pinned RetroArch 1.22.2, but all
+three actual-game capture modes failed to load content: `none` selects `openbios-fast.bin`, while this session
+provided only the full OpenBIOS image. The Windows x64 and ARM64 lanes also failed during FFmpeg fixture setup
+because the selected configure shell was not preserved through GNU Make. The run was stopped after these
+defects were isolated; it consumed 7,706 runner-seconds (128.4 runner-minutes) over 19m25s wall time. The
+required aggregate did not produce a complete critical-path measurement, so no quality-bound comparison is
+claimed. Separate Nightly run
+[46758205412](https://github.com/szTheory/schwaystation/actions/runs/46758205412) passed in 1,497 runner-seconds.
+
+The committed local correction adds an explicit `openbios.bin` core option and selects full BIOS boot for game
+captures. The reviewed Make `SHELL` override did not fix the Windows route: the failed x64 log again shows the
+MSVC include-scan AWK expression missing a backslash. The current working-tree repair disables only FFmpeg's
+`CCDEP`, `CXXDEP`, and `HOSTCCDEP` scanners on Windows while keeping every compile and link, because the helper
+always builds from freshly extracted sources.
+The first local target build accidentally re-ran pinned psxavenc configuration for 276.6 seconds because
+`SCHWAYSTATION_DISC_MEDIA_DIR` was omitted. Existing generated media is valid, and the rerun reused it:
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --preset ci` exited 0 (1.2s),
+`cmake --build build/ci --target schwaystation_libretro schwaystation-test-libretro-host --parallel 2` exited 0
+(no work), and the focused libretro, fixture-parser and media-toolchain CTest selector exited 0 (6/6, 1.67s).
+The replacement scanner bypass is independently reviewed with no findings; a disposable Makefile confirmed
+`make -f "$probe_dir/Makefile" CCDEP= CXXDEP= HOSTCCDEP= all` exits 0 with every scanner overridden. Reconfigure
+using the cached media exited 0 in 0.9s; `fixtures.media_toolchain.identity_cache` passed 1/1 in 0.03s.
+The local host cannot verify Windows Make execution. The exact repository-check budget and `git diff --check`
+remain clean. Hosted capture, Windows verification and
+the hosted quality producer are pending on the next corrected head. Run
+[46766351766](https://github.com/szTheory/schwaystation/actions/runs/46766351766) ended canceled after 5m18s
+and 2,770 runner-seconds (46.2 runner-minutes); the required aggregate did not produce a quality comparison.
+Its Windows x64 fixture-media step exited 1 with the malformed AWK regex, and its macOS ARM job was canceled
+before RetroArch. Nightly
+[46766351683](https://github.com/szTheory/schwaystation/actions/runs/46766351683) passed all four benchmark jobs
+and the vector job, but fuzz hit its 23-minute timeout after completing only 5/13 campaigns. Setup took 17m43;
+the dependency step took 11m56 to fetch 47.9 MB from the Ubuntu mirror, versus about 28 seconds for the same
+step in the prior successful run. The remaining 13 campaigns each run for 61 seconds, so the old bound could
+not complete this measured setup. `.github/workflows/nightly.yml` now allows 35 minutes: measured 17m43 setup +
+13m13 campaigns + about 4 minutes margin, preserving every campaign and assertion. A single slow mirror fetch
+does not justify a speculative package cache or dependency rewrite. Full run cost and follow-up predicates are
+in `18-CAPTURE-EVIDENCE.md`.
+
+### Phase 18 Plan 05 third hosted run diagnosis and repair (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime model ID unavailable. CI run
+[46771842240](https://github.com/szTheory/schwaystation/actions/runs/46771842240) on head
+`729b6ff867a63d4aa05abfa36aad5c9649995a2d` reached all six platform builds. Windows x64 and ARM64 both
+failed compiling pinned FFmpeg 8.0.3 because configure adds `compat/float/limits.h`, whose `include_next` is
+unsupported by MSVC. Linux x64, Linux ARM64, macOS x64 and macOS ARM64 each reached CTest and failed only the
+libretro host checks: the legacy version-0 BIOS variable omitted the already advertised `openbios.bin` value.
+macOS ARM did not reach RetroArch, so this run produced no capture evidence. The new source change adds a
+Windows-only MSVC float/limits compile-and-run preflight, removes only FFmpeg's exact generated fallback
+include from `CPPFLAGS` after the preflight, and includes `openbios.bin` in the legacy option list.
+
+Independent focused review found no issues. `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake
+--preset ci` passed (0.8 s); the changed libretro targets rebuilt successfully. The media-toolchain identity
+CTest and `libretro.host` passed 2/2 in 32.06 s, and `libretro.host.pal` passed 1/1 in 0.16 s. The workflow
+pin, timeout and disc-registration preflights passed; the repository-check budget remained 4,714/4,714, and
+`git diff --check origin/main` passed. The Linux/macOS host verifies the exact fallback-removal control and
+legacy option; the real MSVC preflight/build and pinned RetroArch capture require the next hosted head.
+
+Nightly run [46771842177](https://github.com/szTheory/schwaystation/actions/runs/46771842177) on the same
+prior head passed all seven jobs, including all 13 fuzz campaigns, the complete vector suite, wasm benchmark,
+and three platform benchmarks. It used 1,497 runner-seconds (24.95 runner-minutes) over 1,179 seconds wall
+time (19.65 minutes). Every fuzz campaign completed within its existing 61-second bound. The 35-minute fuzz
+timeout therefore retains the measured slow-setup allowance while the observed current run finished in about
+19.5 minutes; no speculative package cache or weakened campaign is justified.
+
+### Phase 18 Plan 05 fourth hosted run and follow-up (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. CI
+[46776168917](https://github.com/szTheory/schwaystation/actions/runs/46776168917) on `b58f66a9` passed Linux
+x64/ARM64, macOS x64, ASAN, perf, no-FP and OpenBIOS. Windows x64 and ARM64 both failed with C2099 in pinned
+FFmpeg `asrc_sinc.c(128)` because the Windows media build used `/fp:strict`; the fix uses `/fp:precise`, which
+matches the Unix no-fast-math/no-contraction policy and permits constant-folding. Focused source review found
+no issues. The local toolchain identity and RetroArch parser controls passed 2/2 in 0.05 seconds after the
+source change.
+
+Pinned RetroArch loaded the owned disc and rendered 1,500 frames. The built-in WAV recorder output was not a
+bounded RIFF/WAVE file; the FFmpeg audio-only WAV route wrote zero bytes. The finalized FFmpeg A/V file had
+FFV1/bgr0 video at 320x240 for 1,500 frames and PCM s16le audio at 44.1 kHz/stereo/16-bit. The runner failed
+because the validator expected 256 pixels wide, before exact PCM extraction or indexed-frame checks. The
+validator and bounded container-size formula now use 320x240; failed audio-only diagnostics report size and
+12 header bytes only. No raw capture was uploaded.
+
+The WASI run measured 6m44 setup/build including a 5m05 media-tool build, then hit its 9-minute timeout after
+252/642 portable tests. The previous complete 635-test WASI run took 165 seconds, so the old timeout could not
+cover current setup plus the test suite. The bound is now 12 minutes, with about 2m30 allowance and no tests
+removed. Independent review approved this adjustment. `size.wasm` measured 1,014,665 bytes within its bound;
+the completed aggregate did not produce a CI critical-path comparison.
+
+The failed/cancelled run used 9,100 runner-seconds over 25m11 from first job start to final aggregate. Once the
+known failures were established, the two running BE32 shards were canceled to avoid stale work; the required
+shards must pass on the corrected head. Local CMake configure, focused CTests, action-pin and timeout checks,
+disc registration, the 4,714-line repository-check budget and `git diff --check origin/main` all passed.
+The WASI timeout static check first ran before its focused re-review; the final timeout, pin, disc-registration,
+focused CTest, budget and diff checks were rerun afterward and passed. CI rerun and the required Nightly
+decision remain pending the next push.
+
+### Phase 18 Plan 05 corrected FFmpeg profile local proof (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime model ID unavailable. On source head
+`91aa786e52505c7994ec7f9b5fd717203898766c`, the final minimal FFmpeg 8.0.3 profile rebuilt successfully and
+`tools/build-fixture-media.sh build/phase18-profile-check/tool build/phase18-profile-check/disc-media` exited
+0. Its media coverage matched XA 7,056 sectors, CD-DA 4,704 frames and one STR frame; all four generated hashes
+matched the frozen baseline recorded in `18-CAPTURE-EVIDENCE.md`. The generated tool advertised raw `s16le`
+and `image2` muxers plus `scale` and `select` filters. Synthetic Matroska PCM copy exited 0 at 352,800 bytes;
+two BMP frames extracted and passed 320x240/difference validation. This verifies the tool profile and extraction
+commands only, not actual RetroArch recording.
+
+The parser/PCM self-tests, 12 fixture-media generator tests, direct media-toolchain controls, cached-media
+`cmake --preset ci` configure, and focused identity-cache/parser CTest all passed. The CTest selector passed
+2/2 in 0.07 seconds. `act pull_request --dryrun --strict` exited 0 but validated only changes, hygiene, title
+and required-aggregate routing; its synthetic event did not resolve the heavy matrix, and it ran no steps.
+`scripts/hygiene.sh` exited 0 in about 61 seconds after the evidence path was changed to the repository-root
+form; `git diff --check origin/main` passed. The profile's nested configure reported 288.7 seconds; no
+optimization is inferred from this single local run. The complete local command trace and hashes are in the
+capture evidence.
+The source review remains clean. Corrected Windows FFmpeg compilation and the real pinned RetroArch capture
+remain hosted-only and are required before Plan 05 can complete.
+
+### Phase 18 Plan 05 fifth hosted attempt and targeted diagnosis (2026-12-02)
+
+Runtime/model: Codex / GPT-6; exact root runtime model ID unavailable. On PR #52 head
+`a65159b42b49818e0cf10f28298ad07a5713a757`, both Windows architectures reached FFmpeg install/runtime checks,
+then the CMake import-library inventory failed for `avformat`; the old error did not show which names matched.
+The macOS ARM RetroArch job ran 1,500 frames and validated finalized Matroska, both stream types, all measured
+video fields, and native audio metadata. PCM had exactly one extra stereo frame but neither allowed edge window
+matched the runner byte-for-byte, so it failed correctly. The indexed image checks did not run. No capture data
+was retained.
+
+CI run [46794393254](https://github.com/szTheory/schwaystation/actions/runs/46794393254) was canceled after the
+two independent failure categories were confirmed. It consumed 5,141 runner-seconds (85.7 runner-minutes) over
+688 seconds wall time; the required aggregate did not produce a full critical-path metric. The Nightly run
+[46794393252](https://github.com/szTheory/schwaystation/actions/runs/46794393252) passed all 13 fuzz campaigns,
+the full vector suite and all three benchmarks in 1,284 runner-seconds over 1,006 seconds wall time. No timeout
+reduction is supported by one faster Nightly run.
+
+The focused follow-up review found no issues and ran no tests. The bounded diagnostics report only Windows
+candidate names/counts and PCM byte lengths, hashes and mismatch frame positions; acceptance is unchanged.
+`python3 -I tests/retroarch/verify.py self-test`, the direct media-toolchain controls, cached-media
+`cmake --preset ci` configure (0.9 seconds), and the identity-cache/parser CTest selector (2/2 in 0.07 seconds)
+passed; `git diff --check origin/main` also passed. The reviewed diagnostic changes need a new hosted head to
+show the Windows candidate names and PCM difference locations. Plan 05 remains incomplete.
+
+### Phase 18 Plan 05 recorder and Windows import-path correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused independent source review by gsd-code-reviewer gpt-6-luna xhigh.
+The review found no actionable issues. The pinned RetroArch 1.22.2 FFmpeg recorder creates its own audio
+resampler whenever `sample_rate` is set, including a 1:1 rate; leaving it unset keeps the PCM s16 path at the
+input rate ([tagged recorder source](https://github.com/libretro/RetroArch/blob/v1.22.2/record/drivers/record_ffmpeg.c)).
+The pinned FFmpeg `pcm_s16le` encoder reports only the `s16` format and no fixed sample-rate list in
+`build/ci/pins/psxavenc/ffmpeg/install/bin/ffmpeg -hide_banner -h encoder=pcm_s16le` (exit 0). The recorder
+configuration now omits `sample_rate`; the exact PCM validator and one-extra-edge-only rule are unchanged.
+
+Windows FFmpeg's MSVC configure installs its import libraries beside the DLLs in `bin`; cache validation,
+imported link targets and the exported library directory now use that path on Windows while retaining `lib`
+on Unix. The upstream build default is in
+[pinned FFmpeg configure](https://chromium.googlesource.com/external/git.ffmpeg.org/ffmpeg/%2B/refs/tags/upstream/n8.0.3/configure).
+The source review covered the recorder config, platform directory selection, cache reuse and import targets.
+
+Local checks all exited 0: `python3 -I tests/retroarch/verify.py self-test`; direct media-toolchain controls;
+cached-media `cmake --preset ci` configure (0.7 seconds); focused identity-cache and RetroArch parser CTest
+(2/2 in 0.06 seconds); and `git diff --check origin/main`. The complete `cmake --workflow --preset ci` then
+passed build, all 750 CI tests (94.11 seconds), package, and all 8 release tests. The pinned app's recorder behavior and Windows
+MSVC install path require hosted confirmation. No local RetroArch process or task-owned media resource remains.
+Plan 05 remains incomplete pending a new changed-head CI run proving Windows media setup, exact PCM, and indexed
+video frames 600 and 1200.
+
+### Phase 18 Plan 05 sixth hosted attempt and corrected local preflight (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root runtime model ID unavailable. PR #52 head
+`1c674c702e3eb0725145aa94237db459c028cb07` passed the exact native PCM comparison in pinned RetroArch 1.22.2,
+but the owned game's captured video was static: frames 600 and 1200 matched and the final PNG was only 310 bytes.
+The guest waits for a controller-port response before drawing; the headless capture config had no explicit
+digital core device. The runner's matching full-BIOS, playable-disc, input-file, and mailbox route reaches the
+mailbox at frame 1,364 and produces different local frames. The capture now assigns RetroPad/joypad on port 1
+only for `game-av-capture`, with a test that checks the mode scope. This is an evidence-backed diagnosis; the
+new pinned-app capture is still required to prove the correction. Both Windows architectures failed in pinned
+psxavenc `args.c` at line 529 with MSVC C2099 followed by C4047 callback-to-string warnings. The positional
+initializer rewrite attempted at that head did not resolve them; the corrected static-help-array fix is recorded
+in the next section.
+
+Hosted CI [46802302969](https://github.com/szTheory/schwaystation/actions/runs/46802302969) ended canceled after
+the known failures, with its required aggregate failing as expected. It consumed 6,395 runner-seconds (106.6
+unweighted runner-minutes) over 946 seconds (15m46s) wall time. Its complete critical-path report did not finish;
+the `perf` job independently passed testcard and `gpu_motion` exact-base comparison at 0 bp, plus the SPU and
+CD-idle checks. Required platform coverage was preserved in the corrected run plan; completed irrelevant tails
+were canceled. The separate duplicate Nightly was canceled after prior Nightly run
+[46797296155](https://github.com/szTheory/schwaystation/actions/runs/46797296155) had passed.
+
+The new table-order/config controls, sorted fixture inventory, `disc_registration` workflow control, focused
+CTest (2/2), exact 4,714/4,714 repository-check budget and `git diff --check` passed. After the computer restart,
+the first workflow shell session could not be reattached. Saved JUnit/package artifacts showed completion with
+zero test failures, then `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci`
+was rerun and exited 0: all 752 tests passed in 133.17 seconds, three packages were generated, and release tests
+passed 8/8 in 1.71 seconds. The build step had no work to redo. Plan 05 remains incomplete until the next
+changed-head hosted run proves Windows x64/ARM64 and distinct pinned RetroArch game frames 600 and 1200, along
+with the native PCM check that now passes.
+
+### Phase 18 Plan 05 seventh hosted attempt and MSVC source correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root runtime model ID unavailable; focused gsd-code-reviewer gpt-6-luna
+xhigh found no code-changing blockers. PR #52 head `f2ba502b2ef7b1db93c157e401bee0aaff963c6a` failed hosted
+CI [46809262719](https://github.com/szTheory/schwaystation/actions/runs/46809262719): Windows x64 and ARM64
+still emitted C2099/C4047 for generated psxavenc `args.c`, and four lanes failed the MSVC helper control because
+it searched the include-mode pin path only. The attempt consumed 4,539 runner-seconds (75.7 unweighted
+runner-minutes) over 631 seconds wall time. The critical-path report did not finish; this is not a billing
+estimate and no full quality comparison is claimed. The macOS game capture did not run.
+
+The source correction converts the six static help-pointer objects into arrays in the generated copy, preserving
+the pinned designated table and callback mapping. A `/std:c11 /we4047` compile preflight runs with a 10-second
+bound before FFmpeg setup in both script and include modes, then removes its temporary object. The fixture
+control prefers the script-mode cache and falls back to include mode, validates the exact output, and checks
+that the pinned source hash is unchanged. Local `cc -std=c11 -pedantic-errors` compiled the generated copy;
+this does not establish MSVC behavior. Both source-layout controls passed, and focused CTests passed 2/2.
+
+The exact repository-check budget remained 4,714/4,714. The focused review and `git diff --check` passed. The
+local `cmake --workflow --preset ci` exited 0: 752/752 tests, three packages, and 8/8 release tests. Hosted
+Windows/MSVC and pinned RetroArch proof remain required before Plan 05 can complete.
+
+### Phase 18 Plan 05 eighth hosted attempt and targeted correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root model ID unavailable. PR #52 head
+`1380eba8d8f60232cdf2362373db046396c187ae` failed [CI run 46814234920](https://github.com/szTheory/schwaystation/actions/runs/46814234920),
+which completed as cancelled after its required failures were conclusive. Both Windows media producers passed
+the MSVC C11 preflight and generated complete source coverage, then emitted manifest digest
+`f17d6025b6fc4e37e293f8e76347d45741bd834aa8602b5c04f5731ac8384703` instead of frozen
+`ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`. The error did not identify which output
+row differed. All Unix producer lanes reached the expected digest. Source inspection found Windows alone enabled
+x86 assembly; the next head disables Windows x86asm and prints bounded expected/actual rows if the frozen
+manifest still differs. This aligns standalone assembly flags, not the MSVC inline-SSE2 capability; row-level
+results will determine whether another measured correction is needed. No expected hash changed; the unused
+Windows NASM pin and download were removed.
+
+The pinned macOS ARM64 capture passed finalized Matroska metadata and exact native PCM but captured identical
+frames 600 and 1200 (310-byte final PNG). The configured digital port-1 device was already present, disproving
+the prior setting-only fix. The owned guest had unbounded SIO receive/ACK loops. They are now bounded, missing
+input clears the held-button edge state and returns to drawing, and the existing normal-disc CTest now checks
+no-controller mailbox completion and non-silent PCM alongside its scheduled-input behavior. A generated-config
+preflight confirms the intended device setting before launching the capture.
+
+Run 46814234920 consumed 6,845 runner-seconds (114.1 unweighted runner-minutes) between 05:02:54 and 05:24:43
+UTC (21m49s wall time). The required aggregate/critical-path producer did not finish; no complete metric or
+billing comparison is claimed. The `be32 (media)` and `be32 (broad)` jobs, each at 1,273 runner-seconds, were
+canceled after the independent failures were conclusive. macOS x64 also encountered an upstream DNS resolution
+failure. Other relevant Linux, macOS ARM media, WASI, ASAN, no-FP, GPU-reference, performance, OpenBIOS, hygiene,
+title/classifier and route checks passed where reached. The run URL is the required hosted evidence.
+
+Local checks after the implementation changes exited 0: `python3 -I tests/fixtures/media_generator.py
+tools/gen_disc.py` (13 cases); media-toolchain and RetroArch config controls; `python3 -I
+tests/retroarch/verify.py self-test`; `sh -n tools/build-fixture-media.sh`; `cmake --preset ci`; and
+`cmake --build --preset ci --target schwaystation-fixtures schwaystation-disc-fixtures
+schwaystation-playable-fixture schwaystation-run-test`. The focused `fixtures.playable.disc` selector passed
+1/1 in 19.22 seconds, including no-controller full-disc completion and its existing scheduled-input proof.
+An installed local RetroArch app aborted before core startup (`Subprocess aborted`); the attempt does not replace
+the pinned hosted runner and its task-owned `/private/tmp/schwaystation-phase18-plan05-retroarch-verify`
+directory was removed. The focused reviewer found one stale assembler-identity edge, which was removed; the
+review then reported no remaining actionable issue. After the final source inventory edit,
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` exited 0: all 752 CI tests
+passed in 85.17 seconds, three packages were produced, and release tests passed 8/8 in 1.69 seconds. Media was
+reused from the already verified local build tree. `act pull_request --dryrun -W .github/workflows/ci.yml
+--action-cache-path /private/tmp/schwaystation-phase18-act-20261202/action-cache --cache-server-path
+/private/tmp/schwaystation-phase18-act-20261202/cache-server` exited 1 when Act requested a default runner image
+and received EOF; dryrun created no containers, and the task-specific cache directory was removed. No Docker was
+used; all command sessions ended and scratch output was removed. Plan 05 remains incomplete pending both Windows
+hashes, the transient macOS x64 network retry, exact RetroArch PCM and distinct indexed frames on the pinned
+hosted app.
+
+After the host restart, the media-generator unit suite passed 13/13 and
+`fixtures.disc.media_normalize` passed 1/1 after strengthening the diagnostic test to assert the exact
+canonical shape (`bytes=223,lf=3,cr=0,final_lf=True`) and missing-final-LF shape
+(`bytes=222,lf=2,cr=0,final_lf=False`). The media-toolchain and RetroArch config controls, RetroArch
+verifier self-test, shell syntax check, and `git diff --check` all passed. The full local CI/release workflow
+passed immediately before this assertion-only test refinement; no source behavior changed afterward.
+`act pull_request --dryrun` did not start a job because Act requested an interactive default runner image and
+received EOF; it created no containers. No workflow files changed in this source correction, so the prior
+successful routing dry-run remains applicable and was not repeated.
+
+### Phase 18 Plan 05 ninth hosted attempt and cross-host FDCT correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; exact root runtime ID unavailable; independent `msvc_diag` and focused
+`gsd-code-reviewer` reviews. PR #52 head `ce5c717c413e66790370dd0ae730ed7ba521fd5b` failed CI
+[run 46822219304](https://github.com/szTheory/schwaystation/actions/runs/46822219304). The Windows x64 media
+producer completed its C11 preflight, built FFmpeg 8.0.3/psxavenc and generated full media coverage, but the
+frozen manifest differed: expected and actual CD-DA and XA rows matched, while `movie.str` was
+`f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48` versus
+`980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b`. The earlier no-x86asm correction
+therefore fixed assembly parity but not the MDEC transform.
+
+Pinned-source tracing identified the specific difference: PSXAVENC's STRV encoder calls FFmpeg's `AVDCT.fdct`;
+Unix's `HAVE_SSE2_INLINE=1` selected the SSE2 FDCT, while MSVC's unsupported GCC-style inline-assembly probe
+left it on the scalar FDCT. The reviewed candidate adds `--disable-inline-asm` to the shared pinned FFmpeg
+options and requires `HAVE_X86ASM=0` plus `HAVE_SSE2_INLINE=0` on every producer. The frozen hashes, media
+coverage and all platform lanes remain intact. A local rebuild with the new identity reproduced the exact
+frozen CD-DA, STR, XA and manifest hashes. The local configuration identity invalidated as intended; adding the
+included FFmpeg and MSVC CMake modules to the script-mode encoder target dependencies now ensures later local
+builds rerun when those tool inputs change.
+
+The changed-head CI run was canceled once the Windows hash failure was conclusive. It ran 6m22s wall time and
+used 3,500 unweighted runner-seconds (58.3 runner-minutes); Nightly was canceled after 5m57s and 685
+runner-seconds (11.4 runner-minutes), with its vector and bench jobs green and bounded fuzz interrupted at
+345s. These are raw runner times, not billing estimates. The required critical-path/quality report did not
+finish, so no full-route performance comparison is claimed. CI preflight, title, hygiene, perf, OpenBIOS,
+no-float and GPU-reference jobs passed; other matrix legs were stopped after the independent Windows result.
+The previous successful Act routing dry-run remains applicable because workflow files did not change; the
+later interactive dry-run attempt created no containers.
+
+The final read-only source review found no issue. Local media-generator tests passed 13/13, media-toolchain
+controls passed, and `python3 -I tests/fixtures/media_generator.py tools/gen_disc.py --verify-generated-media
+--media-root build/ci/disc-media` exited 0 with exact frozen hashes. The complete
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` workflow exited 0:
+752/752 CI tests passed in 90.84 seconds, three packages were produced, and release checks passed 8/8 in
+1.82 seconds. No hosted Windows or pinned RetroArch result is yet proven for the scalar-path candidate. Plan 05
+remains incomplete pending Windows x64/ARM64 parity, retry of the transient macOS x64 download, and exact
+native PCM plus distinct indexed game frames on pinned RetroArch.
+
+### Phase 18 Plan 05 tenth hosted attempt and local-input correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; focused independent media-toolchain review. PR #52 head
+`63aa706db29106024d0649ac1c76853240c5f111` failed [CI run 46825601912](https://github.com/szTheory/schwaystation/actions/runs/46825601912).
+All seven started producer lanes reached the frozen-media check and produced the same result: CD-DA and XA matched,
+but `movie.str` was `980003e9404ec1623211c7ce35f6a6b093f168b5e2568feb23d366cb8001a07b` instead of the frozen
+`f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`. The candidate's shared
+`--disable-inline-asm` setting disables FFmpeg's x86 SSE2 FDCT and selects its scalar FDCT; the scalar result is
+repeatable but does not match historical media. The six-platform matrix and all parity checks remain required.
+
+The earlier local workflow pass was not evidence for this producer candidate. Its
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media"` input contained Dec 1 media generated with the prior
+tool; those files predated the current FFmpeg configuration identity. A fresh encode using the rebuilt local
+candidate, `python3 -I tools/gen_disc.py --output-dir
+/private/tmp/schwaystation-phase18-scalar-probe-63aa --encoder
+"$PWD/build/ci/pins/psxavenc-bin/psxavenc"`, exited 0; the exact frozen-media verifier exited 2 and reported
+the same `980003e9…` movie hash as CI. The disposable output was removed and verified absent. The previous
+752/752 local workflow result remains valid for its supplied old media inputs, but it does not validate the new
+media producer.
+
+CI was canceled after 226 seconds wall time and used 1,391 raw runner-seconds (23.2 runner-minutes). Nightly
+run [46825601821](https://github.com/szTheory/schwaystation/actions/runs/46825601821) was canceled after 203
+seconds wall time and used 559 raw runner-seconds (9.3 runner-minutes); its completed vector and benchmark
+jobs passed. Neither run completed the full critical-path/quality report, and these unweighted runner times
+are not a billing estimate. No local child process or task-owned container remains. The next candidate restores
+inline SSE2 for Unix and investigates a Clang MSVC-compatible compiler for the Windows FFmpeg build while
+keeping the PSXAVENC frontend on MSVC; the required macro and one-frame media check must pass before a broad run.
+
+### Phase 18 Plan 05 eleventh candidate and fresh local verification (2026-12-02)
+
+Runtime/model: Codex / GPT-6.2; independent `review_phase18_capture_and_msvc_fixes` review. The reviewed candidate
+restores `HAVE_SSE2_INLINE=1` and `HAVE_X86ASM=0`. Windows uses `clang-cl` for pinned FFmpeg while the nested
+psxavenc target remains on `cl.exe`; the Windows FFmpeg target is explicitly `x86_64-pc-windows-msvc`. A cheap
+compile-only preflight requires `_M_X64`, `__x86_64__`, `__SSE2__` and 64-bit pointers before FFmpeg configure or
+build. The first focused review found the missing Windows ARM target selection; the follow-up review confirmed
+that the explicit target reaches both preflight and FFmpeg, is required by the identity validator, and has no
+remaining integration blocker.
+
+The rebuilt local x86_64/Rosetta FFmpeg identity reports `HAVE_SSE2_INLINE=1` and `HAVE_X86ASM=0`. Encoder
+identity validation passed and media generation exited 0 with XA=7056, CD-DA=4704 and STR=1 frame. The exact
+frozen verifier passed all four rows: CD-DA `70c81bf7b244649c2102960faabf1ffe28c1068b8dadb42d9f5cec6ae93ebe24`,
+movie `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`, XA
+`760e14b268cb4aa38055d9f49d5486af8ab25f31b9d164d32ca8284e836a4e28`, and manifest
+`ffdc665a91d66a91fd7957f04ee1eab427efd7aa5edecb9d779cb66ea09515f8`. The media identity and frozen hashes
+are the same as the previous successful Unix producer route.
+
+The media-generator self-tests passed 13/13. The focused toolchain controls passed after running with a disposable
+`TEST_ROOT` under `/private/tmp`; it was verified absent after completion. One earlier invocation mistakenly set
+`TEST_ROOT` to the repository's `tests/` directory, which the control script intentionally removes after its
+synthetic cache checks. All 288 tracked test files were restored from `git archive HEAD tests`, and the only
+previously modified fixture-validator tests were reapplied. The tracked test tree is intact; subsequent controls
+used unique temporary roots. Action pins (52), timeout annotations (26), the 4,714-line repository-check budget,
+and `git diff --check origin/main` passed.
+
+With freshly generated media supplied to configure, `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/phase18-fresh-media"
+cmake --workflow --preset ci` exited 0: 752/752 CI tests passed in 76.78 seconds; the three platform packages
+were created; release checks passed 8/8 in 2.12 seconds. The workflow completed and its CTest children returned;
+the task's disposable CMake-control roots were removed. No CI workflow files changed, so the existing passing Act
+routing dry-run was not repeated. The updated source is ready for commit and a fresh PR #52 CI run; Windows x64/
+ARM producer hashes and the pinned RetroArch game A/V capture remain unproven on hosted runners.
+
+### Phase 18 Plan 05 Windows ARM64 host-link correction (2026-12-02)
+
+Runtime/model: Codex / GPT-6; independent focused `gsd-code-reviewer` follow-up. The changed-head PR #52
+[CI run 46832553084](https://github.com/szTheory/schwaystation/actions/runs/46832553084) failed after 8m04s
+wall time when the Windows ARM64 fixture-media job linked FFmpeg's `bin2c.exe`: `lld-link` saw x64 CRT
+objects with an ARM64 target. The other five media producers passed their frozen hashes, including Windows
+x64. The run was canceled after this decisive failure; it used 4,548 unweighted runner-seconds (75.8
+runner-minutes), with the longest started job lasting 439 seconds. This is runner time, not a billing estimate.
+All required quick checks and already-completed producers remain useful; canceled downstream build/test tails
+did not add evidence for this Windows host-tool mismatch.
+
+Nightly [run 46832552916](https://github.com/szTheory/schwaystation/actions/runs/46832552916) was also
+canceled after 7m39s and 734 unweighted runner-seconds (12.2 runner-minutes). Its full-vector job and four
+benchmark jobs passed; fuzz was canceled. CI/Nightly were stopped after the Windows failure rather than
+consuming their unrelated tails. No full CI critical-path quality report or completed workflow gate is claimed.
+
+Independent review traced the failure to FFmpeg 8.0.3's separate `HOSTCC`/`HOSTLD` settings, which do not
+inherit target `CFLAGS`/`LDFLAGS`. Plan 05 now selects clang-cl explicitly for host compiler/linker and passes
+the x86_64 Windows target through `--host-cflags` and `--host-ldflags`. The early Clang probe now compiles and
+links against the active x64 CRT before FFmpeg configure/build; Windows encoder identity checks require all
+four host options to remain recorded. A CMake regression control rejects the clang-only target-linker switch
+because the target link route uses MSVC's linker wrapper. Focused review found no remaining issue before the
+next hosted attempt.
+
+Local evidence after the repair: `python3 tests/fixtures/media_generator.py tools/gen_disc.py` passed 13/13;
+the media-toolchain CMake controls exited 0 using a unique `/private/tmp` root, which was confirmed absent;
+`git diff --check` exited 0. The previous fresh-media local workflow remains 752/752 passing, but it predates
+this Windows-only repair and cannot establish Windows CRT selection. No Windows SDK toolchain is available on
+the local Mac, and no task-owned process or Docker resource remains. The reviewed code was committed as
+`73a83aa5` and pushed to PR #52; its next hosted attempt exposed two missing executable requirements, recorded
+below.
+
+### Phase 18 Plan 05 complete Windows link preflight (2026-12-02)
+
+Runtime/model: Codex / GPT-6; independent focused reviewer. PR #52 CI run
+[46836629928](https://github.com/szTheory/schwaystation/actions/runs/46836629928) reached both Windows media
+preflights, which failed before FFmpeg compilation: x64 reported `LNK1561` because the probe lacked `main`,
+and ARM64 `lld-link` required an explicit subsystem. This was a probe defect, not evidence about the FFmpeg
+CRT target. CI was canceled after 2m46s wall time and used 1,328 unweighted runner-seconds (22.1 runner-minutes);
+the longest started job was 129 seconds. The first Windows failures occurred after 55 seconds (x64) and
+77 seconds (ARM64), preventing the previous 4m50 FFmpeg build failure. This cheap preflight materially reduced
+iteration time while retaining both required architecture checks.
+
+Nightly [run 46836629906](https://github.com/szTheory/schwaystation/actions/runs/46836629906) was canceled
+after 2m24s and 441 unweighted runner-seconds (7.4 runner-minutes). The vector job and four benchmark jobs
+passed; fuzz was canceled. No complete CI gate or critical-path quality report is claimed for either run.
+
+The current correction gives the probe a real `main` and passes `/link /SUBSYSTEM:CONSOLE`, allowing both
+Microsoft LINK and ARM64 `lld-link` to form a console executable while checking the active x64 CRT libraries.
+The focused CMake control now asserts both requirements. It passed with a unique `/private/tmp` root, confirmed
+absent after completion; independent review found no blocker. The committed host-target fix remains on PR #52;
+the probe correction is uncommitted and needs its own push. Next: finish cheap diff checks, commit only the
+Plan 05 changes, push, and verify Windows x64/ARM64 frozen hashes plus the RetroArch capture on the new head.
+
+### Phase 18 Plan 05 capture, Windows and documentation corrections (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused final source re-review by `gsd-code-reviewer`. On PR #52, CI
+[run 46847351608](https://github.com/szTheory/schwaystation/actions/runs/46847351608) failed in three places:
+Windows ARM64 resolved bare `cmd /c` to the MSYS executable after the media step changed `PATH`; Windows x64
+reported stale compatibility docs because the comparison was sensitive to CRLF; and the pinned macOS ARM64
+capture rendered identical frames 600 and 1200. Nightly
+[run 46847351578](https://github.com/szTheory/schwaystation/actions/runs/46847351578) passed. CI used 9,902
+unweighted runner-seconds over 34m45s wall time; Nightly used 1,286 runner-seconds. The CI aggregate failed,
+so no completed critical-path quality metric is claimed. The failing capture preserved all required assertions.
+
+The capture diagnosis was a guest-fixture bug: the moving green marker advanced but never cleared its previous
+rectangle, eventually filling the visible lane. The fixture now erases the prior 5x5 marker before drawing its
+new position; GP1 remains the correctly encoded `0x06C60260`. The Windows workflow calls the system `cmd.exe`
+by absolute path. Compatibility-doc freshness ignores only CRLF/LF differences and emits bounded byte-difference
+details on real mismatches; the control exercises CRLF while retaining stale-content checks. The identical-frame
+assertion remains strict and now reports hash, color count, nonblack pixels and dimensions. Independent final
+review found no source findings.
+
+The corrected fixture rebuilt successfully; no-input runner images at frames 600 and 1200 were distinct at
+256x240, with temporary captures removed. The six focused tests passed 6/6 in 51.34s. Workflow routing,
+documentation controls, shell syntax, parser self-tests, fixture-manifest hash and the 4,714-line repository
+budget passed. The updated `act pull_request --dryrun --strict` passed routing only; it did not execute platform
+jobs or create Docker resources. `SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow
+--preset ci` exited 0: 752/752 tests passed in 79.64s, all three packages were created, and release checks
+passed 8/8 in 1.67s. No task-owned process or temporary capture/cache remains.
+
+The local workflow raises confidence but cannot establish the Windows PATH behavior, pinned RetroArch game
+capture, exact PCM match, or hosted critical path. Plan 05 remains incomplete pending a new changed-head CI run
+with both Windows media producers, final A/V container checks, matching reference PCM, and distinct indexed
+RetroArch frames 600 and 1200.
+
+### Phase 18 Plan 05 hosted capture passed; Windows line-ending check needs repair (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused `gsd-code-reviewer` re-review pending on the final docs-normalization
+delta. PR #52 CI [run 46865107040](https://github.com/szTheory/schwaystation/actions/runs/46865107040) was
+canceled after both Windows jobs failed only `policy.compat_doc_fresh`; media generation and native MSVC
+restoration passed on both architectures, as did the macOS x64 and ARM64 build/test/package jobs. The sole
+Windows failure reproduced with generated docs at 10,601 bytes and CRLF control output at 10,694 bytes; the
+prior AWK normalizer still differed by 93 bytes. We have not treated that normalizer as fixed. The remaining
+known-failing CI tail was canceled after 15m31s wall time; summing job start-to-finish durations gives 6,987
+unweighted runner-seconds, with the longest started job at 882 seconds before cancellation. This is not a
+GitHub billing figure and the canceled run provides no completed CI critical-path quality report.
+
+The pinned RetroArch host integration passed in 1m43s on macOS ARM64 on the same head. It ran the game for
+1,500 frames; FFprobe reported FFV1/bgr0 320x240 video with 1,500 frames and PCM s16le, 44.1 kHz, stereo,
+16-bit audio. The actual captured PCM contained 1,104,609 samples / 4,418,436 bytes, exactly matched the
+runner reference byte count with `alignment=exact-count`, had SHA-256
+`6b908dd371bf43adff3d0476e97392f103670d730dcdb4c9c64b8f7c703e0d49`, and was nonzero. Indexed frames 600
+and 1200 decoded successfully and were distinct. The A/V driver reported `AV_OUTCOME=success`.
+
+Nightly [run 46865107047](https://github.com/szTheory/schwaystation/actions/runs/46865107047) passed its
+complete vector suite, all four benchmark jobs, and the full bounded fuzz suite in 16m31s. Summed job wall
+durations were 1,325 unweighted runner-seconds; fuzz was the longest job at 975 seconds. These jobs provide
+coverage separate from the platform CI checks and were kept running after the CI failure.
+
+The new working-tree fix validates raw bytes so CR is accepted only immediately before LF, then removes CR for
+the equality comparison. The docs control now inserts a lone CR before ordinary text and requires stale-output
+rejection, in addition to its positive CRLF case. It preserves the 4,714-line check budget. This delta is
+reviewed and locally verified as recorded below. Phase 18 Plan 05 remains incomplete until a new changed head
+passes the Windows regression.
+
+### Phase 18 Plan 05 Windows CRLF repair reviewed and locally verified (2026-12-02)
+
+Runtime/model: Codex / GPT-6; focused independent `gsd-code-reviewer` re-review found no remaining findings.
+The correction checks raw bytes to reject any CR that is not followed by LF, then removes CR for comparison;
+its diagnostics use normalized files when available and raw files on early validation failures. The docs
+control accepts generated CRLF, restores LF, and proves a lone embedded CR is rejected. No content predicate
+was relaxed.
+
+`sh -n` and `bash -n` passed for both compatibility scripts. The docs control passed with a per-task temporary
+root under `/private/tmp`, confirmed absent after completion; `policy.compat_doc_fresh` passed 1/1 in 0.39s.
+Workflow routing, `git diff --check origin/main`, and the exact 4,714-line repository budget passed. The full
+`SCHWAYSTATION_DISC_MEDIA_DIR="$PWD/build/ci/disc-media" cmake --workflow --preset ci` exited 0: 752/752
+tests passed in 81.89s, all three packages were generated, and release checks passed 8/8 in 1.64s. These checks
+run on macOS and cannot establish Windows/MSYS behavior. No task-owned process or temporary control root
+remains; the fix is ready to commit and push for the required Windows CI retest.
+
+### Phase 18 Plan 04 execution (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Source commit: `8a198f15`. The fresh parity reproduction took 44 seconds and matched all 73 historical rows; receipt verification passed with source fingerprint `f81430f662a12590bec01a41e97d96e9f15487c886af5b5b14dea226360cecc1`. Reusing the already verified FFmpeg closure made local media generation finish in under one second. Focused fixture/disc CTest took 49.24 seconds (10 passed, the assigned parity skip recorded); the full hygiene workflow passed 24/24 in 53.07 seconds. The 4,703-line repository-check ceiling, action pins, timeouts, routes and exact JUnit allowlist passed. `act --dryrun` confirmed matrix routing using an explicit temporary cache directory. Static review found and closed the cache restore, stale RetroArch path, skip allowance, output path containment and parity-lane route assertion issues. No hosted run was made; Plan 05's first changed-head run must provide one parity pass plus five skips and the hosted RetroArch capture evidence. The owner reiterated that CI/release efficiency, cheap preflights, task-scoped resources and cleanup are standing practice; `.planning/AUTONOMOUS.md` records it. No owner hardware action is needed for this plan.
+
+### Phase 18 Plan 09 execution (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The independent `gsd-code-reviewer` completed two passes, with the final report clean. Plan 09 implementation is committed as `cf6f30a1`. The first script-mode Rosetta build exposed that `CMAKE_HOST_SYSTEM_PROCESSOR` is empty before `project()`; Unix host detection now uses `uname -m`, and macOS explicitly selects the x86_64 utility target. The corrected build and `lipo -archs` exited 0 and reported x86_64. One-frame media generation and checking exited 0; `movie.str` matched frozen SHA-256 `f2816ee491b599dfc9eb33bb6b9ac8338b96f72e3e2acff013100c7501fb3e48`. The helper's final mutation suite passed 9/9, `--check-encoder` passed against FFmpeg 8.0.3, and `git diff --check origin/main` exited 0. Review found and fixed the Linux ARM duplicate compiler override and the Windows ARM VS2026/VS2022 generator mismatch; it also prompted direct compiler and x64 generator mutations. One intermediate test run failed because test fixtures lacked the newly required compiler identity; after correction the final run passed. Linux ARM QEMU, Windows x64/ARM hosted routes and six-runner output parity remain hosted-only; Plan 18-03 is next for the fresh immutable 73-row A/B receipt. No owner setup or hardware action is required.
+
+### Phase 18 Plan 03 historical media parity (2026-12-01)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent review covered the FFmpeg cache reset and its registered regression test and found no findings. Plan 03's two task commits are `7e3c1d0e` and `6b060b5f`; elapsed wall time was about 19 minutes. The first FFmpeg build exited 1 because stale ARM64 objects remained inside the source tree after the target changed. The helper now requires the pinned archive marker, configured `config.h`, and exact target/configuration identity before cache reuse; otherwise it removes the source/install/build and re-extracts from the already SHA-verified archive. The reviewed x86_64 Rosetta retry exited 0. The first CMake configure after registering `fixtures.media_toolchain.identity_cache` rejected its missing sorted inventory entry; after adding the row, `cmake --preset ci` exited 0 and its targeted CTest passed 1/1. The cache control accepts a matching x86_64 identity and rejects stale ARM64 identity and absent configuration.
+
+The authenticated historical artifact from [CI run 46444103198](https://github.com/szTheory/schwaystation/actions/runs/46444103198) contains only a text hash file. GitHub verified its run/head/attempt/job/artifact identities and SHA-256; the immutable committed projection has 73 rows. Final `--reproduce` exited 0 with two independent media and fixture builds; A=B=baseline across all historical rows, and the six new playable paths matched A/B. `--verify-receipt` exited 0 with final source fingerprint `961aa96ec95fc4614ebb352c2895ca172240cd26a8900562a0ee2c5f39c6244b`; the media generator suite passed 9/9, inventory sorting and `git diff --check` passed. The final receipt and A/B trees stay in build storage for Plan 04 to revalidate. The earlier receipt is preserved under `build/phase18-media-parity/attempts/attempt-before-cache-identity-regression/`. No hosted run or owner-hardware action was needed; Plan 18-04 is ready.
+
+### Phase 18 cross-architecture media-tool plan amendment (2026-12-01)
+
+Runtime/model: Codex/OpenGSD 1.23.0; delegated cross-platform research and planning used GPT-6 Luna xhigh; independent plan checker returned no remaining issues; root orchestrator model ID unavailable. Plan 18-02 is complete at `b654bac3`. The preserved Rosetta A/B receipt records 73/73 rows with A=B=baseline, but its command exited 1 in receipt reporting; it is diagnostic evidence only. Plan 18-09 now has a self-contained one-frame smoke against the attributed frozen movie digest, while Plan 18-03 retains the complete live-verified 73-row import/A-B receipt. Plan 18-04 explicitly prevents the Linux-x64 CTest from being skipped, marks the other five legs skipped before import/build, and adds only `actions: read` to the build matrix for historical artifact retrieval. The independent check confirmed the plan graph and cross-platform routes; local checks validated all 19 command bodies, all five context decisions, the failure-direction gate and `git diff --check`. This planning update made no product-source change or hosted request; Plan 18-09 execution is next.
+
+### Phase 18 plan completion and independent review (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; orchestrator and planner model IDs unavailable; independent `gsd-plan-checker` used gpt-6-luna xhigh. The eight-plan set spans seven dependency waves. The checker required three focused revisions; the final independent review passed without blockers or warnings. The plans preserve the existing 300-line real-host cap and all five context decisions. Before CI handoff changes, Plan 18-03 must reproduce two independent media builds and match an attributed pre-phase hash artifact; Plan 18-04 rechecks its receipt. Actual RetroArch recording/finalization, video/audio capture, BSV startup mapping and the final harness size remain explicit acceptance-blocking runtime checks. No product implementation, tests or hosted CI ran during planning. Plans are committed at `256a975d`; execution begins with Plan 18-01.
+
+### Phase 18 discussion (2026-11-30)
+
+Runtime/model: Codex/OpenGSD 1.23.0; orchestrator model ID unavailable. Three `gsd-advisor-researcher` agents used gpt-6-luna xhigh for the game-fixture boundary, RetroArch audio capture, and replay-parity contract. The owner authorized following the best-supported recommendations without routine questions. The resulting context and decision log are committed as `a290e5b0`; the existing probe stays separate, one runner input schedule drives both hosts, and the integrated RetroArch test remains within the existing 300-line cap. All 28 lexical todo matches were reviewed and deferred as out of scope. No tests or hosted runs were needed for this planning step.
 
 ### Phase 17 completion transition (2026-11-30)
 
@@ -54,7 +1328,7 @@ Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh p
 
 Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
-Progress: [███░░░░░░░] 33%
+Progress: [███████░░░] 67%
 
 ### Phase 17 fresh verification (2026-11-30)
 
@@ -1901,7 +3175,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 342
+- Total plans completed: 351
 - Average duration: Not measured
 - Total execution time: Not measured (active time is not tracked consistently)
 
@@ -1926,6 +3200,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | 15 | 12 | - | - |
 | 16 | 18 | - | - |
 | 17 | 22 | - | - |
+| 18 | 9 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -2203,6 +3478,8 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 17 P19 | 33min | 2 tasks | 2 files |
 | Phase 17 P21 | 52min | 2 tasks | 9 files |
 | Phase 17 P22 | 93min | 3 tasks | 9 files |
+| Phase 18 P01 | 68m | 2 tasks | 5 files |
+| Phase 18 P03 | 19 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -2715,6 +3992,7 @@ Recent decisions affecting current work:
 - [Phase 17]: Require exact broad/media selectors, merge both JUnit reports through the unchanged inventory checker, and publish BE32 hashes from broad only.
 - [Phase 17]: Retained the reviewed broad/media topology after exact PR run 46444103198 measured 2,485 seconds, inside the unchanged interval and 1,685 seconds below matched control.
 - [Phase 17]: Refreshed only the measured workload fingerprint and completed TODO-052 after artifact, input, tool, JUnit, route, comparator, and independent review checks; Phase 17 closure remains for fresh verification.
+- [Phase 18]: Keep PLAY-01 and PLAY-02 incomplete until dedicated gameplay and actual-host/runner parity are proven.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -2973,9 +4251,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-11-30T16:13:49.285Z
-Stopped at: Phase 17 complete, ready to plan Phase 18
-Resume file: 17-VERIFICATION.md
+Last session: 2026-12-01T05:06:29.085Z
+Stopped at: Phase 18 complete, ready to plan Phase 19
+Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 
@@ -3314,3 +4592,282 @@ All bounded CTest and workflow commands returned; CTest waited for its child pro
 fuzzer or Docker resource was created in this closeout. The earlier stopped fuzz jobs remain covered by the
 durable cleanup rule in `AGENTS.md` and `.planning/AUTONOMOUS.md`. Goal-backward Phase 15 verification and ship
 are next; previous Phase 7–14 verifier fingerprints currently need refresh after shared-file changes.
+
+### Phase 18 Plan 06 execution (2026-12-03)
+
+Runtime/model: Codex / GPT-6; model ID unavailable. Plan 18-06 generalized the bounded BSV reader and added canonical `.inputs` transformation, normalization, full-count/negative controls, and the normal-disc `MODE=game` capture path. Inventory sorting, parser/PCM self-tests, CI configure, both focused CTest selectors and `git diff --check origin/main` passed; the two selectors completed in 0.26 seconds. The pinned RetroArch application aborted in LaunchServices before the core initialized, so no local gameplay mapping was measured. Its task-owned 519 MiB scratch directory was removed. The actual frame/sample offsets remain pending the combined hosted Plans 18-07/08 run; no PLAY requirement is marked complete here. Next actor: the Phase 18 executor continues Plan 18-07 locally, then obtains the authorized hosted CI evidence on the combined changed head.
+
+### Phase 18 Plan 07 execution (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent source review returned no findings after withdrawing a concern about the boot summary: the accepted RetroArch session is configured for full OpenBIOS disc boot and must match runner output around the scheduled Cross edge before its pass file is written. Plan 07 added a second isolated game run, exact normalized input and named RGB/native-PCM repeat and runner equality, and negative controls. The targeted CTest selector passed 9/9 in 29.35 seconds; parser/result self-tests, the disc-registration workflow assertion, actionlint (ignoring only the installed version's unrecognized `ubuntu-26.04` labels), the unchanged exact 4,809-line gate, Act dry-run routing and `git diff --check origin/main` passed. Act only parsed the generic PR graph because the local event lacked changed-file metadata; it did not expand the heavy matrix or emulate the macOS host. Its task-scoped cache was removed and dry-run created no Docker resources. Exact frame/sample values remain candidates pending the combined Plan 08 hosted probe; PLAY-01/02 are not complete. Next actor: the Phase 18 executor runs Plan 08's final source review and full local workflow, then updates PR #52 for one exact-head CI run and inspects the required RetroArch results and CI efficiency.
+
+### Phase 18 Plan 08 local review and verification (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent review found no source issues across the authored guest, normal-disc runner path, RetroArch mapping/results, exact-run OpenBIOS cache, and prior HOST-CONTRACT predicates. Preflight confirmed 763 CTest registrations, sorted fixture inventory, generated playable outputs of 66,030 bytes, existing no-upload host routing, and the unchanged 4,809-line repository-check limit. The first `cmake --workflow --preset ci` run exited 8 after 754/755 tests because a quality-timing control still mutated the removed `MODE=game-av-capture` string; the action had changed to `MODE=game`, so the test's supposed host-action mutation was a no-op. It was corrected to change the actual `FRAME_OFFSET=1` setting used by both game runs. Independent review confirmed that this produces an unbaselined fingerprint as intended; `policy.quality_metrics` passed 1/1 in 37.13 seconds. On the corrected head, `cmake --workflow --preset ci` exited 0: 755/755 tests passed in 80.15 seconds, all three packages were produced, and release checks passed 8/8 in 1.69 seconds. The new result-control case contributes about one second; no coverage or quality bound was reduced. The PR has not yet been updated and no new hosted run has started. The configured frame offset 1 and sample prefix 0 still need the pinned hosted measurement. Next actor: the Phase 18 executor commits the reviewed documentation and evidence setup, updates PR #52 once, then inspects the exact-head CI/RetroArch results and timing.
+
+### Phase 18 Plan 08 disc-identity repair (2026-12-03)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. A focused independent source review found that the initial libretro repair draft treated the probe's `PSX.EXE` fallback as a serial; the final code requires `probe.serial` and returns to the existing no-identity behavior otherwise. The host test now checks a recognized-serial ISO's byte-identical save/load/save round trip and confirms a PSX.EXE-only image cannot be serialized. A second review found and fixed cleanup for partial ISO output; final review reports no remaining findings. `cmake --build --preset ci --target schwaystation-test-libretro-host`, the `libretro.content.boot` selector (3/3 including its two fixture preflights), `cmake -DROOT=. -P tests/cmake/budgets.cmake`, and `git diff --check` passed. The final `cmake --workflow --preset ci` passed 755/755 tests in 81.48 seconds, built all three packages, and passed the release selector 8/8 in 1.68 seconds. CI run 47246574228 failed on the old head only in the macOS arm64 RetroArch capture; the local regression identified missing disc identity as the cause. Its BE32 tail was canceled after 44 minutes because the failed head could no longer pass; the apt install step measured 25m26s versus 12s on a prior successful run and logs showed a slow Azure mirror, so no unmeasured CI change was made. Nightly run 47246574044 passed. Repair commit `766b2a58d32417a0403b446fe40ccecc99a6d8ab` is on PR #52. Exact-head CI run 47254202328 is running; hosted predicate evidence and efficiency review remain pending. Next actor: the Phase 18 executor inspects the exact-head run, records all RetroArch predicates and timing, then completes phase verification and ship under the standing authorization.
+
+### Phase 18 Plan 08 GitHub-returned fixture identity follow-up (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The independent reviewer rejected the generic
+serialless identity relaxation because distinct discs could share its inputs. Its findings and disposition
+remain in the identity review addendum. The safe replacement preserves the established identity policy: the
+playable ISO now names the unchanged homebrew executable SWAY_000.01, and both generated and checked
+SYSTEM.CNF boot paths use that recognized synthetic serial. The XML digest in the fixture manifest matches.
+
+The exact-head run on 766b2a58d32417a0403b446fe40ccecc99a6d8ab,
+[CI run 47254202328](https://github.com/szTheory/schwaystation/actions/runs/47254202328), confirmed the
+failure: the BSV parser accepted 1,499 frames at offset 1, first Cross frame 520, and rejected the shifted
+schedule, but the generated PLAY.EXE disc had no recognized serial. FFprobe found only two video and two
+audio packets after RetroArch reported 1,500 frontend frames. The host job failed after 9m47s; the 68-second
+RetroArch step stopped before Game B and older host predicates. The failed run ended at 12m39s after the
+remaining build, BE32, ASan, WASM and release jobs were canceled around 11m30s. No workflow edit is justified:
+the cause was missing test-fixture identity, not CI routing or runner performance. GitHub's timing endpoint
+reported zero billable milliseconds, not a cost estimate.
+
+Nightly run [47254202272](https://github.com/szTheory/schwaystation/actions/runs/47254202272) completed in
+16m33s, including a 16m22s fuzz lane plus vectors and benchmarks. This PR head also changed libretro
+implementation and test code, so the full Nightly route was reasonable; no skip or classifier change is
+supported by this run.
+
+Local verification of the selected fixture repair passed: the manifest hash preflight, git diff --check, the
+playable-fixture and libretro-host build targets, eight targeted CTest cases including fixture prerequisites,
+and cmake --workflow --preset ci (755/755, three packages, release checks 8/8). The CTest workflow reported
+82.19 seconds and the release selector 1.69 seconds. All bounded processes exited; no Docker resources or
+task-owned scratch outputs remain. The CI workflow and Act routing were unchanged, so the existing dry-run
+still applies; Act cannot establish the pinned macOS RetroArch host behavior.
+
+This follow-up supersedes the earlier note that run 47254202328 was still running. Next actor: the Phase 18
+executor commits and pushes this reviewed fixture repair, then inspects the exact-head required CI and Nightly
+runs. PLAY-01/02 remain unverified until both hosted game runs, every existing host predicate, parity,
+packaging and all required jobs pass.
+
+### Phase 18 Plan 08 replay-only preflight (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. The exact-head CI run 47260483359 repeated
+the prior two-packet RetroArch capture failure after the safe synthetic-disc-serial repair. This disproved the
+previous diagnosis that serialless fixture identity explained the capture failure. CMake's “ran 1500 frames”
+message was only an echo of the requested limit after process exit and screenshot existence; it did not measure
+core frame calls. RetroArch's BSV replay logs were captured privately and not included in the FFprobe failure.
+
+Focused source review of pinned RetroArch 1.22.2 established that playback loads the initial BSV checkpoint
+through `core_unserialize` and emits a specific diagnostic on failure. Independent investigation ranked a
+checkpoint/output failure and a replay-plus-recorder interaction highest; the exact cause remains unknown.
+The reviewed change adds a 60-frame replay-only run before FFmpeg capture, compares it to runner frame 61 at
+the selected frame offset, includes filtered replay/state log lines on the video packet-contract failure, and
+labels the command's frame count as requested. Screenshot conversion is consolidated and temporary native BMP
+files are removed after each attempt. The reviewer found and the executor corrected a static-test weakness so
+the cleanup check now requires removal after FFmpeg completes and before its failure branch.
+
+The final reviewed local `cmake --workflow --preset ci` exited 0: 755/755 tests, all three packages, and 8/8
+release checks. CTest reported 79.29 seconds and release checks 1.47 seconds. The initial full local run began
+while the review was in progress; after review identified the static cleanup assertion weakness, that assertion
+was tightened and the full workflow was rerun successfully on the reviewed result. No app-only RetroArch
+verification is available locally because its previous LaunchServices attempt aborted before core startup.
+The hosted workflow routing is unchanged, so the existing Act dry-run remains applicable; it cannot establish
+the pinned macOS host behavior. The Nightly run 47260483228 passed in 16m17s; fuzz was the critical path at
+16m06s, vectors and benchmarks passed, and GitHub's timing endpoint reported zero billed milliseconds (not a
+cost estimate). No coverage reduction or low-risk duplicate-work removal was supported by these runs.
+
+No source or test process, Docker resource, or disposable local log remains; the GH API cache under
+`/private/tmp/schwaystation-phase18-gh-cache-47260483359` still contains the CI log used for diagnosis and
+must be removed before closeout. The current runtime preflight source is reviewed and its local workflow is
+green, but it has not yet been pushed or tested on the pinned macOS runner. Next actor: the Phase 18 executor
+updates PR #52 with this candidate, inspects its required CI/Nightly outcomes and timing, then continues Plan
+18-08 verification only after both game captures and every existing host predicate pass. PLAY-01/02 remain
+unverified.
+
+### Phase 18 Plan 08 preflight diagnosis and diagnostic correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent diagnostic review and follow-up source
+review used gpt-6-luna xhigh. Review found the captured RetroArch log was omitted from the replay-only mismatch and
+truncated to its prefix; the selected repair retains the bounded log tail, filters replay/state lines into the
+failure, and tests that filtering, summary conversion and tail extraction are wired into the fatal message.
+
+PR #52 head `6d7849ce8136751195563349475df1e81675f052` CI
+[47265602824](https://github.com/szTheory/schwaystation/actions/runs/47265602824) failed before FFmpeg capture: the
+replay-only screenshot was black (`000000`) versus runner frame 61 pixel `00425A`; canonical scheduling and the
+shifted-input rejection passed. The run lasted 11m55s before the remaining matrix was canceled. Concurrent Nightly
+[47265602855](https://github.com/szTheory/schwaystation/actions/runs/47265602855) passed in 16m23s, including fuzz
+in 973s, vectors and all four benchmark lanes. GitHub reported zero billable milliseconds, which is not a dollar
+estimate. No safe required-job reduction or duplicate work was identified; the full Nightly route remained
+appropriate for cumulative libretro source and fixture changes.
+
+The focused command `cmake -DPROJECT_ROOT="$PWD" -P tests/retroarch/config_controls.cmake` exited 0. The reviewed
+`cmake --workflow --preset ci` exited 0: 755/755 tests passed in 97.93 seconds, three packages were produced, and
+release checks passed 8/8 in 2.36 seconds. The longest observed checks (quality metrics, libretro host and movie
+input) cover separate behavior; no duplicate work was identified. Workflow routing is unchanged, so the prior Act
+dry-run applies, though it cannot execute the pinned macOS host integration. All command processes exited; no
+Docker resources or task-owned scratch outputs remain.
+
+The diagnostic candidate still requires an exact-head hosted host probe. Next actor: the Phase 18 executor commits
+and pushes only the reviewed diagnostic and planning evidence changes, then inspects that run. PLAY-01/02 remain
+unverified until actual game runs and every old and new hosted predicate pass.
+
+### Phase 18 Plan 08 frame-bound diagnosis checkpoint (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. PR #52 head
+`02c148d0159fb725e6133c26ff1f73e66be0fe4d` failed required CI
+[run 47276233506](https://github.com/szTheory/schwaystation/actions/runs/47276233506). Replay scheduling and the
+shifted-input rejection passed, but replay frame 61 remained black (`000000` versus runner `00425A`); RetroArch's
+state warning named `instance.frame_bounds`. The captured detail did not contain the compared values, so the
+underlying stale/inconsistent deadline cause remains unproven. The same run's WASI producer measured 1,001,040
+bytes against the stale exact 1,014,665 bound. The macOS ARM64 host job failed after about nine minutes; the run
+ended cancelled after 667 seconds with `CI required` failed and no valid critical-path measurement. Nightly
+[47276233530](https://github.com/szTheory/schwaystation/actions/runs/47276233530) was canceled after 649 seconds;
+vectors and four benchmark lanes had passed and fuzz was stopped after about 7m36s. GitHub's timing endpoint
+reported zero billable milliseconds, not a dollar estimate. No coverage-preserving CI job reduction was supported.
+
+The current diagnostic follow-up preserves the frame-bound rejection and adds stack-local values (`ticks`,
+`frame_end`, and `frame_max`) to the libretro warning. Core and libretro tests cover those values and the formatted
+host log. The focused build and CTest selector passed 2/2 after correcting the test probe to provide its required
+allocator callbacks. Cheap preflights (`git diff --check`, repository budgets and RetroArch config controls)
+passed. A task-named x86_64 Ubuntu 26.04 Docker container with the pinned Clang/LLD 21.1.8, wasi-libc,
+compiler-rt, Wasmtime 48.0.7 and CMake 4.4.3 reproduced the tests-enabled CHD-on Release WASI runner. The
+`size.wasm` producer measured 1,000,998 bytes and passed after the exact floor/ceiling were set to that local
+measurement; the hosted runner remains required. The task container and temporary build/archive directory were
+removed and verified absent.
+
+After review, cheap preflights passed for workflow action pins and timeouts, sorted inventories, the 4,809-line
+repository-check budget, disc-registration routing, repository budgets and RetroArch config controls.
+`cmake --workflow --preset ci` exited 0: 755/755 tests in 81.11 seconds, all three packages, and release checks
+8/8 in 1.69 seconds. `cmake --workflow --preset hygiene` exited 0: 22/22 checks in 56.18 seconds. The longest
+individual CI tests were `policy.quality_metrics` (46.28s), `libretro.host` (36.31s) and
+`libretro.input.movies` (25.86s); they cover separate behavior, so no safe duplicate-work reduction is indicated.
+The hygiene tree scan took 56.18 seconds. Workflow files and routing are unchanged; the previous Act dry-run
+still applies and cannot execute the pinned macOS RetroArch integration. All bounded local commands and child
+processes exited. Next actor: the Phase 18 executor commits only task-owned source, test, metric and evidence
+files, pushes once to PR #52, and inspects the exact-head hosted result. PLAY-01/02 remain unverified.
+
+### Phase 18 Plan 08 input-aware PCM reference and Nightly routing correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. The exact-head PR run
+[47296296854](https://github.com/szTheory/schwaystation/actions/runs/47296296854) established that replay-only video
+matches runner frame 61 and canonical BSV input scheduling works, but PCM capture differs at sample frame
+382,838, the first scheduled Cross press. The runner PCM reference omitted the shared input schedule, so it
+captured neutral audio. The reviewed correction passes `tests/fixtures/playable.inputs` to that reference and
+adds a scoped static control. A packaged-runner comparison confirms its scheduled-input PCM hash matches the
+reference-producing runner; exact equality remains mandatory. The unexplained 738-sample-pair capture excess
+still needs the corrected real-host comparison.
+
+An isolated local file-set probe showed that verifier-only `tests/retroarch/**` changes trigger a full Nightly
+despite not affecting its vectors, benchmarks or fuzzers. The classifier now keeps isolated host-harness and
+route-control changes on heavy PR CI while skipping those unrelated Nightly workloads. The full Phase 18 PR
+still selects Nightly because it changes core/game paths; source and classifier edits remain full-route. Route
+controls cover isolated harness paths and mixed/source paths. Independent review approved the reference and
+routing corrections. Focused preflights
+passed: RetroArch contract and self-tests, budgets, sorted fixture inventory, `git diff --check`, shell syntax
+and CI route controls. `cmake --workflow --preset ci` exited 0: 756/756 tests passed in 113.75 seconds, all three
+packages were produced, and release checks passed 8/8 in 1.82 seconds. The in-progress run before the computer
+restart had completed reports but lost its shell status; this exact workflow was run once more to capture exit 0.
+The local RetroArch app could not start because LaunchServices returned `kLSNoExecutableErr` before core launch.
+The hosted pinned Mac integration remains required.
+
+Next actor: the Phase 18 executor commits only the reviewed phase files, pushes the candidate to PR #52, and
+inspects exact-head required CI plus Nightly routing/timing. Preserve exact PCM comparison; do not trim or relax
+the unexplained excess. PLAY-01/02 remain unverified until both games and every existing host predicate pass.
+
+### Phase 18 Plan 08 preflight budget and route-boundary correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. First correction head `ad8353d842e67f7311df74d96d95405acb48a71f`
+failed PR CI [47304059999](https://github.com/szTheory/schwaystation/actions/runs/47304059999) after 102 seconds:
+the preflight and `policy.gate_budget` counted 4,814 repository-check lines against the existing 4,809 cap, so
+the required platform matrix never started. Nightly [47304059531](https://github.com/szTheory/schwaystation/actions/runs/47304059531)
+failed the same early line-budget check after 131 seconds. Four benchmark jobs and vectors passed; the fuzz job
+stopped at preflight. Actions timing reported zero billable milliseconds on both runs, which is not a dollar
+estimate.
+
+The Nightly classifier evaluates the complete PR diff, so this Phase 18 PR still takes the full route because
+it contains core/game changes. The targeted skip applies only to isolated RetroArch harness and route-control
+changes; classifier edits remain full Nightly. Coverage review found the initial combined route test masked
+those paths behind other already-irrelevant files. The revised route controls cover an isolated harness/control
+set and the harness combined with source; the source case expects full Nightly. The classifier itself also stays
+on the full route. No gate was widened. The exact hosted preflight now passes locally with 4,809 lines, and
+focused route, host-contract and shell-syntax checks exit 0. Independent re-review confirmed the route boundaries
+and coverage with no remaining finding. The post-review `cmake --workflow --preset ci` exited 0: 756/756 tests in
+77.76 seconds, all three packages, and 8/8 release checks in 1.67 seconds. This is the final local workflow after
+review.
+
+### Phase 18 Plan 08: exact-head PCM follow-up (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Exact head `47f90d4de77f8953eab9000f23684c0e3baa485f`
+passed local CI before the latest test-harness diagnostic, but hosted Mac game A still failed exact PCM validation:
+the capture had 738 extra stereo pairs and first diverged at pair 382,101 near the first scheduled Cross pitch edge.
+No capture bytes were retained. Independent review approved the failure-only insertion diagnostic and check-order
+change. On the reviewed diagnostic diff, the focused PCM self-test and two RetroArch CTests passed, then
+`cmake --workflow --preset ci` exited 0: 756/756 tests in 77.01 seconds, three packages and 8/8 release checks in
+1.47 seconds. The cheap CI preflight also passed at exactly 4,809 repository-check lines with sorted inventories,
+workflow pins/timeouts, disc-registration routing and repository budgets.
+
+Next actor: the Phase 18 executor commits only task-owned phase files and pushes PR #52. Inspect exact-head CI and
+Nightly while/after they run. Phase verification and release remain gated on both integrated game runs and every
+existing host predicate passing; Phase 19 remains out of scope until Phase 18 release.
+
+### Phase 18 Plan 08 exact-head proof complete (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. The corrected code head
+`e1f561c03b7ccce62674d7f0bc7023a3fa754df8` passed local `cmake --workflow --preset ci` (756/756 tests, three
+packages, 8/8 release checks, and the existing quality bound). PR CI
+[47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451) and Nightly
+[47364699336](https://github.com/szTheory/schwaystation/actions/runs/47364699336) both completed successfully on
+that exact head. The pinned RetroArch host job proved both 1,500-frame normal-disc game sessions, exact PCM
+equality and repeated A/V equality, and selected zero-based video indexes 600/1200 against runner frames
+602/1202. All older host predicates and the eight-file hash comparison passed. Generated game captures and PCM
+bytes were not retained. The CI efficiency review found BE32 media at 42m58s as the PR critical path and Nightly
+fuzz at 15m34s; no safe coverage-preserving change supported by this run would shorten either path.
+
+Plan 18-08 now has its required summary and PLAY-01/PLAY-02 evidence. The active standard-depth code review found
+one stale pending statement in `docs/playability-testing.md`; it now links the exact passing PR/host run, and
+`18-REVIEW-DISPOSITION.md` records it fixed. The documentation-only correction passed the repository budget and
+diff checks. The manifest-required regression gate reran `cmake --workflow --preset ci`: 756/756 tests passed in
+83.58 seconds, all three packages were produced, and 8/8 release checks passed. Goal-backward verification then
+passed 26/26 truths and `phase.complete` updated ROADMAP/REQUIREMENTS. Phase 19 is still not started: Phase 18
+must ship and release first. Documentation-head Nightly
+[47378867995](https://github.com/szTheory/schwaystation/actions/runs/47378867995) passed in 16m09s. PR CI
+[47378868012](https://github.com/szTheory/schwaystation/actions/runs/47378868012) on that documentation head was
+cancelled at 17:12:49 UTC before BE32/hash finished because the phase-completion metadata would supersede it; the
+WASI test and artifact steps had succeeded but the job conclusion was cancelled. Its timing API reported zero
+billable milliseconds, not a dollar estimate. The exact implementation head's required CI/Nightly remain green.
+At this point, the final metadata head still needed its own required PR CI result. The later exact-head result and
+ship status are recorded below.
+
+The phase-completion command emitted six non-blocking file-reference warnings for command strings in prior plan
+summaries (for example, `LC_ALL=C sort -c ...` and Python/CMake invocations). The referenced scripts and
+inventories are present; these are parser false positives, not missing deliverables.
+
+### Phase 18 exact-head checks and ship record (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. Final phase-completion head
+`59035db82b022b17f4f4ba97fd4935061732efb3` passed required PR CI
+[47386311545](https://github.com/szTheory/schwaystation/actions/runs/47386311545) and Nightly
+[47386311536](https://github.com/szTheory/schwaystation/actions/runs/47386311536). The RetroArch integration passed
+both 1,500-frame game sessions, repeatability, exact runner PCM comparison, selected video frames, and existing
+host predicates. The eight-file cross-platform hash check and required CI roll-up passed. Goal-backward verification
+passed 26/26 truths. The CI efficiency review found broad BE32 and ASan slowed with unrelated categories at similar
+rates, consistent with hosted-runner throughput variation; no safe coverage-preserving change was supported.
+PR #52's body now contains the final evidence and timing review. Its ship note records the exact-head checks and
+keeps Phase 19 gated until Phase 18 is merged and released. Updating the PR description triggered exact-head CI
+run [47402506398](https://github.com/szTheory/schwaystation/actions/runs/47402506398) because this workflow includes
+the `edited` event. The ship-note commit will supersede it under the PR concurrency rule and provide the required
+check on the final head; no second description edit is needed.
+
+Next: finish the exact-head CI/Nightly check, let squash auto-merge complete, and confirm the automatic release PR
+is green and published before starting Phase 19. No owner action is needed.
+
+### Phase 18 WASI timeout correction (2026-12-04)
+
+Runtime/model: Codex / GPT-6; exact root runtime ID unavailable. On ship-note head `a1d03b68d315e1c128beba3a1f0e1ede8a401674`,
+PR CI [47403045907](https://github.com/szTheory/schwaystation/actions/runs/47403045907) reached the 12-minute WASI job
+limit while portable tests were still running: setup took 3m45s and the test step ran 8m24s before cancellation.
+The prior successful WASI jobs completed in 8m30s and 10m16s total, including 5m41s and 6m58s in the portable
+test step. Independent review recommended a 20-minute allowance. Only `timeout-minutes` changed; every test,
+assertion, and parallelism setting stays intact. Local `cmake --workflow --preset hygiene` passed 22/22, including
+workflow and timeout-comment checks. The next exact-head run must confirm the wider allowance; squash auto-merge
+remains enabled and will wait for its required CI check.
+
+CI efficiency review: the PR description edit triggered full PR CI, and the ship-note commit triggered the full
+PR matrix and Nightly because both classifiers use the cumulative source diff. Reusing a prior success safely
+would require checking exact-head success and proving no test-relevant input changed. Defer that routing design
+to the first later phase that needs it; do not bypass the current required jobs.

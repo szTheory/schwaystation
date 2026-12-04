@@ -6,8 +6,94 @@
 # the selected inventory includes the fixtures directory.
 set(schway__pad_counter_no_press_hash "83358471dc7807f9a7b070097835835ff27fa73a3db1f8ad468e3ef5208317b1")
 set(schway__pad_counter_one_press_hash "cfcae1a726602580ac1741eb597c951cd3977f8f96a8df6be30c9ea50d9543b4")
+if(CMAKE_SCRIPT_MODE_FILE AND CASE MATCHES "^playable_(direct|controls|disc|repeat)$")
+  get_filename_component(playable_helper "${CMAKE_CURRENT_LIST_DIR}/../../cmake/PlayableFixture.cmake" ABSOLUTE)
+  include("${playable_helper}")
+  return()
+endif()
 if(CMAKE_SCRIPT_MODE_FILE)
-  if(CASE STREQUAL "header")
+  if(CASE STREQUAL "disc_normal_boot")
+    foreach(var RUN BIOS EXPECTED_FILE DISC BOUND OUT)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "normal disc boot requires ${var}")
+      endif()
+    endforeach()
+    if(NOT EXISTS "${BIOS}" OR IS_DIRECTORY "${BIOS}")
+      if("$ENV{CI}" STREQUAL "true")
+        message(FATAL_ERROR "normal disc boot requires this run's checked OpenBIOS handoff")
+      endif()
+      message("normal disc boot: not-applicable without a checked OpenBIOS handoff")
+      return()
+    endif()
+    if(NOT EXISTS "${DISC}" OR IS_DIRECTORY "${DISC}")
+      message(FATAL_ERROR "normal disc boot requires the generated disc_boot cue")
+    endif()
+    if(NOT EXISTS "${EXPECTED_FILE}" OR IS_DIRECTORY "${EXPECTED_FILE}")
+      message(FATAL_ERROR "normal disc boot requires the checked OpenBIOS digest")
+    endif()
+    file(SIZE "${BIOS}" bios_size)
+    file(SHA256 "${BIOS}" bios_digest)
+    file(READ "${EXPECTED_FILE}" expected_bios_digest)
+    string(STRIP "${expected_bios_digest}" expected_bios_digest)
+    if(NOT bios_size EQUAL 524288 OR NOT bios_digest STREQUAL expected_bios_digest)
+      message(FATAL_ERROR "normal disc boot refused unchecked OpenBIOS input")
+    endif()
+
+    string(REPLACE "|" ";" EMULATOR "${EMULATOR}")
+    set(args --region ntsc-u --bios "${BIOS}" --disc "${DISC}" --boot full
+      --frames "${BOUND}" --stop-on mailbox --hash --hash-audio)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" ${args}
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    set(output "${out}${err}")
+    string(REPEAT "[0-9a-f]" 64 digest_pattern)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "normal OpenBIOS disc boot ${args}: exit ${rc}\n${output}")
+    endif()
+    if(NOT output MATCHES "(^|\n)bios flags=loaded status=unknown region=unknown sha256=${expected_bios_digest}(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox SWMB status=00 records=8(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox 0001=424f4f54(\n|$)")
+      message(FATAL_ERROR "normal OpenBIOS disc boot did not reach the existing guest mailbox:\n${output}")
+    endif()
+    string(REGEX MATCH "(^|\n)frame ([0-9]+) sha256 (${digest_pattern})(\n|$)" first_frame "${output}")
+    string(REGEX MATCH "(^|\n)audio sha256 (${digest_pattern})(\n|$)" first_audio "${output}")
+    if(first_frame STREQUAL "" OR first_audio STREQUAL "")
+      message(FATAL_ERROR "normal OpenBIOS guest omitted its bounded frame or native audio digest:\n${output}")
+    endif()
+    string(REGEX MATCH "(^|\n)frame ([0-9]+) sha256 (${digest_pattern})(\n|$)" first_frame "${output}")
+    set(done_frame "${CMAKE_MATCH_2}")
+    set(first_frame_hash "${CMAKE_MATCH_3}")
+    string(REGEX MATCH "(^|\n)audio sha256 (${digest_pattern})(\n|$)" first_audio "${output}")
+    set(first_audio_hash "${CMAKE_MATCH_2}")
+    if(done_frame LESS 1 OR done_frame GREATER BOUND)
+      message(FATAL_ERROR "normal OpenBIOS guest completed at frame ${done_frame}, outside 1..${BOUND}")
+    endif()
+
+    file(MAKE_DIRECTORY "${OUT}")
+    set(png "${OUT}/disc-normal-boot.png")
+    file(REMOVE "${png}")
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --region ntsc-u --bios "${BIOS}"
+      --disc "${DISC}" --boot full --frames "${done_frame}" --stop-on mailbox
+      --png "${done_frame}:${png}" --hash --hash-audio
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    set(output "${out}${err}")
+    if(NOT rc STREQUAL "0" OR
+       NOT output MATCHES "(^|\n)frame ${done_frame} sha256 ${first_frame_hash}(\n|$)" OR
+       NOT output MATCHES "(^|\n)audio sha256 ${first_audio_hash}(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox SWMB status=00 records=8(\n|$)" OR
+       NOT output MATCHES "(^|\n)mailbox 0001=424f4f54(\n|$)")
+      message(FATAL_ERROR "normal OpenBIOS disc boot did not reach the requested guest frame ${done_frame}: ${rc}\n${output}")
+    endif()
+    if(NOT EXISTS "${png}")
+      message(FATAL_ERROR "normal OpenBIOS guest did not write frame ${done_frame} PNG")
+    endif()
+    file(SIZE "${png}" png_size)
+    file(READ "${png}" png_signature HEX LIMIT 8)
+    string(TOLOWER "${png_signature}" png_signature)
+    if(png_size LESS 32 OR NOT png_signature STREQUAL "89504e470d0a1a0a")
+      message(FATAL_ERROR "normal OpenBIOS guest frame ${done_frame} is not a valid PNG")
+    endif()
+    message("normal OpenBIOS disc guest reached its sealed mailbox at frame ${done_frame}; frame and native audio digests and PNG verified")
+  elseif(CASE STREQUAL "header")
     # The magic, the size in whole sectors and the load size at 1Ch, from the bytes alone.
     file(SIZE "${FILE}" size)
     file(READ "${FILE}" head HEX LIMIT 32)
@@ -573,6 +659,7 @@ schway__fixture(memcard_roundtrip.exe memcard_roundtrip.asm)
 schway__fixture(pocketstation_storage.exe pocketstation_storage.asm)
 set(schway__fixture_extra ${schway__fixture_src}/spu_blocks.inc)
 schway__fixture(spu_tone.exe spu_tone.asm)
+schway__fixture(playable.exe playable.asm)
 set(schway__fixture_extra "")
 foreach(row IN ITEMS
     "10|0|10" "8|1|8" "7|64|7" "5|2|5" "4|3|4" "10|0|5" "8|1|2" "4|3|1")
@@ -596,6 +683,7 @@ schway__fixture(stub.bin stub/stub.asm)
 get_property(schway__fixture_outputs GLOBAL PROPERTY SCHWAY__FIXTURE_OUTPUTS)
 add_custom_target(schwaystation-fixtures ALL DEPENDS ${schway__fixture_outputs})
 include(${PROJECT_SOURCE_DIR}/cmake/DiscFixtures.cmake)
+include(${PROJECT_SOURCE_DIR}/cmake/PlayableFixture.cmake)
 
 if(NOT schway__include_fixture_tests)
   return()
@@ -611,6 +699,13 @@ schway_add_test(NAME fixtures.hello.header
 # Fault prevented: a probe report that disagrees with the image's own bytes:
 # a header field, the size or the achievement-hash MD5 read wrongly.
 string(REPLACE ";" "$<SEMICOLON>" schway__probe_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+schway__playable_register_tests()
+# Fault prevented: the generated playable CUE differs by host line endings or its track layout drifts.
+schway_add_test(NAME fixtures.playable.cue_controls
+  COMMAND ${CMAKE_COMMAND} -DCASE=controls -DOUT=${PROJECT_BINARY_DIR}/tests/playable-cue-controls
+    "-DCUE=${SCHWAYSTATION_FIXTURES_DIR}/playable/playable.cue"
+    -P ${PROJECT_SOURCE_DIR}/cmake/CanonicalizePlayableCue.cmake
+  LABELS fixtures portable TIMEOUT 30)
 schway_add_test(NAME fixtures.probe.hello
   COMMAND ${CMAKE_COMMAND} -DCASE=probe -DFILE=${SCHWAYSTATION_FIXTURES_DIR}/hello.exe
     -DRUN=$<TARGET_FILE:schwaystation-run> "-DEMULATOR=${schway__probe_emulator}"
@@ -898,6 +993,47 @@ schway_add_test(NAME fixtures.disc.media_normalize
     "${PROJECT_SOURCE_DIR}/tools/gen_disc.py"
   LABELS fixtures portable TIMEOUT 10)
 
+# Fault prevented: per-host media generation drifting from the frozen historical bytes.
+set(schway__media_parity_runner "$ENV{SCHWAYSTATION_MEDIA_PARITY_RUNNER}")
+if(WIN32)
+  set(schway__media_encoder_suffix ".exe")
+else()
+  set(schway__media_encoder_suffix "")
+endif()
+if(schway__media_parity_runner STREQUAL "ubuntu-26.04")
+  schway_add_test(NAME fixtures.disc.media_reproducible
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/fixtures/media_generator.py"
+      "${PROJECT_SOURCE_DIR}/tools/gen_disc.py" --reproduce
+      --encoder "${PROJECT_BINARY_DIR}/phase18-media-tools/bin/psxavenc${schway__media_encoder_suffix}"
+      --baseline "${PROJECT_SOURCE_DIR}/tests/built/media-expected.txt"
+      --work-root "${PROJECT_SOURCE_DIR}/build/phase18-media-parity"
+      --receipt "${PROJECT_SOURCE_DIR}/build/phase18-media-parity/parity.json"
+      --parity-runner "${schway__media_parity_runner}"
+    LABELS fixtures portable TIMEOUT 1200 COST 300)
+else()
+  list(APPEND SCHWAYSTATION_OPTIONAL_UNREGISTERED_TESTS fixtures.disc.media_reproducible)
+endif()
+
+# Fault prevented: stale architecture objects being reused from a matching-looking FFmpeg source tree.
+schway_add_test(NAME fixtures.media_toolchain.identity_cache
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    "-DTEST_ROOT=${PROJECT_BINARY_DIR}/tests/media-toolchain-identity"
+    -P ${CMAKE_CURRENT_LIST_DIR}/media_toolchain_controls.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: pinned psxavenc table drift or in-place changes to its Windows compatibility copy.
+schway_add_test(NAME fixtures.psxavenc.msvc_compatibility
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    "-DPROJECT_BINARY_DIR=${PROJECT_BINARY_DIR}"
+    -P ${CMAKE_CURRENT_LIST_DIR}/psxavenc_msvc_controls.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: the owned game capture/replay silently losing its digital port-1 device.
+schway_add_test(NAME fixtures.retroarch.capture_config
+  COMMAND ${CMAKE_COMMAND} "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+    -P ${PROJECT_SOURCE_DIR}/tests/retroarch/config_controls.cmake
+  LABELS fixtures portable TIMEOUT 10)
+
 # Fault prevented: a generated cue whose data track cannot expose valid ISO boot metadata.
 set(schway__disc_probe_cmd ${CMAKE_CROSSCOMPILING_EMULATOR}
   $<TARGET_FILE:schwaystation-run> --probe ${PROJECT_BINARY_DIR}/fixtures/disc_boot.cue)
@@ -906,6 +1042,40 @@ schway_add_test(NAME fixtures.disc.probe
   COMMAND ${CMAKE_COMMAND} "-DCMD=${schway__disc_probe_cmd}" -DCODE=0 -DREGEX=format=disc
     -P ${PROJECT_SOURCE_DIR}/tests/cmake/expect_fail.cmake
   LABELS fixtures portable TIMEOUT 10)
+
+# Fault prevented: full OpenBIOS disc handoff failing before the existing
+# disc_boot guest seals its mailbox, or the runner stopping before its named A/V frame.
+set(schway__normal_boot_emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
+string(REPLACE ";" "|" schway__normal_boot_emulator "${schway__normal_boot_emulator}")
+schway_add_test(NAME fixtures.disc.normal_boot
+  COMMAND ${CMAKE_COMMAND} -DCASE=disc_normal_boot
+    "-DRUN=$<TARGET_FILE:schwaystation-run>"
+    "-DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios.bin"
+    "-DEXPECTED_FILE=${PROJECT_SOURCE_DIR}/tests/built/expected.txt"
+    "-DDISC=${PROJECT_BINARY_DIR}/fixtures/disc_boot.cue"
+    -DBOUND=900 "-DOUT=${PROJECT_BINARY_DIR}/tests/normal-disc-boot"
+    "-DEMULATOR=${schway__normal_boot_emulator}"
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS fixtures portable runner TIMEOUT 180)
+
+# Fault prevented: malformed RetroArch screenshots or replay records accepted
+# by the counted real-host comparison helpers.
+schway_add_test(NAME fixtures.retroarch.parsers
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py" self-test
+  LABELS fixtures portable TIMEOUT 30)
+
+# Fault prevented: a neutral or malformed host replay being mistaken for the
+# canonical per-frame controller snapshots, or a one-frame shift being accepted.
+schway_add_test(NAME fixtures.playable.input_mapping
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py"
+    input-mapping-self-test "${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs"
+  LABELS fixtures portable TIMEOUT 30)
+
+# Fault prevented: repeated RetroArch game captures or their runner reference drifting in named A/V results.
+schway_add_test(NAME fixtures.playable.output_controls
+  COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/retroarch/verify.py"
+    game-results-self-test "${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs"
+  LABELS fixtures portable TIMEOUT 30)
 
 # The stub kernel in the core, white-box: the test sees src/ to read the committed array.
 add_executable(schwaystation-test-boot ${CMAKE_CURRENT_LIST_DIR}/boot_tests.c)

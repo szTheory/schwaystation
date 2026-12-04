@@ -5,10 +5,9 @@
 # .planning/ plus its maintainer-doc allowlist, or exact verified release metadata.
 # release_inputs=true for release paths and untrusted lists. Read all input before
 # writing, so this filter never meets a closed pipe.
+# RetroArch tooling stays on PR CI but does not drive Nightly vectors, benchmarks or fuzzers.
 set -u
-# Paths are compared as bytes.
-LC_ALL=C
-export LC_ALL
+export LC_ALL=C # Paths are compared as bytes.
 paths=0
 heavy=false
 release=false
@@ -21,7 +20,7 @@ version=false
 nightly_full=true
 pbp_only=false
 all_pbp=true
-all_irrelevant=true
+all_nightly_irrelevant=true # Host-test-only changes skip unrelated Nightly work.
 case ${1-} in
   '' | *[!0-9]*) unknown=true ;;
   *) [ "$1" -le 3000 ] || unknown=true ;;
@@ -48,9 +47,9 @@ while IFS= read -r path || [ -n "$path" ]; do
     *) heavy=true; metadata=false ;;
   esac
   case "$path" in
-    host/disc_pbp.c | host/disc_pbp.h | tests/disc/pbp.c | tests/fuzz/pbp.c) all_irrelevant=false ;;
-    .planning/* | docs/* | examples/* | quality.json) all_pbp=false ;;
-    *) all_pbp=false; all_irrelevant=false ;;
+    host/disc_pbp.c | host/disc_pbp.h | tests/disc/pbp.c | tests/fuzz/pbp.c) all_nightly_irrelevant=false ;;
+    .planning/* | docs/* | examples/* | quality.json | tests/retroarch/* | tests/cmake/ci_route_controls.cmake) all_pbp=false ;;
+    *) all_pbp=false; all_nightly_irrelevant=false ;;
   esac
   case "$path" in
     .github/workflows/release.yml | .github/workflows/ci.yml | scripts/publish.sh | \
@@ -60,7 +59,7 @@ done
 [ "$paths" -gt 0 ] || unknown=true
 if [ "$unknown" = false ] && [ "$paths" -eq "$1" ]; then
   if [ "$all_pbp" = true ]; then nightly_full=false; pbp_only=true
-  elif [ "$all_irrelevant" = true ]; then nightly_full=false; fi
+  elif [ "$all_nightly_irrelevant" = true ]; then nightly_full=false; fi
 fi
 if [ "$unknown" = true ]; then
   heavy=true

@@ -209,7 +209,7 @@ if(pr_head_sha STREQUAL head_sha)
 endif()
 set(input_root "${BIN}/ci-inputs")
 file(MAKE_DIRECTORY "${input_root}")
-set(workload_files "${ROOT}/.github/workflows/ci.yml" "${ROOT}/CMakeLists.txt" "${ROOT}/CMakePresets.json" "${ROOT}/cmake/SchwaystationTests.cmake"
+set(workload_files "${ROOT}/.github/workflows/ci.yml" "${ROOT}/tests/retroarch/action.yml" "${ROOT}/CMakeLists.txt" "${ROOT}/CMakePresets.json" "${ROOT}/cmake/SchwaystationTests.cmake"
   "${ROOT}/tests/policy/tests.cmake" "${ROOT}/tests/fixtures/manifest.txt" "${ROOT}/tests/fixtures/inventory.txt" "${ROOT}/tests/cmake/quality.cmake"
   "${ROOT}/tests/cmake/lessons_unique.cmake" "${ROOT}/pins.txt" "${ROOT}/scripts/fetch-pin.sh" "${ROOT}/scripts/ci-critical-path.sh")
 foreach(source IN LISTS workload_files)
@@ -224,7 +224,7 @@ set(job_specs "changes|ubuntu-26.04|01|success" "hygiene|ubuntu-26.04|04|success
   "openbios|ubuntu-26.04|02|success" "build (linux-x64)|ubuntu-26.04|04|success" "build (linux-arm64)|ubuntu-26.04-arm|03|success" "build (macos-arm64)|macos-15|04|success"
   "build (macos-x64)|macos-15-intel|04|success" "build (windows-x64)|windows-2025|03|success" "build (windows-arm64)|windows-11-arm|03|success" "asan|ubuntu-26.04|05|success"
   "nofp (ubuntu-26.04)|ubuntu-26.04|03|success" "nofp (ubuntu-26.04-arm)|ubuntu-26.04-arm|02|success" "be32 (broad)|ubuntu-26.04|06|success" "be32 (media)|ubuntu-26.04|08|success" "wasm32|ubuntu-26.04|03|success"
-  "hash-equality|ubuntu-26.04|02|success" "retroarch|macos-15|03|success" "perf|ubuntu-26.04|03|success" "rehearsal|ubuntu-26.04|00|skipped"
+  "hash-equality|ubuntu-26.04|02|success" "perf|ubuntu-26.04|03|success" "rehearsal|ubuntu-26.04|00|skipped"
   "cleanup|ubuntu-26.04|00|skipped" "CI required|ubuntu-26.04|02|success")
 set(job_template [=[{"id":@id@,"run_id":123,"run_attempt":2,"head_sha":"@pr_head_sha@",
 "head_branch":"phase/07-test","name":"@name@","labels":["@runner@"],"status":"completed",
@@ -267,17 +267,43 @@ make_jobs(TRUE over_pages)
 make_jobs(FALSE release_pages true)
 set(jobs_file "${BIN}/ci-jobs.json")
 set(timing_script "${ROOT}/scripts/ci-critical-path.sh")
+function(write_test_path_manifest root output)
+  file(GLOB_RECURSE input_paths LIST_DIRECTORIES false RELATIVE "${root}" "${root}/*")
+  list(SORT input_paths)
+  set(path_manifest "")
+  foreach(path IN LISTS input_paths)
+    string(APPEND path_manifest "${path}\n")
+  endforeach()
+  file(WRITE "${output}" "${path_manifest}")
+endfunction()
 function(timing_case name pages expected testing input_override quality_path release_inputs)
   file(WRITE "${jobs_file}" "${pages}\n")
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env
+  set(timing_env
       "GITHUB_SHA=${head_sha}" "GITHUB_PR_HEAD_SHA=${pr_head_sha}"
       "GITHUB_RUN_ID=123" "GITHUB_RUN_ATTEMPT=2"
       "GITHUB_EVENT_NAME=pull_request" "GITHUB_HEAD_REF=phase/07-test"
       "CI_HEAVY=true" "CI_CALLED=false" "CI_RELEASE_INPUTS=${release_inputs}"
       "CI_JOBS_FILE=${jobs_file}" "CI_INPUT_ROOT=${input_override}" "CI_TESTING=${testing}"
-      "QUALITY_FILE=${quality_path}" "SH=${SH}"
-      "${SH}" "${timing_script}" "${jobs_file}"
-    WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      "QUALITY_FILE=${quality_path}" "SH=${SH}")
+  if(testing)
+    set(path_manifest "${BIN}/ci-input-paths.txt")
+    write_test_path_manifest("${input_override}" "${path_manifest}")
+    list(APPEND timing_env "CI_TEST_PATHS_FILE=${path_manifest}")
+  endif()
+  if(ARGC GREATER 7)
+    if(WIN32)
+      set(path_separator ";")
+    else()
+      set(path_separator ":")
+    endif()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${timing_env}
+        "PATH=${ARGV7}${path_separator}$ENV{PATH}" "${SH}" "${timing_script}" "${jobs_file}"
+      WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  else()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${timing_env}
+        "${SH}" "${timing_script}" "${jobs_file}"
+      WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  endif()
   if((expected STREQUAL "pass" AND (NOT rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "comparable workload passed")) OR
      (expected STREQUAL "unbaselined" AND (NOT rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "unbaselined")) OR
      (NOT expected MATCHES "^(pass|unbaselined)$" AND (rc STREQUAL "0" OR NOT "${out}${err}" MATCHES "${expected}")) OR
@@ -285,7 +311,7 @@ function(timing_case name pages expected testing input_override quality_path rel
      (name STREQUAL "release_input_route" AND NOT "${out}${err}" MATCHES "measured=15 s"))
     message(FATAL_ERROR "quality_controls: ${name} timing result was unexpected: ${out}${err}")
   endif()
-  if(expected STREQUAL "unbaselined" AND DEFINED fingerprint AND
+  if(expected STREQUAL "unbaselined" AND DEFINED fingerprint AND NOT name STREQUAL "windows_crlf_paths" AND
      (NOT "${out}${err}" MATCHES "fingerprint=[0-9a-f]+" OR "${out}${err}" MATCHES "fingerprint=${fingerprint}"))
     message(FATAL_ERROR "quality_controls: ${name} workload fingerprint did not change")
   endif()
@@ -298,9 +324,38 @@ timing_case(checked_pr_baseline "${good_pages}" unbaselined false "" "${quality_
 file(WRITE "${quality_file}" "${registry}")
 timing_case(unbaselined "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 if(NOT "${unbaselined_out}" MATCHES "fingerprint=([0-9a-f]+)")
-  message(FATAL_ERROR "quality_controls: no workload fingerprint in the unbaselined result")
+  message(FATAL_ERROR "quality_controls: no workload fingerprint in the unbaselined result; captured output: ${unbaselined_out}")
 endif()
 set(fingerprint "${CMAKE_MATCH_1}")
+set(jq_crlf_dir "${BIN}/jq-crlf")
+file(MAKE_DIRECTORY "${jq_crlf_dir}")
+string(REPLACE "'" "'\\''" jq_quoted "${JQ}")
+set(jq_crlf_wrapper [=[#!/bin/sh
+jq_real='@jq_quoted@'
+case "$1 $2" in
+  "-r .[]"*) "$jq_real" "$@" | awk '{ sub(/\r$/, "", $0); printf "%s\r\n", $0 }' ;;
+  *) exec "$jq_real" "$@" ;;
+esac
+]=])
+string(CONFIGURE "${jq_crlf_wrapper}" jq_crlf_wrapper @ONLY)
+file(WRITE "${jq_crlf_dir}/jq" "${jq_crlf_wrapper}")
+file(CHMOD "${jq_crlf_dir}/jq" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+if(NOT WIN32)
+  file(MAKE_DIRECTORY "${input_root}/scripts")
+  file(WRITE "${input_root}/scripts/path-é-control\r.sh" "#!/bin/sh\nexit 0\n")
+endif()
+timing_case(windows_crlf_paths "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false "${jq_crlf_dir}")
+if(NOT "${windows_crlf_paths_out}" MATCHES "fingerprint=([0-9a-f]+)")
+  message(FATAL_ERROR "quality_controls: CRLF path producer omitted its workload fingerprint")
+endif()
+set(windows_crlf_fingerprint "${CMAKE_MATCH_1}")
+if((WIN32 AND NOT "${windows_crlf_fingerprint}" STREQUAL "${fingerprint}") OR
+   (NOT WIN32 AND "${windows_crlf_fingerprint}" STREQUAL "${fingerprint}"))
+  message(FATAL_ERROR "quality_controls: CRLF path producer changed an ordinary path or lost the literal-CR path")
+endif()
+if(NOT WIN32)
+  file(REMOVE "${input_root}/scripts/path-é-control\r.sh")
+endif()
 string(JSON matched_registry SET "${registry}" ci critical_path_s workload_sha256 "\"${fingerprint}\"")
 file(WRITE "${quality_file}" "${matched_registry}")
 file(APPEND "${input_root}/src/product.c" "int another_product_source;\n")
@@ -315,6 +370,16 @@ string(REPLACE "ubuntu-26.04" "ubuntu-26.04-test" changed_workflow "${changed_wo
 file(WRITE "${input_root}/.github/workflows/ci.yml" "${changed_workflow}")
 timing_case(changed_workflow "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/.github/workflows/ci.yml" "${input_root}/.github/workflows/ci.yml")
+file(READ "${input_root}/tests/retroarch/action.yml" changed_action)
+string(REPLACE "INPUT_FRAME_OFFSET=2" "INPUT_FRAME_OFFSET=3" changed_action "${changed_action}")
+file(WRITE "${input_root}/tests/retroarch/action.yml" "${changed_action}")
+timing_case(changed_host_action "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
+file(COPY_FILE "${ROOT}/tests/retroarch/action.yml" "${input_root}/tests/retroarch/action.yml")
+file(READ "${input_root}/tests/retroarch/action.yml" cosmetic_action)
+string(REPLACE "name: RetroArch host integration" "name: Renamed host integration" cosmetic_action "${cosmetic_action}")
+file(WRITE "${input_root}/tests/retroarch/action.yml" "# Cosmetic metadata edit\n${cosmetic_action}")
+timing_case(cosmetic_host_action "${good_pages}" pass true "${input_root}" "${quality_file}" false)
+file(COPY_FILE "${ROOT}/tests/retroarch/action.yml" "${input_root}/tests/retroarch/action.yml")
 file(APPEND "${input_root}/pins.txt" "fixture-pin test abcdef0\n")
 timing_case(changed_pins "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/pins.txt" "${input_root}/pins.txt")
@@ -328,7 +393,7 @@ file(WRITE "${input_root}/tests/cmake/lessons_unique.cmake" "${changed_lessons}"
 timing_case(changed_bracket_comment "${good_pages}" unbaselined true "${input_root}" "${quality_file}" false)
 file(COPY_FILE "${ROOT}/tests/cmake/lessons_unique.cmake" "${input_root}/tests/cmake/lessons_unique.cmake")
 string(JSON missing_job REMOVE "${good_pages}" 0 jobs 15)
-string(JSON missing_job SET "${missing_job}" 0 total_count 22)
+string(JSON missing_job SET "${missing_job}" 0 total_count 21)
 timing_case(missing_required_job "${missing_job}" "required job" true "${input_root}" "${quality_file}" false)
 string(JSON stale_job SET "${good_pages}" 0 jobs 0 run_attempt 1)
 string(JSON stale_job SET "${stale_job}" 0 jobs 0 head_sha "\"0000000000000000000000000000000000000000\"")
@@ -344,7 +409,7 @@ extract_block(QUALITY_CI_ROLLUP_BEGIN QUALITY_CI_ROLLUP_END rollup_block)
 extract_block(QUALITY_CI_TIMING_BEGIN QUALITY_CI_TIMING_END live_timing_block)
 file(READ "${ROOT}/.github/workflows/ci.yml" ci_workflow)
 file(READ "${ROOT}/.github/workflows/release.yml" release_workflow)
-foreach(required_text "needs: [changes, hygiene, title, gpu-reference, openbios, build, asan, nofp, be32, wasm32, hash-equality, retroarch, perf, rehearsal, cleanup]" "actions: read\n      contents: read" "ref: \${{ github.sha }}" "persist-credentials: false" "if: github.event_name == 'pull_request' && needs.changes.outputs.heavy == 'true' && !inputs.ref" "GITHUB_PR_HEAD_SHA: \${{ github.event.pull_request.head.sha }}" "CI_RELEASE_INPUTS: \${{ needs.changes.outputs.release_inputs }}" "attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" "scripts/ci-critical-path.sh")
+foreach(required_text "needs: [changes, hygiene, title, gpu-reference, openbios, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]" "actions: read\n      contents: read" "ref: \${{ github.sha }}" "persist-credentials: false" "if: github.event_name == 'pull_request' && needs.changes.outputs.heavy == 'true' && !inputs.ref" "GITHUB_PR_HEAD_SHA: \${{ github.event.pull_request.head.sha }}" "CI_RELEASE_INPUTS: \${{ needs.changes.outputs.release_inputs }}" "attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" "scripts/ci-critical-path.sh")
   string(FIND "${ci_workflow}" "${required_text}" found)
   if(found EQUAL -1)
     message(FATAL_ERROR "quality_controls: production CI workflow lost ${required_text}")
@@ -361,14 +426,23 @@ set(stub_bin "${BIN}/stub-bin")
 file(MAKE_DIRECTORY "${stub_bin}")
 file(WRITE "${stub_bin}/gh" "#!/bin/sh\n[ \"$1 $2 $3\" = 'api --paginate --slurp' ] || exit 9\nprintf '%s\\n' \"$4\" > \"$GH_CAPTURE\"\ncat \"$GH_PAGES\"\n")
 file(WRITE "${stub_bin}/sleep" "#!/bin/sh\nexit 0\n")
-file(CHMOD "${stub_bin}/gh" "${stub_bin}/sleep" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+# Fault prevented: host command lookup must not substitute Windows' text-search FIND for POSIX file enumeration.
+file(WRITE "${stub_bin}/find" "#!/bin/sh\nprintf '%s\\n' 'unexpected host FIND command' >&2\nexit 99\n")
+file(CHMOD "${stub_bin}/gh" "${stub_bin}/sleep" "${stub_bin}/find" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 set(needs_success "{\"changes\":{\"result\":\"success\"},\"hygiene\":{\"result\":\"success\"},\"title\":{\"result\":\"success\"},\"openbios\":{\"result\":\"success\"},\"build\":{\"result\":\"success\"}}")
 set(needs_release_success "{\"changes\":{\"result\":\"success\"},\"hygiene\":{\"result\":\"success\"},\"title\":{\"result\":\"success\"},\"openbios\":{\"result\":\"success\"},\"build\":{\"result\":\"success\"},\"rehearsal\":{\"result\":\"success\"},\"cleanup\":{\"result\":\"success\"}}")
 set(needs_failed "{\"changes\":{\"result\":\"success\"},\"hygiene\":{\"result\":\"success\"},\"title\":{\"result\":\"success\"},\"openbios\":{\"result\":\"failure\"},\"build\":{\"result\":\"success\"}}")
 set(needs_skipped "{\"changes\":{\"result\":\"success\"},\"hygiene\":{\"result\":\"success\"},\"title\":{\"result\":\"skipped\"},\"gpu-reference\":{\"result\":\"skipped\"},\"build\":{\"result\":\"skipped\"},\"perf\":{\"result\":\"skipped\"},\"rehearsal\":{\"result\":\"skipped\"},\"cleanup\":{\"result\":\"skipped\"}}")
 function(gate_case name pages needs expected release_inputs)
   file(WRITE "${BIN}/gh-pages.json" "${pages}\n")
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "PATH=${stub_bin}:$ENV{PATH}" "GH_PAGES=${BIN}/gh-pages.json" "GH_CAPTURE=${BIN}/gh-capture" "NEEDS=${needs}" "EVENT=pull_request" "HEAVY=true" "CALLED=false" "RELEASE_INPUTS=${release_inputs}" "GITHUB_REPOSITORY=owner/repo" "GITHUB_SHA=${head_sha}" "GITHUB_PR_HEAD_SHA=${pr_head_sha}" "GITHUB_RUN_ID=123" "GITHUB_RUN_ATTEMPT=2" "GITHUB_EVENT_NAME=pull_request" "GITHUB_HEAD_REF=phase/07-test" "RUNNER_TEMP=${BIN}" "CI_HEAVY=true" "CI_CALLED=false" "CI_RELEASE_INPUTS=${release_inputs}" "CI_INPUT_ROOT=${input_root}" "CI_TESTING=true" "QUALITY_FILE=${quality_file}" "${SH}" "${gate_script}" WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  set(path_manifest "${BIN}/ci-input-paths.txt")
+  write_test_path_manifest("${input_root}" "${path_manifest}")
+  if(WIN32)
+    set(path_separator ";")
+  else()
+    set(path_separator ":")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "PATH=${stub_bin}${path_separator}$ENV{PATH}" "GH_PAGES=${BIN}/gh-pages.json" "GH_CAPTURE=${BIN}/gh-capture" "NEEDS=${needs}" "EVENT=pull_request" "HEAVY=true" "CALLED=false" "RELEASE_INPUTS=${release_inputs}" "GITHUB_REPOSITORY=owner/repo" "GITHUB_SHA=${head_sha}" "GITHUB_PR_HEAD_SHA=${pr_head_sha}" "GITHUB_RUN_ID=123" "GITHUB_RUN_ATTEMPT=2" "GITHUB_EVENT_NAME=pull_request" "GITHUB_HEAD_REF=phase/07-test" "RUNNER_TEMP=${BIN}" "CI_HEAVY=true" "CI_CALLED=false" "CI_RELEASE_INPUTS=${release_inputs}" "CI_INPUT_ROOT=${input_root}" "CI_TESTING=true" "CI_TEST_PATHS_FILE=${path_manifest}" "QUALITY_FILE=${quality_file}" "${SH}" "${gate_script}" WORKING_DIRECTORY "${ROOT}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
   if((expected STREQUAL "pass" OR expected STREQUAL "unbaselined") AND NOT rc STREQUAL "0")
     message(FATAL_ERROR "quality_controls: ${name} required job failed: ${out}${err}")
   elseif(expected STREQUAL "pass" AND NOT "${out}${err}" MATCHES "comparable workload passed")

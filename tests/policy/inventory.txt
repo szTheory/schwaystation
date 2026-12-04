@@ -4,6 +4,7 @@ ci.triage	policy
 docs.api_names	policy,portable
 docs.api_names.self_test	policy,portable
 docs.budgets	policy
+policy.check_junit.absent	policy
 policy.fixture_budget	policy,portable
 policy.lessons_unique	policy
 policy.lessons_unique.self_test	policy

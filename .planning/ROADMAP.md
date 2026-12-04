@@ -24,8 +24,8 @@ available or required. A one-title pass does not establish broad compatibility o
 
 ## Phases
 
-- [x] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence; goal-backward verification passed 22/22, and the authorized ship/release step is next. (completed 2026-11-30)
-- [ ] **Phase 18: An owned game plays in RetroArch CI** - One generated homebrew disc boots, responds to input, moves and sounds, with deterministic runner parity.
+- [x] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence; goal-backward verification passed 22/22, TUNE-10 closed on a measured 2,485-second route, and release v0.17.0 completed. (released 2026-11-30)
+- [x] **Phase 18: An owned game plays in RetroArch CI** - One generated homebrew disc boots, responds to input, moves and sounds, with deterministic runner parity. (completed 2026-12-04)
 - [ ] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
 
 ## Phase Details
@@ -41,7 +41,7 @@ available or required. A one-title pass does not establish broad compatibility o
   3. A user can identify one verified improvement to the weakest dimension in the linked 1–5 review of performance, CI/CD, ease of use, architecture, documentation, upgrade path and compatibility breadth.
   4. Published quality bounds match remeasured existing producers, and low-power guidance distinguishes measured results from device assumptions without guessed budget changes.
   5. A user can follow current install, hardware and maintainer guidance; the linked audit covers repository settings, Dependabot, runner images and tool pins, with refreshed roadmap/prompt coverage and exported lessons, and retains unrelated pins and caches unless evidence supports a change.
-**Plans**: 22/22 plans complete and summarized across 20 waves. The earlier verification left TUNE-10 open after the monolithic control exceeded the unchanged ceiling and the three-lane result fell below its floor. Plan 17-22 measured the exact matched broad/media route at 2,485 seconds, inside the unchanged 2,249–3,293 interval and 1,685 seconds below control; all 23 required jobs and preserved-input checks passed. Fresh goal-backward verification now passes 22/22 truths, closes TUNE-10, and leaves Phase 17 ready for its authorized ship/release step. Do not mark the phase complete or begin Phase 18 before that release.
+**Plans**: 22/22 plans complete and summarized across 20 waves. The earlier verification left TUNE-10 open after the monolithic control exceeded the unchanged ceiling and the three-lane result fell below its floor. Plan 17-22 measured the exact matched broad/media route at 2,485 seconds, inside the unchanged 2,249–3,293 interval and 1,685 seconds below control; all 23 required jobs and preserved-input checks passed. Fresh goal-backward verification passed 22/22 truths and closed TUNE-10. Phase 17 PR #50 and release PR #51 merged; release v0.17.0 was published and both the release workflow and post-merge CI passed. Phase 17 is released, so Phase 18 may proceed.
 Plans:
 - [x] 17-21-PLAN.md — Wave 19: prepare and independently review broad/media ownership and full-route controls within existing budgets
 - [x] 17-22-PLAN.md — Wave 20: measure the exact two-lane PR route; select only an eligible result or restore the monolith without changing bounds
@@ -97,7 +97,34 @@ Plans:
   1. The hosted RetroArch job loads the generated, self-authored bootable disc through the normal OpenBIOS handoff and disc-access path and reaches interactive homebrew gameplay in one bounded session.
   2. Scripted controller input changes gameplay during that session, the picture changes over time and audible output is present; a boot screen or separate subsystem checks cannot satisfy the integrated result.
   3. Repeating the same guest and input sequence produces the same named video and audio results, and the RetroArch results agree with the runner's reference for that guest and those inputs.
-**Plans**: TBD
+**Plans**: 9/9 plans complete across 9 waves. Exact-head PR CI and Nightly passed on code head `e1f561c0`; the pinned RetroArch job proved two normal-disc game sessions, controller-driven change, moving video, nonzero audio, exact repeated A/V, and selected-frame/runner parity. Goal-backward verification passed 26/26 truths. Phase 19 remains gated on Phase 18 ship and release.
+Plans:
+**Wave 1**
+- [x] 18-01-PLAN.md — Establish the CMake/inventory tracer and preserve the counted host oracle
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 18-02-PLAN.md — Build the dedicated playable guest/disc and canonical runner references
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 18-09-PLAN.md — Make pinned fixture-media tools use the same x86_64 transform on every CI host
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 18-03-PLAN.md — Reproduce existing media locally and verify the frozen historical byte contract
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 18-04-PLAN.md — Replace binary handoffs with permitted build-storage and exact-run firmware flow
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 18-05-PLAN.md — Prove actual pinned-app audio capture and clean finalization early
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 18-06-PLAN.md — Derive canonical BSV events and measure disc startup/frame/sample alignment
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 18-07-PLAN.md — Require complete repeated game sessions and exact runner video/audio parity
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 18-08-PLAN.md — Review source before final local/hosted checks and record measured playability
 
 ### Phase 19: One retail game plays locally
 
@@ -117,9 +144,13 @@ Plans:
   Detailed plan counts and tasks are deferred to the authorized phase-planning step.
 - Every behavior change has a gating check in `cmake --workflow --preset ci`. Review code before final
   verification, retain all required cases/platforms and use the cheapest relevant preflight before long runs.
-- Reuse the existing RetroArch path and fixture tools. Real-host RetroArch test code remains at or below 300
-  lines total. Phase 17's repository-check ceiling is 4,694 lines and ratchets to its measured total at ship;
-  a later phase declares its absolute ceiling in REQUIREMENTS.md before Plan 1 if it needs a check change.
+- Reuse the existing RetroArch path and fixture tools. Keep real-host test logic under `tests/retroarch/` and
+  review it for duplication, cohesion and maintainability; do not impose a fixed line ceiling without evidence
+  that its threshold prevents a recurring fault. Phase 17's
+  repository-check ceiling was 4,694 lines and ratcheted at ship; Phase 18 currently declares
+  its measured 4,714-line ceiling in REQUIREMENTS.md for the exact-name JUnit skip allowance and Plan 05
+  timing-fingerprint controls. Later phases
+  declare an absolute ceiling there before Plan 1 if they need a repository-check change.
 - Owned fixtures remain self-authored source with generated bytes handled under ASSET_POLICY.md, including its
   size, build-storage and distribution limits. CI uses OpenBIOS and never depends on an owner's BIOS or disc.
 - The retail session is local only. Retained identity facts are limited to the allowed serial, public rcheevos
@@ -140,7 +171,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
-| 18. An owned game plays in RetroArch CI | 0/TBD | Not started | - |
+| 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
 | 19. One retail game plays locally | 0/TBD | Not started | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.

@@ -23,8 +23,10 @@
 #include "disc_image.h"
 #include "../host/cheats.h"
 #include "../host/disc_probe.h"
+#include "../runner/sha256.h"
 #include "../runner/region.h"
 #include "xrgb8888.h"
+#include "../src/state_diagnostic.h"
 #if defined(SCHWAYSTATION_LIBRETRO_TESTING)
 #include "../src/internal.h"
 #endif
@@ -65,6 +67,8 @@
 #define LR_STATE_HEADER_SIZE 32u
 #define LR_STATE_VERSION 1u
 #define LR_STATE_CHECKSUM_OFFSET 20u
+#define LR_DISC_IDENTITY_SECTORS 16u
+#define LR_DISC_USER_DATA_BYTES 2048u
 #define LR_ANALOG_TOGGLE_BUTTONS                                                            \
     ((1u << RETRO_DEVICE_ID_JOYPAD_SELECT) | (1u << RETRO_DEVICE_ID_JOYPAD_START) |        \
      (1u << RETRO_DEVICE_ID_JOYPAD_L) | (1u << RETRO_DEVICE_ID_JOYPAD_L2) |               \
@@ -241,6 +245,78 @@ static uint32_t lr_disc_read_bad_q(void *user, uint32_t lba)
     return disc != NULL && disc->bad_q != NULL ? disc->bad_q(disc->user, lba) : 0u;
 }
 
+static int lr_disc_make_identity(const schway_disc *source, const char *path,
+                                 uint8_t identity[32])
+{
+    schway_host_disc_probe probe;
+    schway_toc toc;
+    const schway_disc_track *data_track = NULL;
+    const char *boot_name_end;
+    schway__sha256 hash;
+    uint8_t sector[2352];
+    uint8_t subcode[96];
+    size_t boot_name_size;
+    size_t data_offset;
+    int ok = 0;
+
+    if (source == NULL || source->toc == NULL || source->read_sector == NULL ||
+        path == NULL || identity == NULL) {
+        return 0;
+    }
+    memset(&probe, 0, sizeof probe);
+    if (schway__disc_probe_region(path, &probe) != SCHWAY_HOST_DISC_PROBE_OK) {
+        schway__disc_probe_dispose(&probe);
+        return 0;
+    }
+    boot_name_end = (const char *)memchr(probe.boot_name, '\0', sizeof probe.boot_name);
+    if (boot_name_end == NULL || boot_name_end == probe.boot_name) {
+        goto cleanup;
+    }
+    /* PSX.EXE is the probe's fallback when SYSTEM.CNF is absent. It does not
+       identify a disc, so leave save states unavailable in that case. */
+    if (probe.serial[0] == '\0') {
+        goto cleanup;
+    }
+    boot_name_size = (size_t)(boot_name_end - probe.boot_name);
+
+    memset(&toc, 0, sizeof toc);
+    toc.size = (uint32_t)sizeof toc;
+    if (source->toc(source->user, &toc) == 0u || toc.track_count > SCHWAY_DISC_MAX_TRACKS) {
+        goto cleanup;
+    }
+    for (uint32_t i = 0u; i < toc.track_count; i++) {
+        const schway_disc_track *track = &toc.tracks[i];
+        if (track->type == SCHWAY_DISC_TRACK_MODE1 ||
+            track->type == SCHWAY_DISC_TRACK_MODE2) {
+            data_track = track;
+            break;
+        }
+    }
+    if (data_track == NULL || data_track->leadout < data_track->index1 ||
+        data_track->leadout - data_track->index1 < LR_DISC_IDENTITY_SECTORS) {
+        goto cleanup;
+    }
+    data_offset = data_track->type == SCHWAY_DISC_TRACK_MODE1 ? 16u : 24u;
+
+    schway__sha256_init(&hash);
+    for (uint32_t i = 0u; i < LR_DISC_IDENTITY_SECTORS; i++) {
+        const uint32_t lba = data_track->index1 + i;
+        memset(sector, 0, sizeof sector);
+        memset(subcode, 0, sizeof subcode);
+        if (source->read_sector(source->user, lba, sector, subcode) == 0u) {
+            goto cleanup;
+        }
+        schway__sha256_update(&hash, sector + data_offset, LR_DISC_USER_DATA_BYTES);
+    }
+    schway__sha256_update(&hash, probe.boot_name, boot_name_size);
+    schway__sha256_final(&hash, identity);
+    ok = 1;
+
+cleanup:
+    schway__disc_probe_dispose(&probe);
+    return ok;
+}
+
 static int lr_disc_make_descriptor(unsigned index, schway_disc *out)
 {
     const schway_disc *source;
@@ -260,6 +336,10 @@ static int lr_disc_make_descriptor(unsigned index, schway_disc *out)
     out->identity_size = source->identity_size;
     if (source->identity_size == sizeof out->identity_sha256) {
         memcpy(out->identity_sha256, source->identity_sha256, sizeof out->identity_sha256);
+    } else if (source->identity_size == 0u &&
+               lr_disc_make_identity(source, schway_disc_image_path(lr_discs[index], 0u),
+                                     out->identity_sha256)) {
+        out->identity_size = (uint32_t)sizeof out->identity_sha256;
     }
     return 1;
 }
@@ -567,6 +647,7 @@ static struct retro_core_option_v2_definition lr_option_defs[] = {
      NULL,
      NULL,
      {{"none", "Built-in test card"},
+      {"openbios.bin", "OpenBIOS"},
       {"scph5500.bin", "SCPH-5500"},
       {"scph5501.bin", "SCPH-5501"},
       {"scph5502.bin", "SCPH-5502"},
@@ -621,7 +702,7 @@ static struct retro_variable lr_variables[] = {
     {LR_MACHINE_KEY,
      "Machine (reload content); pu18|pu7|pu8-early|pu8-late|pu20|pu22|pu23|pm41|pm41-2"},
     {LR_REGION_KEY, "Region (reload content); auto|ntsc-u|ntsc-j|pal"},
-    {LR_BIOS_KEY, "BIOS for discs and no-content runs; none|scph5500.bin|scph5501.bin|scph5502.bin"},
+    {LR_BIOS_KEY, "BIOS for discs and no-content runs; none|openbios.bin|scph5500.bin|scph5501.bin|scph5502.bin"},
     {LR_BOOT_KEY, "Boot (reload content); full|fast"},
     {LR_ANALOG_MODE_KEY, "DualShock mode; analog|digital"},
     {LR_ANALOG_TOGGLE_KEY, "DualShock mode toggle; enabled|disabled"},
@@ -2050,6 +2131,69 @@ static size_t lr_state_serialized_size(void)
     return envelope_size + core_size;
 }
 
+static void lr_log_state_rejection(const char *operation, const char *reason)
+{
+    struct retro_log_callback callback;
+    if (env_cb == NULL || operation == NULL || reason == NULL) {
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) && callback.log != NULL) {
+        callback.log(RETRO_LOG_WARN, "schwaystation: %s rejected: %s\n", operation, reason);
+    }
+}
+
+static void lr_log_state_detail_rejection(const char *operation, const char *reason,
+                                          const struct schway__state_diagnostic *diagnostic)
+{
+    struct retro_log_callback callback;
+    if (env_cb == NULL || operation == NULL || reason == NULL || diagnostic == NULL ||
+        diagnostic->detail == NULL) {
+        lr_log_state_rejection(operation, reason);
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) && callback.log != NULL) {
+        if (diagnostic->has_frame_bounds != 0u) {
+            callback.log(RETRO_LOG_WARN,
+                         "schwaystation: %s rejected: %s (detail: %s; ticks=%llu "
+                         "frame_end=%llu frame_max=%llu)\n",
+                         operation, reason, diagnostic->detail,
+                         (unsigned long long)diagnostic->ticks,
+                         (unsigned long long)diagnostic->frame_end,
+                         (unsigned long long)diagnostic->frame_max);
+        } else {
+            callback.log(RETRO_LOG_WARN, "schwaystation: %s rejected: %s (detail: %s)\n",
+                         operation, reason, diagnostic->detail);
+        }
+    }
+}
+
+static const char *lr_state_envelope_rejection(const uint8_t *bytes, size_t len,
+                                                size_t serialized_size, size_t core_size,
+                                                size_t cheat_size)
+{
+    if (inst == NULL) return "no loaded instance";
+    if (bytes == NULL) return "null state buffer";
+    if (serialized_size == 0u) return "state size unavailable";
+    if (len != serialized_size) return "unexpected state length";
+    if (len < LR_STATE_HEADER_SIZE) return "truncated state header";
+    if (memcmp(bytes, "SCHL", 4u) != 0) return "invalid state magic";
+    if (lr_state_get_u16(bytes + 4u) != LR_STATE_VERSION) return "unsupported state version";
+    if (lr_state_get_u16(bytes + 6u) != LR_STATE_HEADER_SIZE) return "invalid state header size";
+    if (lr_state_get_u32(bytes + 8u) != serialized_size) return "invalid declared state length";
+    if (lr_state_get_u32(bytes + 12u) != core_size) return "invalid declared core state length";
+    if (lr_state_get_u32(bytes + 16u) != cheat_size) return "invalid declared cheat state length";
+    if (!lr_state_zero_bytes(bytes + 24u, LR_STATE_HEADER_SIZE - 24u)) {
+        return "nonzero reserved state header bytes";
+    }
+    if (lr_state_get_u32(bytes + LR_STATE_CHECKSUM_OFFSET) !=
+        lr_state_checksum(bytes, serialized_size)) {
+        return "state envelope checksum mismatch";
+    }
+    return NULL;
+}
+
 /* L8953-9007: a fixed-size little-endian host envelope saves the canonical
    cheat table beside the unchanged, validated library state. The .info
    savestate claim remains disabled until release evidence covers RetroArch. */
@@ -2064,8 +2208,12 @@ bool retro_serialize(void *data, size_t len)
     const size_t serialized_size = lr_state_serialized_size();
     const size_t core_size = inst != NULL ? schway_state_size(inst) : 0u;
     const size_t cheat_size = SCHWAY_HOST_CHEAT_SERIALIZED_SIZE;
-    if (inst == NULL || bytes == NULL || serialized_size == 0u || len != serialized_size ||
-        !schway__host_cheats_validate(&lr_cheats)) {
+    if (inst == NULL || bytes == NULL || serialized_size == 0u || len != serialized_size) {
+        lr_log_state_rejection("save state", "invalid buffer or state size");
+        return false;
+    }
+    if (!schway__host_cheats_validate(&lr_cheats)) {
+        lr_log_state_rejection("save state", "invalid cheat state");
         return false;
     }
 
@@ -2076,9 +2224,14 @@ bool retro_serialize(void *data, size_t len)
     lr_state_put_u32(bytes + 8u, (uint32_t)serialized_size);
     lr_state_put_u32(bytes + 12u, (uint32_t)core_size);
     lr_state_put_u32(bytes + 16u, (uint32_t)cheat_size);
-    if (!schway__host_cheats_encode(&lr_cheats, bytes + LR_STATE_HEADER_SIZE, cheat_size) ||
-        schway_save_state(inst, bytes + LR_STATE_HEADER_SIZE + cheat_size, core_size) !=
-            SCHWAY_STATUS_OK) {
+    if (!schway__host_cheats_encode(&lr_cheats, bytes + LR_STATE_HEADER_SIZE, cheat_size)) {
+        lr_log_state_rejection("save state", "could not encode cheat state");
+        return false;
+    }
+    schway_status status = schway_save_state(inst, bytes + LR_STATE_HEADER_SIZE + cheat_size,
+                                              core_size);
+    if (status != SCHWAY_STATUS_OK) {
+        lr_log_state_rejection("save state", schway_status_string(status));
         return false;
     }
     lr_state_put_u32(bytes + LR_STATE_CHECKSUM_OFFSET,
@@ -2094,22 +2247,24 @@ bool retro_unserialize(const void *data, size_t len)
     const size_t cheat_size = SCHWAY_HOST_CHEAT_SERIALIZED_SIZE;
     const size_t cheat_offset = LR_STATE_HEADER_SIZE;
     const size_t core_offset = cheat_offset + cheat_size;
-    if (inst == NULL || bytes == NULL || serialized_size == 0u || len != serialized_size ||
-        len < LR_STATE_HEADER_SIZE || memcmp(bytes, "SCHL", 4u) != 0 ||
-        lr_state_get_u16(bytes + 4u) != LR_STATE_VERSION ||
-        lr_state_get_u16(bytes + 6u) != LR_STATE_HEADER_SIZE ||
-        lr_state_get_u32(bytes + 8u) != serialized_size ||
-        lr_state_get_u32(bytes + 12u) != core_size ||
-        lr_state_get_u32(bytes + 16u) != cheat_size ||
-        !lr_state_zero_bytes(bytes + 24u, LR_STATE_HEADER_SIZE - 24u) ||
-        lr_state_get_u32(bytes + LR_STATE_CHECKSUM_OFFSET) !=
-            lr_state_checksum(bytes, serialized_size)) {
+    struct schway__state_diagnostic core_diagnostic;
+    const char *envelope_rejection = lr_state_envelope_rejection(
+        bytes, len, serialized_size, core_size, cheat_size);
+    if (envelope_rejection != NULL) {
+        lr_log_state_rejection("load state", envelope_rejection);
         return false;
     }
 
     schway__host_cheats candidate;
-    if (!schway__host_cheats_decode(&candidate, bytes + cheat_offset, cheat_size) ||
-        schway_load_state(inst, bytes + core_offset, core_size) != SCHWAY_STATUS_OK) {
+    if (!schway__host_cheats_decode(&candidate, bytes + cheat_offset, cheat_size)) {
+        lr_log_state_rejection("load state", "invalid cheat state");
+        return false;
+    }
+    schway_status status = schway__state_load_diagnostic(
+        inst, bytes + core_offset, core_size, &core_diagnostic);
+    if (status != SCHWAY_STATUS_OK) {
+        lr_log_state_detail_rejection("load state", schway_status_string(status),
+                                      &core_diagnostic);
         return false;
     }
     lr_cheats = candidate;

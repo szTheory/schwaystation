@@ -15,6 +15,7 @@ case "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" in *[!0-9:]*|:*|*:) fail "invalid run 
 [ -n "${GITHUB_HEAD_REF:-}" ] || fail "missing pull request branch identity"
 release_inputs=${CI_RELEASE_INPUTS:-false}
 case "$release_inputs" in true|false) ;; *) fail "invalid release-input route";; esac
+carriage_return=$(printf '\r')
 
 root=$(git rev-parse --show-toplevel) || fail "not in a git checkout"
 actual_head=$(git -C "$root" rev-parse HEAD) || fail "could not resolve checkout head"
@@ -43,7 +44,7 @@ jq -e --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg head 
     ($jobs | map(.head_sha) | unique | length) == 1)
 ' "$pages" >/dev/null 2>&1 || fail "malformed, stale, or incomplete pagination/jobs data"
 
-required='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","retroarch","perf","rehearsal","cleanup","CI required"]'
+required='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required"]'
 jq -e --argjson required "$required" '
   ([.[].jobs[].name] as $names | ($required - $names) == [] and ($names - $required) == [])
 ' "$pages" >/dev/null 2>&1 || fail "missing or unexpected required job identity"
@@ -53,9 +54,8 @@ for group in 'build (' 'nofp ('; do
   [ "$count" -eq "$expected" ] || fail "duplicate or missing $group runner labels"
 done
 
-tmp=${TMPDIR:-/tmp}/schway-ci-path.$$
+tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/schway-ci-path.XXXXXX") || fail "could not create timing directory"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-mkdir -p "$tmp"
 flat="$tmp/jobs.json"
 jq '[.[].jobs[]]' "$pages" > "$flat" || fail "could not flatten paginated job records"
 jq -r '
@@ -67,12 +67,12 @@ jq -r '
      else error("job timestamp") end)] | map(tostring) | join("|")
 ' "$flat" > "$tmp/job-times" || fail "invalid UTC timestamps in completed jobs"
 tr -d '\r' < "$tmp/job-times" > "$tmp/job-times.clean" && mv "$tmp/job-times.clean" "$tmp/job-times" || fail "could not normalize job timing output"
-ci_started=$(jq -r '[.[] | select(.name == "CI required")][0].started_at // ""' "$flat")
-printf '%s\n' "$ci_started" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' || fail "invalid current gate start time"
+ci_started=$(jq -r '[.[] | select(.name == "CI required")][0].started_at // ""' "$flat"); ci_started=${ci_started%"$carriage_return"}
+case "$ci_started" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) ;; *) fail "invalid current gate start time; bytes: $(printf '%s' "$ci_started" | od -An -tx1)";; esac
 d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_asan=
 d_build_linux_x64= d_build_linux_arm64= d_build_macos_arm64= d_build_macos_x64=
 d_build_windows_x64= d_build_windows_arm64= d_nofp_linux= d_nofp_linux_arm=
-d_be32=0 d_wasm32= d_hash= d_retroarch= d_perf= d_rehearsal= d_cleanup=
+d_be32=0 d_wasm32= d_hash= d_perf= d_rehearsal= d_cleanup=
 while IFS='|' read -r name status result value; do
   if [ "$name" = "CI required" ]; then
     [ "$status" = in_progress ] && [ -z "$result" ] && [ -z "$value" ] || fail "current CI required job is not the active attempt"
@@ -92,7 +92,7 @@ while IFS='|' read -r name status result value; do
     'build (windows-x64)') d_build_windows_x64=$value;; 'build (windows-arm64)') d_build_windows_arm64=$value;;
     'nofp (ubuntu-26.04)') d_nofp_linux=$value;; 'nofp (ubuntu-26.04-arm)') d_nofp_linux_arm=$value;;
     'be32 (broad)'|'be32 (media)') [ "$value" -le "$d_be32" ] || d_be32=$value;; wasm32) d_wasm32=$value;; hash-equality) d_hash=$value;;
-    retroarch) d_retroarch=$value;; perf) d_perf=$value;; rehearsal) d_rehearsal=$value;; cleanup) d_cleanup=$value;;
+    perf) d_perf=$value;; rehearsal) d_rehearsal=$value;; cleanup) d_cleanup=$value;;
     *) fail "unexpected job row: $name";;
   esac
 done < "$tmp/job-times"
@@ -109,31 +109,53 @@ through_asan=$((through_openbios + d_asan))
 through_nofp=$((d_changes + max_nofp))
 through_be32=$((through_openbios + d_be32))
 through_wasm32=$((through_openbios + d_wasm32))
-through_hash=$(( $(printf '%s\n' "$through_build" "$through_be32" "$through_wasm32" | sort -nr | sed -n '1p') + d_hash ))
-through_retroarch=$((through_build + d_retroarch))
+through_hash=$(( $(printf '%s\n' "$through_build" "$through_be32" "$through_wasm32" | awk 'BEGIN { max = 0 } $1 > max { max = $1 } END { print max }') + d_hash ))
 through_perf=$((d_changes + d_perf))
 through_rehearsal=$((through_build + d_rehearsal))
 through_cleanup=$((through_rehearsal + d_cleanup))
-critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "$through_asan" \
-  "$through_nofp" "$through_be32" "$through_wasm32" "$through_hash" "$through_retroarch" \
-  "$through_perf" "$through_rehearsal" "$through_cleanup" | sort -nr | sed -n '1p')
+critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "$through_asan" "$through_nofp" \
+  "$through_be32" "$through_wasm32" "$through_hash" "$through_perf" "$through_rehearsal" "$through_cleanup" |
+  awk 'BEGIN { max = 0 } $1 > max { max = $1 } END { print max }')
 [ "$critical_path" -gt 0 ] || fail "critical path must be positive"
 
 paths="$tmp/paths"
 if [ "${CI_TESTING:-false}" = true ]; then
-  find "$input_root" -type f | sed "s|^$input_root/||" | awk '
-    $0 == ".github/workflows/ci.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
-    $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
-    $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
-    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | LC_ALL=C sort > "$paths"
+  test_paths=${CI_TEST_PATHS_FILE:-}
+  [ -n "$test_paths" ] && [ -f "$test_paths" ] || fail "missing test-only workload path manifest"
+  cp "$test_paths" "$tmp/paths-list" || fail "could not copy test-only workload path manifest"
 else
-  git -C "$root" ls-tree -r --name-only "$GITHUB_SHA" | awk '
-    $0 == ".github/workflows/ci.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
-    $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
-    $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
-    $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }' | LC_ALL=C sort > "$paths"
+  git -C "$root" ls-tree -r --name-only "$GITHUB_SHA" > "$tmp/paths-list" || fail "could not list workload paths"
 fi
-grep -qx '.github/workflows/ci.yml' "$paths" || fail "CI workflow is missing from the workload projection"
+
+awk '
+  $0 == ".github/workflows/ci.yml" || $0 == "tests/retroarch/action.yml" || $0 == "CMakePresets.json" || $0 == "pins.txt" ||
+  $0 ~ /(^|\/)CMakeLists[.]txt$/ || $0 ~ /^cmake\/.*[.](cmake|txt)$/ ||
+  $0 ~ /^tests\/.*\/(tests[.]cmake|inventory[.]txt|manifest[.]txt)$/ ||
+  $0 ~ /^tests\/cmake\/.*[.]cmake$/ || (index($0, "scripts/") == 1 && index(substr($0, 9), "/") == 0 && $0 ~ /[.]sh$/) { print }
+' "$tmp/paths-list" > "$tmp/selected-paths" || fail "could not select workload paths"
+jq -Rsr 'split("\n") | map(select(length > 0)) | sort' "$tmp/selected-paths" > "$tmp/paths.json" || fail "could not sort workload paths"
+jq -e 'index(".github/workflows/ci.yml") != null' "$tmp/paths.json" >/dev/null || fail "CI workflow is missing from the workload projection"
+jq -r '.[] | @uri' "$tmp/paths.json" > "$tmp/paths-uri" || fail "could not encode workload paths"
+LC_ALL=C awk '
+  function hex_value(text, i, number, digit) {
+    number = 0
+    for (i = 1; i <= length(text); i++) {
+      digit = tolower(substr(text, i, 1))
+      number = number * 16 + index("0123456789abcdef", digit) - 1
+    }
+    return number
+  }
+  {
+    sub(/\r$/, "", $0)
+    encoded = $0
+    decoded = ""
+    while (match(encoded, /%[[:xdigit:]][[:xdigit:]]/)) {
+      decoded = decoded substr(encoded, 1, RSTART - 1) sprintf("%c", hex_value(substr(encoded, RSTART + 1, 2)))
+      encoded = substr(encoded, RSTART + 3)
+    }
+    print decoded encoded
+  }
+' "$tmp/paths-uri" > "$paths" || fail "could not decode workload paths"
 stream="$tmp/workload"
 : > "$stream"
 while IFS= read -r path; do
@@ -160,7 +182,10 @@ while IFS= read -r path; do
   normalized="$tmp/record"
   case "$path" in
     pins.txt|tests/fixtures/manifest.txt)
-      awk 'NF && $0 !~ /^[[:space:]]*#/ { print $0 }' "$source" | LC_ALL=C sort > "$normalized";;
+      awk 'NF && $0 !~ /^[[:space:]]*#/ { print $0 }' "$source" | jq -Rsr 'split("\n") | map(sub("\r$"; "") | select(length > 0)) | sort[]' | tr -d '\r' > "$normalized";;
+    tests/retroarch/action.yml)
+      sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*name:[[:space:]]/d' \
+        -e '/^[[:space:]]*description:[[:space:]]/d' -e 's/[[:space:]]*$//' -e '/^$/d' "$source" > "$normalized";;
     *.json) jq -cS . "$source" > "$normalized" || fail "invalid JSON workload input: $path";;
     scripts/*.sh)
       awk 'substr($0, 1, 2) == "#!" { print; next } /^[[:space:]]*#/ { next } { sub(/[[:space:]]+$/, ""); if (length) print }' "$source" > "$normalized";;
@@ -175,9 +200,9 @@ while IFS= read -r path; do
   printf '\n' >> "$stream"
 done < "$paths"
 if command -v sha256sum >/dev/null 2>&1; then
-  fingerprint=$(sha256sum "$stream" | awk '{print $1}')
+  fingerprint=$(sha256sum < "$stream" | awk '{print $1}')
 else
-  fingerprint=$(shasum -a 256 "$stream" | awk '{print $1}')
+  fingerprint=$(shasum -a 256 < "$stream" | awk '{print $1}')
 fi
 
 quality=${QUALITY_FILE:-quality.json}
