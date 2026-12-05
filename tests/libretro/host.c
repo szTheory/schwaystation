@@ -2109,7 +2109,25 @@ static uint32_t recovery_word(const unsigned char *ram, size_t offset)
            ((uint32_t)ram[offset + 2u] << 16u) | ((uint32_t)ram[offset + 3u] << 24u);
 }
 
-static int recovery_check_complete(schway *reference, uint32_t region, const char *label)
+static void recovery_check_guest_state(schway *reference)
+{
+    unsigned char *module_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    uint32_t reset_count = 0u, progress = 0u;
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
+                              &reset_count), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(reset_count, 1u);
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_PROGRESS_WORD, 4u,
+                              &progress), SCHWAY_STATUS_OK);
+    CHECK(progress != 0u);
+    CHECK(module_ram != NULL);
+    if (module_ram != NULL) {
+        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_RESET_WORD), reset_count);
+        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_PROGRESS_WORD), progress);
+    }
+}
+
+static int recovery_check_complete(schway *reference, uint32_t region,
+                                   uint64_t expected_frame, const char *label)
 {
     schway_info info;
     schway_run_result result;
@@ -2125,10 +2143,12 @@ static int recovery_check_complete(schway *reference, uint32_t region, const cha
     memset(&info, 0, sizeof info);
     info.size = (uint32_t)sizeof info;
     CHECK_EQ_U64(schway_get_info(reference, &info), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(info.region, region);
     memset(&result, 0, sizeof result);
     result.size = (uint32_t)sizeof result;
     CHECK_EQ_U64(schway_run_frame(reference, &result), SCHWAY_STATUS_OK);
     CHECK_EQ_U64(result.stop, SCHWAY_STOP_FRAME);
+    CHECK_EQ_U64(result.frame, expected_frame);
     memset(&audio, 0, sizeof audio);
     audio.size = (uint32_t)sizeof audio;
     audio.samples = reference_audio;
@@ -2137,6 +2157,7 @@ static int recovery_check_complete(schway *reference, uint32_t region, const cha
     ref_convert(reference);
 
     run_one();
+    recovery_check_guest_state(reference);
     CHECK_EQ_U64(video_calls, video_before + 1u);
     CHECK_EQ_U64(video_bad, bad_before);
     check_frame(label);
@@ -2161,11 +2182,10 @@ static int recovery_check_complete(schway *reference, uint32_t region, const cha
         CHECK_EQ_U64(audio_sample_calls, sample_before);
         CHECK_EQ_U64(audio_batch_calls, batch_before + (audio.written != 0u ? 1u : 0u));
     }
-    (void)region;
     return check_failures == 0;
 }
 
-static int test_frame_budget_recovery(const char *exe_path)
+static void recovery_run_case(const char *exe_path, uint32_t region, int use_single_audio)
 {
     unsigned char image[RECOVERY_EXE_SIZE];
     struct retro_game_info game;
@@ -2176,25 +2196,30 @@ static int test_frame_budget_recovery(const char *exe_path)
     unsigned char *module_ram;
     uint32_t reset_count = 0u, progress = 0u;
     unsigned video_before, bad_before, sample_before, batch_before;
-    int loaded = 0;
+    int loaded = 0, guest_ok;
 
-    CHECK(recovery_guest(SCHWAY_REGION_NTSC_U, image));
-    if (check_failures != 0) {
+    guest_ok = recovery_guest(region, image);
+    CHECK(guest_ok);
+    if (!guest_ok) {
         goto cleanup;
     }
-    CHECK(write_test_file(exe_path, image, sizeof image));
+    guest_ok = write_test_file(exe_path, image, sizeof image);
+    CHECK(guest_ok);
+    if (!guest_ok) {
+        goto cleanup;
+    }
     memset(&game, 0, sizeof game);
     game.path = exe_path;
-    pal = 0;
-    single_audio = 0;
-    option_value = "ntsc-u";
+    pal = region == SCHWAY_REGION_PAL;
+    single_audio = use_single_audio;
+    option_value = pal != 0 ? "pal" : "ntsc-u";
     set_callbacks();
     loaded = p_load_game(&game) ? 1 : 0;
     CHECK_EQ_U64(loaded, 1u);
     if (loaded == 0) {
         goto cleanup;
     }
-    reference = ref_create(SCHWAY_REGION_NTSC_U);
+    reference = ref_create(region);
     CHECK(reference != NULL);
     if (reference == NULL) {
         goto cleanup;
@@ -2237,18 +2262,9 @@ static int test_frame_budget_recovery(const char *exe_path)
     }
     CHECK(progress != 0u);
 
-    CHECK(recovery_check_complete(reference, SCHWAY_REGION_NTSC_U,
+    CHECK(recovery_check_complete(reference, region, 1u,
                                   "frame after finite guest reset"));
-    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
-                              &reset_count), SCHWAY_STATUS_OK);
-    CHECK_EQ_U64(reset_count, 1u);
-    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_PROGRESS_WORD, 4u,
-                              &progress), SCHWAY_STATUS_OK);
-    if (module_ram != NULL) {
-        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_RESET_WORD), reset_count);
-        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_PROGRESS_WORD), progress);
-    }
-    CHECK(recovery_check_complete(reference, SCHWAY_REGION_NTSC_U,
+    CHECK(recovery_check_complete(reference, region, 2u,
                                   "second frame after finite guest reset"));
 
 cleanup:
@@ -2257,6 +2273,16 @@ cleanup:
         p_unload_game();
     }
     (void)remove(exe_path);
+}
+
+static int test_frame_budget_recovery(const char *exe_path)
+{
+    static const uint32_t regions[] = {SCHWAY_REGION_NTSC_U, SCHWAY_REGION_PAL};
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_run_case(exe_path, regions[region], single);
+        }
+    }
     p_deinit();
     module_close();
     return check_failures != 0 ? 1 : 0;
