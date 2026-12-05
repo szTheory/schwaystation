@@ -51,20 +51,20 @@ defaults:
     shell: bash
 
 jobs:
-  # heavy=false only for a pull request or direct main push whose complete
-  # changed-path list is confined to .planning/ and the maintainer-doc allowlist,
-  # or for the release App's exact metadata changes. Release CI retains
-  # the full matrix and release artifacts on that same commit.
-  # release_inputs=true when a path the release pipeline reads changed.
+  # The path classifier keeps existing light PR routes. A direct main push
+  # always runs the full matrix unless its exact tree has a successful full PR
+  # proof. Release CI keeps its own full matrix and artifacts.
   changes:
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 11 s (2 samples), changes; [run 44336756139](https://github.com/szTheory/schwaystation/actions/runs/44336756139), provisional
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
       heavy: ${{ steps.classify.outputs.heavy }}
       release_inputs: ${{ steps.classify.outputs.release_inputs }}
+      duplicate_proof: ${{ steps.proof.outcome == 'success' && steps.proof.outputs.reusable == 'true' && steps.classify.outcome == 'success' && steps.classify.outputs.heavy != '' && steps.classify.outputs.release_inputs != '' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,12 +229,33 @@ jobs:
           fi
           printf '%s\n' "$paths" | sh scripts/classify-changes.sh "$count" "$release_metadata" | tee -a "$GITHUB_OUTPUT"
           # CI_CLASSIFIER_TEST_END
+      # Only an ordinary direct main push reaches this proof step. Every error,
+      # missing output or ambiguous result leaves duplicate_proof false.
+      - id: proof
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.classify.outcome == 'success' && steps.classify.outputs.heavy != '' && steps.classify.outputs.release_inputs != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CALL_REF: ${{ inputs.ref || '' }}
+        run: |
+          # CI_PROOF_TEST_BEGIN
+          set -eu
+          proof=$(sh scripts/main-ci-proof.sh check "$GITHUB_SHA") || exit 1
+          case "$proof" in
+            true) echo 'reusable=true' >> "$GITHUB_OUTPUT" ;;
+            false) echo 'reusable=false' >> "$GITHUB_OUTPUT" ;;
+            *) echo 'invalid proof output' >&2; exit 1 ;;
+          esac
+          # CI_PROOF_TEST_END
 
   # Required renderer oracle: fetch the pinned captures and three source logs,
   # then run only the GPU reference tests. The CPU vector corpus stays nightly.
   gpu-reference:
     needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 41 s = 2 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
     steps:
@@ -263,7 +284,10 @@ jobs:
   # through an exact-run/attempt cache key with no cross-run fallback.
   openbios:
     needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # Same producer completed in 28 s with Azure mirror; AWS mirror stalled past 10 min; [run 45145713601](https://github.com/szTheory/schwaystation/actions/runs/45145713601), [run 45153046547](https://github.com/szTheory/schwaystation/actions/runs/45153046547), provisional
     outputs:
@@ -351,7 +375,10 @@ jobs:
 
   build:
     needs: [changes, openbios]
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     permissions:
       contents: read
       actions: read
@@ -548,7 +575,10 @@ jobs:
 
   asan:
     needs: [changes, openbios]
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 38 # 2 x 1120 s = 38 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
     steps:
@@ -618,7 +648,10 @@ jobs:
 
   nofp:
     needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     name: nofp (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 3  # 3-minute floor; 2 x 27 s = 1 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
@@ -638,7 +671,10 @@ jobs:
   # 32-bit big-endian PowerPC under qemu-ppc: private broad/media partitions.
   be32:
     needs: [changes, openbios]
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     name: be32 (${{ matrix.shard }})
     runs-on: ubuntu-26.04
     timeout-minutes: 109 # 2 x 3243 s = 109 min (2 samples), slowest be32; [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
@@ -722,7 +758,10 @@ jobs:
   # six build legs, be32 and wasm32, byte-identical.
   hash-equality:
     needs: [changes, build, be32, wasm32]
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 8 s = 1 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
     steps:
@@ -765,7 +804,10 @@ jobs:
   # The WebAssembly lane participates in the same required hash comparison.
   wasm32:
     needs: [changes, openbios]
-    if: needs.changes.outputs.heavy == 'true'
+    if: >-
+      (needs.changes.outputs.heavy == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+      needs.changes.outputs.duplicate_proof != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20  # run 47403045907 hit 12m during tests; prior full jobs took 8m30/10m16; provisional
     steps:
