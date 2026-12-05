@@ -11,7 +11,7 @@ provides:
   - "A gating MMIO and scheduler regression for the ReadTOC firmware and timing contract"
 affects: [19-06, 19-07, cdrom]
 actuals:
-  tokens: 12092
+  tokens: 12233
   tasks: 2
   commits: 2
 plan_head_before: 7eb7b3efa523e1a2439808a73aa86d4e611be580
@@ -94,6 +94,8 @@ The final STATE/ROADMAP metadata commit is separate from the two task commits.
 The planned bounded generated-disc/full owner-BIOS diagnostic could not produce the requested post-ReadTOC aggregates. Its temporary public-trace harness exited 139 before emitting results; the debugger could not launch it in this environment. The task-owned scratch directory was removed, and no source instrumentation or emulator changes were added for this diagnostic.
 
 The preceding runner control completed: normal full-BIOS boot with the generated nonlicensed disc exited 8 within the 1,200-frame bound; its fast-boot control exited 0. Because the generated disc lacks Sony licence data, exit 8 cannot establish a ReadTOC regression or identify the later boot failure. Whether ReadTOC received both responses, whether a sector callback followed, and the next command/error remain unknown. Plan 19-06 must repeat the local retail session with the repaired core; no gameplay claim is made here.
+
+The roadmap updater counts a halted summary as an executed plan. Plan 19-06's checkpoint summary records zero completed tasks and failed retail predicates, so it remains incomplete. I corrected the phase record to 11/13 and project progress to 42/44, leaving Plan 19-06 unchecked and next.
 
 ## Verification Evidence
 

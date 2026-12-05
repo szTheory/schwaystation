@@ -135,13 +135,13 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 12/13 plans executed; Plans 19-06 and 19-13 remain incomplete.
+**Plans**: 11/13 plans complete. Plan 19-06 remains incomplete and is next; Plan 19-13 completed the ReadTOC controller repair.
 - [x] 19-01-PLAN.md
 - [x] 19-02-PLAN.md
 - [x] 19-03-PLAN.md
 - [x] 19-04-PLAN.md
 - [x] 19-05-PLAN.md
-- [x] 19-06-PLAN.md
+- [ ] 19-06-PLAN.md
 - [ ] 19-07-PLAN.md
 - [x] 19-08-PLAN.md
 - [x] 19-09-PLAN.md

@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 13
+current_plan: 6
 status: executing
 stopped_at: "Completed 19-13; next: Plan 19-06 local SOTN acceptance"
-last_updated: "2026-12-05T23:42:00.974Z"
+last_updated: "2026-12-05T23:47:17.565Z"
 last_activity: 2026-12-05
-last_activity_desc: Planned the ReadTOC controller repair from the reproduced PAL Sony BIOS boot fault; Plan 19-06 now depends on Plan 19-13.
-state_head: 910967af291845deea8ee68508ae86858a8b4126
+last_activity_desc: Completed Plan 19-13; Plan 19-06 is next to verify the selected title with the repaired core. RETAIL-01 and COMPAT-04 remain pending.
+state_head: 7392f052a363004fbd359ceb9287f34b5095c4d9
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 44
-  completed_plans: 43
+  completed_plans: 42
   percent: 67
 ---
 
@@ -31,11 +31,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 13
+Current Plan: 6
 Total Plans in Phase: 13
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 and 19-12 are complete. Plan 19-13 is planned to repair the ReadTOC boot obstruction; Plan 19-06 resumes after it. Plan 19-07 remains pending.
-Last activity: 2026-12-05 — the owner observed the title stop at the intro logo, with no gameplay progression and slow startup audio.
+Status: Plans 19-11 through 19-13 are complete. Plan 19-06 is next and remains incomplete; Plan 19-07 is pending.
+Last activity: 2026-12-05 — completed Plan 19-13; resume Plan 19-06 for the selected title session.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
 
