@@ -47,6 +47,11 @@ schway_add_test(NAME cdrom.profile.firmware
   COMMAND schwaystation-test-cdrom profile-firmware
   LABELS disc portable TIMEOUT 10)
 
+# Fault prevented: ReadTOC firmware gating, response ordering, fixed completion and TOC preservation drift.
+schway_add_test(NAME cdrom.readtoc
+  COMMAND schwaystation-test-cdrom readtoc
+  LABELS disc portable TIMEOUT 10)
+
 # Fault prevented: parameter writes overflow the 16-byte FIFO, clearing it does
 # not restore write readiness, or an empty result read returns a stale byte.
 schway_add_test(NAME cdrom.bounds

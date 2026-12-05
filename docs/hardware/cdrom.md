@@ -75,6 +75,7 @@ SeekError, 1 for motor on and 0 for Error.
 | `19 Test 20h/22h` | Returns the selected regional firmware date/version or region string |
 | `1A GetID` | Returns INT3, then the eight-byte media/licence answer and INT2 or INT5 |
 | `1C Reset` | Resets mode/activity and returns INT3 after `400000h` cycles |
+| `1E ReadTOC` | vC1+ only; status-only INT3 then INT2, using the host-supplied current-session TOC; GetTN/GetTD return TOC values |
 | `50h`-`56h` unlock | Ordered payload sequence; each command returns INT5/error `40h`; supported only by the non-Japanese unlock profile |
 | `57 Lock` | Clears the unlocked state; INT5 with status `11h` and error `40h` |
 
@@ -98,9 +99,14 @@ fixed point was selected and do not claim that every console drive has identical
 | First command ACK | 50,000 cycles | Selected from the ps1-tests average 45,993; measured runs span 24,024-137,104 cycles (SCM.12, medium confidence) |
 | Init completion | 476,000 cycles after ACK | Selected from the ps1-tests completion average 476,300 (SCM.12, medium confidence) |
 | GetID answer | `4A00h` cycles after ACK | Published controller average (SCM.02, medium confidence) |
+| ReadTOC completion | 33,868,800 cycles after ACK | Deterministic choice for the documented approximate one-second completion; not a measured ReadTOC delay (SCM.02, medium confidence) |
 | Pause completion | 2,170,000 cycles at 1x; half at 2x; 7,666 when already paused | Fixed DEC.44 baseline from published averages; tests pin both speeds and the short repeated case |
 | Seek | Integer Q16 square-root model, 1-150 ticks, plus 3 ticks; 80 more ticks after a speed change; scale by 1x/2x | Deterministic approximation; a public SCPH-5501 capture records noisy, nonmonotonic seek times and does not define one portable curve |
 | Reset response | `400000h` cycles | Published controller behavior (SCM.02) |
+
+ReadTOC's first response is described as late, with initialization similar to Init. This model uses the shared
+50,000-cycle first-ACK baseline from DEC.44; the ReadTOC-specific one-second completion remains an approximate
+model value, not a measured per-drive timing.
 
 The pinned timing source log records minimum, maximum and average bands. The release guest's TTY prints the row
 template with literal format placeholders, so the harness checks its ordered rows and compares host callback

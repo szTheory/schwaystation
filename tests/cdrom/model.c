@@ -795,6 +795,126 @@ static void test_timing(void)
     test_timing_pause_2x();
 }
 
+static void test_readtoc(void)
+{
+    struct test_disc host;
+    schway *inst = make();
+    board_profile(inst, SCHWAY_BOARD_PU18, 0u);
+    attach_two_track_disc(inst, &host, SCHWAY_DISC_TRACK_MODE2, SCHWAY_DISC_TRACK_MODE2, NULL);
+
+    param(inst, 0x40u);
+    command(inst, 0x0Eu);
+    expect_first_ack(inst);
+    param(inst, 7u);
+    param(inst, 2u);
+    command(inst, 0x0Du);
+    expect_first_ack(inst);
+
+    command(inst, 0x1Eu);
+    run_cycles(inst, 49999u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    run_cycles(inst, 1u);
+    if ((hint_status(inst) & 7u) != 3u) {
+        CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+        schway_destroy(inst);
+        return;
+    }
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 2u);
+    CHECK_EQ_U64(inst->cdrom.command_deadline, inst->ticks + UINT64_C(33868800));
+    CHECK_EQ_U64(inst->cdrom.mode, 0x40u);
+    CHECK_EQ_U64(inst->cdrom.file, 7u);
+    CHECK_EQ_U64(inst->cdrom.channel, 2u);
+    CHECK_EQ_U64(host.reads, 0u);
+
+    run_cycles(inst, UINT64_C(33868799));
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    run_cycles(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 2u);
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 2u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 0u);
+    CHECK_EQ_U64(inst->cdrom.command_event, 0u);
+    CHECK_EQ_U64(host.reads, 0u);
+
+    command(inst, 0x13u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    CHECK_EQ_U64(rd8(inst, 1u), 1u);
+    CHECK_EQ_U64(rd8(inst, 1u), 2u);
+    acknowledge(inst, 3u);
+    param(inst, 2u);
+    command(inst, 0x14u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0u);
+    CHECK_EQ_U64(rd8(inst, 1u), 4u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(host.reads, 0u);
+    schway_destroy(inst);
+
+    static const struct {
+        uint32_t board;
+        uint32_t gpu_v0;
+        uint32_t firmware;
+    } supported[] = {
+        {SCHWAY_BOARD_PU8_LATE, 0u, 1u},
+        {SCHWAY_BOARD_PU18, 0u, 2u},
+        {SCHWAY_BOARD_PU22, 0u, 3u},
+    };
+    for (size_t i = 0u; i < sizeof supported / sizeof supported[0]; i++) {
+        struct test_disc version_host;
+        inst = make();
+        board_profile(inst, supported[i].board, supported[i].gpu_v0);
+        CHECK_EQ_U64(inst->cd_firmware, supported[i].firmware);
+        attach_disc(inst, &version_host, SCHWAY_DISC_TRACK_MODE2, NULL);
+        command(inst, 0x1Eu);
+        run_cycles(inst, 50000u);
+        CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+        (void)rd8(inst, 1u);
+        acknowledge(inst, 3u);
+        fire_command_event(inst);
+        CHECK_EQ_U64(hint_status(inst) & 7u, 2u);
+        (void)rd8(inst, 1u);
+        acknowledge(inst, 2u);
+        CHECK_EQ_U64(version_host.reads, 0u);
+        schway_destroy(inst);
+    }
+
+    struct test_disc old_host;
+    inst = make();
+    board_profile(inst, SCHWAY_BOARD_PU7, 1u);
+    attach_disc(inst, &old_host, SCHWAY_DISC_TRACK_MODE2, NULL);
+    command(inst, 0x1Eu);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 5u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x11u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x40u);
+    acknowledge(inst, 5u);
+    CHECK_EQ_U64(inst->cdrom.command_event, 0u);
+    CHECK_EQ_U64(old_host.reads, 0u);
+    schway_destroy(inst);
+
+    struct test_disc parameter_host;
+    inst = make();
+    board_profile(inst, SCHWAY_BOARD_PU18, 0u);
+    attach_disc(inst, &parameter_host, SCHWAY_DISC_TRACK_MODE2, NULL);
+    param(inst, 0x55u);
+    command(inst, 0x1Eu);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 5u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x01u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x20u);
+    acknowledge(inst, 5u);
+    CHECK_EQ_U64(inst->cdrom.parameter_count, 1u);
+    CHECK_EQ_U64(inst->cdrom.command_event, 0u);
+    CHECK_EQ_U64(parameter_host.reads, 0u);
+    schway_destroy(inst);
+}
+
 static void test_bounds(void)
 {
     schway *inst = make();
@@ -1253,6 +1373,8 @@ int main(int argc, char **argv)
         test_region();
     } else if (strcmp(argv[1], "profile-firmware") == 0) {
         test_profile_firmware();
+    } else if (strcmp(argv[1], "readtoc") == 0) {
+        test_readtoc();
     } else if (strcmp(argv[1], "sectors") == 0 || strcmp(argv[1], "delivery") == 0) {
         return schway__cdrom_sector_test(argv[1]);
     } else {
