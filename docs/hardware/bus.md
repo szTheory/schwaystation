@@ -29,9 +29,20 @@ other bit has a meaning here.
 | `1FC00000h`-`1FC7FFFFh` | the BIOS window (DEV2), 512 KiB |
 | anything else | a bus error |
 
-An address no device owns is never open bus: a read or fetch there is a bus error, and so is a write, which is also
-dropped (psx-spx Memory Map). Each bus error records the first fault, with the device it names, the address, the width
-and the program counter, and the access returns non-zero with the value 0. Only the first fault is kept.
+An address in a truly unassigned region is never open bus: a read or fetch there is a bus error, and so is a write,
+which is also dropped (psx-spx Memory Map). Each bus error records the first fault, with the device it names, the
+address, the width and the program counter, and the access returns non-zero with the value 0. Only the first fault is
+kept.
+
+### Empty expansion reads
+
+A hardware test on SCPH-5501 reports that empty expansion 1 (DEV0) and expansion 3 (DEV1) return all ones without a
+bus error. Its byte, halfword and word reads at each region's base return `FFh`, `FFFFh` and `FFFFFFFFh`
+respectively ([psx.wiki CPU Bus Gaps and Cache Isolation](https://psx.wiki/tests/cpu-bus-gaps/)). The core applies
+those results to reads within the corresponding decoded expansion ranges and charges the configured port read cost
+from the Memory Control model above. The cited test does not establish empty-device writes, instruction fetches,
+non-base offsets or the disconnected-device cycle cost; the core retains its existing dropped-write and fetch-fault
+model for those cases.
 
 ## RAM and its mirrors
 
