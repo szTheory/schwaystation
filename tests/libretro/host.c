@@ -7433,7 +7433,7 @@ int main(int argc, char **argv)
                         card_persistence_mode || input_multitap_mode || input_special_mode ||
                         input_lightgun_mode || input_pointer_mode || input_gun_unavailable_mode ||
                         cards_multitap_mode || cheats_apply_mode || cheats_controls_mode;
-        inspect_card2 = inspect_card2 || cheats_state_mode || diagnostics_mode;
+    inspect_card2 = inspect_card2 || cheats_state_mode || diagnostics_mode;
     resolve_all(inspect_card2);
     if (missing != NULL) {
         fprintf(stderr, "missing entry point %s\n", missing);
@@ -7603,6 +7603,7 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(log_calls, logs_before + 1u);
         p_unload_game();
         log_message[0] = '\0';
+        option_value = "auto";
         CHECK_EQ_U64(p_load_game(NULL), 1u);
         CHECK(strstr(log_message, "source=fallback") != NULL);
         logs_before = log_calls;
