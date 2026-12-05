@@ -253,9 +253,12 @@ jobs:
   gpu-reference:
     needs: changes
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 41 s = 2 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
     steps:
@@ -285,9 +288,12 @@ jobs:
   openbios:
     needs: changes
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # Same producer completed in 28 s with Azure mirror; AWS mirror stalled past 10 min; [run 45145713601](https://github.com/szTheory/schwaystation/actions/runs/45145713601), [run 45153046547](https://github.com/szTheory/schwaystation/actions/runs/45153046547), provisional
     outputs:
@@ -376,9 +382,12 @@ jobs:
   build:
     needs: [changes, openbios]
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     permissions:
       contents: read
       actions: read
@@ -576,9 +585,12 @@ jobs:
   asan:
     needs: [changes, openbios]
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-26.04
     timeout-minutes: 38 # 2 x 1120 s = 38 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
     steps:
@@ -649,9 +661,12 @@ jobs:
   nofp:
     needs: changes
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     name: nofp (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 3  # 3-minute floor; 2 x 27 s = 1 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
@@ -672,9 +687,12 @@ jobs:
   be32:
     needs: [changes, openbios]
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     name: be32 (${{ matrix.shard }})
     runs-on: ubuntu-26.04
     timeout-minutes: 109 # 2 x 3243 s = 109 min (2 samples), slowest be32; [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
@@ -759,9 +777,12 @@ jobs:
   hash-equality:
     needs: [changes, build, be32, wasm32]
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-26.04
     timeout-minutes: 5  # 5-minute floor; 2 x 8 s = 1 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
     steps:
@@ -805,9 +826,12 @@ jobs:
   wasm32:
     needs: [changes, openbios]
     if: >-
-      (needs.changes.outputs.heavy == 'true' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
-      needs.changes.outputs.duplicate_proof != 'true'
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-26.04
     timeout-minutes: 20  # run 47403045907 hit 12m during tests; prior full jobs took 8m30/10m16; provisional
     steps:
@@ -1137,13 +1161,9 @@ jobs:
           ID: ${{ needs.rehearsal.outputs.id }}
         run: sh scripts/publish.sh rehearsal-delete "$REHEARSAL_TAG" ${ID:+"$ID"}
 
-  # The one required check. GitHub reports a skipped job as success and skips
-  # a job whose dependency failed, so this always runs and requires every
-  # result to be success, except: a heavy job skipped when changes said
-  # heavy=false; title, perf, rehearsal and cleanup skipped outside pull
-  # requests; perf, rehearsal and cleanup skipped in a nested call that
-  # passes ref (release.yml's); and rehearsal and cleanup skipped when no
-  # release input changed.
+  # The one required check. GitHub reports skipped jobs as success, so this
+  # requires the exact dependency set and only allows light PR, exact-proven
+  # Main, non-PR title/perf/rehearsal/cleanup, and inapplicable rehearsal skips.
   ci-required:
     name: CI required
     if: always()
@@ -1161,16 +1181,27 @@ jobs:
           HEAVY: ${{ needs.changes.outputs.heavy }}
           CALLED: ${{ inputs.ref && 'true' || 'false' }}
           RELEASE_INPUTS: ${{ needs.changes.outputs.release_inputs }}
+          DUPLICATE_PROOF: ${{ needs.changes.outputs.duplicate_proof }}
+          REF: ${{ github.ref }}
         run: |
           # QUALITY_CI_ROLLUP_BEGIN
           set -e
-          echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" --arg release_inputs "$RELEASE_INPUTS" 'to_entries | all(
-            .value.result == "success"
-            or (.key == "title" and .value.result == "skipped" and $event != "pull_request")
-            or (.key == "perf" and .value.result == "skipped" and ($event != "pull_request" or $called == "true"))
-            or ((.key | IN("rehearsal", "cleanup")) and .value.result == "skipped"
-              and ($release_inputs != "true" or $event != "pull_request" or $called == "true"))
-            or ($heavy == "false" and .value.result == "skipped" and (.key | IN("changes", "hygiene", "title") | not)))'
+          echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" --arg release_inputs "$RELEASE_INPUTS" --arg duplicate_proof "$DUPLICATE_PROOF" --arg ref "$REF" '
+            def required: ["changes", "hygiene", "title", "gpu-reference", "openbios", "build", "asan", "nofp", "be32", "wasm32", "hash-equality", "perf", "rehearsal", "cleanup"];
+            def matrix_job: IN("gpu-reference", "openbios", "build", "asan", "nofp", "be32", "wasm32", "hash-equality");
+            def release_job: IN("rehearsal", "cleanup");
+            type == "object" and (keys | sort) == (required | sort) and
+            ($heavy == "true" or $heavy == "false") and
+            ($release_inputs == "true" or $release_inputs == "false") and
+            all(to_entries[]; (.value | type == "object") and (.value.result | type == "string" and IN("success", "failure", "cancelled", "skipped"))) and
+            all(to_entries[];
+              .value.result == "success"
+              or (.key == "title" and .value.result == "skipped" and $event != "pull_request")
+              or (.key == "perf" and .value.result == "skipped" and ($event != "pull_request" or $called == "true" or $heavy == "false"))
+              or ((.key | release_job) and .value.result == "skipped" and ($release_inputs != "true" or $event != "pull_request" or $called == "true" or $heavy == "false"))
+              or ((.key | matrix_job) and .value.result == "skipped" and $event == "pull_request" and $heavy == "false")
+              or ((.key | matrix_job) and .value.result == "skipped" and $event == "push" and $ref == "refs/heads/main" and $called == "false" and $duplicate_proof == "true")
+            )'
           # QUALITY_CI_ROLLUP_END
       - name: Checkout exact CI revision
         if: github.event_name == 'pull_request' && needs.changes.outputs.heavy == 'true' && !inputs.ref
