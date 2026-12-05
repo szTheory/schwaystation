@@ -2,7 +2,7 @@
 title: "Product roadmap (rolling)"
 summary: "Immediate / Near / Mid / Long direction for schwaystation with the evidence and promotion trigger for each horizon; ROADMAP.md is the execution contract, seeds hold the source narratives."
 read_when: "At every new-milestone and complete-milestone step, and when a finding changes priorities."
-updated: 2026-11-28
+updated: 2026-12-04
 ---
 
 # Product roadmap (rolling)
@@ -91,6 +91,23 @@ and disc. Retail bytes, paths and captures stay local under `ASSET_POLICY.md`; e
 title identity and predicates. One title does not change the 13,407-entry inventory or clear the experimental
 marker. **Trigger:** owner selected game playability as the next milestone after v2.0; Phase 17 starts with
 SEED-007.
+
+### Owner-local compatibility smoke candidates
+
+These are optional local feedback cases for later phases. They are not requirements, CI inputs, fixtures, or
+compatibility claims. Each result is scoped to the exact title, profile and media actually tested.
+
+| Candidate | Useful smoke signal |
+|---|---|
+| Ape Escape | Analog controls |
+| PaRappa the Rapper | Rhythm timing and input latency |
+| Gran Turismo 2 | Fast 3D racing; Arcade and Gran Turismo are separate discs |
+| Final Fantasy VII | Three-disc switching and video |
+| Metal Gear Solid | Disc switching, video and audio |
+| R-Type Delta | 2D action with 3D effects |
+| Vagrant Story | 3D scenes and effects |
+| Silent Hill | Fog, lighting and audio |
+| Point Blank 3 | Light-gun input |
 
 ## Near: v4.0 "States and movies" (SEED-002), v5.0 "The browser" (SEED-008)
 
