@@ -32,7 +32,8 @@ is_repo() {
     *) return 1 ;;
   esac
   case "$owner$name" in *[!A-Za-z0-9_.-]* | '') return 1 ;; esac
-  [ -n "$owner" ] && [ -n "$name" ] && [ "$name" != */* ]
+  case "$name" in */* | '') return 1 ;; esac
+  [ -n "$owner" ]
 }
 
 receipt() {

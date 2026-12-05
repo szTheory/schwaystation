@@ -1,5 +1,6 @@
 # Tests this directory registers: name<TAB>labels, labels sorted and comma-separated, lines sorted in byte order.
 ci.classify_policy	policy
+ci.main_tree_proof	policy
 ci.triage	policy
 docs.api_names	policy,portable
 docs.api_names.self_test	policy,portable

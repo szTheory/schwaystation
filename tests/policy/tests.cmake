@@ -3,9 +3,14 @@ set(policy_scripts ${CMAKE_CURRENT_LIST_DIR}/../cmake)
 
 # Fault prevented: a required workflow routing or measured quality check accepting a regression.
 schway_add_test(NAME ci.classify_policy
-  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/routes
+  COMMAND ${CMAKE_COMMAND} -DCASE=classify_policy -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/routes
     -P ${policy_scripts}/ci_route_controls.cmake
   LABELS policy TIMEOUT 30)
+# Fault prevented: accepting a stale, ambiguous or mismatched checkout receipt for Main CI.
+schway_add_test(NAME ci.main_tree_proof
+  COMMAND ${CMAKE_COMMAND} -DCASE=main_tree_proof -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/main-tree-proof
+    -P ${policy_scripts}/ci_route_controls.cmake
+  LABELS policy TIMEOUT 120)
 schway_add_test(NAME policy.quality_metrics
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/quality
     -P ${policy_scripts}/quality_controls.cmake

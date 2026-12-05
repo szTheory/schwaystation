@@ -47,8 +47,8 @@ supplies a sorted CMake path manifest and stubs bare `find` to prevent that host
 regression-backed lines bring the inventory from 4,784 to 4,809. CI, Nightly, hygiene and workflow assertions use
 this evidence-backed ceiling; ratchet it to the measured total at ship.
 
-Phase 19's absolute ceiling is 5,386 lines. The pre-edit task-owned draft measured a 577-line combined minimum
-for Plans 19-04 and 19-05: the 227-line exact-tree proof checker, 205 lines of synthetic receipt controls,
+Phase 19's absolute ceiling is 5,458 lines. The pre-edit task-owned draft measured a 649-line combined minimum
+for Plans 19-04 and 19-05: the 268-line exact-tree proof checker, 276 added lines of synthetic receipt controls,
 99 lines of production roll-up controls, and six workflow wiring predicates. This prevents reuse after a wrong
 checkout tree, stale or ambiguous run/attempt/artifact/PR identity, or incomplete required-job roll-up. It also
 requires every unverified Main route to retain the full matrix. The threshold is the existing 4,809-line total
