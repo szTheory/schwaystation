@@ -192,6 +192,16 @@ schway_add_test(NAME cpu.exception.dbe_unmapped_read
   COMMAND schwaystation-test-exception dbe_unmapped_read
   LABELS cpu portable TIMEOUT 10)
 
+# Fault prevented: reset-ROM DBE provenance or its authored BEV handler is lost.
+schway_add_test(NAME cpu.exception.reset_rom_dbe
+  COMMAND schwaystation-test-exception reset_rom_dbe
+  LABELS cpu portable TIMEOUT 10)
+
+# Fault prevented: reset-ROM DEV0 continuation or its load delay is lost.
+schway_add_test(NAME cpu.exception.reset_rom_dev0
+  COMMAND schwaystation-test-exception reset_rom_dev0
+  LABELS cpu portable TIMEOUT 10)
+
 # Fault prevented: a fetch from nowhere that executes zeros, or reports a data error.
 schway_add_test(NAME cpu.exception.ibe_unmapped_fetch
   COMMAND schwaystation-test-exception ibe_unmapped_fetch

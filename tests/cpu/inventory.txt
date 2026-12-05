@@ -48,6 +48,8 @@ cpu.exception.irq_with_queued_stores	cpu,portable
 cpu.exception.overflow_add	cpu,portable
 cpu.exception.priority	cpu,portable
 cpu.exception.reserved_instruction	cpu,portable
+cpu.exception.reset_rom_dbe	cpu,portable
+cpu.exception.reset_rom_dev0	cpu,portable
 cpu.exception.syscall_bd	cpu,portable
 cpu.exception.syscall_epc	cpu,portable
 cpu.timing.div_36	cpu,portable

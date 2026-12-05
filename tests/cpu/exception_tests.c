@@ -21,10 +21,13 @@
 #define MTC0_WORD(rt, rd) (0x40800000u | ((rt) << 16) | ((rd) << 11))
 #define RFE_WORD 0x42000010u
 #define ITYPE(op, rs, rt, imm) (((op) << 26) | ((rs) << 21) | ((rt) << 16) | ((imm) & 0xFFFFu))
+#define LUI_WORD(rt, imm) ITYPE(0x0Fu, 0u, rt, imm)
+#define ORI_WORD(rt, rs, imm) ITYPE(0x0Du, rs, rt, imm)
 #define LH_WORD(rt, off, base) ITYPE(0x21u, base, rt, off)
 #define LBU_WORD(rt, off, base) ITYPE(0x24u, base, rt, off)
 #define LW_WORD(rt, off, base) ITYPE(0x23u, base, rt, off)
 #define SW_WORD(rt, off, base) ITYPE(0x2Bu, base, rt, off)
+#define J_WORD(target) (0x08000000u | (((target) >> 2) & 0x03FFFFFFu))
 /* COP1's first instruction word (BC1F with no offset needs no operands), a
    command of the GTE and a register move of it. */
 #define COP1_WORD 0x44000000u
@@ -40,6 +43,8 @@
 #define SR_CU2 0x40000000u
 #define VECTOR_RAM 0x80000080u
 #define VECTOR_BEV 0xBFC00180u
+#define RESET_ROM_PC 0xBFC00000u
+#define RESET_MAILBOX 0xA0002000u
 
 /* The I/O-page gap at 1F801030h, used to retain true-gap DBE/IBE controls. */
 #define I_MASK_KSEG1 0xBF801074u
@@ -59,6 +64,65 @@ static void test_free(void *user, void *ptr, size_t size)
     (void)user;
     (void)size;
     free(ptr);
+}
+
+static void rom_put_word(uint8_t *rom, uint32_t offset, uint32_t word)
+{
+    rom[offset] = (uint8_t)word;
+    rom[offset + 1u] = (uint8_t)(word >> 8);
+    rom[offset + 2u] = (uint8_t)(word >> 16);
+    rom[offset + 3u] = (uint8_t)(word >> 24);
+}
+
+static void rom_put_words(uint8_t *rom, uint32_t offset, const uint32_t *words, size_t count)
+{
+    for (size_t i = 0u; i < count; i++) {
+        rom_put_word(rom, offset + (uint32_t)(4u * i), words[i]);
+    }
+}
+
+static schway *reset_rom_instance(uint8_t *rom)
+{
+    if (rom == NULL) {
+        CHECK(rom != NULL);
+        return NULL;
+    }
+    schway_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.size = (uint32_t)sizeof cfg;
+    cfg.allocator.alloc = test_alloc;
+    cfg.allocator.free = test_free;
+    schway *inst = NULL;
+    schway_status status = schway_create(&cfg, &inst);
+    CHECK_EQ_U64(status, SCHWAY_STATUS_OK);
+    if (status != SCHWAY_STATUS_OK || inst == NULL) {
+        free(rom);
+        schway_destroy(inst);
+        return NULL;
+    }
+    status = schway_load_bios(inst, rom, SCHWAY_BIOS_SIZE);
+    CHECK_EQ_U64(status, SCHWAY_STATUS_OK);
+    free(rom);
+    if (status != SCHWAY_STATUS_OK) {
+        schway_destroy(inst);
+        return NULL;
+    }
+    status = schway_reset(inst, SCHWAY_RESET_POWER);
+    CHECK_EQ_U64(status, SCHWAY_STATUS_OK);
+    if (status != SCHWAY_STATUS_OK) {
+        schway_destroy(inst);
+        return NULL;
+    }
+    return inst;
+}
+
+static uint32_t reset_mailbox_read(const schway *inst, uint32_t offset)
+{
+    uint32_t value = 0u;
+    CHECK_EQ_U64(schway_peek(inst, SCHWAY_SPACE_RAM,
+                             (RESET_MAILBOX & 0x1FFFFFFFu) + offset, 4u, &value),
+                 SCHWAY_STATUS_OK);
+    return value;
 }
 
 /* Kernel mode, interrupts off, RAM vectors: the state the guest sees once its
@@ -585,6 +649,143 @@ static void ibe_unmapped_fetch(void)
     }
 }
 
+/* A fresh reset-ROM guest continues through empty DEV0's LBU delay slot,
+   records the reset SR and reaches its own mailbox completion marker. Empty
+   DEV0 reads return all ones and the dependent instruction sees the old
+   register value (docs/hardware/bus.md, Empty expansion reads; docs/hardware/cpu.md,
+   Delay latches). The ROM also owns the documented BEV handler entry
+   (docs/hardware/cop0.md, Entry) that writes a different marker if execution traps.
+   Fault prevented: an empty-device read diverted from ordinary reset code, or
+   a load result visible before the immediately following store. */
+static void reset_rom_dev0(void)
+{
+    static const uint32_t startup[] = {
+        LUI_WORD(8u, 0xA000u), ORI_WORD(8u, 8u, 0x2000u),
+        SW_WORD(0u, 0u, 8u), SW_WORD(0u, 4u, 8u), SW_WORD(0u, 8u, 8u),
+        SW_WORD(0u, 12u, 8u), SW_WORD(0u, 16u, 8u), SW_WORD(0u, 20u, 8u),
+        SW_WORD(0u, 24u, 8u), SW_WORD(0u, 28u, 8u),
+        LUI_WORD(9u, 0x1F00u), LUI_WORD(10u, 0x1234u), ORI_WORD(10u, 10u, 0x5678u),
+        MFC0_WORD(11u, 12u), NOP_WORD, SW_WORD(11u, 8u, 8u),
+    };
+    static const uint32_t guest[] = {
+        LBU_WORD(10u, 0u, 9u), SW_WORD(10u, 0u, 8u), SW_WORD(10u, 4u, 8u),
+        LUI_WORD(12u, 0xD3C0u), ORI_WORD(12u, 12u, 0xDE17u), SW_WORD(12u, 12u, 8u),
+        J_WORD(RESET_ROM_PC + (uint32_t)(4u * (sizeof startup / sizeof startup[0] + 6u))),
+        NOP_WORD,
+    };
+    static const uint32_t handler[] = {
+        LUI_WORD(8u, 0xA000u), ORI_WORD(8u, 8u, 0x2000u),
+        LUI_WORD(12u, 0xECCE), ORI_WORD(12u, 12u, 0x7701u), SW_WORD(12u, 16u, 8u),
+        J_WORD(VECTOR_BEV + 20u), NOP_WORD,
+    };
+    uint8_t *rom = (uint8_t *)calloc(1u, SCHWAY_BIOS_SIZE);
+    CHECK(rom != NULL);
+    if (rom == NULL) {
+        return;
+    }
+    rom_put_words(rom, 0u, startup, sizeof startup / sizeof startup[0]);
+    rom_put_words(rom, (uint32_t)(4u * (sizeof startup / sizeof startup[0])),
+                  guest, sizeof guest / sizeof guest[0]);
+    rom_put_words(rom, VECTOR_BEV - RESET_ROM_PC, handler, sizeof handler / sizeof handler[0]);
+    schway *inst = reset_rom_instance(rom);
+    if (inst == NULL) {
+        return;
+    }
+    CHECK_EQ_HEX(inst->cpu.pc, RESET_ROM_PC);
+    CHECK_EQ_HEX(cop0(inst, SCHWAY__COP0_SR) & SR_BEV, SR_BEV);
+    schway_budget budget = {(uint32_t)sizeof budget, 0u, 8192u};
+    schway_run_result result;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    uint64_t before = inst->ticks;
+    CHECK_EQ_U64(schway_run(inst, &budget, &result), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(result.stop, SCHWAY_STOP_BUDGET);
+    CHECK(result.ticks > before && result.ticks <= before + budget.max_cycles + 1024u);
+    CHECK_EQ_U64(result.fault_present, 0u);
+    CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 0u), 0x12345678u);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 4u), 0x000000FFu);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 8u) & SR_BEV, SR_BEV);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 12u), 0xD3C0DE17u);
+    CHECK_EQ_U64(reset_mailbox_read(inst, 16u), 0u);
+    schway_destroy(inst);
+}
+
+/* A fresh reset-ROM guest reads from a true I/O-page gap, then its own BEV
+   handler records Cause and EPC before looping. The ordinary-path marker must
+   stay absent, BadVaddr must stay at its reset value, and the failed load must
+   leave its destination unchanged (docs/hardware/cop0.md, Entry; docs/hardware/bus.md,
+   Gaps).
+   Fault prevented: a real reset-path bus error that misses the BEV handler,
+   changes BadVaddr, or completes as if the gap had answered. */
+static void reset_rom_dbe(void)
+{
+    static const uint32_t startup[] = {
+        LUI_WORD(8u, 0xA000u), ORI_WORD(8u, 8u, 0x2000u),
+        SW_WORD(0u, 0u, 8u), SW_WORD(0u, 4u, 8u), SW_WORD(0u, 8u, 8u),
+        SW_WORD(0u, 12u, 8u), SW_WORD(0u, 16u, 8u), SW_WORD(0u, 20u, 8u),
+        SW_WORD(0u, 24u, 8u),
+        LUI_WORD(9u, 0xBF80u), ORI_WORD(9u, 9u, 0x1030u),
+        LUI_WORD(10u, 0x1234u), ORI_WORD(10u, 10u, 0x5678u),
+        MFC0_WORD(11u, 12u), NOP_WORD, SW_WORD(11u, 4u, 8u),
+        SW_WORD(10u, 0u, 8u),
+    };
+    static const uint32_t guest[] = {
+        LW_WORD(10u, 0u, 9u),
+        LUI_WORD(12u, 0xBAD0u), ORI_WORD(12u, 12u, 0xF00Du), SW_WORD(12u, 20u, 8u),
+        J_WORD(RESET_ROM_PC + (uint32_t)(4u *
+                (sizeof startup / sizeof startup[0] + 4u))),
+        NOP_WORD,
+    };
+    static const uint32_t handler[] = {
+        LUI_WORD(8u, 0xA000u), ORI_WORD(8u, 8u, 0x2000u),
+        MFC0_WORD(11u, SCHWAY__COP0_CAUSE), NOP_WORD, SW_WORD(11u, 8u, 8u),
+        MFC0_WORD(12u, SCHWAY__COP0_EPC), NOP_WORD, SW_WORD(12u, 12u, 8u),
+        LUI_WORD(13u, 0xECCE), ORI_WORD(13u, 13u, 0x7702u), SW_WORD(13u, 16u, 8u),
+        J_WORD(VECTOR_BEV + 44u), NOP_WORD,
+    };
+    uint8_t *rom = (uint8_t *)calloc(1u, SCHWAY_BIOS_SIZE);
+    CHECK(rom != NULL);
+    if (rom == NULL) {
+        return;
+    }
+    rom_put_words(rom, 0u, startup, sizeof startup / sizeof startup[0]);
+    rom_put_words(rom, (uint32_t)(4u * (sizeof startup / sizeof startup[0])),
+                  guest, sizeof guest / sizeof guest[0]);
+    rom_put_words(rom, VECTOR_BEV - RESET_ROM_PC, handler, sizeof handler / sizeof handler[0]);
+    schway *inst = reset_rom_instance(rom);
+    if (inst == NULL) {
+        return;
+    }
+    const uint32_t fault_pc = RESET_ROM_PC +
+                              (uint32_t)(4u * (sizeof startup / sizeof startup[0]));
+    const uint32_t initial_badvaddr = cop0(inst, SCHWAY__COP0_BADVADDR);
+    CHECK_EQ_HEX(inst->cpu.pc, RESET_ROM_PC);
+    CHECK_EQ_HEX(cop0(inst, SCHWAY__COP0_SR) & SR_BEV, SR_BEV);
+    schway_budget budget = {(uint32_t)sizeof budget, 0u, 8192u};
+    schway_run_result result;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    const uint64_t before = inst->ticks;
+    CHECK_EQ_U64(schway_run(inst, &budget, &result), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(result.stop, SCHWAY_STOP_BUDGET);
+    CHECK(result.ticks > before && result.ticks <= before + budget.max_cycles + 1024u);
+    CHECK_EQ_U64(result.fault_present, 1u);
+    CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_UNMAPPED_READ);
+    CHECK_EQ_HEX(inst->fault.addr, UNMAPPED_KSEG1);
+    CHECK_EQ_HEX(inst->fault.pc, fault_pc);
+    CHECK_EQ_HEX(inst->cpu.r[10], 0x12345678u);
+    CHECK_EQ_U64(inst->cpu.load_reg, SCHWAY__CPU_NO_LOAD);
+    CHECK_EQ_HEX(cop0(inst, SCHWAY__COP0_BADVADDR), initial_badvaddr);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 0u), 0x12345678u);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 4u) & SR_BEV, SR_BEV);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 8u) & 0x8000007Cu, 0x0000001Cu);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 12u), fault_pc);
+    CHECK_EQ_HEX(reset_mailbox_read(inst, 16u), 0xECCE7702u);
+    CHECK_EQ_U64(reset_mailbox_read(inst, 20u), 0u);
+    schway_destroy(inst);
+}
+
 /* When an interrupt and an exception of the instruction itself fall on the same
    instruction the order is data AdEL, AdES and DBE, then overflow, then the
    interrupt, then SYSCALL, BREAK, RI and CpU, then the fetch's AdEL and IBE
@@ -1044,6 +1245,8 @@ int main(int argc, char **argv)
         {"bev_vectors", bev_vectors},
         {"dev0_preboot", dev0_preboot},
         {"dbe_unmapped_read", dbe_unmapped_read},
+        {"reset_rom_dev0", reset_rom_dev0},
+        {"reset_rom_dbe", reset_rom_dbe},
         {"ibe_unmapped_fetch", ibe_unmapped_fetch},
         {"priority", priority},
         {"irq_with_queued_stores", irq_with_queued_stores},
