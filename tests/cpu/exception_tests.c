@@ -22,6 +22,7 @@
 #define RFE_WORD 0x42000010u
 #define ITYPE(op, rs, rt, imm) (((op) << 26) | ((rs) << 21) | ((rt) << 16) | ((imm) & 0xFFFFu))
 #define LH_WORD(rt, off, base) ITYPE(0x21u, base, rt, off)
+#define LBU_WORD(rt, off, base) ITYPE(0x24u, base, rt, off)
 #define LW_WORD(rt, off, base) ITYPE(0x23u, base, rt, off)
 #define SW_WORD(rt, off, base) ITYPE(0x2Bu, base, rt, off)
 /* COP1's first instruction word (BC1F with no offset needs no operands), a
@@ -40,10 +41,9 @@
 #define VECTOR_RAM 0x80000080u
 #define VECTOR_BEV 0xBFC00180u
 
-/* The registers' addresses on the uncached segment: I_MASK, and a word of the
-   unused expansion region 1, which raises a bus error on a read or a fetch. */
+/* The I/O-page gap at 1F801030h, used to retain true-gap DBE/IBE controls. */
 #define I_MASK_KSEG1 0xBF801074u
-#define UNMAPPED_KSEG1 0xBF000000u
+#define UNMAPPED_KSEG1 0xBF801030u
 
 #define CODE 0x80001000u
 #define DATA 0x80002000u
@@ -469,10 +469,10 @@ static void bev_vectors(void)
     }
 }
 
-/* A load from an address no device answers is a data bus error (DBE, ExcCode 7)
+/* A load from a true I/O-page gap is a data bus error (DBE, ExcCode 7)
    with EPC the instruction, no BadVaddr, no load pending and rt untouched, and
-   the first fault names it. The expansion region 1 is unused here (psx-spx
-   Memory Map; docs/hardware/cpu.md, Loads and stores).
+   the first fault names it. The same I/O gap is measured as a true bus error
+   (psx.wiki CPU Bus Gaps; docs/hardware/cpu.md, Loads and stores).
    Fault prevented: a read from nowhere that returns zero without a trap, or one
    that writes BadVaddr, which only address errors do. */
 static void dbe_unmapped_read(void)
@@ -488,6 +488,43 @@ static void dbe_unmapped_read(void)
     CHECK_EQ_HEX(inst->cpu.r[2], 0x1234u);
     CHECK_EQ_U64(inst->cpu.load_reg, SCHWAY__CPU_NO_LOAD);
     CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_UNMAPPED_READ);
+    schway_destroy(inst);
+}
+
+/* A preboot byte read from empty DEV0 completes with FFh. The following store
+   consumes the old register value, while the next sees the loaded value; both
+   sentinel words prove execution continued before any exception handler was
+   installed (docs/hardware/bus.md, Empty expansion reads).
+   Fault prevented: a real BIOS preboot read diverted to an uninstalled vector. */
+static void dev0_preboot(void)
+{
+    schway *inst = make();
+    const uint32_t data_uncached = 0xA0002000u;
+    inst->cpu.r[1] = 0x1F000000u;
+    inst->cpu.r[2] = data_uncached;
+    inst->cpu.r[3] = 0x12345678u;
+    put(inst, CODE, LBU_WORD(3u, 0u, 1u));
+    put(inst, CODE + 4u, SW_WORD(3u, 0u, 2u));
+    put(inst, CODE + 8u, SW_WORD(3u, 4u, 2u));
+    step(inst, CODE);
+    CHECK_EQ_HEX(inst->cpu.pc, CODE + 4u);
+    CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
+    next(inst);
+    CHECK_EQ_HEX(inst->cpu.pc, CODE + 8u);
+    CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
+    next(inst);
+    CHECK_EQ_HEX(inst->cpu.pc, CODE + 12u);
+    CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
+    CHECK_EQ_U64(exc_code(inst), 0u);
+    CHECK_EQ_HEX(inst->cpu.r[3], 0xFFu);
+    CHECK_EQ_U64(inst->cpu.load_reg, SCHWAY__CPU_NO_LOAD);
+    uint32_t first = 0u;
+    uint32_t second = 0u;
+    uint32_t cycles = 0u;
+    CHECK_EQ_U64(schway__bus_read(inst, 0xA0002000u, 4u, &first, &cycles), 0u);
+    CHECK_EQ_U64(schway__bus_read(inst, 0xA0002004u, 4u, &second, &cycles), 0u);
+    CHECK_EQ_HEX(first, 0x12345678u);
+    CHECK_EQ_HEX(second, 0xFFu);
     schway_destroy(inst);
 }
 
@@ -507,6 +544,24 @@ static void ibe_unmapped_fetch(void)
     CHECK_EQ_HEX(inst->cpu.pc, VECTOR_RAM);
     CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_UNMAPPED_FETCH);
     schway_destroy(inst);
+
+    /* Empty expansions keep the existing fetch-fault model even though their
+       data reads return all ones. The measured empty-device test does not
+       cover instruction fetches. */
+    static const uint32_t expansions[2] = {0xBF000000u, 0xBFA00000u};
+    static const uint32_t devices[2] = {SCHWAY__DEV_EXP1, SCHWAY__DEV_EXP3};
+    for (size_t i = 0u; i < 2u; i++) {
+        inst = make();
+        inst->cpu.cop0.r[SCHWAY__COP0_BADVADDR] = 0x0BADC0DEu;
+        step(inst, expansions[i]);
+        CHECK_EQ_U64(exc_code(inst), 6u);
+        CHECK_EQ_HEX(cop0(inst, SCHWAY__COP0_EPC), expansions[i]);
+        CHECK_EQ_HEX(cop0(inst, SCHWAY__COP0_BADVADDR), 0x0BADC0DEu);
+        CHECK_EQ_HEX(inst->cpu.pc, VECTOR_RAM);
+        CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_UNMAPPED_FETCH);
+        CHECK_EQ_U64(inst->fault.device, devices[i]);
+        schway_destroy(inst);
+    }
 
     /* User mode may fetch only from KUSEG. KSEG0, KSEG1 and the BIOS window
        all raise a guest AdEL before touching the bus; the vector handler runs
@@ -987,6 +1042,7 @@ int main(int argc, char **argv)
         {"break_bd", break_bd},
         {"irq_masked_sr", irq_masked_sr},
         {"bev_vectors", bev_vectors},
+        {"dev0_preboot", dev0_preboot},
         {"dbe_unmapped_read", dbe_unmapped_read},
         {"ibe_unmapped_fetch", ibe_unmapped_fetch},
         {"priority", priority},
