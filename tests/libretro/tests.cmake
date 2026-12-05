@@ -280,6 +280,15 @@ schway_add_test(NAME libretro.frame_budget.recovery
     ${PROJECT_BINARY_DIR}/tests/libretro-frame-budget-recovery/guest.exe
   LABELS libretro portable TIMEOUT 60)
 
+# Fault prevented: repeated guest GP1 resets escape the existing field bound,
+# emit incomplete output, or fail to recover after an owned guest release.
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/libretro-frame-budget-repeated)
+schway_add_test(NAME libretro.frame_budget.repeated
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> frame-budget-repeated
+    ${PROJECT_BINARY_DIR}/tests/libretro-frame-budget-repeated/guest.exe
+  LABELS libretro portable TIMEOUT 60)
+
 schway_add_test(NAME libretro.options.profile
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
     $<TARGET_FILE:schwaystation_libretro> options-profile
