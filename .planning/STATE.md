@@ -6,15 +6,15 @@ current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 06
 status: executing
-last_updated: "2026-12-05T21:16:46Z"
+last_updated: "2026-12-05T21:46:14Z"
 last_activity: 2026-12-05
-last_activity_desc: Completed Plan 19-11 mixed-mode ISO probe repair and resumed the pending Plan 19-06 retail acceptance.
-state_head: 387e29cf984ae26670a227513f364bb132135ec8
+last_activity_desc: Completed Plan 19-12; the local metadata-only probe now resolves PAL, and Plan 19-06 resumes at the RetroArch live-session check.
+state_head: 718aa14d9604a506f1f0575b02e6b3b392065165
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 42
-  completed_plans: 40
+  total_plans: 43
+  completed_plans: 41
   percent: 67
 ---
 
@@ -31,9 +31,9 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 Phase: 19 (One retail game plays locally) — EXECUTING
 Current Plan: 06
-Total Plans in Phase: 11
+Total Plans in Phase: 12
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plan 19-11 is complete. Plan 19-06 resumes for local retail acceptance; Plan 19-07 remains pending.
+Status: Plans 19-11 and 19-12 are complete. Plan 19-06 resumes for the RetroArch live-session acceptance; Plan 19-07 remains pending.
 Last activity: 2026-12-05 — owner observed the title stop at the intro logo, with no gameplay progression and very slow audio.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
@@ -88,7 +88,11 @@ the retail root cause or complete RETAIL-01/COMPAT-04. Plan 19-11 is complete; r
 
 Runtime/model: Codex / GPT-6 (exact deployed model ID unavailable). Research and adversarial plan review used gpt-6-luna xhigh. Implementation, focused independent review and verification took about 15 minutes.
 
-A fresh session-correlated RetroArch log showed automatic profile fallback after the metadata probe failed. A controlled runner comparison completed under both automatic and explicit PAL profiles with distinct frame, VRAM and PCM results; raw hashes were discarded. Source inspection located the reject condition: the probe compared the PVD-declared volume size to only the first data-track length. Plan 19-11 now separates full-disc TOC bounds from readable data-track bounds and adds a generated two-track regression to the existing `disc.cnf` selector. Its independent plan check and focused code review passed; the regression passes 1/1. No hosted CI ran for this localized repair. The selected retail session remains unplayable until rechecked; RETAIL-01 and COMPAT-04 remain pending. Resume Plan 19-06. No private media paths, hashes, sector counts, BIOS data or captures were retained.
+A fresh session-correlated RetroArch log showed automatic profile fallback after the metadata probe failed. A controlled runner comparison completed under both automatic and explicit PAL profiles with distinct frame, VRAM and PCM results; raw hashes were discarded. Source inspection located the reject condition: the probe compared the PVD-declared volume size to only the first data-track length. Plan 19-11 now separates full-disc TOC bounds from readable data-track bounds and adds a generated two-track regression to the existing `disc.cnf` selector. Its independent plan check and focused code review passed; the regression passes 1/1. No hosted CI ran for this localized repair. A subsequent local metadata probe exposed a terminal SYSTEM.CNF EOF parse rejection, fixed by Plan 19-12. The local runner probe now resolves PAL / Europe but does not boot or play the game; RETAIL-01 and COMPAT-04 remain pending. No private media paths, CNF text, hashes, sector counts, BIOS data or captures were retained.
+
+### Phase 19 Plan 12 SYSTEM.CNF EOF compatibility (2026-12-05)
+
+Runtime/model: Codex / GPT-6 (exact deployed model ID unavailable). Active work took about 26 minutes; the independent plan and code reviewers found no blockers. Temporary diagnostics distinguished a terminal EOF marker from embedded controls; the instrumented header was restored from its exact backup, the runner rebuilt without diagnostic code, and the task-specific temporary directory was removed. The change accepts one final marker under the existing 2,047-byte raw bound and keeps embedded, repeated and post-marker bytes invalid. The generated disc.cnf regression passed 1/1. The local metadata-only runner probe now resolves PAL / Europe; its boot/play fields remain unknown. The shell environment cannot access the RetroArch app or configured core directory, so the newly built libretro core has not been installed or loaded for a live session. RETAIL-01 and COMPAT-04 remain pending.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 

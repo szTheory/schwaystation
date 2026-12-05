@@ -1012,6 +1012,14 @@ static int test_cnf(const char *directory)
         "TCB = 64\r\n"
         "EVENT = 256\r\n"
         "STACK = 801FFF00h\r\n";
+    static const char valid_eof[] =
+        "BOOT = cdrom:\\SLUS_123.45;1\r\n"
+        "TCB = 64\r\n"
+        "EVENT = 256\r\n"
+        "STACK = 801FFF00h\r\n\x1a";
+    static const char embedded_eof[] = "BOOT = cdrom:\\SLUS_123.45;1\x1a\r\n";
+    static const char repeated_eof[] = "BOOT = cdrom:\\SLUS_123.45;1\x1a\x1a";
+    static const char post_eof[] = "BOOT = cdrom:\\SLUS_123.45;1\x1aX\r\n";
     static const char unsafe_boot[] = "BOOT = CDROM:\\..\\SLUS_123.45;1\n";
     static const char bad_tcb[] = "BOOT = CDROM:\\SLUS_123.45;1\nTCB = 65\n";
     static const char bad_event[] = "BOOT = CDROM:\\SLUS_123.45;1\nEVENT = 257\n";
@@ -1036,6 +1044,38 @@ static int test_cnf(const char *directory)
           metadata.tcb == 0x40u && metadata.event == 0x100u &&
           metadata.stack == UINT32_C(0x801fff00),
           "expected normalized boot name and bounded TCB/EVENT/STACK values");
+    CHECK(schway_disc_image_parse_system_cnf((const uint8_t *)valid_eof,
+                                              sizeof valid_eof - 1u, &metadata) ==
+              SCHWAY_DISC_IMAGE_OK && strcmp(metadata.boot_name, "SLUS_123.45") == 0,
+          "expected SYSTEM.CNF with one final DOS EOF marker to parse");
+    before = metadata;
+    CHECK(schway_disc_image_parse_system_cnf((const uint8_t *)embedded_eof,
+                                              sizeof embedded_eof - 1u, &metadata) ==
+              SCHWAY_DISC_IMAGE_BAD_SYSCNF &&
+          schway_disc_image_parse_system_cnf((const uint8_t *)repeated_eof,
+                                              sizeof repeated_eof - 1u, &metadata) ==
+              SCHWAY_DISC_IMAGE_BAD_SYSCNF &&
+          schway_disc_image_parse_system_cnf((const uint8_t *)post_eof,
+                                              sizeof post_eof - 1u, &metadata) ==
+              SCHWAY_DISC_IMAGE_BAD_SYSCNF &&
+          memcmp(&metadata, &before, sizeof metadata) == 0,
+          "expected invalid SYSTEM.CNF EOF marker placements to preserve metadata");
+
+    uint8_t max_eof[SCHWAY_DISC_SYSTEM_CNF_MAX_BYTES];
+    size_t valid_size = sizeof valid - 1u;
+    memcpy(max_eof, valid, valid_size);
+    memset(max_eof + valid_size, '#', sizeof max_eof - valid_size - 1u);
+    max_eof[sizeof max_eof - 1u] = 0x1au;
+    CHECK(schway_disc_image_parse_system_cnf(max_eof, sizeof max_eof, &metadata) ==
+              SCHWAY_DISC_IMAGE_OK,
+          "expected the raw SYSTEM.CNF size cap to include its final marker");
+    uint8_t oversized_eof[SCHWAY_DISC_SYSTEM_CNF_MAX_BYTES + 1u];
+    memcpy(oversized_eof, max_eof, sizeof max_eof);
+    oversized_eof[sizeof oversized_eof - 2u] = '#';
+    oversized_eof[sizeof oversized_eof - 1u] = 0x1au;
+    CHECK(schway_disc_image_parse_system_cnf(oversized_eof, sizeof oversized_eof,
+                                              &metadata) == SCHWAY_DISC_IMAGE_BAD_SYSCNF,
+          "expected a SYSTEM.CNF plus final marker beyond the raw size cap to fail");
     before = metadata;
     CHECK(schway_disc_image_parse_system_cnf((const uint8_t *)unsafe_boot,
                                               sizeof unsafe_boot - 1u, &metadata) ==
@@ -1054,7 +1094,8 @@ static int test_cnf(const char *directory)
               SCHWAY_DISC_IMAGE_BAD_SYSCNF,
           "expected SYSTEM.CNF longer than 2,047 bytes to fail at the bound");
 
-    CHECK(write_probe_iso(path, valid, sizeof valid - 1u, "SLUS_123.45", 0, 24u, 20u),
+    CHECK(write_probe_iso(path, valid_eof, sizeof valid_eof - 1u,
+                          "SLUS_123.45", 0, 24u, 20u),
           "could not create valid metadata ISO");
     memset(&probe, 0, sizeof probe);
     schway_host_disc_probe_status probe_status = schway__disc_probe_image(path, &probe);
@@ -1068,7 +1109,7 @@ static int test_cnf(const char *directory)
     CHECK(probe_status == SCHWAY_HOST_DISC_PROBE_OK &&
           strcmp(probe.boot_name, "SLUS_123.45") == 0 &&
           strcmp(probe.serial, "SLUS-12345") == 0 && probe.exe_size == 2048u,
-          "expected the identity probe to use the shared parser and resolve its boot file");
+          "expected the SYSTEM.CNF EOF-marker probe to resolve its boot file");
     schway__disc_probe_dispose(&probe);
 
     CHECK(write_probe_iso(path, unsafe_boot, sizeof unsafe_boot - 1u, "SLUS_123.45", 0, 24u, 20u),
