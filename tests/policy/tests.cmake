@@ -11,6 +11,11 @@ schway_add_test(NAME ci.main_tree_proof
   COMMAND ${CMAKE_COMMAND} -DCASE=main_tree_proof -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/main-tree-proof
     -P ${policy_scripts}/ci_route_controls.cmake
   LABELS policy TIMEOUT 120)
+# Fault prevented: a missing, failed, cancelled or unexplained required job passing the real roll-up.
+schway_add_test(NAME ci.required_rollup
+  COMMAND ${CMAKE_COMMAND} -DCASE=required_rollup -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/required-rollup
+    -P ${policy_scripts}/ci_route_controls.cmake
+  LABELS policy TIMEOUT 30)
 schway_add_test(NAME policy.quality_metrics
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/quality
     -P ${policy_scripts}/quality_controls.cmake
