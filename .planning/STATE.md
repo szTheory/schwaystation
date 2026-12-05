@@ -6,11 +6,11 @@ current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: Not started
 status: planning
-stopped_at: Phase 18 verified; complete its ship/release before planning Phase 19
-last_updated: "2026-12-04T17:04:41.865Z"
+stopped_at: Phase 19 context gathered
+last_updated: "2026-12-05T01:39:20.663Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 18 goal verification passed 26/26; PR #52 needs exact-head CI and ship/release
-state_head: 2d46cc692b5ef35aacd59f37d899ea4f9ec21136
+last_activity_desc: Phase 19 context gathered (Codex / GPT-6).
+state_head: ea386f6202ffeee5fdf53556a624abfec5214cd3
 progress:
   total_phases: 3
   completed_phases: 2
@@ -26,16 +26,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-30)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Plan and deliver the integrated homebrew RetroArch proof in Phase 18.
+**Current focus:** Plan Phase 19 and investigate the local retail boot failure.
 
 ## Current Position
 
-Phase: 19 — One retail game plays locally (not started; wait for Phase 18 release)
+Phase: 19 — One retail game plays locally (planning after v0.18.0 release)
 Current Plan: Not started
 Total Plans in Phase: Not planned
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Phase 18 is verified; do not plan Phase 19 until Phase 18 ships and releases
-Last activity: 2026-12-04 — Phase 18 passed verification; waiting for ship/release before Phase 19
+Status: planning
+Last activity: 2026-12-04 — Phase 19 context gathered (Codex / GPT-6).
 
 ### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
 
@@ -4251,9 +4251,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-01T05:06:29.085Z
-Stopped at: Phase 18 complete, ready to plan Phase 19
-Resume file: None
+Last session: 2026-12-05T01:35:12.948Z
+Stopped at: Phase 19 context gathered
+Resume file: .planning/phases/19-one-retail-game-plays-locally/19-CONTEXT.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 
