@@ -47,6 +47,7 @@ typedef struct schway__iso_source {
     uint32_t sector_bytes;
     uint32_t user_offset;
     uint32_t sector_count;
+    uint32_t volume_sector_count;
     uint32_t data_start_lba;
     uint32_t track1_start_lba;
     uint32_t track1_sector_count;
@@ -87,6 +88,10 @@ typedef struct schway__iso_record {
     const uint8_t *name;
     size_t name_size;
 } schway__iso_record;
+
+static int schway__cue_volume_sector_count(const char *path,
+                                          uint32_t data_track_index,
+                                          uint32_t *volume_sector_count);
 
 typedef enum schway__iso_find_status {
     SCHWAY__ISO_FIND_OK = 0,
@@ -223,16 +228,16 @@ static int schway__iso_read_at(const schway__iso_source *source, uint64_t offset
 }
 
 static int schway__iso_extent_ok(uint32_t extent, uint32_t size,
-                                 uint32_t volume_sectors)
+                                 uint32_t data_track_sectors)
 {
     uint64_t sectors = ((uint64_t)size + SCHWAY__ISO_SECTOR_SIZE - 1u) /
                        SCHWAY__ISO_SECTOR_SIZE;
-    return (uint64_t)extent <= volume_sectors &&
-           sectors <= (uint64_t)volume_sectors - extent;
+    return (uint64_t)extent <= data_track_sectors &&
+           sectors <= (uint64_t)data_track_sectors - extent;
 }
 
 static int schway__iso_record_read(const uint8_t *bytes, size_t available,
-                                   uint32_t volume_sectors,
+                                   uint32_t data_track_sectors,
                                    schway__iso_record *out)
 {
     uint8_t record_size = bytes[0];
@@ -249,7 +254,7 @@ static int schway__iso_record_read(const uint8_t *bytes, size_t available,
         !schway__iso_both_u32(bytes + 2u, &out->extent) ||
         !schway__iso_both_u32(bytes + 10u, &out->size) ||
         !schway__iso_both_u16(bytes + 28u, &sequence) || sequence == 0u ||
-        !schway__iso_extent_ok(out->extent, out->size, volume_sectors)) {
+        !schway__iso_extent_ok(out->extent, out->size, data_track_sectors)) {
         return 0;
     }
     out->flags = bytes[25];
@@ -294,7 +299,7 @@ static int schway__iso_ascii_equal(const uint8_t *left, size_t left_size,
 }
 
 static schway__iso_find_status schway__iso_find_in_directory(
-    const schway__iso_source *source, uint32_t volume_sectors,
+    const schway__iso_source *source, uint32_t data_track_sectors,
     const schway__iso_record *directory,
     const char *wanted, schway__iso_record *found)
 {
@@ -330,7 +335,7 @@ static schway__iso_find_status schway__iso_find_in_directory(
         records++;
         if (records > SCHWAY__ISO_RECORD_LIMIT || record_size > sector_remaining ||
             !schway__iso_record_read(bytes + offset, directory->size - offset,
-                                     volume_sectors, &record)) {
+                                     data_track_sectors, &record)) {
             free(bytes);
             return SCHWAY__ISO_FIND_BAD;
         }
@@ -346,7 +351,7 @@ static schway__iso_find_status schway__iso_find_in_directory(
 }
 
 static schway__iso_find_status schway__iso_resolve_boot(
-    const schway__iso_source *source, uint32_t volume_sectors,
+    const schway__iso_source *source, uint32_t data_track_sectors,
     const schway__iso_record *root,
     char components[SCHWAY__ISO_PATH_COMPONENTS][64], size_t component_count,
     schway__iso_record *boot)
@@ -355,7 +360,7 @@ static schway__iso_find_status schway__iso_resolve_boot(
     for (size_t i = 0u; i < component_count; i++) {
         schway__iso_record child;
         schway__iso_find_status status = schway__iso_find_in_directory(
-            source, volume_sectors, &directory, components[i], &child);
+            source, data_track_sectors, &directory, components[i], &child);
         if (status != SCHWAY__ISO_FIND_OK) return status;
         if (i + 1u < component_count) {
             if ((child.flags & 2u) == 0u) return SCHWAY__ISO_FIND_BAD;
@@ -413,7 +418,7 @@ static schway_host_disc_probe_status schway__iso_process(
     uint8_t descriptor[SCHWAY__ISO_SECTOR_SIZE];
     uint8_t pvd[SCHWAY__ISO_SECTOR_SIZE];
     uint32_t volume_sectors = 0u;
-    uint32_t actual_sectors = source->sector_count;
+    uint32_t data_track_sectors = source->sector_count;
     uint32_t descriptor_sector = 16u;
     int have_pvd = 0;
     int have_terminator = 0;
@@ -440,7 +445,7 @@ static schway_host_disc_probe_status schway__iso_process(
         }
     }
     if (!have_pvd || !have_terminator || !schway__iso_both_u32(pvd + 80u, &volume_sectors) ||
-        volume_sectors < 18u || volume_sectors > actual_sectors) {
+        volume_sectors < 18u || volume_sectors > source->volume_sector_count) {
         return SCHWAY_HOST_DISC_PROBE_BAD_ISO;
     }
     uint8_t licence_sector[SCHWAY__ISO_SECTOR_SIZE];
@@ -450,20 +455,21 @@ static schway_host_disc_probe_status schway__iso_process(
     }
     uint16_t block_size;
     if (!schway__iso_both_u16(pvd + 128u, &block_size) || block_size != SCHWAY__ISO_SECTOR_SIZE ||
-        !schway__iso_record_read(pvd + 156u, sizeof pvd - 156u, volume_sectors, &root) ||
+        !schway__iso_record_read(pvd + 156u, sizeof pvd - 156u, data_track_sectors, &root) ||
         (root.flags & 2u) == 0u || root.size > SCHWAY__ISO_DIRECTORY_MAX) {
         return SCHWAY_HOST_DISC_PROBE_BAD_ISO;
     }
 
     schway__iso_record system_cnf;
     schway__iso_find_status found = schway__iso_find_in_directory(
-        source, volume_sectors, &root, "SYSTEM.CNF", &system_cnf);
+        source, data_track_sectors, &root, "SYSTEM.CNF", &system_cnf);
     schway__iso_record boot;
     schway_disc_system_cnf cnf;
     if (found == SCHWAY__ISO_FIND_MEMORY) return SCHWAY_HOST_DISC_PROBE_OUT_OF_MEMORY;
     if (found == SCHWAY__ISO_FIND_BAD) return SCHWAY_HOST_DISC_PROBE_BAD_ISO;
     if (found == SCHWAY__ISO_FIND_MISSING) {
-        found = schway__iso_find_in_directory(source, volume_sectors, &root, "PSX.EXE", &boot);
+        found = schway__iso_find_in_directory(source, data_track_sectors, &root,
+                                              "PSX.EXE", &boot);
         if (found == SCHWAY__ISO_FIND_MISSING) return SCHWAY_HOST_DISC_PROBE_NO_BOOT_EXE;
         if (found == SCHWAY__ISO_FIND_MEMORY) return SCHWAY_HOST_DISC_PROBE_OUT_OF_MEMORY;
         if (found != SCHWAY__ISO_FIND_OK || (boot.flags & 2u) != 0u || boot.size == 0u ||
@@ -477,7 +483,7 @@ static schway_host_disc_probe_status schway__iso_process(
                                  system_bytes, system_cnf.size)) return SCHWAY_HOST_DISC_PROBE_BAD_ISO;
         if (schway_disc_image_parse_system_cnf(system_bytes, system_cnf.size, &cnf) !=
             SCHWAY_DISC_IMAGE_OK) return SCHWAY_HOST_DISC_PROBE_BAD_SYSTEM_CNF;
-        found = schway__iso_resolve_boot(source, volume_sectors, &root, cnf.components,
+        found = schway__iso_resolve_boot(source, data_track_sectors, &root, cnf.components,
                                          cnf.component_count, &boot);
         if (found == SCHWAY__ISO_FIND_MEMORY) return SCHWAY_HOST_DISC_PROBE_OUT_OF_MEMORY;
         if (found == SCHWAY__ISO_FIND_MISSING) return SCHWAY_HOST_DISC_PROBE_NO_BOOT_EXE;
@@ -831,6 +837,7 @@ static schway_host_disc_probe_status schway__cue_source(
     size_t selected = SIZE_MAX;
     uint64_t selected_bytes = 0u;
     uint64_t track1_bytes = 0u;
+    uint32_t volume_sector_count = 0u;
     FILE *file;
     long end;
     memset(&manifest, 0, sizeof manifest);
@@ -888,6 +895,11 @@ static schway_host_disc_probe_status schway__cue_source(
         }
     }
     if (selected == SIZE_MAX) return SCHWAY_HOST_DISC_PROBE_CUE_NO_DATA;
+    if (selected > UINT32_MAX ||
+        !schway__cue_volume_sector_count(cue_path, (uint32_t)selected,
+                                         &volume_sector_count)) {
+        return SCHWAY_HOST_DISC_PROBE_BAD_CUE;
+    }
     schway__cue_track *track = &manifest.tracks[selected];
     char *path = schway__cue_join_path(cue_path, manifest.files[track->file_index].name);
     if (path == NULL) return SCHWAY_HOST_DISC_PROBE_OUT_OF_MEMORY;
@@ -906,6 +918,7 @@ static schway_host_disc_probe_status schway__cue_source(
     source->sector_bytes = track->sector_bytes;
     source->user_offset = track->user_offset;
     source->sector_count = (uint32_t)(selected_bytes / track->sector_bytes);
+    source->volume_sector_count = volume_sector_count;
     schway__cue_track *first = &manifest.tracks[0];
     path = schway__cue_join_path(cue_path, manifest.files[first->file_index].name);
     if (path == NULL) {
@@ -1022,12 +1035,63 @@ static int schway__path_is_provider_image(const char *path)
             schway__cue_word_is(dot, ".ccd"));
 }
 
+static int schway__toc_volume_sector_count(const schway_toc *toc,
+                                           uint32_t data_track_index,
+                                           uint32_t *volume_sector_count)
+{
+    uint32_t disc_leadout = 0u;
+    uint32_t data_start;
+    uint64_t span;
+    if (toc == NULL || volume_sector_count == NULL || toc->track_count == 0u ||
+        toc->track_count > SCHWAY_DISC_MAX_TRACKS || data_track_index >= toc->track_count ||
+        toc->tracks[data_track_index].type == SCHWAY_DISC_TRACK_AUDIO) {
+        return 0;
+    }
+    data_start = toc->tracks[data_track_index].index1;
+    for (uint32_t i = 0u; i < toc->track_count; i++) {
+        if (toc->tracks[i].leadout > disc_leadout) disc_leadout = toc->tracks[i].leadout;
+    }
+    if (disc_leadout <= data_start) return 0;
+    span = (uint64_t)disc_leadout - data_start;
+    if (span > UINT32_MAX || span > SCHWAY__ISO_MAX_BYTES / SCHWAY__ISO_SECTOR_SIZE) {
+        return 0;
+    }
+    *volume_sector_count = (uint32_t)span;
+    return 1;
+}
+
+static int schway__cue_volume_sector_count(const char *path, uint32_t data_track_index,
+                                          uint32_t *volume_sector_count)
+{
+    schway_disc_image *image = NULL;
+    schway_disc_image_error error;
+    schway_toc toc;
+    const schway_disc *disc;
+    uint32_t ok = 0u;
+    memset(&error, 0, sizeof error);
+    error.size = (uint32_t)sizeof error;
+    memset(&toc, 0, sizeof toc);
+    toc.size = (uint32_t)sizeof toc;
+    if (schway_disc_image_open(path, &image, &error) == SCHWAY_DISC_IMAGE_OK &&
+        image != NULL) {
+        disc = schway_disc_image_disc(image);
+        if (disc != NULL && disc->toc != NULL && disc->toc(disc->user, &toc) != 0u &&
+            schway__toc_volume_sector_count(&toc, data_track_index,
+                                             volume_sector_count)) {
+            ok = 1u;
+        }
+    }
+    schway_disc_image_close(image);
+    return ok != 0u;
+}
+
 static schway_host_disc_probe_status schway__provider_source(const char *path,
                                                               schway__iso_source *source)
 {
     schway_disc_image_error error;
     schway_toc toc;
     uint32_t data_index = UINT32_MAX;
+    uint32_t volume_sector_count = 0u;
     memset(&error, 0, sizeof error);
     error.size = (uint32_t)sizeof error;
     schway_disc_image_status image_status = schway_disc_image_open(path, &source->image, &error);
@@ -1053,6 +1117,9 @@ static schway_host_disc_probe_status schway__provider_source(const char *path,
         }
     }
     if (data_index == UINT32_MAX) return SCHWAY_HOST_DISC_PROBE_CUE_NO_DATA;
+    if (!schway__toc_volume_sector_count(&toc, data_index, &volume_sector_count)) {
+        return SCHWAY_HOST_DISC_PROBE_BAD_CUE;
+    }
     const schway_disc_track *first = &toc.tracks[0];
     const schway_disc_track *data = &toc.tracks[data_index];
     if (first->leadout <= first->index1 || data->leadout <= data->index1) {
@@ -1062,7 +1129,7 @@ static schway_host_disc_probe_status schway__provider_source(const char *path,
     uint64_t data_count = (uint64_t)data->leadout - data->index1;
     if (track1_count * UINT64_C(2352) > SCHWAY__ISO_MAX_BYTES ||
         data_count * SCHWAY__ISO_SECTOR_SIZE > SCHWAY__ISO_MAX_BYTES ||
-        data_count > UINT32_MAX) {
+        data_count > UINT32_MAX || volume_sector_count > SCHWAY__ISO_MAX_BYTES / SCHWAY__ISO_SECTOR_SIZE) {
         return SCHWAY_HOST_DISC_PROBE_LIMIT;
     }
     source->data_start_lba = data->index1;
@@ -1071,6 +1138,7 @@ static schway_host_disc_probe_status schway__provider_source(const char *path,
     source->sector_bytes = 2352u;
     source->user_offset = data->type == SCHWAY_DISC_TRACK_MODE1 ? 16u : 24u;
     source->sector_count = (uint32_t)data_count;
+    source->volume_sector_count = volume_sector_count;
     source->data_bytes = data_count * SCHWAY__ISO_SECTOR_SIZE;
     source->track1_bytes = track1_count * UINT64_C(2352);
     return SCHWAY_HOST_DISC_PROBE_OK;
@@ -1120,6 +1188,7 @@ static schway_host_disc_probe_status schway__pbp_source(const char *path,
     source->sector_bytes = 2352u;
     source->user_offset = 24u;
     source->sector_count = (uint32_t)sector_count;
+    source->volume_sector_count = source->sector_count;
     source->data_bytes = sector_count * SCHWAY__ISO_SECTOR_SIZE;
     source->track1_bytes = sector_count * UINT64_C(2352);
     return SCHWAY_HOST_DISC_PROBE_OK;
@@ -1182,6 +1251,7 @@ static schway_host_disc_probe_status schway__disc_probe_image_internal(
         source.track1_bytes = source.file_size;
         source.sector_bytes = SCHWAY__ISO_SECTOR_SIZE;
         source.sector_count = (uint32_t)(source.file_size / SCHWAY__ISO_SECTOR_SIZE);
+        source.volume_sector_count = source.sector_count;
     }
     memset(&candidate, 0, sizeof candidate);
     status = schway__iso_process(&source, &candidate);

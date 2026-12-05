@@ -131,7 +131,8 @@ static size_t write_iso_record(uint8_t *bytes, uint32_t extent, uint32_t size,
 }
 
 static int write_probe_iso(const char *path, const char *cnf, size_t cnf_size,
-                           const char *boot_file, int fallback)
+                           const char *boot_file, int fallback,
+                           uint32_t volume_sectors, uint32_t boot_extent)
 {
     static const uint8_t dot[] = {0u};
     static const uint8_t dotdot[] = {1u};
@@ -145,7 +146,7 @@ static int write_probe_iso(const char *path, const char *cnf, size_t cnf_size,
     pvd[0] = 1u;
     memcpy(pvd + 1u, "CD001", 5u);
     pvd[6] = 1u;
-    write_iso_u32_both(pvd + 80u, 24u);
+    write_iso_u32_both(pvd + 80u, volume_sectors);
     write_iso_u16_both(pvd + 128u, 2048u);
     (void)write_iso_record(pvd + 156u, 18u, 2048u, 2u, dot, sizeof dot);
     uint8_t *terminator = image + 17u * 2048u;
@@ -172,14 +173,14 @@ static int write_probe_iso(const char *path, const char *cnf, size_t cnf_size,
         memcpy(name, boot_file, name_size);
         name[name_size++] = ';';
         name[name_size++] = '1';
-        root_size += write_iso_record(root + root_size, 20u, 2048u, 0u,
+        root_size += write_iso_record(root + root_size, boot_extent, 2048u, 0u,
                                       name, name_size);
-        memset(image + 20u * 2048u, 0x5au, 2048u);
+        if (boot_extent < 24u) memset(image + (size_t)boot_extent * 2048u, 0x5au, 2048u);
     } else if (fallback != 0) {
         static const uint8_t name[] = "PSX.EXE;1";
-        root_size += write_iso_record(root + root_size, 20u, 2048u, 0u,
+        root_size += write_iso_record(root + root_size, boot_extent, 2048u, 0u,
                                       name, sizeof name - 1u);
-        memset(image + 20u * 2048u, 0x5au, 2048u);
+        if (boot_extent < 24u) memset(image + (size_t)boot_extent * 2048u, 0x5au, 2048u);
     }
     if (root_size > 2048u) {
         free(image);
@@ -1004,6 +1005,8 @@ cleanup:
 static int test_cnf(const char *directory)
 {
     char path[1024] = "";
+    char audio_path[1024] = "";
+    char cue_path[1024] = "";
     static const char valid[] =
         "BOOT = cdrom:\\SLUS_123.45;1\r\n"
         "TCB = 64\r\n"
@@ -1017,6 +1020,7 @@ static int test_cnf(const char *directory)
     schway_disc_system_cnf metadata;
     schway_disc_system_cnf before;
     schway_host_disc_probe probe;
+    schway_disc_image *mixed_image = NULL;
     int result = 0;
 
     CHECK(make_path(path, directory, "schway-disc-cnf-test.iso"),
@@ -1050,7 +1054,7 @@ static int test_cnf(const char *directory)
               SCHWAY_DISC_IMAGE_BAD_SYSCNF,
           "expected SYSTEM.CNF longer than 2,047 bytes to fail at the bound");
 
-    CHECK(write_probe_iso(path, valid, sizeof valid - 1u, "SLUS_123.45", 0),
+    CHECK(write_probe_iso(path, valid, sizeof valid - 1u, "SLUS_123.45", 0, 24u, 20u),
           "could not create valid metadata ISO");
     memset(&probe, 0, sizeof probe);
     schway_host_disc_probe_status probe_status = schway__disc_probe_image(path, &probe);
@@ -1067,7 +1071,7 @@ static int test_cnf(const char *directory)
           "expected the identity probe to use the shared parser and resolve its boot file");
     schway__disc_probe_dispose(&probe);
 
-    CHECK(write_probe_iso(path, unsafe_boot, sizeof unsafe_boot - 1u, "SLUS_123.45", 0),
+    CHECK(write_probe_iso(path, unsafe_boot, sizeof unsafe_boot - 1u, "SLUS_123.45", 0, 24u, 20u),
           "could not create traversal CNF ISO");
     memset(&probe, 0, sizeof probe);
     memcpy(probe.boot_name, "preserve", sizeof "preserve");
@@ -1075,21 +1079,84 @@ static int test_cnf(const char *directory)
           strcmp(probe.boot_name, "preserve") == 0 && probe.exe_bytes == NULL,
           "expected invalid CNF to preserve caller metadata and executable ownership");
 
-    CHECK(write_probe_iso(path, NULL, 0u, NULL, 1),
+    CHECK(write_probe_iso(path, NULL, 0u, NULL, 1, 24u, 20u),
           "could not create PSX.EXE fallback ISO");
     memset(&probe, 0, sizeof probe);
     CHECK(schway__disc_probe_image(path, &probe) == SCHWAY_HOST_DISC_PROBE_OK &&
           strcmp(probe.boot_name, "PSX.EXE") == 0 && probe.exe_size == 2048u,
           "expected missing SYSTEM.CNF to fall back to root PSX.EXE");
     schway__disc_probe_dispose(&probe);
-    CHECK(write_probe_iso(path, NULL, 0u, NULL, 0),
+    CHECK(write_probe_iso(path, NULL, 0u, NULL, 0, 24u, 20u),
           "could not create ISO without boot metadata or fallback");
     memset(&probe, 0, sizeof probe);
     CHECK(schway__disc_probe_image(path, &probe) == SCHWAY_HOST_DISC_PROBE_NO_BOOT_EXE &&
           probe.exe_bytes == NULL,
           "expected missing SYSTEM.CNF and PSX.EXE to report NO_BOOT_EXE");
 
+    CHECK(make_path(audio_path, directory, "schway-disc-cnf-audio.bin") &&
+          make_path(cue_path, directory, "schway-disc-cnf-mixed.cue"),
+          "could not form generated mixed-mode CUE paths");
+    static const char mixed_cue[] =
+        "FILE \"schway-disc-cnf-test.iso\" BINARY\n"
+        "  TRACK 01 MODE1/2048\n"
+        "    INDEX 01 00:00:00\n"
+        "FILE \"schway-disc-cnf-audio.bin\" BINARY\n"
+        "  TRACK 02 AUDIO\n"
+        "    INDEX 01 00:00:00\n";
+    CHECK(write_probe_iso(path, valid, sizeof valid - 1u, "SLUS_123.45", 0, 28u, 20u) &&
+          write_pattern_file(audio_path, 4u, 2352u, 0x47u, 0) &&
+          write_text(cue_path, mixed_cue, sizeof mixed_cue - 1u),
+          "could not create generated data and audio tracks");
+    schway_disc_image_error mixed_error;
+    schway_toc mixed_toc;
+    memset(&mixed_error, 0, sizeof mixed_error);
+    memset(&mixed_toc, 0, sizeof mixed_toc);
+    mixed_toc.size = (uint32_t)sizeof mixed_toc;
+    CHECK(schway_disc_image_open(cue_path, &mixed_image, &mixed_error) == SCHWAY_DISC_IMAGE_OK &&
+          schway_disc_image_disc(mixed_image) != NULL &&
+          schway_disc_image_disc(mixed_image)->toc(schway_disc_image_disc(mixed_image)->user,
+                                                   &mixed_toc) == 1u &&
+          mixed_toc.track_count == 2u &&
+          mixed_toc.tracks[0].type == SCHWAY_DISC_TRACK_MODE1 &&
+          mixed_toc.tracks[0].leadout == 24u &&
+          mixed_toc.tracks[1].type == SCHWAY_DISC_TRACK_AUDIO &&
+          mixed_toc.tracks[1].leadout == 28u,
+          "expected generated CUE to expose a short data track and a four-sector audio tail");
+    schway_disc_image_close(mixed_image);
+    mixed_image = NULL;
+    memset(&probe, 0, sizeof probe);
+    probe_status = schway__disc_probe_image(cue_path, &probe);
+    int mixed_probe_ok = probe_status == SCHWAY_HOST_DISC_PROBE_OK &&
+                         strcmp(probe.boot_name, "SLUS_123.45") == 0 &&
+                         strcmp(probe.serial, "SLUS-12345") == 0;
+    schway__disc_probe_dispose(&probe);
+    CHECK(mixed_probe_ok,
+          "expected mixed-mode PVD volume to span the full CUE while resolving boot metadata");
+
+    CHECK(write_probe_iso(path, valid, sizeof valid - 1u, "SLUS_123.45", 0, 29u, 20u) &&
+          write_text(cue_path, mixed_cue, sizeof mixed_cue - 1u),
+          "could not create out-of-disc PVD control");
+    memset(&probe, 0, sizeof probe);
+    probe_status = schway__disc_probe_image(cue_path, &probe);
+    int pvd_bound_ok = probe_status == SCHWAY_HOST_DISC_PROBE_BAD_ISO && probe.exe_bytes == NULL;
+    schway__disc_probe_dispose(&probe);
+    CHECK(pvd_bound_ok,
+          "expected PVD volume beyond full disc span to fail");
+
+    CHECK(write_probe_iso(path, valid, sizeof valid - 1u, "SLUS_123.45", 0, 28u, 24u) &&
+          write_text(cue_path, mixed_cue, sizeof mixed_cue - 1u),
+          "could not create audio-tail extent control");
+    memset(&probe, 0, sizeof probe);
+    probe_status = schway__disc_probe_image(cue_path, &probe);
+    int audio_extent_ok = probe_status == SCHWAY_HOST_DISC_PROBE_BAD_ISO && probe.exe_bytes == NULL;
+    schway__disc_probe_dispose(&probe);
+    CHECK(audio_extent_ok,
+          "expected boot-file extent in the audio tail to fail");
+
 cleanup:
+    schway_disc_image_close(mixed_image);
+    (void)remove(cue_path);
+    (void)remove(audio_path);
     (void)remove(path);
     return result;
 }

@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 10
+current_plan: 06
 status: executing
-last_updated: "2026-12-05T17:53:32Z"
+last_updated: "2026-12-05T21:16:46Z"
 last_activity: 2026-12-05
-last_activity_desc: Added and reviewed Plan 19-10 for the missing reset-ROM DEV0/BEV integration cases; retail acceptance remains pending.
+last_activity_desc: Completed Plan 19-11 mixed-mode ISO probe repair and resumed the pending Plan 19-06 retail acceptance.
 state_head: 387e29cf984ae26670a227513f364bb132135ec8
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 41
-  completed_plans: 38
+  total_plans: 42
+  completed_plans: 40
   percent: 67
 ---
 
@@ -30,10 +30,10 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 10
-Total Plans in Phase: 10
+Current Plan: 06
+Total Plans in Phase: 11
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plan 19-10 is ready to execute; Plan 19-06 remains incomplete pending its result, and 19-07 has not started.
+Status: Plan 19-11 is complete. Plan 19-06 resumes for local retail acceptance; Plan 19-07 remains pending.
 Last activity: 2026-12-05 — owner observed the title stop at the intro logo, with no gameplay progression and very slow audio.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
@@ -52,8 +52,8 @@ The focused command `cmake --preset ci && cmake --build --preset ci && ctest --t
 exited 0; the preflight selected 22 tests and all 22 passed. No hosted CI ran, and no test process remains.
 Compatibility ledger and documentation were not changed. RETAIL-01 and COMPAT-04 remain pending. The boot
 fault is reproduced at the owner-observed session boundary; an evidence-based scoped plan is required before
-editing a new subsystem. Plan 19-10 now supplies the reviewed authored reset-ROM coverage revision. Plan 19-06
-remains incomplete and resumes only after Plan 19-10's result; do not start Plan 19-07 yet. The checkpoint
+editing a new subsystem. Plan 19-10 supplies the reviewed authored reset-ROM coverage revision. Plan 19-06
+remains incomplete and now resumes after Plans 19-10 and 19-11. Plan 19-07 remains pending. The checkpoint
 summary and STATE update were committed as `612ba763` after the initial sandbox denial.
 
 ### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
@@ -73,15 +73,22 @@ first nonzero PCM on frame 3 at cumulative pair 1,492 for NTSC-U and 1,790 for P
 logging variants matched. No production defect or retail cause was established. See
 `phases/19-one-retail-game-plays-locally/19-09-SUMMARY.md`. Next: execute reviewed Plan 19-10, then resume 19-06.
 
-### Phase 19 Plan 10 reset-ROM coverage plan (2026-12-05)
+### Phase 19 Plan 10 authored reset-ROM coverage (2026-12-05)
 
 Runtime/model: Codex / gpt-6.1-sol (high); independent plan check: gpt-6-luna (xhigh). Research, planning and
-review took about 25 minutes. Plan 19-10 adds two authored in-memory BIOS cases to the existing CPU exception
+review took about 25 minutes. Plan 19-10 added two authored in-memory BIOS cases to the existing CPU exception
 inventory: DEV0 byte-load continuation from reset state and a true-gap DBE handled through an executed BEV ROM
-vector. Static plan structure, dependency wiring and shell parses passed; no tests or builds ran. The independent
-checker passed the reset, fault, EPC, BadVaddr and bounded-run assumptions. Plan 19-10 does not establish the
-retail root cause or complete RETAIL-01/COMPAT-04. Next: execute Plan 19-10, then resume the incomplete local
-retail acceptance with fresh session-correlated diagnostics.
+vector. The plan checker passed reset, fault, EPC, BadVaddr and bounded-run assumptions. Runtime/model:
+Codex / GPT-6 (exact deployed model ID unavailable); execution and focused verification took about 16 minutes.
+The focused suite passed 7/7 after increasing the test budget from 2,048 to 8,192 cycles when the initial run
+stopped before the authored markers. No hosted CI ran. These cases close a test gap only; they do not establish
+the retail root cause or complete RETAIL-01/COMPAT-04. Plan 19-11 is complete; resume Plan 19-06.
+
+### Phase 19 Plan 11 mixed-mode probe repair (2026-12-05)
+
+Runtime/model: Codex / GPT-6 (exact deployed model ID unavailable). Research and adversarial plan review used gpt-6-luna xhigh. Implementation, focused independent review and verification took about 15 minutes.
+
+A fresh session-correlated RetroArch log showed automatic profile fallback after the metadata probe failed. A controlled runner comparison completed under both automatic and explicit PAL profiles with distinct frame, VRAM and PCM results; raw hashes were discarded. Source inspection located the reject condition: the probe compared the PVD-declared volume size to only the first data-track length. Plan 19-11 now separates full-disc TOC bounds from readable data-track bounds and adds a generated two-track regression to the existing `disc.cnf` selector. Its independent plan check and focused code review passed; the regression passes 1/1. No hosted CI ran for this localized repair. The selected retail session remains unplayable until rechecked; RETAIL-01 and COMPAT-04 remain pending. Resume Plan 19-06. No private media paths, hashes, sector counts, BIOS data or captures were retained.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 
