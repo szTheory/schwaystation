@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Phase 19 Plan 19-01 complete; Wave 2 ready
-last_updated: "2026-12-05T02:58:42.952Z"
+stopped_at: Completed Phase 19 Plan 19-03; Plan 19-02 remains blocked on absent-DEV0 evidence (Codex / gpt-6-luna)
+last_updated: "2026-12-05T03:57:40.131Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 19 Plan 19-01 complete; absent-DEV0 behavior unresolved (Codex / GPT-6).
-state_head: 1bff6defe0a23e964b91a1cffa70632ae519e481
+last_activity_desc: Phase 19 Plan 19-03 complete; Plan 19-02 remains blocked on absent-DEV0 evidence (Codex / gpt-6-luna).
+state_head: fadab8caca58b982d293468712af39d5e5571c21
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 38
-  completed_plans: 32
+  completed_plans: 33
   percent: 67
 ---
 
@@ -31,11 +31,15 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 7
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
 Status: Ready to execute
-Last activity: 2026-12-04 — Phase 19 execution started
+Last activity: 2026-12-04 — Phase 19 Plan 19-03 completed; Plan 19-02 remains blocked.
+
+### Phase 19 Plan 03 local diagnostics (2026-12-04)
+
+Runtime/model: Codex / gpt-6-luna. The diagnostic integration and documentation checks passed locally in 46 minutes. No owner BIOS, disc, or RetroArch session was accessed; RETAIL-01 and COMPAT-04 remain pending.
 
 ### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
 
@@ -3481,6 +3485,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 18 P01 | 68m | 2 tasks | 5 files |
 | Phase 18 P03 | 19 min | 2 tasks | 7 files |
 | Phase 19 P1 | 19 | 2 tasks | 1 files |
+| Phase 19 P03 | 46min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -3994,6 +3999,8 @@ Recent decisions affecting current work:
 - [Phase 17]: Retained the reviewed broad/media topology after exact PR run 46444103198 measured 2,485 seconds, inside the unchanged interval and 1,685 seconds below matched control.
 - [Phase 17]: Refreshed only the measured workload fingerprint and completed TODO-052 after artifact, input, tool, JUnit, route, comparator, and independent review checks; Phase 17 closure remains for fresh verification.
 - [Phase 18]: Keep PLAY-01 and PLAY-02 incomplete until dedicated gameplay and actual-host/runner parity are proven.
+- [Phase 19]: Keep serial, disc licence, EXE, and NTSC-U fallback priority unchanged; report explicit region options as override provenance.
+- [Phase 19]: Emit only profile categories and runtime transition labels through the frontend logger; suppress repeats until state changes and reset on load/unload.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4252,9 +4259,9 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T01:35:12.948Z
-Stopped at: Phase 19 Plan 19-01 complete; Wave 2 ready
-Resume file: .planning/phases/19-one-retail-game-plays-locally/19-CONTEXT.md
+Last session: 2026-12-05T03:57:40.016Z
+Stopped at: Completed Phase 19 Plan 19-03; Plan 19-02 remains blocked on absent-DEV0 evidence (Codex / gpt-6-luna)
+Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
 
