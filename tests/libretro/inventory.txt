@@ -14,6 +14,7 @@ libretro.content.pbp	libretro,portable
 libretro.content.profile	libretro,portable
 libretro.content.psexe	libretro,portable
 libretro.diagnostics	libretro,portable
+libretro.frame_budget.recovery	libretro,portable
 libretro.host	libretro,portable
 libretro.host.disc_audio	libretro,portable
 libretro.host.disc_control	libretro,portable

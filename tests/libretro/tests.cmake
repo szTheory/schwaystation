@@ -271,6 +271,15 @@ schway_add_test(NAME libretro.diagnostics
     ${PROJECT_BINARY_DIR}/fixtures/pad_counter.exe
   LABELS libretro portable TIMEOUT 60)
 
+# Fault prevented: a real guest GP1 reset can leave the adapter suppressing
+# output after a bounded frame stop, or deliver callbacks for the incomplete call.
+file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/libretro-frame-budget-recovery)
+schway_add_test(NAME libretro.frame_budget.recovery
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> frame-budget-recovery
+    ${PROJECT_BINARY_DIR}/tests/libretro-frame-budget-recovery/guest.exe
+  LABELS libretro portable TIMEOUT 60)
+
 schway_add_test(NAME libretro.options.profile
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
     $<TARGET_FILE:schwaystation_libretro> options-profile
