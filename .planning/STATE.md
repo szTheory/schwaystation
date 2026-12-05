@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Phase 19 Plan 19-04 complete; Plan 19-02 remains blocked
-last_updated: "2026-12-05T05:14:59.355Z"
+stopped_at: Completed 19-05-PLAN.md
+last_updated: "2026-12-05T06:00:15.349Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 19 Plan 19-04 complete (Codex / gpt-6-luna); Plan 19-02 remains blocked on absent-DEV0 evidence.
-state_head: 09c34ced4b88b56e24afd7d7864a07b3b766df53
+state_head: 70d49bad1b3ef51c2127a7f18313fc15cf063c0c
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 38
-  completed_plans: 34
+  completed_plans: 35
   percent: 67
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 7
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
 Status: Ready to execute
@@ -3487,6 +3487,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 19 P1 | 19 | 2 tasks | 1 files |
 | Phase 19 P03 | 46min | 2 tasks | 5 files |
 | Phase 19 P4 | 63 | 2 tasks | 9 files |
+| Phase 19 P05 | 39m | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -4002,6 +4003,9 @@ Recent decisions affecting current work:
 - [Phase 18]: Keep PLAY-01 and PLAY-02 incomplete until dedicated gameplay and actual-host/runner parity are proven.
 - [Phase 19]: Keep serial, disc licence, EXE, and NTSC-U fallback priority unchanged; report explicit region options as override provenance.
 - [Phase 19]: Emit only profile categories and runtime transition labels through the frontend logger; suppress repeats until state changes and reset on load/unload.
+- [Phase 19]: Only an exact successful full PR proof for the same tested tree may skip duplicate Main matrix jobs; unverified Main and called Release routes retain full CI.
+- [Phase 19]: CI required executes the production roll-up against an exact 14-key dependency set, with route-specific skip conditions and negative controls for every required job.
+- [Phase 19]: The measured route and roll-up control minimum requires a 5,460-line Phase 19 repository-check ceiling; the bound is synchronized and must be ratcheted at ship.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4260,8 +4264,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T03:57:40.016Z
-Stopped at: Phase 19 Plan 19-04 complete; Plan 19-02 remains blocked
+Last session: 2026-12-05T06:00:15.226Z
+Stopped at: Completed 19-05-PLAN.md
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
