@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Plans 19-08 and 19-09 are reviewed; executing 19-08 before 19-09 and retail acceptance.
-last_updated: "2026-12-05T15:05:56Z"
+stopped_at: Completed 19-08-PLAN.md; Codex / gpt-6-luna
+last_updated: "2026-12-05T15:33:48.210Z"
 last_activity: 2026-12-05
 last_activity_desc: Phase 19 plans 19-08 and 19-09 added and independently reviewed; Plan 19-08 is next.
-state_head: e893ef23266a66a0472ae5142708588b383da342
+state_head: fd6215fa886bcbe705718714c6f99aa79accc3ac
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 40
-  completed_plans: 36
+  completed_plans: 37
   percent: 67
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 9
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
 Status: Executing Plan 19-08
@@ -3501,6 +3501,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 19 P4 | 63 | 2 tasks | 9 files |
 | Phase 19 P05 | 39m | 2 tasks | 10 files |
 | Phase 19 P02 | 40 | 2 tasks | 11 files |
+| Phase 19 P08 | 23min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -4019,6 +4020,7 @@ Recent decisions affecting current work:
 - [Phase 19]: Only an exact successful full PR proof for the same tested tree may skip duplicate Main matrix jobs; unverified Main and called Release routes retain full CI.
 - [Phase 19]: CI required executes the production roll-up against an exact 14-key dependency set, with route-specific skip conditions and negative controls for every required job.
 - [Phase 19]: The measured route and roll-up control minimum requires a 5,460-line Phase 19 repository-check ceiling; the bound is synchronized and must be ratcheted at ship.
+- [Phase 19]: The existing CI selection already includes the libretro directory, so no selector change was needed.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4277,8 +4279,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T06:00:15.226Z
-Stopped at: Completed 19-02-PLAN.md; beginning 19-06-PLAN.md.
+Last session: 2026-12-05T15:33:48.090Z
+Stopped at: Completed 19-08-PLAN.md; Codex / gpt-6-luna
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
