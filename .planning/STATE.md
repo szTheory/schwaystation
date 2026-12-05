@@ -4,17 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 06
+current_plan: 13
 status: executing
-last_updated: "2026-12-05T21:46:14Z"
+stopped_at: "Completed 19-13; next: Plan 19-06 local SOTN acceptance"
+last_updated: "2026-12-05T23:42:00.974Z"
 last_activity: 2026-12-05
-last_activity_desc: Completed Plan 19-12; the local metadata-only probe now resolves PAL, and Plan 19-06 resumes at the RetroArch live-session check.
-state_head: 718aa14d9604a506f1f0575b02e6b3b392065165
+last_activity_desc: Planned the ReadTOC controller repair from the reproduced PAL Sony BIOS boot fault; Plan 19-06 now depends on Plan 19-13.
+state_head: 910967af291845deea8ee68508ae86858a8b4126
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 43
-  completed_plans: 41
+  total_plans: 44
+  completed_plans: 43
   percent: 67
 ---
 
@@ -30,11 +31,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 06
-Total Plans in Phase: 12
+Current Plan: 13
+Total Plans in Phase: 13
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 and 19-12 are complete. Plan 19-06 resumes for the RetroArch live-session acceptance; Plan 19-07 remains pending.
-Last activity: 2026-12-05 — owner observed the title stop at the intro logo, with no gameplay progression and very slow audio.
+Status: Plans 19-11 and 19-12 are complete. Plan 19-13 is planned to repair the ReadTOC boot obstruction; Plan 19-06 resumes after it. Plan 19-07 remains pending.
+Last activity: 2026-12-05 — the owner observed the title stop at the intro logo, with no gameplay progression and slow startup audio.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
 
@@ -51,9 +52,9 @@ The focused command `cmake --preset ci && cmake --build --preset ci && ctest --t
 '^bus[.]|^cpu[.]exception[.]dev0_preboot$|^libretro[.]diagnostics$' --output-on-failure --no-tests=error`
 exited 0; the preflight selected 22 tests and all 22 passed. No hosted CI ran, and no test process remains.
 Compatibility ledger and documentation were not changed. RETAIL-01 and COMPAT-04 remain pending. The boot
-fault is reproduced at the owner-observed session boundary; an evidence-based scoped plan is required before
-editing a new subsystem. Plan 19-10 supplies the reviewed authored reset-ROM coverage revision. Plan 19-06
-remains incomplete and now resumes after Plans 19-10 and 19-11. Plan 19-07 remains pending. The checkpoint
+fault was reproduced at the owner-observed session boundary. Plan 19-10 supplies the reviewed authored
+reset-ROM coverage revision. Subsequent local differential evidence and ReadTOC research are recorded below.
+Plan 19-06 remains incomplete and depends on Plan 19-13. Plan 19-07 remains pending. The checkpoint
 summary and STATE update were committed as `612ba763` after the initial sandbox denial.
 
 ### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
@@ -93,6 +94,20 @@ A fresh session-correlated RetroArch log showed automatic profile fallback after
 ### Phase 19 Plan 12 SYSTEM.CNF EOF compatibility (2026-12-05)
 
 Runtime/model: Codex / GPT-6 (exact deployed model ID unavailable). Active work took about 26 minutes; the independent plan and code reviewers found no blockers. Temporary diagnostics distinguished a terminal EOF marker from embedded controls; the instrumented header was restored from its exact backup, the runner rebuilt without diagnostic code, and the task-specific temporary directory was removed. The change accepts one final marker under the existing 2,047-byte raw bound and keeps embedded, repeated and post-marker bytes invalid. The generated disc.cnf regression passed 1/1. The local metadata-only runner probe now resolves PAL / Europe; its boot/play fields remain unknown. The shell environment cannot access the RetroArch app or configured core directory, so the newly built libretro core has not been installed or loaded for a live session. RETAIL-01 and COMPAT-04 remain pending.
+
+### Phase 19 ReadTOC diagnosis and scoped plan (2026-12-05)
+
+Runtime/model: Codex / GPT-6 (exact deployed model ID unavailable). Research used gpt-6-luna xhigh, planning
+used gpt-6.1-sol high, and the independent plan check used gpt-6-luna xhigh.
+
+The same generated disc passes full boot with PAL OpenBIOS and fast boot with the owner-supplied PAL BIOS, but
+normal boot with that BIOS does not reach the owned mailbox. Temporary in-memory tracing identified the
+unsupported CD-ROM ReadTOC (1Eh) command near core frame 452; no sector read follows. The psx-spx contract
+supports the command from vC1 with status-only INT3/INT2 and approximately one-second completion. Plan 19-13
+models that approximation as a deterministic 33,868,800-cycle delay, adds the existing MMIO/scheduler test,
+and updates the public CD-ROM hardware page. No commercial content, private paths, raw logs or traces were
+retained. The checker found no blockers. Plan 19-06 now depends on 19-13; RETAIL-01 and COMPAT-04 remain
+pending until the actual SOTN session meets all four predicates.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 
@@ -3548,6 +3563,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 19 P02 | 40 | 2 tasks | 11 files |
 | Phase 19 P08 | 23min | 2 tasks | 3 files |
 | Phase 19 P09 | 30min | 2 tasks | 5 files |
+| Phase 19 P13 | 34m | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -4069,6 +4085,8 @@ Recent decisions affecting current work:
 - [Phase 19]: The existing CI selection already includes the libretro directory, so no selector change was needed.
 - [Phase 19]: Keep production/FIFO behavior unchanged; retained silence is part of exact reference PCM parity.
 - [Phase 19]: Derive the repeated-tone ceiling from the generated guest route and documented audio queue before measuring onset.
+- [Phase 19]: Model ReadTOC completion as an exact 33,868,800-cycle delay, explicitly an approximation of the documented one second.
+- [Phase 19]: Treat the generated-disc full-BIOS exit 8 as inconclusive because the fixture lacks Sony licence data; keep RETAIL-01 and COMPAT-04 pending.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4328,8 +4346,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T17:25:51.975Z
-Stopped at: Plan 19-06 owner-observed boot fault; scoped plan revision required
+Last session: 2026-12-05T23:42:00.793Z
+Stopped at: Completed 19-13; next: Plan 19-06 local SOTN acceptance
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.

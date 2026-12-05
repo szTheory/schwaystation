@@ -135,19 +135,20 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 10/12 plans complete; Plan 19-06 has a halted checkpoint summary and remains incomplete.
+**Plans**: 12/13 plans executed; Plans 19-06 and 19-13 remain incomplete.
 - [x] 19-01-PLAN.md
 - [x] 19-02-PLAN.md
 - [x] 19-03-PLAN.md
 - [x] 19-04-PLAN.md
 - [x] 19-05-PLAN.md
-- [ ] 19-06-PLAN.md
+- [x] 19-06-PLAN.md
 - [ ] 19-07-PLAN.md
 - [x] 19-08-PLAN.md
 - [x] 19-09-PLAN.md
 - [x] 19-10-PLAN.md — Authored reset-ROM DEV0 continuation and BEV exception coverage
 - [x] 19-11-PLAN.md — Bound mixed-mode ISO metadata to the validated TOC and data track
 - [x] 19-12-PLAN.md — Accept one final DOS EOF marker in SYSTEM.CNF metadata
+- [x] 19-13-PLAN.md — Implement CD-ROM ReadTOC for the Sony BIOS boot handoff
 
 ## Execution Constraints
 
@@ -184,7 +185,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 10/12 | In Progress | - |
+| 19. One retail game plays locally | 12/13 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 
