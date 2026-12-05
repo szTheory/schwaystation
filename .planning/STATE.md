@@ -6,16 +6,16 @@ current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 6
 status: executing
-stopped_at: Completed 19-09-PLAN.md
-last_updated: "2026-12-05T16:48:19.724Z"
+stopped_at: Plan 19-06 owner-observed boot fault; scoped plan revision required
+last_updated: "2026-12-05T17:25:52.202Z"
 last_activity: 2026-12-05
-last_activity_desc: Plans 19-08/09 completed; Plan 19-06 retail acceptance is next, then 19-07 review.
-state_head: ed128cac75a36b91ce5d634959b09d2688177865
+last_activity_desc: Plan 19-06 owner-observed intro-logo stop, absent gameplay progression and very slow audio; scoped revision is needed before 19-07.
+state_head: f70fc197f07b0e014685c7613291e201aced749e
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 40
-  completed_plans: 38
+  completed_plans: 39
   percent: 67
 ---
 
@@ -34,20 +34,37 @@ Phase: 19 (One retail game plays locally) — EXECUTING
 Current Plan: 6
 Total Plans in Phase: 9
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plan 19-09 complete; Plan 19-06 is next, then 19-07
-Last activity: 2026-12-05 — Plans 19-08/09 complete; unchanged retail acceptance is next.
+Status: Plan 19-06 is halted at the owner-hardware observation boundary; 19-07 has not started.
+Last activity: 2026-12-05 — owner observed the title stop at the intro logo, with no gameplay progression and very slow audio.
+
+### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
+
+Runtime/model: Codex / gpt-6-luna. Duration was about 27 minutes; the exact start was not captured.
+
+The owner-observed normal local session reached the Sony intro logo and stopped there. The four acceptance
+predicates are: interactive gameplay false; input-driven gameplay change false; moving picture/progression
+false; audible output present but very slow. This does not pass retail acceptance. The owner's screenshot was
+used only ephemerally and was not saved or copied. A candidate core log was stale and unattributable to this
+session, so no profile or runtime conclusion is retained from it. No raw log, capture, media, save, or BIOS
+data was retained. RetroArch remains open for owner inspection.
+
+The focused command `cmake --preset ci && cmake --build --preset ci && ctest --test-dir build/ci -R
+'^bus[.]|^cpu[.]exception[.]dev0_preboot$|^libretro[.]diagnostics$' --output-on-failure --no-tests=error`
+exited 0; the preflight selected 22 tests and all 22 passed. No hosted CI ran, and no test process remains.
+Compatibility ledger and documentation were not changed. RETAIL-01 and COMPAT-04 remain pending. The boot
+fault is reproduced at the owner-observed session boundary; an evidence-based scoped Plan 19-06 revision is
+required before editing a new subsystem. Keep current_plan at 6 and do not start Plan 19-07.
+The GSD metadata commit could not stage these checkpoint files because `.git/index.lock` creation was denied;
+the summary and STATE changes remain uncommitted.
 
 ### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
 
-Runtime/model: Codex / GPT-6; exact model ID unavailable. Sanitized RetroArch file logging is enabled. The
-latest live session is a GBA title on another core, while the earlier R-Type log shows the content was
-recognized, region probing fell back, and the core reported budget stops with black-frame output. RetroArch
-menu access timed out; no active game was replaced and no capture was retained. The retail root cause remains
-unproven.
+Runtime/model: Codex / GPT-6; exact model ID unavailable for the earlier diagnostic work. The prior GBA screen
+and R-Type log are not evidence for the Plan 19-06 session. The retail root cause remains unproven.
 
 Plans 19-08 and 19-09 add finite-reset recovery and repeated-reset/release/no-log owned controls. Independent
 plan review passed after each command received one validation annotation. Plan 19-02 is complete. Plans 19-08
-and 19-09 are complete; proceed with unchanged retail acceptance in 19-06 and final review in 19-07.
+and 19-09 are complete; Plan 19-06 is stopped at the owner observation boundary, with 19-07 waiting.
 
 ### Phase 19 Plan 09 repeated-reset controls (2026-12-05)
 
@@ -55,7 +72,7 @@ Runtime/model: Codex / gpt-6-luna. Plan 19-09 completed in 30 minutes. Focused r
 passed 2/2, the exact companion selector passed 6/6, and documentation budgets passed. The repeated test found
 first nonzero PCM on frame 3 at cumulative pair 1,492 for NTSC-U and 1,790 for PAL; all region, callback and
 logging variants matched. No production defect or retail cause was established. See
-`phases/19-one-retail-game-plays-locally/19-09-SUMMARY.md`. Next: 19-06 retail acceptance, then 19-07 review.
+`phases/19-one-retail-game-plays-locally/19-09-SUMMARY.md`. Next: owner observation for 19-06, then 19-07 review.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 
@@ -4077,6 +4094,7 @@ Recent decisions affecting current work:
 - [Phase 6]: Research flag: the CD seek model and INT1 period, and whether OpenBIOS boots the own mkpsxiso disc without licence data.
 - [Phase 7]: Closed; hosted verification, main CI, release v0.7.0 and triage artifact passed. Follow-up efficiency investigation is in todo 050, bound to Phase 9.
 - [Phase 11]: D-08's Nightly shortcut is deferred under D-12; the full Nightly route and all cases remain active. This is a closed scope disposition, not an active blocker. Phase 11 hosted Main/Nightly/Release results remain unknown until its PR runs.
+- Plan 19-06 is halted after an owner-observed boot fault: gameplay=false, input-driven gameplay change=false, motion/progression=false, audible output=present but very slow. Keep RETAIL-01 and COMPAT-04 pending, current_plan 6, and do not start 19-07 until an evidence-based scoped plan revision addresses the reproduced stop at the intro logo.
 
 ### Quick Tasks Completed
 
@@ -4290,8 +4308,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T16:48:19.595Z
-Stopped at: Completed 19-09-PLAN.md
+Last session: 2026-12-05T17:25:51.975Z
+Stopped at: Plan 19-06 owner-observed boot fault; scoped plan revision required
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
