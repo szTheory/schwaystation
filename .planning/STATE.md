@@ -4,18 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 6
+current_plan: 10
 status: executing
-stopped_at: Plan 19-06 owner-observed boot fault; scoped plan revision required
-last_updated: "2026-12-05T17:25:52.202Z"
+last_updated: "2026-12-05T17:53:32Z"
 last_activity: 2026-12-05
-last_activity_desc: Plan 19-06 owner-observed intro-logo stop, absent gameplay progression and very slow audio; scoped revision is needed before 19-07.
-state_head: f70fc197f07b0e014685c7613291e201aced749e
+last_activity_desc: Added and reviewed Plan 19-10 for the missing reset-ROM DEV0/BEV integration cases; retail acceptance remains pending.
+state_head: 387e29cf984ae26670a227513f364bb132135ec8
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 40
-  completed_plans: 39
+  total_plans: 41
+  completed_plans: 38
   percent: 67
 ---
 
@@ -31,10 +30,10 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 6
-Total Plans in Phase: 9
+Current Plan: 10
+Total Plans in Phase: 10
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plan 19-06 is halted at the owner-hardware observation boundary; 19-07 has not started.
+Status: Plan 19-10 is ready to execute; Plan 19-06 remains incomplete pending its result, and 19-07 has not started.
 Last activity: 2026-12-05 — owner observed the title stop at the intro logo, with no gameplay progression and very slow audio.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
@@ -52,10 +51,10 @@ The focused command `cmake --preset ci && cmake --build --preset ci && ctest --t
 '^bus[.]|^cpu[.]exception[.]dev0_preboot$|^libretro[.]diagnostics$' --output-on-failure --no-tests=error`
 exited 0; the preflight selected 22 tests and all 22 passed. No hosted CI ran, and no test process remains.
 Compatibility ledger and documentation were not changed. RETAIL-01 and COMPAT-04 remain pending. The boot
-fault is reproduced at the owner-observed session boundary; an evidence-based scoped Plan 19-06 revision is
-required before editing a new subsystem. Keep current_plan at 6 and do not start Plan 19-07.
-The GSD metadata commit could not stage these checkpoint files because `.git/index.lock` creation was denied;
-the summary and STATE changes remain uncommitted.
+fault is reproduced at the owner-observed session boundary; an evidence-based scoped plan is required before
+editing a new subsystem. Plan 19-10 now supplies the reviewed authored reset-ROM coverage revision. Plan 19-06
+remains incomplete and resumes only after Plan 19-10's result; do not start Plan 19-07 yet. The checkpoint
+summary and STATE update were committed as `612ba763` after the initial sandbox denial.
 
 ### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
 
@@ -72,7 +71,17 @@ Runtime/model: Codex / gpt-6-luna. Plan 19-09 completed in 30 minutes. Focused r
 passed 2/2, the exact companion selector passed 6/6, and documentation budgets passed. The repeated test found
 first nonzero PCM on frame 3 at cumulative pair 1,492 for NTSC-U and 1,790 for PAL; all region, callback and
 logging variants matched. No production defect or retail cause was established. See
-`phases/19-one-retail-game-plays-locally/19-09-SUMMARY.md`. Next: owner observation for 19-06, then 19-07 review.
+`phases/19-one-retail-game-plays-locally/19-09-SUMMARY.md`. Next: execute reviewed Plan 19-10, then resume 19-06.
+
+### Phase 19 Plan 10 reset-ROM coverage plan (2026-12-05)
+
+Runtime/model: Codex / gpt-6.1-sol (high); independent plan check: gpt-6-luna (xhigh). Research, planning and
+review took about 25 minutes. Plan 19-10 adds two authored in-memory BIOS cases to the existing CPU exception
+inventory: DEV0 byte-load continuation from reset state and a true-gap DBE handled through an executed BEV ROM
+vector. Static plan structure, dependency wiring and shell parses passed; no tests or builds ran. The independent
+checker passed the reset, fault, EPC, BadVaddr and bounded-run assumptions. Plan 19-10 does not establish the
+retail root cause or complete RETAIL-01/COMPAT-04. Next: execute Plan 19-10, then resume the incomplete local
+retail acceptance with fresh session-correlated diagnostics.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 
@@ -4094,7 +4103,7 @@ Recent decisions affecting current work:
 - [Phase 6]: Research flag: the CD seek model and INT1 period, and whether OpenBIOS boots the own mkpsxiso disc without licence data.
 - [Phase 7]: Closed; hosted verification, main CI, release v0.7.0 and triage artifact passed. Follow-up efficiency investigation is in todo 050, bound to Phase 9.
 - [Phase 11]: D-08's Nightly shortcut is deferred under D-12; the full Nightly route and all cases remain active. This is a closed scope disposition, not an active blocker. Phase 11 hosted Main/Nightly/Release results remain unknown until its PR runs.
-- Plan 19-06 is halted after an owner-observed boot fault: gameplay=false, input-driven gameplay change=false, motion/progression=false, audible output=present but very slow. Keep RETAIL-01 and COMPAT-04 pending, current_plan 6, and do not start 19-07 until an evidence-based scoped plan revision addresses the reproduced stop at the intro logo.
+- Plan 19-06 is halted after an owner-observed boot fault: gameplay=false, input-driven gameplay change=false, motion/progression=false, audible output=present but very slow. Keep RETAIL-01 and COMPAT-04 pending. Execute reviewed Plan 19-10 first, then resume Plan 19-06; do not start 19-07 until retail acceptance passes.
 
 ### Quick Tasks Completed
 
