@@ -135,8 +135,8 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 0/7 plans executed
-- [ ] 19-01-PLAN.md
+**Plans**: 1/7 plans executed
+- [x] 19-01-PLAN.md
 - [ ] 19-02-PLAN.md
 - [ ] 19-03-PLAN.md
 - [ ] 19-04-PLAN.md
@@ -179,7 +179,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 0/7 | Planned     | - |
+| 19. One retail game plays locally | 1/7 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 

@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 1
+current_plan: 2
 status: executing
-stopped_at: Phase 19 Plan 19-01 dispatch
-last_updated: "2026-12-05T02:35:35.057Z"
+stopped_at: Phase 19 Plan 19-01 complete; Wave 2 ready
+last_updated: "2026-12-05T02:58:42.952Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 19 execution started with Plan 19-01 (Codex / GPT-6).
-state_head: f95e2a4600ac634de8a518df2c4238b6f5ee0d77
+last_activity_desc: Phase 19 Plan 19-01 complete; absent-DEV0 behavior unresolved (Codex / GPT-6).
+state_head: 1bff6defe0a23e964b91a1cffa70632ae519e481
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 38
-  completed_plans: 31
+  completed_plans: 32
   percent: 67
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 1
+Current Plan: 2
 Total Plans in Phase: 7
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Executing Phase 19
+Status: Ready to execute
 Last activity: 2026-12-04 — Phase 19 execution started
 
 ### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
@@ -3480,6 +3480,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 17 P22 | 93min | 3 tasks | 9 files |
 | Phase 18 P01 | 68m | 2 tasks | 5 files |
 | Phase 18 P03 | 19 min | 2 tasks | 7 files |
+| Phase 19 P1 | 19 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -4252,7 +4253,7 @@ come from `AGENTS.md`.
 ## Session Continuity
 
 Last session: 2026-12-05T01:35:12.948Z
-Stopped at: Phase 19 Plan 19-01 dispatch
+Stopped at: Phase 19 Plan 19-01 complete; Wave 2 ready
 Resume file: .planning/phases/19-one-retail-game-plays-locally/19-CONTEXT.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
