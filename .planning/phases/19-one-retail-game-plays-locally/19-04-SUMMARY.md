@@ -34,7 +34,7 @@ key-files:
 key-decisions:
   - Require exact tree, PR, workflow, run, attempt, artifact and required-job identity; any ambiguity selects full CI.
   - Keep the Phase 19 check-code allowance at its measured combined minimum of 5,458 lines.
-requirements-completed: [COMPAT-04]
+requirements-completed: []
 coverage:
   - id: checkout-receipt
     description: The PR workflow records the exact merge-checkout commit and tree with run and PR identity.
