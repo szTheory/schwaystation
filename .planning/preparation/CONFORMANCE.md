@@ -31,7 +31,7 @@ Disposition key: **commit** (every byte in the file is explicitly permissive and
 | amidog psxtest_cpu, psxtest_cpx, psxtest_gte [CF.04] | wiki CC BY-NC-SA 3.0, zips unstated → **fetch** nightly at most, **binary-oracle**; never committed, never an artifact | 61.5 + 31.7 + 59.4 KB | CPU basics, complex CPU behaviour, GTE functions against a software model (hours on hardware; stops after N errors) | screen text decoded from VRAM with our own glyph matcher (the font is theirs, learned at first run, map stored in `tests/built/expected.txt`) | nightly, local |
 | PeterLemon/PSX [CF.05] | no licence → **local**, **binary-oracle** against the committed hardware PNGs upstream | `6d20c132aba0` | per-instruction CPU and two GTE screens as the author's real PSX drew them | VRAM hash vs the PNG | local |
 | simias/psx-hardware-tests [CF.06] | no licence, dead toolchain → **rejected**; facts only (PX.34) | `f9569e7c8aac` | | | none |
-| 240p Test Suite | no PSX port exists (PX.36) → nothing to admit | | | | none |
+| 240p Test Suite PS1 [PX.91] | GPL-2 → not a CI fixture under project reuse policy | GPL-2 PS1 port | 240p signal, display-chain and calibration patterns; not general emulator conformance or BIOS/CD boot coverage | on-screen patterns | local reference only |
 | OpenBIOS [CF.03] | MIT → **build-ci** `openbios.bin` from nugget at the pin on the Linux leg; digest in `tests/built/expected.txt`; copied to other legs through the Actions cache, never an artifact | | disc boot through SYSTEM.CNF, kernel services used by the disc fixtures and the nugget memcard-bios test | | PR (disc fixtures), nightly (oracle lane) |
 | Owner's disc dumps and BIOS | commercial → **local** `library` preset only (§3.3) | | the ledger's game rows | predicates | local |
 
