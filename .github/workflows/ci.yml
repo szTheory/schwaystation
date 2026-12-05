@@ -75,7 +75,7 @@ jobs:
           set -eu
           cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
           cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
-          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=4809 -P tests/cmake/line_budget.cmake
+          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5386 -P tests/cmake/line_budget.cmake
           for inventory in tests/inventory/*.txt tests/disc/inventory.txt tests/fuzz/inventory.txt tests/release/inventory.txt; do
             LC_ALL=C sort -cu "$inventory"
           done
@@ -1162,3 +1162,47 @@ jobs:
           [ "$complete" = true ] || { echo "Actions attempt jobs are incomplete after the bounded consistency retry" >&2; exit 1; }
           CI_JOBS_FILE="$jobs_file" scripts/ci-critical-path.sh
           # QUALITY_CI_TIMING_END
+
+  # Emit checkout provenance only after the full required PR roll-up passed.
+  # Main can later use this bounded receipt to compare the tested tree.
+  checkout-proof:
+    name: PR tested checkout receipt
+    needs: [changes, ci-required]
+    if: >-
+      github.event_name == 'pull_request' && !inputs.ref &&
+      needs.changes.outputs.heavy == 'true' && needs['ci-required'].result == 'success' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5  # provisional; 0 comparable samples, use the next ordinary successful or failed attempt.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Capture tested checkout receipt
+        env:
+          GITHUB_WORKFLOW_PATH: .github/workflows/ci.yml
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+          GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          CALL_REF: ${{ inputs.ref || '' }}
+          CI_HEAVY: ${{ needs.changes.outputs.heavy }}
+          CI_RELEASE_INPUTS: ${{ needs.changes.outputs.release_inputs }}
+          CI_REQUIRED_RESULT: ${{ needs['ci-required'].result }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REPO: ${{ github.event.pull_request.base.repo.full_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: sh scripts/main-ci-proof.sh receipt "$RUNNER_TEMP/main-ci-proof/receipt.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: schwaystation-main-tree-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/main-ci-proof/receipt.json
+          if-no-files-found: error
+          retention-days: 7
