@@ -494,6 +494,7 @@ static unsigned input_capabilities_calls;
 static int input_capabilities_available = 1;
 static uint64_t input_capabilities = UINT64_C(1) << RETRO_DEVICE_LIGHTGUN;
 static unsigned log_calls;
+static int log_interface_available = 1;
 static int rumble_available;
 static int rumble_axis_mode;
 static unsigned audio_tap_checks;
@@ -827,7 +828,7 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
         check_variables((const struct retro_variable *)data);
         return true;
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
-        if (data == NULL) {
+        if (!log_interface_available || data == NULL) {
             return false;
         }
         ((struct retro_log_callback *)data)->log = log_printf;
@@ -7292,6 +7293,7 @@ int main(int argc, char **argv)
     int content_legacy_mode = argc == 12 && strcmp(argv[2], "content-legacy") == 0;
     int content_profile_mode = argc == 6 && strcmp(argv[2], "content-profile") == 0;
     int content_boot_mode = argc == 8 && strcmp(argv[2], "content-boot") == 0;
+    int diagnostics_mode = argc == 3 && strcmp(argv[2], "diagnostics") == 0;
     int options_profile_mode = argc == 3 && strcmp(argv[2], "options-profile") == 0;
     int psexe_mode = argc == 5 && strcmp(argv[2], "content-psexe") == 0;
     int input_descriptors_mode = argc == 3 && strcmp(argv[2], "input-descriptors") == 0;
@@ -7316,7 +7318,7 @@ int main(int argc, char **argv)
     int rumble_guest_mode = argc == 4 && strcmp(argv[2], "rumble-guest") == 0;
     int rumble_controls_mode = argc == 4 && strcmp(argv[2], "rumble-controls") == 0;
 
-    if ((!audio_mode && !disc_audio_mode && !content_mode && !disc_control_mode && !content_chd_mode && !content_pbp_mode && !content_legacy_mode && !psexe_mode && !content_profile_mode && !content_boot_mode && !options_profile_mode && !input_descriptors_mode && !input_multitap_mode &&
+    if ((!audio_mode && !disc_audio_mode && !content_mode && !disc_control_mode && !content_chd_mode && !content_pbp_mode && !content_legacy_mode && !psexe_mode && !content_profile_mode && !content_boot_mode && !diagnostics_mode && !options_profile_mode && !input_descriptors_mode && !input_multitap_mode &&
          !input_special_mode && !input_lightgun_mode && !input_pointer_mode &&
          !input_gun_unavailable_mode &&
          !video_geometry_mode &&
@@ -7360,7 +7362,7 @@ int main(int argc, char **argv)
                 "content-pbp <chd-enabled:0|1> <pbp> <cue> <invalid-pbp> <bios-directory> <save-directory> | "
                 "content-legacy <chd-enabled:0|1> <ecm> <ecm-cue> <ccd> <ccd-cue> "
                 "<invalid-ecm> <invalid-ccd> <bios-directory> <save-directory> | "
-                "content-profile <m3u> <bios-directory> <save-directory> | "
+                "content-profile <m3u> <bios-directory> <save-directory> | diagnostics | "
                 "content-boot <m3u> <selected-m3u> <selected-iso> "
                 "<bios-directory> <test-directory> | options-profile | "
                 "disc-audio-equality-batch|disc-audio-equality-single <region> <m3u> <pcm> <bios-directory> | "
@@ -7372,7 +7374,7 @@ int main(int argc, char **argv)
                 "cheats-apply | cheats-controls\n");
         return 2;
     }
-    content_test = audio_mode || disc_audio_mode || content_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
+    content_test = audio_mode || disc_audio_mode || content_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
                    input_controls_mode || lifecycle_mode || card_persistence_mode ||
                    card_controls_mode;
     rumble_available = rumble_guest_mode || rumble_controls_mode;
@@ -7448,6 +7450,34 @@ int main(int argc, char **argv)
     CHECK_EQ_U64(sys.need_fullpath, 1);
     CHECK_EQ_U64(sys.block_extract, 1);
     set_callbacks();
+
+    if (diagnostics_mode) {
+        log_interface_available = 1;
+        log_message[0] = '\0';
+        log_calls = 0u;
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK(strstr(log_message,
+                     "content profile region=ntsc-u source=fallback probe=not-attempted board=pu18") !=
+              NULL);
+        if (p_serialize_size() != 0u) {
+            run_one();
+            CHECK_EQ_U64(video_calls, 1u);
+            CHECK(strstr(log_message, "video state=delivered") != NULL);
+        }
+        CHECK(log_calls >= 2u);
+        p_unload_game();
+
+        log_interface_available = 0;
+        log_calls = 0u;
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, 0u);
+        p_unload_game();
+        log_interface_available = 1;
+        p_deinit();
+        module_close();
+        CHECK_DONE();
+    }
 
     if (cheats_apply_mode) {
         return test_cheats_apply();

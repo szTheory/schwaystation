@@ -262,6 +262,14 @@ schway_add_test(NAME libretro.content.profile
   LABELS libretro portable TIMEOUT 60)
 set_tests_properties(libretro.content.profile PROPERTIES
   FIXTURES_REQUIRED disc_media_preflight)
+
+# Fault prevented: the frontend cannot distinguish region fallback and
+# display delivery state without retaining guest or local asset data.
+schway_add_test(NAME libretro.diagnostics
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> diagnostics
+  LABELS libretro portable TIMEOUT 60)
+
 schway_add_test(NAME libretro.options.profile
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
     $<TARGET_FILE:schwaystation_libretro> options-profile
