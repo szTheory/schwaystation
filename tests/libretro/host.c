@@ -1946,7 +1946,6 @@ cleanup:
 #define RECOVERY_BRR_TRANSFER_INSNS 7u
 #define RECOVERY_TONE_DELAY_ITERATIONS 4096u
 #define RECOVERY_TONE_DELAY_INSNS 3u
-#define RECOVERY_RELEASE_POLL_INSNS 6u
 /* docs/embedding.md documents the four-longest-field audio queue. */
 #define RECOVERY_FIFO_PAIRS 3548u
 #define RECOVERY_CYCLES_PER_AUDIO_PAIR 768u
@@ -2155,12 +2154,12 @@ static int recovery_guest(unsigned region, unsigned char image[RECOVERY_EXE_SIZE
     recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x188));
 
     if (repeated != 0) {
-        /* Static code contains one body for each loop; add its remaining
-           iterations and the six-instruction release poll. */
+        /* Count the full static prefix from any reset/poll point to the
+           recovery entry, then add the remaining iterations of both loops. */
         recovery_release_to_keyon_insns = (uint64_t)(keyon_index + 1u - recovery_entry) +
             (RECOVERY_BRR_TRANSFER_WORDS - 1u) * RECOVERY_BRR_TRANSFER_INSNS +
             (RECOVERY_TONE_DELAY_ITERATIONS - 1u) * RECOVERY_TONE_DELAY_INSNS +
-            RECOVERY_RELEASE_POLL_INSNS;
+            (recovery_entry - reset_loop);
     }
 
     recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_PROGRESS_WORD);
@@ -2212,7 +2211,9 @@ static uint32_t recovery_check_guest_state(schway *reference, uint32_t expected_
 static int recovery_check_complete(schway *reference, uint32_t region,
                                    uint64_t expected_frame, uint32_t expected_resets,
                                    uint32_t minimum_progress, const char *label,
-                                   int require_nonzero, uint32_t *progress_out,
+                                   int require_nonzero, int expect_logs,
+                                   int expect_delivery_transition,
+                                   uint32_t *progress_out,
                                    uint32_t *audio_pairs_out,
                                    uint32_t *first_nonzero_pair_out)
 {
@@ -2224,6 +2225,7 @@ static int recovery_check_complete(schway *reference, uint32_t region,
     unsigned bad_before = video_bad;
     unsigned sample_before = audio_sample_calls;
     unsigned batch_before = audio_batch_calls;
+    unsigned logs_before = log_calls;
     int nonzero_pcm = 0;
     int nonblack = 0;
 
@@ -2244,6 +2246,16 @@ static int recovery_check_complete(schway *reference, uint32_t region,
     ref_convert(reference);
 
     run_one();
+    if (expect_logs != 0) {
+        if (expect_delivery_transition != 0) {
+            CHECK_EQ_U64(log_calls, logs_before + 1u);
+            CHECK(strstr(log_message, "state=video-delivered") != NULL);
+        } else {
+            CHECK_EQ_U64(log_calls, logs_before);
+        }
+    } else {
+        CHECK_EQ_U64(log_calls, logs_before);
+    }
     uint32_t progress = recovery_check_guest_state(reference, expected_resets,
                                                    minimum_progress);
     if (progress_out != NULL) {
@@ -2308,7 +2320,8 @@ static uint32_t recovery_tone_drain_bound(uint32_t region, const schway_info *in
     return (uint32_t)((bound_pairs + min_frame_pairs - 1u) / min_frame_pairs);
 }
 
-static void recovery_run_case(const char *exe_path, uint32_t region, int use_single_audio)
+static void recovery_run_case(const char *exe_path, uint32_t region, int use_single_audio,
+                              int expect_logs)
 {
     unsigned char image[RECOVERY_EXE_SIZE];
     struct retro_game_info game;
@@ -2319,6 +2332,7 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     unsigned char *module_ram;
     uint32_t reset_count = 0u, progress = 0u;
     unsigned video_before, bad_before, sample_before, batch_before;
+    unsigned logs_before;
     int loaded = 0, guest_ok;
 
     guest_ok = recovery_guest(region, image, 0);
@@ -2358,6 +2372,7 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     bad_before = video_bad;
     sample_before = audio_sample_calls;
     batch_before = audio_batch_calls;
+    logs_before = log_calls;
     memset(&result, 0, sizeof result);
     result.size = (uint32_t)sizeof result;
     CHECK_EQ_U64(schway_run_frame(reference, &result), SCHWAY_STATUS_OK);
@@ -2370,7 +2385,12 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     CHECK_EQ_U64(video_bad, bad_before);
     CHECK_EQ_U64(audio_sample_calls, sample_before);
     CHECK_EQ_U64(audio_batch_calls, batch_before);
-    CHECK(strstr(log_message, "state=execution-stop reason=budget") != NULL);
+    if (expect_logs != 0) {
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-stop reason=budget") != NULL);
+    } else {
+        CHECK_EQ_U64(log_calls, logs_before);
+    }
 
     CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
                               &reset_count), SCHWAY_STATUS_OK);
@@ -2386,9 +2406,11 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     CHECK(progress != 0u);
 
     CHECK(recovery_check_complete(reference, region, 1u, 1u, 0u,
-                                  "frame after finite guest reset", 1, NULL, NULL, NULL));
+                                  "frame after finite guest reset", 1, expect_logs, 1,
+                                  NULL, NULL, NULL));
     CHECK(recovery_check_complete(reference, region, 2u, 1u, 0u,
-                                  "second frame after finite guest reset", 1, NULL, NULL, NULL));
+                                  "second frame after finite guest reset", 1, expect_logs, 0,
+                                  NULL, NULL, NULL));
 
 cleanup:
     schway_destroy(reference);
@@ -2399,7 +2421,7 @@ cleanup:
 }
 
 static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
-                                       int use_single_audio)
+                                       int use_single_audio, int expect_logs)
 {
     unsigned char image[RECOVERY_EXE_SIZE];
     struct retro_game_info game;
@@ -2449,7 +2471,7 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
     info.size = (uint32_t)sizeof info;
     CHECK_EQ_U64(schway_get_info(reference, &info), SCHWAY_STATUS_OK);
     max_field = (UINT64_C(33868800) * info.fps_den + info.fps_num - 1u) / info.fps_num;
-    CHECK_EQ_U64(recovery_release_to_keyon_insns, 12447u);
+    CHECK_EQ_U64(recovery_release_to_keyon_insns, 12475u);
     tone_drain_bound = recovery_tone_drain_bound(region, &info, &tone_pair_bound);
 
     for (uint32_t reset = 1u; reset <= 2u; reset++) {
@@ -2471,7 +2493,9 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
         CHECK_EQ_U64(video_bad, bad_before);
         CHECK_EQ_U64(audio_sample_calls, sample_before);
         CHECK_EQ_U64(audio_batch_calls, batch_before);
-        CHECK(strstr(log_message, "state=execution-stop reason=budget") != NULL);
+        if (expect_logs != 0) {
+            CHECK(strstr(log_message, "state=execution-stop reason=budget") != NULL);
+        }
 
         CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
                                   &reset_count), SCHWAY_STATUS_OK);
@@ -2487,8 +2511,8 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
         }
         previous_reset_count = reset_count;
         previous_progress = progress;
-        if (reset == 2u) {
-            CHECK(log_calls == logs_before);
+        if (expect_logs == 0 || reset == 2u) {
+            CHECK_EQ_U64(log_calls, logs_before);
         } else {
             CHECK_EQ_U64(log_calls, logs_before + 1u);
         }
@@ -2508,7 +2532,8 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
     CHECK_EQ_U64(schway_write_ram(reference, RECOVERY_RELEASE_WORD, 2u, 1u), SCHWAY_STATUS_OK);
     CHECK_EQ_U64(schway_write_ram(reference, RECOVERY_RELEASE_WORD + 2u, 2u, 0u), SCHWAY_STATUS_OK);
     CHECK(recovery_check_complete(reference, region, 1u, reset_count, previous_progress,
-                                  "first frame after repeated guest resets", 0, &progress,
+                                  "first frame after repeated guest resets", 0, expect_logs, 1,
+                                  &progress,
                                   &frame_pairs, &frame_first_tone_pair));
     drained_pairs += frame_pairs;
     if (frame_first_tone_pair != 0u) {
@@ -2516,7 +2541,8 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
         first_tone_pair = (uint32_t)drained_pairs - frame_pairs + frame_first_tone_pair;
     }
     CHECK(recovery_check_complete(reference, region, 2u, reset_count, progress,
-                                  "second frame after repeated guest resets", 0, &progress,
+                                  "second frame after repeated guest resets", 0, expect_logs, 0,
+                                  &progress,
                                   &frame_pairs, &frame_first_tone_pair));
     drained_pairs += frame_pairs;
     if (tone_frame == 0u && frame_first_tone_pair != 0u) {
@@ -2527,7 +2553,8 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
          tone_frame == 0u && frame_number <= tone_drain_bound; frame_number++) {
         CHECK(recovery_check_complete(reference, region, frame_number, reset_count, progress,
                                       "continued frame after repeated guest resets", 0,
-                                      &progress, &frame_pairs, &frame_first_tone_pair));
+                                      expect_logs, 0, &progress, &frame_pairs,
+                                      &frame_first_tone_pair));
         drained_pairs += frame_pairs;
         if (frame_first_tone_pair != 0u) {
             tone_frame = frame_number;
@@ -2550,12 +2577,29 @@ cleanup:
     (void)remove(exe_path);
 }
 
+static void recovery_restart_without_logs(void)
+{
+    p_deinit();
+    log_interface_available = 0;
+    log_calls = 0u;
+    log_message[0] = '\0';
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+}
+
 static int test_frame_budget_recovery(const char *exe_path)
 {
     static const uint32_t regions[] = {SCHWAY_REGION_NTSC_U, SCHWAY_REGION_PAL};
     for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
         for (int single = 0; single <= 1; single++) {
-            recovery_run_case(exe_path, regions[region], single);
+            recovery_run_case(exe_path, regions[region], single, 1);
+        }
+    }
+    recovery_restart_without_logs();
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_run_case(exe_path, regions[region], single, 0);
         }
     }
     p_deinit();
@@ -2565,7 +2609,18 @@ static int test_frame_budget_recovery(const char *exe_path)
 
 static int test_frame_budget_repeated(const char *exe_path)
 {
-    recovery_repeated_run_case(exe_path, SCHWAY_REGION_NTSC_U, 0);
+    static const uint32_t regions[] = {SCHWAY_REGION_NTSC_U, SCHWAY_REGION_PAL};
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_repeated_run_case(exe_path, regions[region], single, 1);
+        }
+    }
+    recovery_restart_without_logs();
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_repeated_run_case(exe_path, regions[region], single, 0);
+        }
+    }
     p_deinit();
     module_close();
     return check_failures != 0 ? 1 : 0;
