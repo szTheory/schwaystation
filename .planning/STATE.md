@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: Not started
-status: planning
-stopped_at: Phase 19 plans reviewed
-last_updated: "2026-12-05T02:32:32.123Z"
+current_plan: 1
+status: executing
+stopped_at: Phase 19 Plan 19-01 dispatch
+last_updated: "2026-12-05T02:35:35.057Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 19 plans reviewed and ready for execution (Codex / GPT-6).
-state_head: 7686e5c86e5d8215104118dc16a263602d490f82
+last_activity_desc: Phase 19 execution started with Plan 19-01 (Codex / GPT-6).
+state_head: f95e2a4600ac634de8a518df2c4238b6f5ee0d77
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 31
+  total_plans: 38
   completed_plans: 31
   percent: 67
 ---
@@ -26,16 +26,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-30)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Plan Phase 19 and investigate the local retail boot failure.
+**Current focus:** Phase 19 — One retail game plays locally
 
 ## Current Position
 
-Phase: 19 — One retail game plays locally (planning after v0.18.0 release)
-Current Plan: Not started
-Total Plans in Phase: Not planned
+Phase: 19 (One retail game plays locally) — EXECUTING
+Current Plan: 1
+Total Plans in Phase: 7
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: planning
-Last activity: 2026-12-04 — Phase 19 context gathered (Codex / GPT-6).
+Status: Executing Phase 19
+Last activity: 2026-12-04 — Phase 19 execution started
 
 ### Phase 18 Plan 08 frame-edge diagnostics (2026-12-04)
 
@@ -4252,7 +4252,7 @@ come from `AGENTS.md`.
 ## Session Continuity
 
 Last session: 2026-12-05T01:35:12.948Z
-Stopped at: Phase 19 plans reviewed
+Stopped at: Phase 19 Plan 19-01 dispatch
 Resume file: .planning/phases/19-one-retail-game-plays-locally/19-CONTEXT.md
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
