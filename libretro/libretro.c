@@ -136,6 +136,20 @@ static bool RETRO_CALLCONV lr_disk_get_image_label(unsigned index, char *label, 
 #else
 #define SCHWAYSTATION_TEST_EXPORT __attribute__((visibility("default")))
 #endif
+enum {
+    LR_TEST_DIAGNOSTICS_NORMAL = 0u,
+    LR_TEST_DIAGNOSTICS_RUN_ERROR = 1u,
+    LR_TEST_DIAGNOSTICS_RUN_STOP = 2u,
+    LR_TEST_DIAGNOSTICS_DISPLAY_OFF = 3u,
+    LR_TEST_DIAGNOSTICS_VIDEO_GET_ERROR = 4u,
+    LR_TEST_DIAGNOSTICS_VIDEO_INVALID = 5u,
+    LR_TEST_DIAGNOSTICS_VIDEO_CONVERSION_ERROR = 6u,
+    LR_TEST_DIAGNOSTICS_DISPLAY_ON = 7u
+};
+static unsigned lr_test_diagnostics_mode;
+static int lr_test_write(uint32_t address, uint32_t width, uint32_t value);
+SCHWAYSTATION_TEST_EXPORT int RETRO_CALLCONV
+schway__libretro_test_diagnostics_mode(unsigned mode);
 SCHWAYSTATION_TEST_EXPORT const uint8_t *RETRO_CALLCONV
 schway__libretro_test_card2_data(size_t *size);
 SCHWAYSTATION_TEST_EXPORT const char *RETRO_CALLCONV schway__libretro_test_card2_path(void);
@@ -1168,6 +1182,9 @@ static void lr_card_sockets_load(const char *const paths[LR_CARD_ENDPOINT_COUNT]
 /* Destroys the instance and frees the frame buffer. */
 static void lr_unload(void)
 {
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    lr_test_diagnostics_mode = LR_TEST_DIAGNOSTICS_NORMAL;
+#endif
     schway__host_cheats_reset(&lr_cheats);
     lr_cards_flush();
     lr_memory_map_clear();
@@ -2021,6 +2038,9 @@ void retro_run(void)
     schway_video video;
     schway_run_result result;
     unsigned gun_source;
+    schway_status run_status;
+    schway_status video_status;
+    int converted;
 
     if (input_poll_cb != NULL) {
         input_poll_cb();
@@ -2036,7 +2056,29 @@ void retro_run(void)
     }
     memset(&result, 0, sizeof result);
     result.size = (uint32_t)sizeof result;
-    if (schway_run_frame(inst, &result) != SCHWAY_STATUS_OK) {
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_RUN_ERROR) {
+        run_status = SCHWAY_STATUS_ERR_ARGUMENT;
+    } else {
+        run_status = schway_run_frame(inst, &result);
+    }
+    if (run_status == SCHWAY_STATUS_OK &&
+        lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_RUN_STOP) {
+        result.stop = SCHWAY_STOP_FAULT;
+    }
+    if (run_status == SCHWAY_STATUS_OK && result.stop != SCHWAY_STOP_FRAME) {
+        return;
+    }
+    /* Apply test-only scanout controls after the guest frame so the retrieved frame observes them. */
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_DISPLAY_OFF) {
+        (void)lr_test_write(0x1F801814u, 4u, 0x03000001u);
+    } else if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_DISPLAY_ON) {
+        (void)lr_test_write(0x1F801814u, 4u, 0x03000000u);
+    }
+#else
+    run_status = schway_run_frame(inst, &result);
+#endif
+    if (run_status != SCHWAY_STATUS_OK) {
         return;
     }
     for (unsigned port = 0u; port < 2u; port++) {
@@ -2047,10 +2089,37 @@ void retro_run(void)
     }
     memset(&video, 0, sizeof video);
     video.size = (uint32_t)sizeof video;
-    if (schway_get_video(inst, &video) != SCHWAY_STATUS_OK ||
-        !schway_host_video_valid(&video) || video.width > LR_MAX_W ||
-        video.height > LR_MAX_H_PAL ||
-        !schway_host_xrgb8888_frame(&video, pixels, video.width)) {
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_VIDEO_GET_ERROR) {
+        video_status = SCHWAY_STATUS_ERR_ARGUMENT;
+    } else {
+        video_status = schway_get_video(inst, &video);
+    }
+#else
+    video_status = schway_get_video(inst, &video);
+#endif
+    if (video_status != SCHWAY_STATUS_OK) {
+        return;
+    }
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_VIDEO_INVALID) {
+        video.width = 0u;
+    }
+#endif
+    if (!schway_host_video_valid(&video) || video.width > LR_MAX_W ||
+        video.height > LR_MAX_H_PAL) {
+        return;
+    }
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_VIDEO_CONVERSION_ERROR) {
+        converted = 0;
+    } else {
+        converted = schway_host_xrgb8888_frame(&video, pixels, video.width);
+    }
+#else
+    converted = schway_host_xrgb8888_frame(&video, pixels, video.width);
+#endif
+    if (!converted) {
         return;
     }
     if ((video.width != geometry_width || video.height != geometry_height) && env_cb != NULL) {
@@ -2633,6 +2702,16 @@ static int lr_test_write(uint32_t address, uint32_t width, uint32_t value)
 {
     uint32_t cycles = 0u;
     return inst != NULL && schway__bus_write(inst, address, width, value, &cycles) == 0u;
+}
+
+SCHWAYSTATION_TEST_EXPORT int RETRO_CALLCONV
+schway__libretro_test_diagnostics_mode(unsigned mode)
+{
+    if (mode > LR_TEST_DIAGNOSTICS_DISPLAY_ON || inst == NULL) {
+        return 0;
+    }
+    lr_test_diagnostics_mode = mode;
+    return 1;
 }
 
 static int lr_test_read(uint32_t address, uint32_t width, uint32_t *value)

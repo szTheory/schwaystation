@@ -267,7 +267,8 @@ set_tests_properties(libretro.content.profile PROPERTIES
 # display delivery state without retaining guest or local asset data.
 schway_add_test(NAME libretro.diagnostics
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
-    $<TARGET_FILE:schwaystation_libretro> diagnostics
+    $<TARGET_FILE:schwaystation-libretro-card-test> diagnostics
+    ${PROJECT_BINARY_DIR}/fixtures/pad_counter.exe
   LABELS libretro portable TIMEOUT 60)
 
 schway_add_test(NAME libretro.options.profile

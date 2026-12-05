@@ -153,6 +153,18 @@ static int(RETRO_CALLCONV *p_test_poll_bytes)(unsigned, unsigned, uint8_t *, siz
 static int(RETRO_CALLCONV *p_test_gun_input)(unsigned, schway_gun_input *);
 static int(RETRO_CALLCONV *p_test_gun_sensor)(unsigned, unsigned *, unsigned *);
 static int(RETRO_CALLCONV *p_test_fill_gun_frame)(void);
+static int(RETRO_CALLCONV *p_test_diagnostics_mode)(unsigned);
+
+enum {
+    DIAGNOSTICS_NORMAL = 0u,
+    DIAGNOSTICS_RUN_ERROR = 1u,
+    DIAGNOSTICS_RUN_STOP = 2u,
+    DIAGNOSTICS_DISPLAY_OFF = 3u,
+    DIAGNOSTICS_VIDEO_GET_ERROR = 4u,
+    DIAGNOSTICS_VIDEO_INVALID = 5u,
+    DIAGNOSTICS_VIDEO_CONVERSION_ERROR = 6u,
+    DIAGNOSTICS_DISPLAY_ON = 7u
+};
 
 static const char *missing;
 
@@ -426,6 +438,10 @@ static void resolve_all(int inspect_card2)
         RESOLVE(p_test_gun_input, "schway__libretro_test_gun_input");
         RESOLVE(p_test_gun_sensor, "schway__libretro_test_gun_sensor");
         RESOLVE(p_test_fill_gun_frame, "schway__libretro_test_fill_gun_frame");
+    }
+    void *diagnostics = module_sym("schway__libretro_test_diagnostics_mode");
+    if (diagnostics != NULL) {
+        memcpy(&p_test_diagnostics_mode, &diagnostics, sizeof p_test_diagnostics_mode);
     }
 }
 
@@ -1420,6 +1436,7 @@ static void test_content_profile(const char *path, const char *bios_directory)
     schway_host_disc_probe_status probe_status;
     uint32_t exe_licence = SCHWAY_LICENCE_NONE;
     schway__region_resolution resolution;
+    char identity_serial[sizeof probe.serial];
     struct retro_game_info game;
     struct retro_system_av_info av;
 
@@ -1440,12 +1457,17 @@ static void test_content_profile(const char *path, const char *bios_directory)
             exe_licence = exe.licence_area;
         }
     }
+    memcpy(identity_serial, probe.serial, sizeof identity_serial);
+    identity_serial[sizeof identity_serial - 1u] = '\0';
     resolution = schway__region_resolve(
         probe_status == SCHWAY_HOST_DISC_PROBE_OK ? probe.serial : NULL,
         probe_status == SCHWAY_HOST_DISC_PROBE_OK ? probe.licence_area : SCHWAY_LICENCE_NONE,
         exe_licence);
     schway__disc_probe_dispose(&probe);
     schway_disc_image_close(image);
+    const char *source = resolution.serial_region != 0u ? "serial" :
+                         resolution.disc_region != 0u ? "licence" :
+                         resolution.exe_region != 0u ? "exe" : "fallback";
 
     memset(&game, 0, sizeof game);
     game.path = path;
@@ -1456,6 +1478,12 @@ static void test_content_profile(const char *path, const char *bios_directory)
     CHECK_EQ_U64(p_load_game(&game), true);
     CHECK_EQ_U64(p_get_region(), resolution.region == SCHWAY_REGION_PAL
                                     ? RETRO_REGION_PAL : RETRO_REGION_NTSC);
+    CHECK(strstr(log_message, "content profile region=") != NULL);
+    CHECK(strstr(log_message, "probe=ok") != NULL);
+    CHECK(strstr(log_message, "board=pu8-early") != NULL);
+    CHECK(strstr(log_message, source) != NULL);
+    CHECK(strstr(log_message, path) == NULL);
+    CHECK(identity_serial[0] == '\0' || strstr(log_message, identity_serial) == NULL);
     memset(&av, 0, sizeof av);
     p_get_system_av_info(&av);
     check_av(&av, resolution.region);
@@ -1469,6 +1497,8 @@ static void test_content_profile(const char *path, const char *bios_directory)
     log_message[0] = '\0';
     CHECK_EQ_U64(p_load_game(&game), true);
     CHECK_EQ_U64(p_get_region(), RETRO_REGION_PAL);
+    CHECK(strstr(log_message,
+                 "content profile region=pal source=override probe=ok board=pm41") != NULL);
     memset(&av, 0, sizeof av);
     p_get_system_av_info(&av);
     check_av(&av, SCHWAY_REGION_PAL);
@@ -7293,7 +7323,7 @@ int main(int argc, char **argv)
     int content_legacy_mode = argc == 12 && strcmp(argv[2], "content-legacy") == 0;
     int content_profile_mode = argc == 6 && strcmp(argv[2], "content-profile") == 0;
     int content_boot_mode = argc == 8 && strcmp(argv[2], "content-boot") == 0;
-    int diagnostics_mode = argc == 3 && strcmp(argv[2], "diagnostics") == 0;
+    int diagnostics_mode = argc == 4 && strcmp(argv[2], "diagnostics") == 0;
     int options_profile_mode = argc == 3 && strcmp(argv[2], "options-profile") == 0;
     int psexe_mode = argc == 5 && strcmp(argv[2], "content-psexe") == 0;
     int input_descriptors_mode = argc == 3 && strcmp(argv[2], "input-descriptors") == 0;
@@ -7353,6 +7383,7 @@ int main(int argc, char **argv)
         (content_boot_mode &&
          (argv[3][0] == '\0' || argv[4][0] == '\0' || argv[5][0] == '\0' ||
           argv[6][0] == '\0' || argv[7][0] == '\0')) ||
+        (diagnostics_mode && argv[3][0] == '\0') ||
         ((psexe_mode || lifecycle_mode || card_persistence_mode || card_controls_mode) &&
          argv[4][0] == '\0')) {
         fprintf(stderr,
@@ -7362,7 +7393,7 @@ int main(int argc, char **argv)
                 "content-pbp <chd-enabled:0|1> <pbp> <cue> <invalid-pbp> <bios-directory> <save-directory> | "
                 "content-legacy <chd-enabled:0|1> <ecm> <ecm-cue> <ccd> <ccd-cue> "
                 "<invalid-ecm> <invalid-ccd> <bios-directory> <save-directory> | "
-                "content-profile <m3u> <bios-directory> <save-directory> | diagnostics | "
+                "content-profile <m3u> <bios-directory> <save-directory> | diagnostics <exe> | "
                 "content-boot <m3u> <selected-m3u> <selected-iso> "
                 "<bios-directory> <test-directory> | options-profile | "
                 "disc-audio-equality-batch|disc-audio-equality-single <region> <m3u> <pcm> <bios-directory> | "
@@ -7402,7 +7433,7 @@ int main(int argc, char **argv)
                         card_persistence_mode || input_multitap_mode || input_special_mode ||
                         input_lightgun_mode || input_pointer_mode || input_gun_unavailable_mode ||
                         cards_multitap_mode || cheats_apply_mode || cheats_controls_mode;
-    inspect_card2 = inspect_card2 || cheats_state_mode;
+        inspect_card2 = inspect_card2 || cheats_state_mode || diagnostics_mode;
     resolve_all(inspect_card2);
     if (missing != NULL) {
         fprintf(stderr, "missing entry point %s\n", missing);
@@ -7455,16 +7486,130 @@ int main(int argc, char **argv)
         log_interface_available = 1;
         log_message[0] = '\0';
         log_calls = 0u;
+        option_value = "auto";
+        machine_option_value = "pu18";
+        bios_option_value = "none";
         CHECK_EQ_U64(p_load_game(NULL), 1u);
         CHECK(strstr(log_message,
                      "content profile region=ntsc-u source=fallback probe=not-attempted board=pu18") !=
               NULL);
-        if (p_serialize_size() != 0u) {
-            run_one();
-            CHECK_EQ_U64(video_calls, 1u);
-            CHECK(strstr(log_message, "video state=delivered") != NULL);
-        }
+        run_one();
+        CHECK_EQ_U64(video_calls, 1u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
         CHECK(log_calls >= 2u);
+        p_unload_game();
+
+        option_value = "pal";
+        log_message[0] = '\0';
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK(strstr(log_message,
+                     "content profile region=pal source=override probe=not-attempted board=pu18") !=
+              NULL);
+        p_unload_game();
+
+        option_value = "ntsc-u";
+        log_message[0] = '\0';
+        struct retro_game_info diagnostic_game;
+        memset(&diagnostic_game, 0, sizeof diagnostic_game);
+        diagnostic_game.path = argv[3];
+        CHECK_EQ_U64(p_load_game(&diagnostic_game), 1u);
+        CHECK(strstr(log_message, "content profile region=ntsc-u source=") != NULL);
+        unsigned video_before = video_calls;
+        unsigned logs_before = log_calls;
+        CHECK(p_test_diagnostics_mode != NULL);
+        if (p_test_diagnostics_mode == NULL) {
+            p_unload_game();
+            p_deinit();
+            module_close();
+            CHECK_DONE();
+        }
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before);
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-error") != NULL);
+        CHECK(strstr(log_message, "status=") != NULL);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_NORMAL), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 1u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_STOP), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 1u);
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-stop") != NULL);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_DISPLAY_OFF), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 2u);
+        CHECK(strstr(log_message, "state=display-disabled") != NULL);
+        int black_frame = 1;
+        for (size_t pixel = 0u; pixel < (size_t)frame_w * frame_h; pixel++) {
+            if (frame[pixel] != 0u) {
+                black_frame = 0;
+                break;
+            }
+        }
+        CHECK_EQ_U64(black_frame, 1u);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+        CHECK_EQ_U64(video_calls, video_before + 3u);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_DISPLAY_ON), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_VIDEO_GET_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK_EQ_U64(got_pairs, 0u);
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "stage=retrieve") != NULL);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_VIDEO_INVALID), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK(strstr(log_message, "stage=validate") != NULL);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_VIDEO_CONVERSION_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK(strstr(log_message, "stage=convert") != NULL);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_NORMAL), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 5u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        p_unload_game();
+        log_message[0] = '\0';
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK(strstr(log_message, "source=fallback") != NULL);
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-error") != NULL);
         p_unload_game();
 
         log_interface_available = 0;
@@ -7472,8 +7617,24 @@ int main(int argc, char **argv)
         CHECK_EQ_U64(p_load_game(NULL), 1u);
         run_one();
         CHECK_EQ_U64(log_calls, 0u);
-        p_unload_game();
         log_interface_available = 1;
+        run_one();
+        CHECK_EQ_U64(log_calls, 1u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        logs_before = log_calls;
+        p_deinit();
+        p_set_environment(env);
+        p_init();
+        set_callbacks();
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before + 2u);
+        CHECK(strstr(log_message, "state=execution-error") != NULL);
+        p_unload_game();
         p_deinit();
         module_close();
         CHECK_DONE();
