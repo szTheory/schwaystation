@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 6
+current_plan: 8
 status: executing
-stopped_at: Completed 19-02-PLAN.md; beginning 19-06-PLAN.md.
-last_updated: "2026-12-05T06:43:34.276Z"
+stopped_at: Plans 19-08 and 19-09 are reviewed; executing 19-08 before 19-09 and retail acceptance.
+last_updated: "2026-12-05T15:05:56Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 19 Plan 19-02 reviewed and complete; Plan 19-06 is next.
-state_head: 765363c59c4e5a64d7f143a104e63e52fa3e1fa8
+last_activity_desc: Phase 19 plans 19-08 and 19-09 added and independently reviewed; Plan 19-08 is next.
+state_head: e893ef23266a66a0472ae5142708588b383da342
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 38
+  total_plans: 40
   completed_plans: 36
   percent: 67
 ---
@@ -31,11 +31,23 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 6
-Total Plans in Phase: 7
+Current Plan: 8
+Total Plans in Phase: 9
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Ready to execute
-Last activity: 2026-12-05 — Phase 19 Plan 19-02 reviewed and complete; Plan 19-06 is next.
+Status: Executing Plan 19-08
+Last activity: 2026-12-05 — Plans 19-08 and 19-09 independently reviewed; Plan 19-08 is next.
+
+### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
+
+Runtime/model: Codex / GPT-6; exact model ID unavailable. Sanitized RetroArch file logging is enabled. The
+latest live session is a GBA title on another core, while the earlier R-Type log shows the content was
+recognized, region probing fell back, and the core reported budget stops with black-frame output. RetroArch
+menu access timed out; no active game was replaced and no capture was retained. The retail root cause remains
+unproven.
+
+Plans 19-08 and 19-09 add finite-reset recovery and repeated-reset/release/no-log owned controls. Independent
+plan review passed after each command received one validation annotation. Plan 19-02 is complete. Execute
+19-08, then 19-09, before unchanged retail acceptance in 19-06 and final review in 19-07.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 
