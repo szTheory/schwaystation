@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 9
+current_plan: 6
 status: executing
-stopped_at: Completed 19-08-PLAN.md; Codex / gpt-6-luna
-last_updated: "2026-12-05T15:33:48.210Z"
+stopped_at: Completed 19-09-PLAN.md
+last_updated: "2026-12-05T16:48:19.724Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 19 plans 19-08 and 19-09 added and independently reviewed; Plan 19-08 is next.
-state_head: fd6215fa886bcbe705718714c6f99aa79accc3ac
+last_activity_desc: Plans 19-08/09 completed; Plan 19-06 retail acceptance is next, then 19-07 review.
+state_head: ed128cac75a36b91ce5d634959b09d2688177865
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 40
-  completed_plans: 37
+  completed_plans: 38
   percent: 67
 ---
 
@@ -31,11 +31,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 9
+Current Plan: 6
 Total Plans in Phase: 9
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Executing Plan 19-08
-Last activity: 2026-12-05 — Plans 19-08 and 19-09 independently reviewed; Plan 19-08 is next.
+Status: Plan 19-09 complete; Plan 19-06 is next, then 19-07
+Last activity: 2026-12-05 — Plans 19-08/09 complete; unchanged retail acceptance is next.
 
 ### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
 
@@ -46,8 +46,16 @@ menu access timed out; no active game was replaced and no capture was retained. 
 unproven.
 
 Plans 19-08 and 19-09 add finite-reset recovery and repeated-reset/release/no-log owned controls. Independent
-plan review passed after each command received one validation annotation. Plan 19-02 is complete. Execute
-19-08, then 19-09, before unchanged retail acceptance in 19-06 and final review in 19-07.
+plan review passed after each command received one validation annotation. Plan 19-02 is complete. Plans 19-08
+and 19-09 are complete; proceed with unchanged retail acceptance in 19-06 and final review in 19-07.
+
+### Phase 19 Plan 09 repeated-reset controls (2026-12-05)
+
+Runtime/model: Codex / gpt-6-luna. Plan 19-09 completed in 30 minutes. Focused recovery/repeated selectors
+passed 2/2, the exact companion selector passed 6/6, and documentation budgets passed. The repeated test found
+first nonzero PCM on frame 3 at cumulative pair 1,492 for NTSC-U and 1,790 for PAL; all region, callback and
+logging variants matched. No production defect or retail cause was established. See
+`phases/19-one-retail-game-plays-locally/19-09-SUMMARY.md`. Next: 19-06 retail acceptance, then 19-07 review.
 
 ### Phase 19 Plan 03 local diagnostics (2026-12-04)
 
@@ -3502,6 +3510,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 19 P05 | 39m | 2 tasks | 10 files |
 | Phase 19 P02 | 40 | 2 tasks | 11 files |
 | Phase 19 P08 | 23min | 2 tasks | 3 files |
+| Phase 19 P09 | 30min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -4021,6 +4030,8 @@ Recent decisions affecting current work:
 - [Phase 19]: CI required executes the production roll-up against an exact 14-key dependency set, with route-specific skip conditions and negative controls for every required job.
 - [Phase 19]: The measured route and roll-up control minimum requires a 5,460-line Phase 19 repository-check ceiling; the bound is synchronized and must be ratcheted at ship.
 - [Phase 19]: The existing CI selection already includes the libretro directory, so no selector change was needed.
+- [Phase 19]: Keep production/FIFO behavior unchanged; retained silence is part of exact reference PCM parity.
+- [Phase 19]: Derive the repeated-tone ceiling from the generated guest route and documented audio queue before measuring onset.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4279,8 +4290,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T15:33:48.090Z
-Stopped at: Completed 19-08-PLAN.md; Codex / gpt-6-luna
+Last session: 2026-12-05T16:48:19.595Z
+Stopped at: Completed 19-09-PLAN.md
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
