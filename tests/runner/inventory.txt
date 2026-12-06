@@ -26,6 +26,7 @@ runner.disc.legacy	portable,runner
 runner.disc.load	portable,runner
 runner.disc.pbp	portable,runner
 runner.disc.probe	portable,runner
+runner.disc.trace	portable,runner
 runner.disc.unsupported	portable,runner
 runner.exe.missing	portable,runner
 runner.exit.failure	portable,runner

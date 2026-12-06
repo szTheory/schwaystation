@@ -76,9 +76,11 @@
  * An --exe run stops at the program's first fault (--no-stop-on-fault turns that off): it prints
  * "fault frame=<N> line=<L> dot=<D> pc=0x<pc> op=0x<op> addr=0x<addr> width=<W> dev=<device>
  * kind=<kind>" and is status 7; with --no-stop-on-fault the run goes on, prints that line at the end
- * if the program made a fault, and keeps its own status. --trace first-fault also prints the last 4,096 trace records, oldest
- * first, as twelve tab-separated fields (trace.h), after a fault line or a hang line. An --exe run that
- * ends with a non-zero count of accesses to devices that are not built prints one
+ * if the program made a fault, and keeps its own status. For --exe, --trace first-fault prints the last
+ * 4,096 trace records, oldest first, after a fault line or mailbox hang. For a BIOS-disc run with an
+ * explicit --frames cap, it prints the tail at that cap. Early completion does not print a cap tail.
+ * Records use twelve tab-separated fields (trace.h). An --exe run that ends with a non-zero count of
+ * accesses to devices that are not built prints one
  * "unbuilt dev=<device> n=<count> last_pc=0x<pc>" line.
  *
  * SIGINT or SIGTERM ends the run after the frame in progress: what was asked
@@ -192,7 +194,7 @@ static const char synopsis_rest[] =
     "  --exe FILE         load a PS-EXE and run it (600 frames unless --frames or --bench)\n"
     "  --tty              print guest text as tty lines; needs --exe or --bios\n"
     "  --stop-on mailbox  end the run when the program's mailbox says done or fault; needs --exe or --disc\n"
-    "  --trace first-fault  print the last 4096 trace records after a fault or a hang; needs --exe\n"
+    "  --trace first-fault  print bounded tail; BIOS-disc requires --frames N, not --bench\n"
     "  --no-stop-on-fault   keep running after the program's first fault; needs --exe\n"
     "  --probe FILE       print PS-EXE or disc metadata; runs nothing\n"
     "  --metadata-ledger CSV and --metadata-dat DAT  reveal identity only on exact match\n"
@@ -1119,8 +1121,9 @@ static int parse_options(int argc, char **argv, options *o)
     if (o->stop_mailbox && o->exe == NULL && o->disc == NULL) {
         return usage("--stop-on needs --exe or --disc");
     }
-    if (o->trace && o->exe == NULL) {
-        return usage("--trace needs --exe");
+    if (o->trace && o->exe == NULL &&
+        !(o->bios != NULL && o->disc != NULL && o->frames != 0u && !o->bench)) {
+        return usage("--trace needs --exe or --bios, --disc and explicit --frames");
     }
     if (o->keep_going && o->exe == NULL) {
         return usage("--no-stop-on-fault needs --exe");
@@ -2237,12 +2240,15 @@ static int run(const options *opt)
     uint32_t exit_code = 0u; /* the byte the guest wrote to the exit port */
     int ended = 0;           /* the loop ended before the frame cap, by a stop of any kind */
     int faulted = 0;         /* the core stopped the run on the program's first fault */
-    schway_budget budget;    /* an --exe run goes through schway_run, for its fault and trace flags */
+    int bios_disc_trace = opt->trace && opt->bios != NULL && opt->disc != NULL;
+    int trace_printed = 0;
+    schway_budget budget;    /* EXE and opted-in BIOS-disc runs use schway_run */
     memset(&budget, 0, sizeof budget);
     budget.size = (uint32_t)sizeof budget;
     budget.max_cycles = UINT64_MAX;
-    budget.flags = (opt->keep_going ? 0u : SCHWAY_RUN_STOP_ON_FAULT) |
-                   (opt->trace ? SCHWAY_RUN_TRACE : 0u);
+    budget.flags = bios_disc_trace ? SCHWAY_RUN_TRACE :
+                   ((opt->keep_going ? 0u : SCHWAY_RUN_STOP_ON_FAULT) |
+                    (opt->trace ? SCHWAY_RUN_TRACE : 0u));
     size_t input_cursor = 0u;
     schway_input input_snapshot;
     memset(&input_snapshot, 0, sizeof input_snapshot);
@@ -2289,7 +2295,8 @@ static int run(const options *opt)
         schway_run_result res;
         memset(&res, 0, sizeof res);
         res.size = (uint32_t)sizeof res;
-        st = opt->exe != NULL ? schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
+        st = (opt->exe != NULL || bios_disc_trace) ?
+             schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
         if (opt->bench) {
             samples[ran] = schway__bench_us(schway__clock_ns() - start_ns);
         }
@@ -2371,6 +2378,7 @@ static int run(const options *opt)
         printf("hang frames=%lu pc=0x%08lx\n", (unsigned long)ran, (unsigned long)guest_pc(inst));
         if (opt->trace) {
             print_tail(inst);
+            trace_printed = 1;
         }
         status = SCHWAY__EXIT_HANG;
     }
@@ -2378,8 +2386,14 @@ static int run(const options *opt)
         tty_emit(&tty);
     }
     /* A run that went on past its first fault (--no-stop-on-fault) still names it. */
-    if ((faulted || opt->keep_going) && print_fault(inst) && opt->trace) {
+    if ((faulted || opt->keep_going) && print_fault(inst) && opt->trace && !trace_printed) {
         print_tail(inst);
+        trace_printed = 1;
+    }
+    if (bios_disc_trace && !trace_printed && !opt->stop_mailbox && !ended &&
+        ran == opt->frames) {
+        print_tail(inst);
+        trace_printed = 1;
     }
     if (status == SCHWAY__EXIT_OK && exit_code != 0u) {
         printf("exit code=0x%02lx\n", (unsigned long)exit_code);

@@ -440,6 +440,87 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
     if(NOT fixture_rc STREQUAL "0")
       message(FATAL_ERROR "runner patch CLI integration failed: ${fixture_rc}\n${fixture_out}${fixture_err}")
     endif()
+  elseif(CASE STREQUAL "disc_trace")
+    foreach(var RUN BIOS FIXTURES FAULT_EXE)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner BIOS-disc trace case requires ${var}")
+      endif()
+    endforeach()
+    set(disc "${FIXTURES}/disc_boot.cue")
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 3 --hash --hash-audio
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_err)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 3 --trace first-fault --hash --hash-audio
+      RESULT_VARIABLE trace_rc OUTPUT_VARIABLE trace_out ERROR_VARIABLE trace_err)
+    set(plain_output "${plain_out}${plain_err}")
+    set(trace_output "${trace_out}${trace_err}")
+    string(REPLACE "\r\n" "\n" plain_output "${plain_output}")
+    string(REPLACE "\r\n" "\n" trace_output "${trace_output}")
+    string(REGEX MATCH "frame [0-9]+ sha256 [0-9a-f]+" plain_frame "${plain_output}")
+    string(REGEX MATCH "frame [0-9]+ sha256 [0-9a-f]+" trace_frame "${trace_output}")
+    string(REGEX MATCH "audio sha256 [0-9a-f]+" plain_audio "${plain_output}")
+    string(REGEX MATCH "audio sha256 [0-9a-f]+" trace_audio "${trace_output}")
+    string(ASCII 9 tab)
+    string(REPLACE "\n" ";" trace_lines "${trace_output}")
+    set(trace_count 0)
+    set(trace_without_records "")
+    foreach(line IN LISTS trace_lines)
+      string(FIND "${line}" "${tab}" tab_pos)
+      if(NOT tab_pos EQUAL -1)
+        math(EXPR trace_count "${trace_count} + 1")
+        string(REPLACE "${tab}" ";" trace_fields "${line}")
+        list(LENGTH trace_fields field_count)
+        if(NOT field_count EQUAL 12)
+          message(FATAL_ERROR "BIOS-disc trace record has ${field_count} fields, expected 12")
+        endif()
+      elseif(NOT line STREQUAL "")
+        string(APPEND trace_without_records "${line}\n")
+      endif()
+    endforeach()
+    if(NOT plain_rc STREQUAL "0" OR NOT trace_rc STREQUAL "0" OR
+       plain_frame STREQUAL "" OR trace_frame STREQUAL "" OR
+       plain_audio STREQUAL "" OR trace_audio STREQUAL "" OR
+       NOT plain_frame STREQUAL trace_frame OR NOT plain_audio STREQUAL trace_audio OR
+       NOT plain_output STREQUAL trace_without_records OR
+       trace_count LESS 1 OR trace_count GREATER 4096)
+      message(FATAL_ERROR "bounded BIOS-disc tracing changed frame/audio output or emitted an invalid tail:\n"
+        "plain (${plain_rc}): ${plain_output}\ntrace (${trace_rc}): ${trace_output}")
+    endif()
+    refuse(--bios "${BIOS}" --trace first-fault)
+    refuse(--bios "${BIOS}" --disc "${disc}" --trace first-fault)
+    refuse(--bios "${BIOS}" --disc "${disc}" --bench 3 --trace first-fault)
+    refuse(--bios "${BIOS}" --disc "${disc}" --frames 3 --trace first-fault --trace first-fault)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 1200 --stop-on mailbox --trace first-fault
+      RESULT_VARIABLE mailbox_rc OUTPUT_VARIABLE mailbox_out ERROR_VARIABLE mailbox_err)
+    set(mailbox_output "${mailbox_out}${mailbox_err}")
+    if(NOT mailbox_rc STREQUAL "0" OR
+       NOT mailbox_output MATCHES "mailbox SWMB status=00" OR
+       mailbox_output MATCHES "\t")
+      message(FATAL_ERROR "completed BIOS-disc mailbox run emitted a trace tail or failed:\n${mailbox_output}")
+    endif()
+
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --exe "${FAULT_EXE}" --frames 1
+        --no-stop-on-fault --stop-on mailbox --trace first-fault
+      RESULT_VARIABLE fault_hang_rc OUTPUT_VARIABLE fault_hang_out ERROR_VARIABLE fault_hang_err)
+    set(fault_hang_output "${fault_hang_out}${fault_hang_err}")
+    string(REPLACE "\n" ";" fault_hang_lines "${fault_hang_output}")
+    set(fault_hang_trace_count 0)
+    foreach(line IN LISTS fault_hang_lines)
+      string(FIND "${line}" "${tab}" tab_pos)
+      if(NOT tab_pos EQUAL -1)
+        math(EXPR fault_hang_trace_count "${fault_hang_trace_count} + 1")
+      endif()
+    endforeach()
+    if(NOT fault_hang_rc STREQUAL "8" OR
+       NOT fault_hang_output MATCHES "fault frame=" OR
+       NOT fault_hang_output MATCHES "hang frames=1" OR
+       NOT fault_hang_trace_count EQUAL 4096)
+      message(FATAL_ERROR "EXE fault plus mailbox hang changed status or duplicated its trace tail:
+"
+        "exit ${fault_hang_rc}, records ${fault_hang_trace_count}")
+    endif()
   elseif(CASE STREQUAL "boot_full")
     foreach(var RUN BIOS FIXTURES)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
@@ -2345,6 +2426,16 @@ foreach(mode IN ITEMS full fast invalid)
   set_tests_properties(runner.boot.${mode} PROPERTIES
     FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
 endforeach()
+
+# Fault prevented: a normal BIOS-disc boot cannot opt into the existing bounded trace API, or its tail
+# changes emulated frame/audio output and cap behavior is confused with the test mailbox.
+schway_add_test(NAME runner.disc.trace
+  COMMAND ${runner_check} -DCASE=disc_trace -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFAULT_EXE=${SCHWAYSTATION_FIXTURES_DIR}/exc_matrix.exe
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+set_tests_properties(runner.disc.trace PROPERTIES
+  FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
 
 set(runner_disc_legacy_timeout 120)
 if(SCHWAYSTATION_INVENTORY STREQUAL "asan")
