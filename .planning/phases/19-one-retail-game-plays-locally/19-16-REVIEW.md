@@ -12,6 +12,7 @@ Reviewed `19-16-PLAN.md` against the Phase 19 acceptance boundary, `AGENTS.md`, 
 - The initial draft had an unclosed YAML frontmatter block. It was corrected; `verify.plan-structure` reports valid frontmatter and two complete tasks.
 - The initial draft returned aggregate command, interrupt, and sector counts. The plan now records and emits only named yes/no predicates plus runner exit/timeout status, matching the allowed local predicate evidence. It retains no counts or raw session data.
 - Command-class and interrupt-class flags are independent presence checks. They do not prove a particular response pairing or event order. The plan now states that limit and does not claim protocol-level diagnosis.
+- Sector delivery predicates cover the mutable seek/stream paths. The separate const-qualified region-metadata read is explicitly outside the progress probe.
 
 ## Review result
 
