@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 6
+current_plan: 17
 status: executing
-stopped_at: Plan 19-16 complete; Plan 19-06 remains gated on retail gameplay
-last_updated: "2026-12-06T04:16:33Z"
+stopped_at: Plan 19-17 reviewed; bounded GetID diagnostic is next
+last_updated: "2026-12-06T04:28:33Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-16 completed a bounded local diagnostic: ReadTOC/GetID activity was present, but no ReadN or seek/stream sector activity was observed. GetID response acknowledgement remains unknown. RETAIL-01 is incomplete and COMPAT-04 unknown."
-state_head: 4d449d7136c70ade4c1b48a1cc09e1e2ceb681b0
+last_activity_desc: "Plan 19-17 passed independent review. Its FIFO-aligned yes/no predicates target the unresolved GetID completion and ACK before Plan 19-06 resumes. RETAIL-01 remains incomplete and COMPAT-04 unknown."
+state_head: ba19d93595f2462bb84b28436b9facee92316320
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 47
+  total_plans: 48
   completed_plans: 45
   percent: 67
 ---
@@ -31,11 +31,17 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 6
-Total Plans in Phase: 16
+Current Plan: 17
+Total Plans in Phase: 17
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-16 are complete. Plan 19-06 is next in wave 8; Plan 19-07 remains pending in wave 9.
-Last activity: 2026-12-06 — Plan 19-16 found ReadTOC and GetID command presence, with no ReadN or seek/stream sector activity. The owner screenshot still shows the Sony logo; no further capture is needed.
+Status: Plans 19-11 through 19-16 are complete. Plan 19-17 is reviewed and next; Plan 19-06 follows in wave 8, and Plan 19-07 remains pending in wave 9.
+Last activity: 2026-12-06 — Plan 19-16 found ReadTOC and GetID command presence, with no ReadN or seek/stream sector activity. Plan 19-17 targets the unresolved GetID response/ACK; no further capture is needed.
+
+### Phase 19 Plan 17 planning (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent plan checker gpt-6-luna/xhigh.
+
+Plan 19-16 observed GetID but no ReadN and could not correlate the separate interrupt-class predicates. Plan 19-17 uses a temporary FIFO-aligned sidecar tag to answer only whether GetID's first response and completion response were queued and acknowledged, distinguishing early validation error from completion error. Its controller validates child status, timeout, exact predicate grammar, and cleanup before returning success. Independent review passed; no BIOS/disc session ran during planning. Plan 19-06 now depends on Plan 19-17. RETAIL-01 remains incomplete and COMPAT-04 unknown.
 
 ### Phase 19 Plan 16 bounded boot-progress diagnostic (2026-12-06)
 
