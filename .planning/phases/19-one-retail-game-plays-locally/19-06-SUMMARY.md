@@ -88,13 +88,33 @@ This is not an acceptance pass. The owner-provided screenshot was used only ephe
 - No hosted CI ran. The test process exited and task-owned temporary output was removed.
 - Task 2's compatibility schema, freshness and inventory checks did not run because its acceptance gate was not met.
 
+## Recheck with the repaired core (2026-12-05)
+
+Plan 19-13's updated libretro core was installed through the existing local RetroArch setup and byte-matched
+the fresh build. The focused Plan 19-06 configure/build plus bus, DEV0 preboot and libretro diagnostics
+selectors passed 22/22. No compatibility ledger or user-facing compatibility documentation changed.
+
+The shell launcher returned `kLSNoExecutableErr`; directly invoking the signed universal bundle executable
+aborted before content initialization, and no standalone RetroArch CLI was available on `PATH`. The native
+RetroArch UI was opened through the app entrypoint. Its accessibility state confirms a window is active but
+does not identify its content. The newest matching file log predates this launch by about eight minutes, so
+it cannot establish the loaded core or content. No screenshot, audio, raw log, private path, media or BIOS data
+was captured or retained. No task-owned test, probe or shell process remains. RetroArch is left open for the
+owner to inspect.
+
+**Owner observation needed:** inspect the currently open RetroArch window and report whether the selected
+SOTN session reached gameplay, whether input changes gameplay, whether the picture moves, and whether actual
+game audio is audible (including whether it still sounds slow). If the window is at a menu or has no content,
+report that instead. No screenshot or recording is needed. The result remains unknown until this observation;
+RETAIL-01 and COMPAT-04 remain pending.
+
 ## Decisions and Blocker
 
 - Keep RETAIL-01 and COMPAT-04 pending; do not update the compatibility ledger or generated documentation.
 - The boot stop is reproduced in the owner-observed session. An evidence-based scoped Plan 19-06 revision is required before editing another subsystem.
 - Keep `current_plan` at 6 and do not start Plan 19-07.
 
-**Next action:** The phase orchestrator prepares the scoped plan revision from the reproduced logo-stop and slow-audio predicates. The owner acts only if that revision requires another hardware observation.
+**Next action:** The owner inspects the open RetroArch window and reports the four same-session predicates. If a new boot fault appears, reproduce it with owned inputs and plan its repair before touching another subsystem. Plan 19-07 remains blocked on the actual retail acceptance.
 
 ## Commits
 
