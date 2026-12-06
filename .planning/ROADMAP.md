@@ -135,13 +135,13 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 14/15 plans executed. Plan 19-15 passed the authored OpenBIOS ReadTOC-to-DMA path and its stage-2 negative control; the Sony BIOS logo stall remains unresolved. Plan 19-06 is next in wave 8; Plan 19-07 remains gated on same-session retail gameplay.
+**Plans**: 13/15 plans executed. Plan 19-15 passed the authored OpenBIOS ReadTOC-to-DMA path and its stage-2 negative control; the Sony BIOS logo stall remains unresolved. Plan 19-06 is next in wave 8; Plan 19-07 remains gated on same-session retail gameplay.
 - [x] 19-01-PLAN.md
 - [x] 19-02-PLAN.md
 - [x] 19-03-PLAN.md
 - [x] 19-04-PLAN.md
 - [x] 19-05-PLAN.md
-- [x] 19-06-PLAN.md
+- [ ] 19-06-PLAN.md
 - [ ] 19-07-PLAN.md
 - [x] 19-08-PLAN.md
 - [x] 19-09-PLAN.md
@@ -187,7 +187,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 14/15 | In Progress | - |
+| 19. One retail game plays locally | 13/15 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 

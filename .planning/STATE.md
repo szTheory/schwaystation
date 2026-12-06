@@ -6,11 +6,11 @@ current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 6
 status: executing
-stopped_at: "Plan 19-06: record the current retail-session failure; no new capture is needed"
-last_updated: "2026-12-06T02:59:49Z"
+stopped_at: Completed 19-15; current Plan 19-06 owner-machine acceptance boundary
+last_updated: "2026-12-06T03:10:05.939Z"
 last_activity: 2026-12-06
-last_activity_desc: Plan 19-15 completed: the authored OpenBIOS ReadTOC-to-DMA path and negative control passed. The retail Sony-logo stall remains. Resume Plan 19-06 from the owner-provided observation; RETAIL-01 is incomplete and COMPAT-04 unknown.
-state_head: a37e786898bac9832e6755e39bdeca08d5318675
+last_activity_desc: "Plan 19-15 completed: the authored OpenBIOS ReadTOC-to-DMA path and negative control passed. The retail Sony-logo stall remains. Resume Plan 19-06 from the owner-provided observation; RETAIL-01 is incomplete and COMPAT-04 unknown."
+state_head: 2cb3afeec0f73b3316621265a94389da2e04d778
 progress:
   total_phases: 3
   completed_phases: 2
@@ -45,7 +45,7 @@ The owner-authorized Plan 19-15 adds a disposable authored guest variant that is
 
 ### Phase 19 Plan 15 authored ReadTOC-to-DMA diagnostic (2026-12-06)
 
-Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent pre-run review passed with no findings.
+Runtime/model: Codex / GPT-6 Luna (`gpt-6-luna` from executor initialization). Independent pre-run review passed with no findings.
 
 The local probe built two temporary authored disc variants, preserved the 55,296-byte executable and fixture geometry, then ran each through normal OpenBIOS boot with a 900-frame cap. The positive guest passed ReadTOC and matched all eight existing downstream mailbox records (runner exit 0). The negative control changed only the second expected IRQ and reached the stage-2 fault mailbox (runner exit 6, as expected). Cheap preflight checks passed, including BIOS identity, media coverage, sorted inventory and the exact two CTest registrations. The temporary directory and runner session are gone; no commercial asset, BIOS, capture, or raw log was retained.
 
@@ -3587,6 +3587,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 19 P08 | 23min | 2 tasks | 3 files |
 | Phase 19 P09 | 30min | 2 tasks | 5 files |
 | Phase 19 P13 | 34m | 2 tasks | 12 files |
+| Phase 19 P15 | 37min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -4110,6 +4111,8 @@ Recent decisions affecting current work:
 - [Phase 19]: Derive the repeated-tone ceiling from the generated guest route and documented audio queue before measuring onset.
 - [Phase 19]: Model ReadTOC completion as an exact 33,868,800-cycle delay, explicitly an approximation of the documented one second.
 - [Phase 19]: Treat the generated-disc full-BIOS exit 8 as inconclusive because the fixture lacks Sony licence data; keep RETAIL-01 and COMPAT-04 pending.
+- [Phase 19]: Checked ReadTOC INT3 and INT2 in the authored guest before its existing TOC/GetID/DMA3 sequence.
+- [Phase 19]: A passing OpenBIOS fixture run does not establish the cause of the Sony BIOS startup stall or retail playability.
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4369,8 +4372,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-05T23:42:00.793Z
-Stopped at: Plan 19-15 reviewed; next: execute the authored ReadTOC-to-DMA diagnostic before any Plan 19-06 retail retry
+Last session: 2026-12-06T03:10:05.834Z
+Stopped at: Completed 19-15; current Plan 19-06 owner-machine acceptance boundary
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.

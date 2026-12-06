@@ -10,7 +10,7 @@ provides:
   - "Reviewed authored ReadTOC-to-DMA diagnostic result through normal OpenBIOS disc boot"
 affects: [19-06, 19-07, cdrom, compatibility]
 actuals:
-  tokens: 3278
+  tokens: 3390
   tasks: 2
   commits: 1
 tech-stack:
@@ -54,7 +54,7 @@ coverage:
         status: unknown
     human_judgment: true
     rationale: "The owner-selected title and exact retail profile/media predicates were not exercised here."
-duration: 28min
+duration: 37min
 completed: 2026-12-06
 status: complete
 commits: 1
@@ -65,6 +65,11 @@ plan_head_after: acc64d22
 # Phase 19 Plan 15: ReadTOC-to-DMA Diagnostic Summary
 
 **The authored OpenBIOS guest completed ReadTOC and its existing TOC/GetID/DMA3 path; retail acceptance remains pending.**
+
+## Performance
+
+- Measured elapsed duration: 37 minutes from 2026-12-06 02:29:53 UTC; the final wrapper completed in 2.7 seconds.
+- Tasks completed: 2. Plan artifacts plus required state bookkeeping: 4 files.
 
 ## Accomplishments
 
@@ -116,6 +121,8 @@ Next: Plan 19-06 remains at the owner-machine retail acceptance boundary. This p
 ## Issues Encountered
 
 The independent review successively identified stale-image/build provenance, timeout-output handling, and negative-label placement issues in the disposable assets. Each was fixed before the final review. The final run used the reviewed current sources and rebuilt both images.
+
+The generic progress updater counted the halted Plan 19-06 summary as complete and advanced the pointer from 6 to 7. Reconciled the records to 44/46 plans globally and 13/15 for Phase 19, with Plan 19-06 current and Plan 19-07 pending.
 
 ## Self-Check: PASSED
 
