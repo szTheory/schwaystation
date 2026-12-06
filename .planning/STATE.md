@@ -5,16 +5,16 @@ milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 31
-status: Ready to execute
-last_updated: "2026-12-06T14:52:46Z"
+status: executing
+stopped_at: Plan 19-31 preflight halted; required task scratch root already exists
+last_updated: "2026-12-06T16:49:04.813Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-31 passed independent review and is ready for one bounded diagnostic; retail gameplay and measured compatibility remain unsatisfied."
-state_head: ba0012756982427b7cf696b29e1e94f34313a005
+state_head: 5bbedadebfa7af7852201672345f045bb9ba791f
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 62
-  completed_plans: 59
+  total_plans: 63
+  completed_plans: 61
   percent: 67
 ---
 
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-### Phase 19 Plan 31 planning (2026-12-06)
+### Phase 19 Plan 31 execution preflight halted (2026-12-06)
 
-Runtime/model: Codex / GPT-6; exact deployed root model unavailable. Researcher gpt-6-luna/xhigh, planner gpt-6.2-sol/high, independent checker gpt-6-luna/xhigh.
+Runtime/model: Codex / OpenGSD adaptive executor, gpt-6-luna/xhigh; independent plan checker gpt-6-luna/xhigh.
 
-Plan 19-31 is ready for one bounded PAL diagnostic of CPU-step activity, DMA holds, repeated control flow, and repeated non-CD I/O after the matched RFE. The independent plan check passed after pinning the exact Plan 19-30 source and recording command validation. The source pin exists, and tracked `src/` and `runner/` match it in HEAD and the worktree. No build, emulator, owner media, CI, or capture was used during planning. The planned run must retain only aggregate predicates, close the task process group, and remove its scratch tree. This diagnostic does not satisfy gameplay or compatibility acceptance.
+The independent plan check passed. Execution confirmed the pinned Plan 19-30 source exists and tracked `src/` and `runner/` match it in HEAD and the worktree. The required task scratch root was already present, so execution halted before Task 1; its contents and process ownership were left unknown and untouched. No observer/controller, build, runner, or owner media was used. Plan 19-31 records `preflight_failed`; RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. A later attempt must first resolve the scratch-root ownership and satisfy the plan's absent-root precondition.
 
 ### Phase 19 Plan 30: I_STAT clear and post-RFE boundary (2026-12-06)
 
@@ -68,11 +68,11 @@ Runtime/model: Codex / GPT-6; exact deployed root model ID unavailable. Independ
 Plan 19-24 confirmed SetLoc INT3 response drain and matching FIFO acknowledgement, but its 1,200-frame run did not observe the next accepted command, ReadN, or a sector callback. Plans 19-19 and 19-20 already established the earlier GetID completion and ReadTOC transition, so Plan 19-25 focuses on the first accepted command after the SetLoc gate. The independent review passed. Planning was followed by the bounded execution recorded above. Plan 19-06 remains halted; RETAIL-01 remains failed/incomplete and COMPAT-04 unknown.
 
 Phase: 19 (One retail game plays locally) — READY TO EXECUTE
-Current Plan: 31 (aggregate post-RFE diagnostic ready)
-Total Plans in Phase: 31
+Current Plan: 7
+Total Plans in Phase: 32
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-01 through 19-05 and 19-08 through 19-30 are closed. Plan 19-31 passed independent review and is ready for one aggregate-only post-RFE diagnostic. Plan 19-06 remains halted and Plan 19-07 gated; Phase 19 and milestone v3.0 remain open until the selected game reaches same-session gameplay acceptance.
-Last activity: 2026-12-06 — Plan 19-31 passed independent plan review; no diagnostic run has started. RETAIL-01 remains failed/incomplete and COMPAT-04 unknown.
+Status: Executing Phase 19
+Last activity: 2026-12-06
 
 ### Phase 19 Plan 24 planning (2026-12-06)
 

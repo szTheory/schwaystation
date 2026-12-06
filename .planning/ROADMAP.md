@@ -135,54 +135,55 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 28/31 plans complete. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 passed independent review and is ready for one aggregate-only post-RFE diagnostic. The owner still sees the Sony logo with no gameplay. Plan 19-06 remains halted and 19-07 gated; Phase 19 and v3.0 remain open until the same-session retail gameplay and measured compatibility criteria pass.
+**Plans**: 28/32 plans complete. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 ended at a safe preflight stop before its observer, build, runner, or owner media were accessed. Plan 19-32 is independently reviewed and runnable in Wave 11, uses a fresh task root, and keeps its one PAL observation behind an orchestrator-owned escalated preflight. Plan 19-06 remains halted and 19-07 gated; Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
 **Wave 1**
-- [x] 19-01-PLAN.md
+- [x] 19-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
 - [x] 19-21-PLAN.md — Trace the ReadTOC completion response through BIOS interrupt return
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [x] 19-02-PLAN.md
-- [x] 19-03-PLAN.md
-- [x] 19-04-PLAN.md
+- [x] 19-02-PLAN.md — Repair the reproduced DEV0 boot fault and apply the measured empty-read rule to DEV1
+- [x] 19-03-PLAN.md — Explain black output on the normal local content path without guest-data traces
+- [x] 19-04-PLAN.md — Establish exact-tree duplicate-work proof for Main CI routing
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [x] 19-05-PLAN.md
-- [x] 19-08-PLAN.md
+- [x] 19-05-PLAN.md — Integrate the exact-tree Main fast path and fold TODO-001 with its workflow edit
+- [x] 19-08-PLAN.md — Keep public compatibility reporting scoped to measured evidence
 - [x] 19-11-PLAN.md — Bound mixed-mode ISO metadata to the validated TOC and data track
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [x] 19-09-PLAN.md
+- [x] 19-09-PLAN.md — Score the seven project-quality dimensions and select one bounded improvement
 - [x] 19-12-PLAN.md — Accept one final DOS EOF marker in SYSTEM.CNF metadata
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [x] 19-10-PLAN.md — Authored reset-ROM DEV0 continuation and BEV exception coverage
+- [x] 19-10-PLAN.md — Cover authored reset-ROM DEV0 continuation and BEV exception behavior
 - [x] 19-13-PLAN.md — Implement CD-ROM ReadTOC for the Sony BIOS boot handoff
 - [x] 19-25-PLAN.md — Identify the first accepted command after the acknowledged SetLoc response
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 19-14-PLAN.md — Add a bounded BIOS-disc trace for local boot diagnosis
-- [x] 19-26-PLAN.md — Confirm exact ReadTOC/SetLoc FIFO gates and distinguish no post-SetLoc command write from a blocked write
+- [x] 19-26-PLAN.md — Confirm exact ReadTOC/SetLoc FIFO gates and the post-SetLoc command-write boundary
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [x] 19-15-PLAN.md — Check ReadTOC through an authored normal-boot guest path; positive path and stage-2 negative control passed
-- [x] 19-27-PLAN.md — Classify only the selected SetLoc status Error bit at the post-SetLoc no-write boundary
+- [x] 19-15-PLAN.md — Check ReadTOC through an authored normal-boot guest path with a positive path and stage-2 negative control
+- [x] 19-27-PLAN.md — Classify the selected SetLoc status Error bit at the post-SetLoc no-write boundary
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [x] 19-16-PLAN.md — Probe bounded BIOS-disc boot progress using only run-local yes/no predicates
+- [x] 19-16-PLAN.md — Probe bounded BIOS-disc boot progress using run-local yes/no predicates
+- [x] 19-28-PLAN.md — Attempt the SetLoc CPU IRQ probe; the temporary disc link lacked .chd
 - [x] 19-17-PLAN.md — Correlate GetID response and ACK stages using FIFO-aligned predicates
-- [x] 19-28-PLAN.md — Attempted the SetLoc CPU IRQ probe; temporary disc link lacked `.chd`, so no emulator observation was produced
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [x] 19-18-PLAN.md — Measure GetID result-FIFO reads and completion-payload drain
 - [x] 19-29-PLAN.md — Correct and synthetically verify CHD routing; confirm SetLoc CPU IRQ/RFE with no later command
+- [x] 19-18-PLAN.md — Measure GetID result-FIFO reads and completion-payload drain
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [x] 19-19-PLAN.md — Correlate GetID completion with BIOS CPU interrupt return and next CD-ROM command
 - [x] 19-30-PLAN.md — Measure post-entry I_STAT clear and same-tag IRQ re-entry once
+- [x] 19-19-PLAN.md — Correlate GetID completion with BIOS CPU interrupt return and the next CD-ROM command
 
 **Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 19-31-PLAN.md — Observe aggregate CPU, DMA, control-flow and non-CD I/O after RFE; safe preflight failure recorded
+- [ ] 19-32-PLAN.md — One source-pinned, bounded PAL observation after RFE, gated by reviewed preflight
 - [x] 19-20-PLAN.md — Identify the first post-return CD-ROM command with a short bounded run
-- [ ] 19-31-PLAN.md — Observe aggregate CPU, DMA, control-flow and non-CD I/O activity after RFE
 
 **Wave 13** *(blocked on Wave 11 completion)*
 - [x] 19-22-PLAN.md — Bounded ReadTOC mask/ACK attempt; controller missed the CMake message stream, no predicates retained
@@ -238,7 +239,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 28/30 | Blocked | - |
+| 19. One retail game plays locally | 28/32 | Blocked | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 
