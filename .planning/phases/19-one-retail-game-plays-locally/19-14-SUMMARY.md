@@ -23,38 +23,38 @@ key-files:
     - .planning/phases/19-one-retail-game-plays-locally/19-14-REVIEW.md
     - .planning/phases/19-one-retail-game-plays-locally/19-14-SUMMARY.md
   modified:
+    - .planning/config.json
     - runner/main.c
     - tests/runner/tests.cmake
     - tests/runner/inventory.txt
     - docs/runner.md
 key-decisions:
   - "BIOS-disc tracing requires an explicit frame cap and uses SCHWAY_RUN_TRACE without changing ordinary BIOS or EXE stop behavior."
-  - "The local bounded diagnosis did not justify a source repair; keep RETAIL-01 failed and COMPAT-04 unknown."
+  - "The local bounded diagnosis did not justify a source repair; RETAIL-01 remains pending and COMPAT-04 remains unknown."
 requirements-completed: []
 coverage:
   - id: bounded-runner-trace
     description: "The runner supports bounded BIOS-disc tracing and preserves frame, audio, exit-status, and existing EXE trace behavior."
-    requirement: COMPAT-04
     verification:
-      kind: integration
-      ref: "cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format && ctest --test-dir build/ci -R '^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error"
-      status: pass
+      - kind: integration
+        ref: "cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format && ctest --test-dir build/ci -R '^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error"
+        status: pass
     human_judgment: false
   - id: local-retail-diagnosis
     description: "The bounded local diagnostic completed but did not establish a reproducible source seam or retail gameplay."
     requirement: RETAIL-01
     verification:
-      kind: manual_procedural
-      ref: "Owner-authorized local BIOS/disc run at an explicit 1200-frame cap; raw output and task temporary files removed"
-      status: pass
+      - kind: manual_procedural
+        ref: "Owner-authorized local BIOS/disc run at an explicit 1200-frame cap; raw output and task temporary files removed"
+        status: pass
     human_judgment: false
   - id: retail-session-acceptance
     description: "Owner screenshot still shows the Sony startup logo; no gameplay progression was reported."
     requirement: RETAIL-01
     verification:
-      kind: manual_procedural
-      ref: "Owner screenshot and same-session report, 2026-12-05; no capture retained"
-      status: fail
+      - kind: manual_procedural
+        ref: "Owner screenshot and same-session report, 2026-12-05; no capture retained"
+        status: fail
     human_judgment: true
     rationale: "Actual interactive gameplay, input response, picture progression, and sound are same-session user-visible predicates."
 duration: 25min
@@ -72,10 +72,11 @@ plan_head_after: 3f9ab9e959960f5cc733ceb46d2d8c7fae178dff
 
 - Added BIOS-disc tracing to the maintained runner only when the caller supplies `--frames`; it emits one bounded tail at the cap without changing normal BIOS or executable trace behavior.
 - Added `runner.disc.trace` coverage for bounded output, trace grammar and size, invalid option combinations, mailbox controls, and frame/audio parity. Updated the runner guide.
+- Aligned the OpenGSD adaptive Codex tiers: light and standard resolve to gpt-6-luna/xhigh, and heavy resolves to gpt-6.2-sol/high.
 - Re-reviewed the implementation after fixing the review findings. The review found no remaining issues.
 - Ran the owner-authorized local BIOS/disc diagnostic with the PAL profile and a 1,200-frame cap. It did not produce an owned reproduction or enough history to identify a subsystem cause. Raw output, temporary analysis and child processes were removed. No commercial trace or private path was retained.
 
-## Verification
+## Focused Checks
 
 - `LC_ALL=C sort -c tests/runner/inventory.txt && git diff --check` — exit 0.
 - `cmake --preset ci` — exit 0.
@@ -97,3 +98,9 @@ The screenshot is sufficient to document the current visible state; no further c
 2. Bounded BIOS-disc tracing and regression — `3f9ab9e9`.
 
 The Phase 19-14 review and summary are bookkeeping for these implementation commits. The unrelated pre-existing working-tree edits were left untouched.
+
+## Self-Check: PASSED
+
+- The runner regression and trace-format checks passed, and the local diagnostic output was removed.
+- The profile resolver matches the requested model and effort for all three adaptive tiers.
+- No gameplay pass or compatibility claim is recorded without the required same-session evidence.
