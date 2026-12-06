@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 16
+current_plan: 6
 status: executing
-stopped_at: Plan 19-16 reviewed; bounded local diagnostic is next
-last_updated: "2026-12-06T03:57:37Z"
+stopped_at: Plan 19-16 complete; Plan 19-06 remains gated on retail gameplay
+last_updated: "2026-12-06T04:16:33Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-16 passed independent review with only yes/no diagnostic predicates. The owner screenshot confirms the Sony-logo stall. Run the bounded diagnostic before resuming Plan 19-06; RETAIL-01 remains incomplete and COMPAT-04 unknown."
-state_head: 3f11bdc801c63752eaa2bd5d4bcb024c69795814
+last_activity_desc: "Plan 19-16 completed a bounded local diagnostic: ReadTOC/GetID activity was present, but no ReadN or seek/stream sector activity was observed. GetID response acknowledgement remains unknown. RETAIL-01 is incomplete and COMPAT-04 unknown."
+state_head: 4d449d7136c70ade4c1b48a1cc09e1e2ceb681b0
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 47
-  completed_plans: 44
+  completed_plans: 45
   percent: 67
 ---
 
@@ -31,11 +31,17 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 16
+Current Plan: 6
 Total Plans in Phase: 16
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-15 are complete. Plan 19-16 is reviewed and next; Plan 19-06 follows in wave 8, and Plan 19-07 remains pending in wave 9.
-Last activity: 2026-12-06 — The owner screenshot still shows the Sony startup logo. Plan 19-16 is scoped to run-local yes/no predicates only; no further capture is needed.
+Status: Plans 19-11 through 19-16 are complete. Plan 19-06 is next in wave 8; Plan 19-07 remains pending in wave 9.
+Last activity: 2026-12-06 — Plan 19-16 found ReadTOC and GetID command presence, with no ReadN or seek/stream sector activity. The owner screenshot still shows the Sony logo; no further capture is needed.
+
+### Phase 19 Plan 16 bounded boot-progress diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent plan checker gpt-6-luna/xhigh.
+
+The disposable runner exited 0 within the bounded window. ReadTOC, GetID, SetLoc, other commands, and INT2/INT3 presence predicates were yes; ReadN, GetTN, GetTD, Seek, Invalid, INT1/INT4/INT5, and seek/stream sector success/failure/retry predicates were no. These are presence-only flags, not correlated response or ordering evidence. The sector flags exclude GetID's separate region-metadata lookup, so their no result does not assert that GetID performed no sector callback. No production defect was localized. The task directory was removed and verified absent. The owner’s Sony-logo screenshot remains a failed RETAIL-01 observation; COMPAT-04 remains unknown. Next useful signal: GetID completion and acknowledgment predicates before choosing any source repair.
 
 ### Phase 19 Plan 16 planning (2026-12-06)
 

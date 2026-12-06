@@ -135,7 +135,7 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 13/16 plans executed. Plan 19-15 passed the authored OpenBIOS ReadTOC-to-DMA path and its stage-2 negative control. The owner’s latest screenshot still shows the Sony BIOS logo; Plan 19-16 is the next bounded, predicate-only local diagnostic, followed by Plan 19-06. Plan 19-07 remains gated on same-session retail gameplay.
+**Plans**: 14/16 plans executed. Plan 19-16 found ReadTOC and GetID command activity but no ReadN or seek/stream sector activity; its presence-only results do not establish GetID response acknowledgement. Plan 19-06 is next; Plan 19-07 remains gated on same-session retail gameplay.
 - [x] 19-01-PLAN.md
 - [x] 19-02-PLAN.md
 - [x] 19-03-PLAN.md
@@ -151,7 +151,7 @@ Plans:
 - [x] 19-13-PLAN.md — Implement CD-ROM ReadTOC for the Sony BIOS boot handoff
 - [x] 19-14-PLAN.md — Add a bounded BIOS-disc trace for local boot diagnosis
 - [x] 19-15-PLAN.md — Check ReadTOC through an authored normal-boot guest path; positive path and stage-2 negative control passed
-- [ ] 19-16-PLAN.md — Probe bounded BIOS-disc boot progress using only run-local yes/no predicates
+- [x] 19-16-PLAN.md — Probe bounded BIOS-disc boot progress using only run-local yes/no predicates
 
 ## Execution Constraints
 
