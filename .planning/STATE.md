@@ -4,18 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 6
-status: executing
-stopped_at: Plan 19-18 complete; resume Plan 19-06 with GetID result-FIFO handoff evidence
-last_updated: "2026-12-06T05:07:15Z"
+current_plan: 31
+status: Ready to execute
+last_updated: "2026-12-06T14:52:46Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-18 confirmed the successful GetID payload was fully read and drained, but ReadN remained absent. Resume Plan 19-06; RETAIL-01 remains incomplete and COMPAT-04 unknown."
-state_head: d5e1f16bc3be9e75fdc143e0e66c6540d478ac2e
+last_activity_desc: "Plan 19-31 passed independent review and is ready for one bounded diagnostic; retail gameplay and measured compatibility remain unsatisfied."
+state_head: ba0012756982427b7cf696b29e1e94f34313a005
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 49
-  completed_plans: 47
+  total_plans: 62
+  completed_plans: 59
   percent: 67
 ---
 
@@ -30,12 +29,71 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 06
-Total Plans in Phase: 18
+### Phase 19 Plan 31 planning (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model unavailable. Researcher gpt-6-luna/xhigh, planner gpt-6.2-sol/high, independent checker gpt-6-luna/xhigh.
+
+Plan 19-31 is ready for one bounded PAL diagnostic of CPU-step activity, DMA holds, repeated control flow, and repeated non-CD I/O after the matched RFE. The independent plan check passed after pinning the exact Plan 19-30 source and recording command validation. The source pin exists, and tracked `src/` and `runner/` match it in HEAD and the worktree. No build, emulator, owner media, CI, or capture was used during planning. The planned run must retain only aggregate predicates, close the task process group, and remove its scratch tree. This diagnostic does not satisfy gameplay or compatibility acceptance.
+
+### Phase 19 Plan 30: I_STAT clear and post-RFE boundary (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model unavailable.
+
+The temporary source snapshot, pinned dependency, offline runner-only warning-as-error build, observer controls, strict record parser and process-group controls passed before media access. The one 1,200-frame PAL full-boot run exited 0 in 3.753 seconds without timeout. The selected SetLoc response was INT3 with Error clear; the matched CPU entry and RFE occurred; I_STAT bit 2 actually cleared after entry and before RFE; and no same-tag/live-gate re-entry followed. The post-RFE window reached its cap without a CD-ROM port read or command write. The owner screenshot still shows the Sony logo. This does not identify the guest wait or establish a source defect. The prior bounded BIOS trace also failed to isolate a subsystem cause. The exact scratch tree was removed.
+
+No source repair is justified yet. The specific unresolved question is whether the BIOS waits on another subsystem or enters a guest execution loop after RFE. Phase 19 is blocked pending a bounded aggregate-only discriminator, then a future same-session RetroArch acceptance after any repair. RETAIL-01 remains failed/incomplete; COMPAT-04 remains unknown; Plan 19-06 remains halted and Plan 19-07 gated.
+
+### Phase 19 Plan 27 bounded SetLoc status diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model unavailable. Independent plan checker gpt-6-luna/xhigh.
+
+One PAL runner-only attempt exited 0 in 3.700 seconds without timeout. The selected SetLoc response was INT3 and its documented status Error bit was clear. Exact ReadTOC and SetLoc result/ACK fences opened, but no subsequent command-register write appeared within 1,200 frames. This rules out only the selected status Error bit and a rejected later write as explanations; it does not identify what the BIOS CPU did or establish a source defect. The temporary runner group was reaped and its task tree removed. No production source, tests, compatibility record, hosted CI, RetroArch, capture, or Docker resource changed. RETAIL-01 remains incomplete; COMPAT-04 remains unknown; Plan 19-06 stays halted and Plan 19-07 gated. The next useful bounded observation is whether the matching SetLoc completion reaches CPU interrupt entry and returns through RFE.
+
+### Phase 19 Plan 26 bounded post-SetLoc command-write diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model unavailable. Independent plan checker gpt-6-luna/xhigh.
+
+The offline CHD runner build passed with warnings-as-errors after adding temporary instrumentation prototypes and correcting a CMake cache-type assumption in the preflight checker. One PAL full-boot run exited 0 in 3.652 seconds with no timeout. The exact terminal ReadTOC result and matching INT2 FIFO acknowledgement opened the selection fence; the selected SetLoc INT3 result was drained and its matching FIFO interrupt acknowledged. The post-SetLoc gate opened, but no later bank-0 command-register write was observed in the 1,200-frame cap. This rules out a write rejected by the admission branch within this run; it does not establish why the BIOS issued no write. The temporary runner group was reaped and the exact task tree removed. No production source, tests, compatibility record, CI, RetroArch, capture, or Docker resource changed. RETAIL-01 remains failed/incomplete; COMPAT-04 remains unknown; Plan 19-06 stays halted and 19-07 gated.
+
+### Phase 19 Plan 25 bounded post-SetLoc diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model ID unavailable. Independent plan checker gpt-6-luna/high.
+
+The offline CHD runner build passed with warnings-as-errors after correcting an instrumentation-only narrowing warning. One PAL full-boot run exited 0 in 3.594 seconds without timeout. SetLoc returned INT3; the exact result byte drained and matching device FIFO interrupt was acknowledged. No next command was accepted, ReadN was not attempted, and no sector callback occurred within 1,200 frames. The owner’s screen still shows the Sony logo. RETAIL-01 fails and COMPAT-04 is unknown; Plan 19-06 remains halted and 19-07 gated. Raw output and local paths were not retained; the runner group was reaped and the exact task tree removed.
+
+### Phase 19 Plan 25 planning (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model ID unavailable. Independent plan checker gpt-6-luna/high.
+
+Plan 19-24 confirmed SetLoc INT3 response drain and matching FIFO acknowledgement, but its 1,200-frame run did not observe the next accepted command, ReadN, or a sector callback. Plans 19-19 and 19-20 already established the earlier GetID completion and ReadTOC transition, so Plan 19-25 focuses on the first accepted command after the SetLoc gate. The independent review passed. Planning was followed by the bounded execution recorded above. Plan 19-06 remains halted; RETAIL-01 remains failed/incomplete and COMPAT-04 unknown.
+
+Phase: 19 (One retail game plays locally) — READY TO EXECUTE
+Current Plan: 31 (aggregate post-RFE diagnostic ready)
+Total Plans in Phase: 31
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-18 are complete. Plan 19-06 resumes next with the result-FIFO handoff evidence; its isolated RetroArch setup task is in scope, and Plan 19-07 remains gated on same-session retail gameplay.
-Last activity: 2026-12-06 — Plan 19-18 found the successful GetID payload queued, read, and drained, with no ReadN. The owner’s latest screenshot still shows the startup logo; no further capture is needed.
+Status: Plans 19-01 through 19-05 and 19-08 through 19-30 are closed. Plan 19-31 passed independent review and is ready for one aggregate-only post-RFE diagnostic. Plan 19-06 remains halted and Plan 19-07 gated; Phase 19 and milestone v3.0 remain open until the selected game reaches same-session gameplay acceptance.
+Last activity: 2026-12-06 — Plan 19-31 passed independent plan review; no diagnostic run has started. RETAIL-01 remains failed/incomplete and COMPAT-04 unknown.
+
+### Phase 19 Plan 24 planning (2026-12-06)
+
+Runtime/model: Codex / GPT-6 (exact deployed root model ID unavailable); independent plan reviewer gpt-6-luna/xhigh. The focused plan traces only the first command after ReadTOC, FIFO-aligned SetLoc/ReadN response and ACK stages, and the first sector result. It reuses Plan 19-15's owned OpenBIOS regression rather than duplicating broad protocol coverage. Independent review passed after clarifying the fixed-field and retry predicates. No runner, BIOS/disc, build, RetroArch session, or CI run was started during planning.
+
+### Phase 19 Plan 23 ReadTOC IRQ-latch diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6 (exact deployed root model ID unavailable); independent plan review gpt-6-luna/xhigh. Controller self-tests, cached libchdr pin validation, shell/Python syntax checks, and the runner-only perf workflow passed. cmake --workflow --preset perf exited 0 with CHD and warnings-as-errors enabled and no dependency download. One 1,200-frame PAL full-boot runner pass exited 0 without timeout; the process was reaped and the temporary tree removed.
+
+Sanitized predicates: ReadTOC INT2 queued/drained; CD-ROM INT2 mask disabled; I_STAT preexisting/edge/tagged latch all no; CD-ROM FIFO ACK yes; I_STAT ACK, CPU mask/pending, IRQ entry and RFE no; next command Nop. The BIOS consumed the result while polling. This is not a localized defect. The owner-provided screen/report still fails gameplay; RETAIL-01 remains incomplete and COMPAT-04 unknown. No production source, compatibility record, capture, raw output, hosted CI or Docker resource changed.
+
+
+### Phase 19 Plan 22 bounded ReadTOC diagnostic attempt (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact deployed root model ID unavailable. The temporary warning-as-error runner built; parser and timeout kill/reap self-tests passed. One normal PAL run used a 1,200-frame cap and the CMake driver exited 0 within the controller deadline. The controller parsed stdout only while the temporary driver used CMake's default message channel, so it reported `predicate_record=missing`; no ReadTOC predicates were retained and the one-run plan was not repeated. Independent review also found that I_STAT ACK measurement depended on prior CPU entry and that the custom driver did not establish the ASSET_POLICY local-preset boundary. Plan 19-23 corrects these issues in one independently reviewed pass. The task directory and child processes were removed; production source and the owner's RetroArch session were untouched. The owner still observes the Sony logo with no gameplay, no input-driven progress, no picture progression, and slow intro audio. RETAIL-01 remains incomplete and COMPAT-04 unknown.
+
+### Phase 19 Plan 06 isolated RetroArch setup checkpoint (2026-12-06)
+
+Runtime/model: Codex/OpenGSD 1.23.0, adaptive profile. The standard executor resolved to `gpt-6-luna/xhigh`; the heavy debugger tier resolved to `gpt-6.2-sol/high`. This executor was dispatched with the resolved model and effort explicitly because OpenGSD warned that installed static agent files predate the latest model configuration.
+
+The separate RetroArch bundle, executable, signature, core/info, dedicated config, and writable data roots were verified under ignored build output; no shared installation was used. The isolated app process started and was closed. Accessibility reads timed out, so no visible-menu result is claimed. Since that checkpoint, the isolated profile was configured with a one-title playlist, a symlink to the owner-local BIOS, file logging, and keyboard bindings. BIOS bytes remain outside the repository. A brief CLI content-launch attempt produced no sanitized profile-log evidence, so it is not treated as proof of a successful content load. The owner's screen still shows the Sony logo; RETAIL-01 remains incomplete and COMPAT-04 unknown.
 
 ### Phase 19 Plan 18 planning (2026-12-06)
 
