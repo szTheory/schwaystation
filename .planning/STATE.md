@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 17
+current_plan: 18
 status: executing
-stopped_at: Plan 19-17 reviewed; bounded GetID diagnostic is next
-last_updated: "2026-12-06T04:30:23Z"
+stopped_at: Plan 19-17 complete; prepare a focused GetID result-FIFO consumption probe
+last_updated: "2026-12-06T04:36:55Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-17 passed independent review. Its FIFO-aligned yes/no predicates target the unresolved GetID completion and ACK before Plan 19-06 resumes. RETAIL-01 remains incomplete and COMPAT-04 unknown."
-state_head: a8c52b32e00f8c1a89c04d6a6693a6f416d30cd1
+last_activity_desc: "Plan 19-17 passed its bounded run: both GetID response stages were acknowledged, no error predicates occurred, and ReadN remained absent. The owner’s latest screenshot confirms the logo stall; RETAIL-01 remains incomplete and COMPAT-04 unknown."
+state_head: 34390384617f040129c95683e5ae24790c759b98
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 48
-  completed_plans: 45
+  completed_plans: 46
   percent: 67
 ---
 
@@ -31,11 +31,17 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 17
+Current Plan: 18
 Total Plans in Phase: 17
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-16 are complete. Plan 19-17 is reviewed and next; Plan 19-06 follows in wave 8, and Plan 19-07 remains pending in wave 9.
-Last activity: 2026-12-06 — Plan 19-16 found ReadTOC and GetID command presence, with no ReadN or seek/stream sector activity. Plan 19-17 targets the unresolved GetID response/ACK; no further capture is needed.
+Status: Plans 19-11 through 19-17 are complete. Plan 19-18 will check whether the BIOS consumes the GetID result FIFO; Plan 19-06 resumes after the next reviewed diagnostic, and Plan 19-07 remains gated on same-session retail gameplay.
+Last activity: 2026-12-06 — Plan 19-17 found both GetID response stages acknowledged, no error predicate, and no ReadN. The owner’s latest screenshot still shows the startup logo; no further capture is needed.
+
+### Phase 19 Plan 17 bounded GetID response and acknowledgement diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent plan checker gpt-6-luna/xhigh.
+
+The disposable runner built and the bounded local session exited 0 without timeout. FIFO-aligned predicates showed GetID first INT3 observed/acknowledged, completion INT2 observed/acknowledged, early and completion INT5 absent, and ReadN absent. The predicates establish response and ACK stages only; result FIFO payload consumption and the cause of the missing ReadN remain unknown. No source defect was localized. Controller validation passed, the task directory was removed and verified absent, and production source remained unchanged. The owner’s latest screen remains at the startup logo, so RETAIL-01 is incomplete and COMPAT-04 unknown. Next: prepare one focused result-FIFO consumption probe; do not request another capture.
 
 ### Phase 19 Plan 17 planning (2026-12-06)
 
