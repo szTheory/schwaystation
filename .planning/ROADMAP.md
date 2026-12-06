@@ -135,7 +135,7 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 15/18 plans complete. Plan 19-17 found both GetID response stages acknowledged with no measured error, but ReadN remained absent. Reviewed Plan 19-18 is the next bounded check of whether the BIOS reads and drains the GetID result FIFO before Plan 19-06 resumes; Plan 19-07 remains gated on same-session retail gameplay.
+**Plans**: 16/18 plans complete. Plan 19-18 confirmed the successful GetID result was fully queued, read, and drained, but ReadN remained absent. Resume Plan 19-06 with the updated handoff evidence; Plan 19-07 remains gated on same-session retail gameplay.
 - [x] 19-01-PLAN.md
 - [x] 19-02-PLAN.md
 - [x] 19-03-PLAN.md
@@ -153,7 +153,7 @@ Plans:
 - [x] 19-15-PLAN.md — Check ReadTOC through an authored normal-boot guest path; positive path and stage-2 negative control passed
 - [x] 19-16-PLAN.md — Probe bounded BIOS-disc boot progress using only run-local yes/no predicates
 - [x] 19-17-PLAN.md — Correlate GetID response and ACK stages using FIFO-aligned predicates
-- [ ] 19-18-PLAN.md — Measure GetID result-FIFO reads and completion-payload drain
+- [x] 19-18-PLAN.md — Measure GetID result-FIFO reads and completion-payload drain
 
 ## Execution Constraints
 
@@ -190,7 +190,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 15/18 | In Progress | - |
+| 19. One retail game plays locally | 16/18 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 

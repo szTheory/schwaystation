@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 18
+current_plan: 6
 status: executing
-stopped_at: Plan 19-18 independently reviewed; bounded result-FIFO diagnostic is next
-last_updated: "2026-12-06T04:51:57Z"
+stopped_at: Plan 19-18 complete; resume Plan 19-06 with GetID result-FIFO handoff evidence
+last_updated: "2026-12-06T05:07:15Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-18 passed independent review with separate success/error result-FIFO predicates and is ready for one bounded diagnostic. The owner’s latest screenshot confirms the logo stall; RETAIL-01 remains incomplete and COMPAT-04 unknown."
-state_head: 62e2b617c8978931a5bd98f48df7f5b59e237c8a
+last_activity_desc: "Plan 19-18 confirmed the successful GetID payload was fully read and drained, but ReadN remained absent. Resume Plan 19-06; RETAIL-01 remains incomplete and COMPAT-04 unknown."
+state_head: d5e1f16bc3be9e75fdc143e0e66c6540d478ac2e
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 49
-  completed_plans: 46
+  completed_plans: 47
   percent: 67
 ---
 
@@ -31,17 +31,17 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 18
+Current Plan: 06
 Total Plans in Phase: 18
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-17 are complete. Plan 19-18 passed independent review and will check whether the BIOS consumes the GetID result FIFO; Plan 19-06 resumes after that diagnostic, and Plan 19-07 remains gated on same-session retail gameplay.
-Last activity: 2026-12-06 — Plan 19-17 found both GetID response stages acknowledged, no error predicate, and no ReadN. The owner’s latest screenshot still shows the startup logo; no further capture is needed.
+Status: Plans 19-11 through 19-18 are complete. Plan 19-06 resumes next with the result-FIFO handoff evidence; its isolated RetroArch setup task is in scope, and Plan 19-07 remains gated on same-session retail gameplay.
+Last activity: 2026-12-06 — Plan 19-18 found the successful GetID payload queued, read, and drained, with no ReadN. The owner’s latest screenshot still shows the startup logo; no further capture is needed.
 
 ### Phase 19 Plan 18 planning (2026-12-06)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent plan checker gpt-6-luna/xhigh.
 
-Plan 19-17 showed acknowledged GetID response interrupts but did not establish whether the BIOS read the associated result bytes. Plan 19-18 uses a temporary sidecar aligned to result-FIFO slots, tags only fully queued GetID responses, separates success from error consumption, and reduces reads/drain to fixed booleans. A parser self-check precedes the single bounded normal PAL session; private input arguments and all raw output stay local. Independent review passed after resolving success/error ambiguity and explicitly separating phase-1 validation INT5 from phase-2 completion responses. No production edits, authored-media changes, broad suite, Docker, or CI are planned. RETAIL-01 remains incomplete and COMPAT-04 unknown.
+Plan 19-17 showed acknowledged GetID response interrupts but did not establish whether the BIOS read the associated result bytes. Plan 19-18 used a temporary result-FIFO sidecar to measure queued/read/drained status, with separate success/error predicates and a parser preflight. Its first independent review found the same-wave dependency issue; Plans 19-18, 19-06 and 19-07 were moved to Waves 9, 10 and 11, then the corrected dependency chain passed review. The final bounded session confirmed the successful GetID payload was fully queued, read and drained, while ReadN remained absent. One wrapper attempt stopped before emulation because its expected runner path was wrong; the temporary tree was cleaned, and the corrected run completed. No production source change or defect was established. The task directory was removed and verified absent. RETAIL-01 remains incomplete and COMPAT-04 unknown; resume Plan 19-06 without another screenshot.
 
 ### Phase 19 Plan 17 bounded GetID response and acknowledgement diagnostic (2026-12-06)
 
