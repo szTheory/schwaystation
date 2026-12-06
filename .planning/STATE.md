@@ -10,7 +10,7 @@ stopped_at: Completed 19-15; current Plan 19-06 owner-machine acceptance boundar
 last_updated: "2026-12-06T03:10:05.939Z"
 last_activity: 2026-12-06
 last_activity_desc: "Plan 19-15 completed: the authored OpenBIOS ReadTOC-to-DMA path and negative control passed. The retail Sony-logo stall remains. Resume Plan 19-06 from the owner-provided observation; RETAIL-01 is incomplete and COMPAT-04 unknown."
-state_head: 2cb3afeec0f73b3316621265a94389da2e04d778
+state_head: 3f11bdc801c63752eaa2bd5d4bcb024c69795814
 progress:
   total_phases: 3
   completed_phases: 2
