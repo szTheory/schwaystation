@@ -7,10 +7,10 @@ current_phase_name: One retail game plays locally
 current_plan: 14
 status: executing
 stopped_at: "Plan 19-14: bounded BIOS-disc trace before retrying Plan 19-06 acceptance"
-last_updated: "2026-12-06T01:02:15Z"
+last_updated: "2026-12-06T01:06:24Z"
 last_activity: 2026-12-05
 last_activity_desc: The owner’s new screenshot confirms SOTN still stops at the Sony startup logo after the ReadTOC repair. Plan 19-14 adds a bounded runner trace before the Plan 19-06 acceptance retry; RETAIL-01 and COMPAT-04 remain pending.
-state_head: 7392f052a363004fbd359ceb9287f34b5095c4d9
+state_head: af62d3d0b2ee7bc67b8d081ead264f4d36eb33bc
 progress:
   total_phases: 3
   completed_phases: 2
@@ -36,6 +36,14 @@ Total Plans in Phase: 14
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
 Status: Plans 19-11 through 19-13 are complete. Plan 19-14 is next; Plan 19-06 remains incomplete and follows it; Plan 19-07 is pending.
 Last activity: 2026-12-05 — the owner confirmed the Sony startup logo stall after the ReadTOC repair; the scoped runner trace plan is ready.
+
+### Phase 19 Plan 14 planning (2026-12-05)
+
+Runtime/model: Codex / GPT-6; plan author gpt-6.1-sol, plan checker gpt-6-luna. The owner’s screenshot confirms
+the Sony-logo stall remains after ReadTOC. Plan 19-14 scopes a frame-bounded trace for BIOS-backed disc runs,
+using the existing trace API and runner formatter. The first plan review found a missing research reference and
+missing failure conditions; both were added and checked against the plan. No source or test code changed during
+planning. Next: execute Plan 19-14, then retry Plan 19-06 acceptance after any evidence-backed repair.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
 
