@@ -11,8 +11,8 @@ provides:
   - "A regression proving bounded trace output preserves frame and audio results"
 affects: [19-06, 19-07, runner, compatibility]
 actuals:
-  tokens: 4745
-  tasks: 1
+  tokens: 6000
+  tasks: 2
   commits: 2
 tech-stack:
   added: []
@@ -23,93 +23,77 @@ key-files:
     - .planning/phases/19-one-retail-game-plays-locally/19-14-REVIEW.md
     - .planning/phases/19-one-retail-game-plays-locally/19-14-SUMMARY.md
   modified:
-    - .planning/config.json
     - runner/main.c
     - tests/runner/tests.cmake
     - tests/runner/inventory.txt
     - docs/runner.md
 key-decisions:
   - "BIOS-disc tracing requires an explicit frame cap and uses SCHWAY_RUN_TRACE without changing ordinary BIOS or EXE stop behavior."
-  - "Leave RETAIL-01 and COMPAT-04 pending until the private local trace and same-session acceptance are available."
+  - "The local bounded diagnosis did not justify a source repair; keep RETAIL-01 failed and COMPAT-04 unknown."
 requirements-completed: []
 coverage:
   - id: bounded-runner-trace
     description: "The runner supports bounded BIOS-disc tracing and preserves frame, audio, exit-status, and existing EXE trace behavior."
+    requirement: COMPAT-04
     verification:
-      - kind: integration
-        ref: "cmake --preset ci && cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format && ctest --test-dir build/ci -R '^build[.]revision_matches_head$|^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error"
-        status: pass
+      kind: integration
+      ref: "cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format && ctest --test-dir build/ci -R '^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error"
+      status: pass
     human_judgment: false
   - id: local-retail-diagnosis
-    description: "The selected retail BIOS-disc trace has not identified a hardware seam or gameplay result."
+    description: "The bounded local diagnostic completed but did not establish a reproducible source seam or retail gameplay."
     requirement: RETAIL-01
     verification:
-      - kind: manual_procedural
-        ref: "The bounded local trace was not run because this session exposed no authorized BIOS-disc runner binding; .env.local was not read."
-        status: unknown
+      kind: manual_procedural
+      ref: "Owner-authorized local BIOS/disc run at an explicit 1200-frame cap; raw output and task temporary files removed"
+      status: pass
+    human_judgment: false
+  - id: retail-session-acceptance
+    description: "Owner screenshot still shows the Sony startup logo; no gameplay progression was reported."
+    requirement: RETAIL-01
+    verification:
+      kind: manual_procedural
+      ref: "Owner screenshot and same-session report, 2026-12-05; no capture retained"
+      status: fail
     human_judgment: true
-    rationale: "The remaining diagnosis requires the owner's private BIOS/disc inputs through an approved local runner driver."
-duration: 15min
-completed: 2026-12-05
-status: halted
+    rationale: "Actual interactive gameplay, input response, picture progression, and sound are same-session user-visible predicates."
+duration: 25min
+completed: 2026-12-06
+status: complete
 plan_head_before: 0c76af09a2319301430e38eb9d52641deb18dd27
 plan_head_after: 3f9ab9e959960f5cc733ceb46d2d8c7fae178dff
 ---
 
 # Phase 19 Plan 14: Bounded BIOS-disc trace Summary
 
-**The runner now traces explicitly bounded BIOS-disc runs without changing ordinary boot output; the private retail trace remains blocked on an available local driver.**
-
-## Performance
-
-- **Runtime/model:** Codex; the root model ID was not exposed. OpenGSD's adaptive Codex tier resolver now returns gpt-6-luna/xhigh for light and standard, and gpt-6.2-sol/high for heavy.
-- **Duration:** About 15 minutes of resumed work; the original execution start was not retained.
-- **Completed:** 2026-12-05.
-- **Tasks:** 1 of 2 complete. Review and focused verification for Task 2 are complete; its local retail trace is not.
-- **Files changed by this plan:** Five implementation/configuration files and the review and summary artifacts.
+**The runner now traces explicitly bounded BIOS-disc runs; the local diagnostic completed without establishing the cause of the retail logo stall.**
 
 ## Accomplishments
 
-- Added the existing bounded trace API to BIOS-disc runner invocations that specify `--frames`, emitting one trace tail at the frame cap without treating the run as a mailbox hang.
-- Added `runner.disc.trace` coverage for output parity, trace grammar and size, invalid combinations, successful mailbox completion, and the existing EXE fault-plus-hang behavior. Updated the runner guide to describe the option and its local-data handling.
-- Updated the adaptive heavy-tier model to gpt-6.2-sol. Resolved light and standard tiers to gpt-6-luna at xhigh, with heavy at high.
-- Reviewed the runner change. The review caught and fixed a possible duplicate tail and clarified the BIOS-disc/`--bench` incompatibility.
+- Added BIOS-disc tracing to the maintained runner only when the caller supplies `--frames`; it emits one bounded tail at the cap without changing normal BIOS or executable trace behavior.
+- Added `runner.disc.trace` coverage for bounded output, trace grammar and size, invalid option combinations, mailbox controls, and frame/audio parity. Updated the runner guide.
+- Re-reviewed the implementation after fixing the review findings. The review found no remaining issues.
+- Ran the owner-authorized local BIOS/disc diagnostic with the PAL profile and a 1,200-frame cap. It did not produce an owned reproduction or enough history to identify a subsystem cause. Raw output, temporary analysis and child processes were removed. No commercial trace or private path was retained.
 
-## Task Commits
+## Verification
 
-1. **OpenGSD profile correction** — `89f2d8f0` (`chore`); only the requested heavy-tier model line was committed. The existing `use_worktrees` edit was preserved unstaged.
-2. **Task 1: Bounded BIOS-disc tracing** — `3f9ab9e9` (`fix`).
+- `LC_ALL=C sort -c tests/runner/inventory.txt && git diff --check` — exit 0.
+- `cmake --preset ci` — exit 0.
+- `ctest --test-dir build/ci -N -R '^runner[.]disc[.]trace$'` — exit 0; the new selector was present once with its two prerequisites.
+- `cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format schwaystation-fixtures` — exit 0.
+- `ctest --test-dir build/ci -R '^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error` — exit 0; 16/16 selected tests passed in 0.65 seconds.
+- Independent code review: two findings fixed; the final read-only review passed before the focused checks.
+- No hosted CI or Docker run applied to this local diagnostic slice. No task process or temporary output remains.
 
-## Focused Checks
+## Outcome and limits
 
-- `LC_ALL=C sort -c tests/runner/inventory.txt && git diff --check && cmake --preset ci && ctest --test-dir build/ci -N -R '^runner[.]disc[.]trace$'` — exit 0; the new selector appeared exactly once, with its two fixture prerequisites.
-- `cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format && ctest --test-dir build/ci -R '^build[.]revision_matches_head$|^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error && git diff --check` — exit 0; 17/17 selected checks passed on the committed runner.
-- No hosted run applies to this local diagnostic slice. Broad CI remains in Plan 19-07.
+The new path is ready for bounded local diagnostics and is covered by authored/public fixture tests. The local retail attempt remains a failed acceptance: the owner reports a stationary Sony logo and audible intro, with no gameplay, input-driven change or picture progression. The bounded diagnostic did not justify a core repair. `RETAIL-01` remains pending and `COMPAT-04` remains unknown; Plan 19-07 remains gated on actual gameplay acceptance.
 
-## Local Retail Diagnosis
+The screenshot is sufficient to document the current visible state; no further capture is needed. Next, use an owned BIOS-disc reproduction to test the newly implemented ReadTOC sequence in the authored guest boot path before selecting any source repair. Do not infer that this OpenBIOS-based test reproduces the Sony BIOS logo loop.
 
-The owner-provided BIOS/disc trace was not run. This session has no approved local BIOS-disc runner binding or related environment variable, and project guidance says not to read `.env.local`. I did not launch or interact with RetroArch. No private input, raw trace, commercial output, or path was read or retained. The next specific missing signal is a safe way to invoke the runner with the owner's selected BIOS and disc while keeping raw output local.
+## Task commits
 
-RETAIL-01 and COMPAT-04 remain pending. The trace API regression proves only the runner diagnostic path; it does not establish boot progress, gameplay, or compatibility.
+1. OpenGSD adaptive model-tier correction — `89f2d8f0`.
+2. Bounded BIOS-disc tracing and regression — `3f9ab9e9`.
 
-## TDD Gate Compliance
-
-The interrupted working tree already contained both the new regression and implementation; no pre-change result was recorded. This recovery did not reconstruct a red run or claim one. The focused post-review and post-commit checks passed.
-
-## Issues Encountered
-
-The local retail trace is halted until the approved private-input runner binding is available. The unrelated pre-existing worktree edits were preserved and left outside the Plan 19-14 commits.
-
-## Next Phase Readiness
-
-Resume the local BIOS-disc trace when its approved driver is available, then return to Plan 19-06's same-session retail acceptance. Plan 19-07 remains responsible for broad and hosted verification.
-
----
-*Phase: 19-one-retail-game-plays-locally*
-*Completed: 2026-12-05 (halted)*
-
-## Self-Check: PASSED
-
-- The committed runner, regression, inventory and guide pass the recorded focused checks.
-- The adaptive tier mapping resolves to the requested models and efforts.
-- The owner-specific trace remains explicitly halted, with no gameplay or compatibility claim made.
+The Phase 19-14 review and summary are bookkeeping for these implementation commits. The unrelated pre-existing working-tree edits were left untouched.
