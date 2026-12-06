@@ -107,3 +107,9 @@ Resume the local BIOS-disc trace when its approved driver is available, then ret
 ---
 *Phase: 19-one-retail-game-plays-locally*
 *Completed: 2026-12-05 (halted)*
+
+## Self-Check: PASSED
+
+- The committed runner, regression, inventory and guide pass the recorded focused checks.
+- The adaptive tier mapping resolves to the requested models and efforts.
+- The owner-specific trace remains explicitly halted, with no gameplay or compatibility claim made.
