@@ -10,7 +10,7 @@ provides:
   - "Reviewed authored ReadTOC-to-DMA diagnostic result through normal OpenBIOS disc boot"
 affects: [19-06, 19-07, cdrom, compatibility]
 actuals:
-  tokens: 3390
+  tokens: 3435
   tasks: 2
   commits: 1
 tech-stack:
@@ -90,13 +90,14 @@ python3 tools/gen_disc.py --check-media build/ci/fixtures/media # exit 0; XA=705
 cmake -E chdir build/ci/fixtures/media shasum -c media.sha256 # exit 0
 python3 -c 'import re,subprocess; p=subprocess.run(["ctest","--test-dir","build/ci","-N","-R",r"^cdrom[.]readtoc$|^fixtures[.]disc[.]normal_boot$"],check=True,text=True,capture_output=True); names=re.findall(r"Test #\\d+:\\s+(\\S+)",p.stdout); expected=("cdrom.readtoc","fixtures.disc.normal_boot"); assert len(names)==2 and all(names.count(name)==1 for name in expected), names' # exit 0
 SCHWAY_READTOC_WORK=/private/tmp/schwaystation-phase19-15-readtoc bash -c 'bash "$SCHWAY_READTOC_WORK/probe.sh"' # exit 0
-build/ci/schwaystation-run --region ntsc-u --bios build/ci/openbios/openbios.bin --disc <positive-variant>/disc_boot.cue --boot full --frames 900 --stop-on mailbox # exit 0
-build/ci/schwaystation-run --region ntsc-u --bios build/ci/openbios/openbios.bin --disc <negative-variant>/disc_boot.cue --boot full --frames 900 --stop-on mailbox # exit 6
-python3 <initial-and-final canonical SHA-256 comparison> # exit 0
+build/ci/schwaystation-run --region ntsc-u --bios build/ci/openbios/openbios.bin --disc /private/tmp/schwaystation-phase19-15-readtoc/positive/disc_boot.cue --boot full --frames 900 --stop-on mailbox # child exit 0
+build/ci/schwaystation-run --region ntsc-u --bios build/ci/openbios/openbios.bin --disc /private/tmp/schwaystation-phase19-15-readtoc/negative/disc_boot.cue --boot full --frames 900 --stop-on mailbox # child exit 6
 test ! -e /private/tmp/schwaystation-phase19-15-readtoc # exit 0
 ```
 
 OpenBIOS was 524,288 bytes and matched `tests/built/expected.txt`. No RetroArch, retail assets, hosted CI, or broad test suite was run.
+
+The wrapper's exit 0 also confirms that the canonical fixture source, BIOS pin, generated disc artifacts and media files retained their initial SHA-256 values.
 
 ## Outcome and Limits
 
