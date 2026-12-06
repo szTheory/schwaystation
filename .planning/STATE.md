@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 6
+current_plan: 16
 status: executing
-stopped_at: Completed 19-15; current Plan 19-06 owner-machine acceptance boundary
-last_updated: "2026-12-06T03:10:05.939Z"
+stopped_at: Plan 19-16 reviewed; bounded local diagnostic is next
+last_updated: "2026-12-06T03:57:37Z"
 last_activity: 2026-12-06
-last_activity_desc: "Plan 19-15 completed: the authored OpenBIOS ReadTOC-to-DMA path and negative control passed. The retail Sony-logo stall remains. Resume Plan 19-06 from the owner-provided observation; RETAIL-01 is incomplete and COMPAT-04 unknown."
+last_activity_desc: "Plan 19-16 passed independent review with only yes/no diagnostic predicates. The owner screenshot confirms the Sony-logo stall. Run the bounded diagnostic before resuming Plan 19-06; RETAIL-01 remains incomplete and COMPAT-04 unknown."
 state_head: 3f11bdc801c63752eaa2bd5d4bcb024c69795814
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 46
+  total_plans: 47
   completed_plans: 44
   percent: 67
 ---
@@ -31,11 +31,17 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 6
-Total Plans in Phase: 15
+Current Plan: 16
+Total Plans in Phase: 16
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-15 are complete. Plan 19-06 is next in wave 8; Plan 19-07 remains pending in wave 9.
-Last activity: 2026-12-06 — Plan 19-15 passed the authored ReadTOC-to-DMA path and negative control. The owner screenshot still shows the Sony startup logo; resume Plan 19-06 without another capture.
+Status: Plans 19-11 through 19-15 are complete. Plan 19-16 is reviewed and next; Plan 19-06 follows in wave 8, and Plan 19-07 remains pending in wave 9.
+Last activity: 2026-12-06 — The owner screenshot still shows the Sony startup logo. Plan 19-16 is scoped to run-local yes/no predicates only; no further capture is needed.
+
+### Phase 19 Plan 16 planning (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent plan checker gpt-6-luna/xhigh.
+
+The owner’s latest screenshot confirms that the selected title remains at the Sony logo. Plan 19-16 uses a disposable source copy and a bounded normal PAL BIOS/disc runner session to evaluate only run-local yes/no predicates for command-class presence, response-interrupt-class presence, sector callback success/retry, and invalid/other commands. It emits no counts or raw session data and makes no response-order or gameplay claim. Independent plan review passed after correcting the frontmatter and narrowing the output boundary to ASSET_POLICY.md §4’s allowed predicate results. No BIOS/disc diagnostic or build ran during planning. Plan 19-06 now depends on Plan 19-16; RETAIL-01 remains incomplete and COMPAT-04 unknown.
 
 ### Phase 19 Plan 15 planning (2026-12-06)
 
