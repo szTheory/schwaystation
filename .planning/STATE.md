@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 15
+current_plan: 6
 status: executing
-stopped_at: "Plan 19-15: authored ReadTOC-to-DMA diagnostic before the retail acceptance retry"
-last_updated: "2026-12-06T02:23:31Z"
+stopped_at: "Plan 19-06: record the current retail-session failure; no new capture is needed"
+last_updated: "2026-12-06T02:59:49Z"
 last_activity: 2026-12-06
-last_activity_desc: Plan 19-14 completed its bounded trace path without establishing the retail stall cause. Plan 19-15 is independently reviewed and checks the authored OpenBIOS ReadTOC-to-DMA path before any Plan 19-06 retry; RETAIL-01 remains failed and COMPAT-04 unknown.
-state_head: c4cf377c03dd0535681e2cd2fed3bb5ee1cabf62
+last_activity_desc: Plan 19-15 completed: the authored OpenBIOS ReadTOC-to-DMA path and negative control passed. The retail Sony-logo stall remains. Resume Plan 19-06 from the owner-provided observation; RETAIL-01 is incomplete and COMPAT-04 unknown.
+state_head: a37e786898bac9832e6755e39bdeca08d5318675
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 46
-  completed_plans: 43
+  completed_plans: 44
   percent: 67
 ---
 
@@ -31,17 +31,25 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 15
+Current Plan: 6
 Total Plans in Phase: 15
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-14 are complete. Reviewed Plan 19-15 is next; Plan 19-06 remains incomplete and depends on it in wave 8; Plan 19-07 is pending in wave 9.
-Last activity: 2026-12-06 — the owner confirmed the Sony startup logo stall; Plan 19-14 completed without identifying its cause, and Plan 19-15 now checks the owned OpenBIOS path.
+Status: Plans 19-11 through 19-15 are complete. Plan 19-06 is next in wave 8; Plan 19-07 remains pending in wave 9.
+Last activity: 2026-12-06 — Plan 19-15 passed the authored ReadTOC-to-DMA path and negative control. The owner screenshot still shows the Sony startup logo; resume Plan 19-06 without another capture.
 
 ### Phase 19 Plan 15 planning (2026-12-06)
 
 Runtime/model: Codex / GPT-6; exact root model ID unavailable. Plan author gpt-6.2-sol/high and independent plan checker gpt-6-luna/xhigh. Two read-only source investigations confirmed the public integration gap and the limit of OpenBIOS coverage.
 
 The owner-authorized Plan 19-15 adds a disposable authored guest variant that issues ReadTOC before the existing TOC/GetID/sector/DMA sequence and compares its eight mailbox records with the existing oracle. Its negative control checks the wrong second-response branch. It preserves canonical fixture/media pins, introduces no core change, and does not claim to reproduce the Sony BIOS logo loop. The independent plan review passed after fixing the temporary path handoff and syntax-checking the exact wrapper; Plan 19-06 now depends on Plan 19-15, and Plan 19-07 follows in wave 9. No tests or media probes ran during planning. Next: execute Plan 19-15.
+
+### Phase 19 Plan 15 authored ReadTOC-to-DMA diagnostic (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Independent pre-run review passed with no findings.
+
+The local probe built two temporary authored disc variants, preserved the 55,296-byte executable and fixture geometry, then ran each through normal OpenBIOS boot with a 900-frame cap. The positive guest passed ReadTOC and matched all eight existing downstream mailbox records (runner exit 0). The negative control changed only the second expected IRQ and reached the stage-2 fault mailbox (runner exit 6, as expected). Cheap preflight checks passed, including BIOS identity, media coverage, sorted inventory and the exact two CTest registrations. The temporary directory and runner session are gone; no commercial asset, BIOS, capture, or raw log was retained.
+
+This proves the authored OpenBIOS ReadTOC-to-DMA path only. It does not reproduce the Sony BIOS startup loop. Next: resume Plan 19-06 from the current owner observation, with no extra screenshot; `RETAIL-01` remains incomplete and `COMPAT-04` unknown.
 
 ### Phase 19 Plan 14 bounded BIOS-disc trace (2026-12-06)
 
