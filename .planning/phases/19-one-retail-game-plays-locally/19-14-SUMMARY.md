@@ -80,7 +80,7 @@ plan_head_after: 3f9ab9e959960f5cc733ceb46d2d8c7fae178dff
 1. **OpenGSD profile correction** — `89f2d8f0` (`chore`); only the requested heavy-tier model line was committed. The existing `use_worktrees` edit was preserved unstaged.
 2. **Task 1: Bounded BIOS-disc tracing** — `3f9ab9e9` (`fix`).
 
-## Verification
+## Focused Checks
 
 - `LC_ALL=C sort -c tests/runner/inventory.txt && git diff --check && cmake --preset ci && ctest --test-dir build/ci -N -R '^runner[.]disc[.]trace$'` — exit 0; the new selector appeared exactly once, with its two fixture prerequisites.
 - `cmake --build --preset ci --target schwaystation-run schwaystation-test-trace-format && ctest --test-dir build/ci -R '^build[.]revision_matches_head$|^runner[.](disc[.]trace|trace[.]golden|usage[.]exe|exit_table)$|^fixtures[.]trace[.]' --output-on-failure --no-tests=error && git diff --check` — exit 0; 17/17 selected checks passed on the committed runner.
