@@ -110,10 +110,10 @@ saved or copied. RETAIL-01 and COMPAT-04 remain pending.
 ## Decisions and Blocker
 
 - Keep RETAIL-01 and COMPAT-04 pending; do not update the compatibility ledger or generated documentation.
-- The boot stop is reproduced in the owner-observed session. Plan 19-14 is the scoped diagnostic prerequisite before another subsystem repair or the Plan 19-06 acceptance retry.
+- The boot stop is reproduced in the owner-observed session. Plan 19-14 completed its bounded trace without establishing a source seam or root cause. The screenshot is sufficient; no further capture is needed.
 - Keep Plan 19-06 incomplete and Plan 19-07 gated on actual retail acceptance.
 
-**Next action:** Run the scoped Plan 19-14 bounded BIOS-disc trace, retain only safe aggregate findings and remove raw output. Then use an owned reproduction to plan any source repair; retry Plan 19-06 only after that repair. Plan 19-07 remains blocked on actual retail acceptance.
+**Next action:** Execute reviewed Plan 19-15, which checks ReadTOC through a disposable authored OpenBIOS guest path while preserving canonical fixture bytes. It cannot establish what the Sony BIOS is waiting for. After that owned check, select a source repair only if its result supports one; then retry Plan 19-06. Plan 19-07 remains gated on actual retail acceptance.
 
 ## Commits
 

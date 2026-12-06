@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 14
+current_plan: 15
 status: executing
-stopped_at: "Plan 19-14: bounded BIOS-disc trace before retrying Plan 19-06 acceptance"
-last_updated: "2026-12-06T01:06:24Z"
-last_activity: 2026-12-05
-last_activity_desc: The owner’s new screenshot confirms SOTN still stops at the Sony startup logo after the ReadTOC repair. Plan 19-14 adds a bounded runner trace before the Plan 19-06 acceptance retry; RETAIL-01 and COMPAT-04 remain pending.
-state_head: af62d3d0b2ee7bc67b8d081ead264f4d36eb33bc
+stopped_at: "Plan 19-15: authored ReadTOC-to-DMA diagnostic before the retail acceptance retry"
+last_updated: "2026-12-06T02:23:31Z"
+last_activity: 2026-12-06
+last_activity_desc: Plan 19-14 completed its bounded trace path without establishing the retail stall cause. Plan 19-15 is independently reviewed and checks the authored OpenBIOS ReadTOC-to-DMA path before any Plan 19-06 retry; RETAIL-01 remains failed and COMPAT-04 unknown.
+state_head: c4cf377c03dd0535681e2cd2fed3bb5ee1cabf62
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 45
-  completed_plans: 42
+  total_plans: 46
+  completed_plans: 43
   percent: 67
 ---
 
@@ -31,19 +31,26 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 14
-Total Plans in Phase: 14
+Current Plan: 15
+Total Plans in Phase: 15
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-13 are complete. Plan 19-14 is next; Plan 19-06 remains incomplete and follows it; Plan 19-07 is pending.
-Last activity: 2026-12-05 — the owner confirmed the Sony startup logo stall after the ReadTOC repair; the scoped runner trace plan is ready.
+Status: Plans 19-11 through 19-14 are complete. Reviewed Plan 19-15 is next; Plan 19-06 remains incomplete and depends on it in wave 8; Plan 19-07 is pending in wave 9.
+Last activity: 2026-12-06 — the owner confirmed the Sony startup logo stall; Plan 19-14 completed without identifying its cause, and Plan 19-15 now checks the owned OpenBIOS path.
 
-### Phase 19 Plan 14 planning (2026-12-05)
+### Phase 19 Plan 15 planning (2026-12-06)
+
+Runtime/model: Codex / GPT-6; exact root model ID unavailable. Plan author gpt-6.2-sol/high and independent plan checker gpt-6-luna/xhigh. Two read-only source investigations confirmed the public integration gap and the limit of OpenBIOS coverage.
+
+The owner-authorized Plan 19-15 adds a disposable authored guest variant that issues ReadTOC before the existing TOC/GetID/sector/DMA sequence and compares its eight mailbox records with the existing oracle. Its negative control checks the wrong second-response branch. It preserves canonical fixture/media pins, introduces no core change, and does not claim to reproduce the Sony BIOS logo loop. The independent plan review passed after fixing the temporary path handoff and syntax-checking the exact wrapper; Plan 19-06 now depends on Plan 19-15, and Plan 19-07 follows in wave 9. No tests or media probes ran during planning. Next: execute Plan 19-15.
+
+### Phase 19 Plan 14 bounded BIOS-disc trace (2026-12-06)
 
 Runtime/model: Codex / GPT-6; plan author gpt-6.1-sol, plan checker gpt-6-luna. The owner’s screenshot confirms
 the Sony-logo stall remains after ReadTOC. Plan 19-14 scopes a frame-bounded trace for BIOS-backed disc runs,
 using the existing trace API and runner formatter. The first plan review found a missing research reference and
-missing failure conditions; both were added and checked against the plan. No source or test code changed during
-planning. Next: execute Plan 19-14, then retry Plan 19-06 acceptance after any evidence-backed repair.
+missing failure conditions; both were added and checked against the plan. Plan 19-14 then completed: its runner regression
+and focused suite passed, and the authorized bounded local diagnostic did not identify a reproducible source seam.
+No retail acceptance predicates changed. Next: execute reviewed Plan 19-15, then consider the 19-06 retry only after an owned, evidence-backed next step.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
 
@@ -62,7 +69,7 @@ exited 0; the preflight selected 22 tests and all 22 passed. No hosted CI ran, a
 Compatibility ledger and documentation were not changed. RETAIL-01 and COMPAT-04 remain pending. The boot
 fault was reproduced at the owner-observed session boundary. Plan 19-10 supplies the reviewed authored
 reset-ROM coverage revision. Subsequent local differential evidence and ReadTOC research are recorded below.
-Plan 19-06 remains incomplete and depends on Plan 19-13. Plan 19-07 remains pending. The checkpoint
+Plan 19-06 remains incomplete and now depends on reviewed Plan 19-15 after the Plan 19-14 diagnosis; Plan 19-07 remains pending. The checkpoint
 summary and STATE update were committed as `612ba763` after the initial sandbox denial.
 
 ### Phase 19 boot diagnostics and owned-plan revision (2026-12-05)
@@ -4355,7 +4362,7 @@ come from `AGENTS.md`.
 ## Session Continuity
 
 Last session: 2026-12-05T23:42:00.793Z
-Stopped at: Completed 19-13; next: Plan 19-06 local SOTN acceptance
+Stopped at: Plan 19-15 reviewed; next: execute the authored ReadTOC-to-DMA diagnostic before any Plan 19-06 retail retry
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.

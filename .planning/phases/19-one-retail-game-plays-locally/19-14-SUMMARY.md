@@ -11,7 +11,7 @@ provides:
   - "A regression proving bounded trace output preserves frame and audio results"
 affects: [19-06, 19-07, runner, compatibility]
 actuals:
-  tokens: 6000
+  tokens: 6270
   tasks: 2
   commits: 2
 tech-stack:
