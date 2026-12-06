@@ -102,19 +102,18 @@ it cannot establish the loaded core or content. No screenshot, audio, raw log, p
 was captured or retained. No task-owned test, probe or shell process remains. RetroArch is left open for the
 owner to inspect.
 
-**Owner observation needed:** inspect the currently open RetroArch window and report whether the selected
-SOTN session reached gameplay, whether input changes gameplay, whether the picture moves, and whether actual
-game audio is audible (including whether it still sounds slow). If the window is at a menu or has no content,
-report that instead. No screenshot or recording is needed. The result remains unknown until this observation;
-RETAIL-01 and COMPAT-04 remain pending.
+**Owner follow-up received:** the owner supplied a fresh screenshot after the ReadTOC core update. It still shows
+the Sony startup logo; the owner reports no gameplay progression and only the intro chime/music. This confirms
+the known retail boot failure, so further screenshots are unnecessary. The image was used ephemerally and was not
+saved or copied. RETAIL-01 and COMPAT-04 remain pending.
 
 ## Decisions and Blocker
 
 - Keep RETAIL-01 and COMPAT-04 pending; do not update the compatibility ledger or generated documentation.
-- The boot stop is reproduced in the owner-observed session. An evidence-based scoped Plan 19-06 revision is required before editing another subsystem.
-- Keep `current_plan` at 6 and do not start Plan 19-07.
+- The boot stop is reproduced in the owner-observed session. Plan 19-14 is the scoped diagnostic prerequisite before another subsystem repair or the Plan 19-06 acceptance retry.
+- Keep Plan 19-06 incomplete and Plan 19-07 gated on actual retail acceptance.
 
-**Next action:** The owner inspects the open RetroArch window and reports the four same-session predicates. If a new boot fault appears, reproduce it with owned inputs and plan its repair before touching another subsystem. Plan 19-07 remains blocked on the actual retail acceptance.
+**Next action:** Run the scoped Plan 19-14 bounded BIOS-disc trace, retain only safe aggregate findings and remove raw output. Then use an owned reproduction to plan any source repair; retry Plan 19-06 only after that repair. Plan 19-07 remains blocked on actual retail acceptance.
 
 ## Commits
 

@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 6
+current_plan: 14
 status: executing
-stopped_at: "Completed 19-13; next: Plan 19-06 local SOTN acceptance"
-last_updated: "2026-12-06T00:07:54Z"
+stopped_at: "Plan 19-14: bounded BIOS-disc trace before retrying Plan 19-06 acceptance"
+last_updated: "2026-12-06T01:02:15Z"
 last_activity: 2026-12-05
-last_activity_desc: Plan 19-06 rebuilt and installed the repaired core; RetroArch is open, but this session's loaded content and four retail predicates need owner observation. RETAIL-01 and COMPAT-04 remain pending.
+last_activity_desc: The owner’s new screenshot confirms SOTN still stops at the Sony startup logo after the ReadTOC repair. Plan 19-14 adds a bounded runner trace before the Plan 19-06 acceptance retry; RETAIL-01 and COMPAT-04 remain pending.
 state_head: 7392f052a363004fbd359ceb9287f34b5095c4d9
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 44
+  total_plans: 45
   completed_plans: 42
   percent: 67
 ---
@@ -31,11 +31,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 ## Current Position
 
 Phase: 19 (One retail game plays locally) — EXECUTING
-Current Plan: 6
-Total Plans in Phase: 13
+Current Plan: 14
+Total Plans in Phase: 14
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plans 19-11 through 19-13 are complete. Plan 19-06 is next and remains incomplete; Plan 19-07 is pending.
-Last activity: 2026-12-05 — the repaired core is installed; RetroArch is open with the current content unverified, awaiting the owner's local observation.
+Status: Plans 19-11 through 19-13 are complete. Plan 19-14 is next; Plan 19-06 remains incomplete and follows it; Plan 19-07 is pending.
+Last activity: 2026-12-05 — the owner confirmed the Sony startup logo stall after the ReadTOC repair; the scoped runner trace plan is ready.
 
 ### Phase 19 Plan 06 owner-observed boot fault (2026-12-05)
 
