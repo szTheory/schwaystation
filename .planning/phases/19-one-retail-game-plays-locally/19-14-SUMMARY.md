@@ -94,7 +94,7 @@ RETAIL-01 and COMPAT-04 remain pending. The trace API regression proves only the
 
 ## TDD Gate Compliance
 
-The interrupted working tree already contained both the new regression and implementation. No durable pre-change failure result was present, so this recovery did not reconstruct a red run or claim one. The focused post-review and post-commit checks passed.
+The interrupted working tree already contained both the new regression and implementation; no pre-change result was recorded. This recovery did not reconstruct a red run or claim one. The focused post-review and post-commit checks passed.
 
 ## Issues Encountered
 
