@@ -135,7 +135,7 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 28/32 plans complete. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 ended at a safe preflight stop before its observer, build, runner, or owner media were accessed. Plan 19-32 is independently reviewed and runnable in Wave 11, uses a fresh task root, and keeps its one PAL observation behind an orchestrator-owned escalated preflight. Plan 19-06 remains halted and 19-07 gated; Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
+**Plans**: 36/36 executed plans have execution summaries; Plan 19-07 remains gated. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 failed closed before runner launch or media-byte access. Plan 19-32 returned `uncomparable_window`; Plan 19-33 supplied the fixed handoff/window gates. Plan 19-34 returned `record_invalid` without a vector. Plan 19-35 corrected the bounded output parser and observer controls; its one PAL run exited 0, was reaped in 15,245 ms, and returned `uncomparable_window`, with no activity vector. Its raw streams were discarded and scratch removed. During later recovery from a stale Plan 19-33 checkpoint, one out-of-plan P34 invocation returned a valid window/activity vector; it is recorded in STATE.md and 19-34-VALIDATION.md, does not count toward Plan 19-34 completion, and does not reconstruct Plan 19-35's missing gates. Plan 19-36's plan-bound PAL run produced the complete ReadTOC/SetLoc/IRQ/I_STAT/RFE/generation handoff and final-frame vector; a second out-of-plan recovery observation produced the same vector and is disclosed in 19-36-VALIDATION.md. Neither run established gameplay or a defect. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
 **Wave 1**
 - [x] 19-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
 - [x] 19-21-PLAN.md — Trace the ReadTOC completion response through BIOS interrupt return
@@ -181,21 +181,28 @@ Plans:
 - [x] 19-19-PLAN.md — Correlate GetID completion with BIOS CPU interrupt return and the next CD-ROM command
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 19-31-PLAN.md — Observe aggregate CPU, DMA, control-flow and non-CD I/O after RFE; safe preflight failure recorded
-- [ ] 19-32-PLAN.md — One source-pinned, bounded PAL observation after RFE, gated by reviewed preflight
+- [x] 19-31-PLAN.md — Observe aggregate CPU, DMA, control-flow and non-CD I/O after RFE; safe preflight failure recorded
+- [x] 19-32-PLAN.md — One source-pinned, bounded PAL observation after RFE, gated by reviewed preflight
 - [x] 19-20-PLAN.md — Identify the first post-return CD-ROM command with a short bounded run
 
-**Wave 13** *(blocked on Wave 11 completion)*
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 19-33-PLAN.md — Report fixed post-RFE handoff and frame-window gates
+
+**Wave 13** *(blocked on Wave 12 completion)*
 - [x] 19-22-PLAN.md — Bounded ReadTOC mask/ACK attempt; controller missed the CMake message stream, no predicates retained
+- [x] 19-34-PLAN.md — One reviewed post-RFE activity observation; strict output was rejected safely, with no retry
 
 **Wave 14** *(blocked on Wave 13 completion)*
 - [x] 19-23-PLAN.md — Correct output routing and pre-entry I_STAT ACK attribution
+- [x] 19-35-PLAN.md — Correct bounded output classification; one PAL run returned uncomparable_window with no vector
 
 **Wave 15** *(blocked on Wave 14 completion)*
 - [x] 19-24-PLAN.md — Trace the post-ReadTOC SetLoc/ReadN handoff and first sector result
+- [x] 19-36-PLAN.md — Report fixed handoff/window gates for one reviewed PAL rerun; no historical reconstruction
 
 **Wave 16** *(blocked on Wave 15 completion)*
-- [ ] 19-06-PLAN.md
+- [ ] 19-37-PLAN.md
+- [x] 19-06-PLAN.md
 
 **Wave 17** *(blocked on Wave 16 completion)*
 - [ ] 19-07-PLAN.md
@@ -239,7 +246,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 28/32 | Blocked | - |
+| 19. One retail game plays locally | 35/37 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 

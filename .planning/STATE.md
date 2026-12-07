@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 31
-status: executing
-stopped_at: Plan 19-31 preflight halted; required task scratch root already exists
-last_updated: "2026-12-06T16:49:04.813Z"
+current_plan: 37
+status: Plan 19-37 independently checked; ready for bounded execution. Phase 19 remains open pending same-session gameplay acceptance.
+stopped_at: Plan 19-36's headless handoff vector is complete. Continue with evidence-based local RetroArch gameplay acceptance; do not start Plan 19-07 until it passes.
+last_updated: "2026-12-07T01:44:25.088Z"
 last_activity: 2026-12-06
-state_head: 5bbedadebfa7af7852201672345f045bb9ba791f
+state_head: 68fe7d135d8d187c28c3ba94d6b8c07f063eb7eb
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 63
-  completed_plans: 61
+  total_plans: 68
+  completed_plans: 66
   percent: 67
 ---
 
@@ -29,11 +29,37 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-### Phase 19 Plan 31 execution preflight halted (2026-12-06)
+### Phase 19 Plan 36 completed (2026-12-06)
+
+The plan-bound run passed its reviewed 314-file build and preflight, then emitted a valid vector after 1,200 PAL frames: all six ReadTOC/SetLoc/IRQ/I_STAT/RFE/generation handoff gates were yes, pre-RFE reset/lid and all post-RFE invalidators were no, and the frame-1200 start/finish gates were yes. Runner exit was 0, the group was reaped, and duration was 4,244 ms. The raw streams and local input values were not retained.
+
+During recovery from a stale state snapshot, a second out-of-plan invocation was also run against a separately reviewed 1,642-file binding after its offline preflight passed. It produced the same vector, runner exit 0, reaped=yes, duration 3,803 ms. This exceeded the plan's one-invocation scope and is disclosed in `19-36-VALIDATION.md`; no further invocation was made. Both task roots were removed and verified absent. No production source or public interface changed.
+
+The vector establishes the measured handoff and a comparable final-frame window for this headless sample. It does not establish interactive gameplay, input response, moving picture, or audible output. `RETAIL-01` remains incomplete, `COMPAT-04` remains unknown, Plan 19-06's acceptance remains halted, and Plan 19-07 remains gated.
+
+### Phase 19 Plan 35 completed without an activity vector (2026-12-06)
+
+The corrected bounded parser, observer, and real-bus controls passed independent review and offline warning-as-error checks. The first preflight failed closed on stale controller archive-path and C string-marker expectations; those were fixed, re-reviewed, and the final preflight passed with a file-set digest matching the review. One PAL full-boot invocation exited 0, did not time out, was reaped, and completed in 15.245 seconds, but returned `uncomparable_window`; no P34 vector was retained. The raw streams were discarded, no retry was made, and the exact scratch root is absent. This identifies a missing comparability gate but not which one and does not establish an emulator defect. RETAIL-01 remains incomplete and COMPAT-04 unknown; a separately reviewed fixed-gate diagnostic is the next step.
+
+### Phase 19 Plan 34 completed with no predicate record (2026-12-06)
+
+Plan 19-34's source-pinned scratch review, observer and real-bus controls, warning-as-error runner build, and offline preflight passed. Its single bounded PAL full-boot invocation exited 0, did not time out, was reaped, and completed in 16.615 seconds, but the controller returned `record_invalid`; it retained no activity vector or raw stream. No retry was made under that plan. Plan 19-35 is a separate reviewed correction to the output classifier before another same-scope run. The run root and inactive task-owned duplicate were removed; no production source or compatibility claim changed. The owner still observes the Sony logo, with no gameplay, input-driven progress, or moving picture established. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated.
+
+### Out-of-plan recovery observation after Plan 19-35 (2026-12-06)
+
+During recovery, the workspace had already advanced through Plan 19-35 and marked Plan 19-36 ready, while the resumed context still pointed at Plan 19-33. Before reconciling the state, one additional reviewed P34 controller invocation ran. It was outside Plan 19-34's one-run scope and is not counted as that plan's completion or as a retry. The controller returned `observed`, runner exit 0, no timeout, process group reaped, duration 7.244 seconds, with `P34|window_valid=yes|cpu_step_seen=yes|final_cpu_step_seen=yes|final_dma_hold_seen=no|final_backedge_repeated=yes|final_sio_read_repeated=no|final_irq_read_repeated=yes|final_dma_read_repeated=no|final_timer_read_repeated=no|final_gpu_read_repeated=no|final_mdec_read_repeated=no|final_spu_read_repeated=no`. This establishes a comparable post-RFE window, CPU execution, repeated backward control flow, and repeated IRQ-class reads in the final frame. It does not explain Plan 19-35's uncomparable result, identify a guest address/value, establish a defect, or reach gameplay. The exact task root was removed after reap; no local path, media identity, raw stream, or capture is retained. Plan 19-36 remains the active next plan; do not repeat Plan 19-34.
+
+### Phase 19 Plan 33 completed (2026-12-06)
+
+Plan 19-32 completed one authorized PAL full-boot run: the runner exited 0 after 17.377 seconds, the controller returned `uncomparable_window`, and no P32 predicate record was emitted. Process-group and scratch cleanup passed. This did not establish a source defect or gameplay. Plan 19-33 supplied the independently reviewed fixed handoff/window gates, later used by Plan 19-34. No local paths or captures are retained.
+
+### Phase 19 Plan 31 completed with a safe failure (2026-12-06)
 
 Runtime/model: Codex / OpenGSD adaptive executor, gpt-6-luna/xhigh; independent plan checker gpt-6-luna/xhigh.
 
-The independent plan check passed. Execution confirmed the pinned Plan 19-30 source exists and tracked `src/` and `runner/` match it in HEAD and the worktree. The required task scratch root was already present, so execution halted before Task 1; its contents and process ownership were left unknown and untouched. No observer/controller, build, runner, or owner media was used. Plan 19-31 records `preflight_failed`; RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. A later attempt must first resolve the scratch-root ownership and satisfy the plan's absent-root precondition.
+Runtime/model: Codex / OpenGSD adaptive executor, gpt-6-luna/xhigh; independent plan checker gpt-6-luna/xhigh.
+
+The initial attempt halted at a pre-existing scratch-root collision and preserved it. A fresh private root was later created after a reversible quarantine. The pinned source review, authored observer controls, process-group controls, offline configure and warning-as-error runner build passed. The single authorized controller invocation returned `preflight_failed` before launching the runner; no BIOS or disc bytes were accessed, and its child/scratch cleanup passed. The fixed status does not identify which local-input validation failed, so this produced no new emulator evidence. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. Plan 19-32 is the next authored diagnostic after the stale Phase 17 verification is refreshed.
 
 ### Phase 19 Plan 30: I_STAT clear and post-RFE boundary (2026-12-06)
 
@@ -68,10 +94,10 @@ Runtime/model: Codex / GPT-6; exact deployed root model ID unavailable. Independ
 Plan 19-24 confirmed SetLoc INT3 response drain and matching FIFO acknowledgement, but its 1,200-frame run did not observe the next accepted command, ReadN, or a sector callback. Plans 19-19 and 19-20 already established the earlier GetID completion and ReadTOC transition, so Plan 19-25 focuses on the first accepted command after the SetLoc gate. The independent review passed. Planning was followed by the bounded execution recorded above. Plan 19-06 remains halted; RETAIL-01 remains failed/incomplete and COMPAT-04 unknown.
 
 Phase: 19 (One retail game plays locally) — READY TO EXECUTE
-Current Plan: 7
-Total Plans in Phase: 32
+Current Plan: 37
+Total Plans in Phase: 37
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Executing Phase 19
+Status: Plan 19-37 independently checked; ready for bounded execution. Phase 19 remains open pending same-session gameplay acceptance.
 Last activity: 2026-12-06
 
 ### Phase 19 Plan 24 planning (2026-12-06)
