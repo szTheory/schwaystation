@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 37
-status: Plan 19-37 independently checked; ready for bounded execution. Phase 19 remains open pending same-session gameplay acceptance.
-stopped_at: Plan 19-36's headless handoff vector is complete. Continue with evidence-based local RetroArch gameplay acceptance; do not start Plan 19-07 until it passes.
-last_updated: "2026-12-07T01:44:25.088Z"
-last_activity: 2026-12-06
-state_head: 68fe7d135d8d187c28c3ba94d6b8c07f063eb7eb
+current_plan: 43
+status: blocked
+stopped_at: "Paused at Phase 19 Plan 43 Task 1 of 3: resume after the CUA host exposes a supported project-app process/window binding; run the owned fixture first."
+last_updated: "2026-12-08T23:13:54.649Z"
+last_activity: 2026-12-07
+state_head: 88e3f0597f5a1c95446b4a238ba644fc30d50cb6
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 68
-  completed_plans: 66
+  total_plans: 70
+  completed_plans: 68
   percent: 67
 ---
 
@@ -28,6 +28,12 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 **Current focus:** Phase 19 — One retail game plays locally
 
 ## Current Position
+
+### Phase 19 Plan 43 prelaunch stop (2026-12-07)
+
+Runtime/model: Codex / GPT-6 (exact deployed model ID unavailable); OpenGSD 1.24.0. Adaptive routing is configured as light `gpt-6-luna/xhigh`, standard `gpt-6-luna/xhigh`, and heavy `gpt-6.2-sol/high`.
+
+Plan 19-38's frame cap was reached, but its observer window never opened, so `ram_retired=no` remains inconclusive. P43 found no relevant reviewed core fix or new execution class. The candidate, private config, owned fixture, and OpenBIOS preflight passed. In this continuation, I opened the project-local RetroArch copy through Finder; Activity Monitor confirmed a live process from the project bundle, separate from the installed app. CUA still could not attach by bundle ID or display name, and path lookup resolved the old installed-app ID even after refreshing the project's per-user Launch Services registration. The read-only fan-out confirmed there is no documented macOS PID/window selector; CUA's inventory had duplicate app entries and no window records. The copied RetroArch 1.22.2 UDP control interface cannot provide the required content/gamepad flow or a loopback-only bind, so it is not a safe substitute. A shell Launch Services dump had no GUI database path and cannot explain the CUA resolver. I normally quit the exact project process and Activity Monitor showed it terminated; the installed app was untouched. A fresh post-recovery CUA snapshot confirms both RetroArch entries are stopped. Reinitializing CUA and binding by the exact local bundle ID still returns `Invalid app`. The owned-fixture offline preflight still passes. System Settings already grants Accessibility and Screen Recording to Codex Computer Use and Terminal, and grants Terminal control of System Events; no permission settings were changed. The shell and Node command runners still cannot reach the GUI Launch Services session (`osascript` returns -10827), while CUA refuses Terminal control for safety. No app was launched in this recovery attempt. Plugin discovery returned no native macOS desktop-control integration. No private fixture config or content was shown loaded. The owner confirms the Mac has built-in speakers; no game-output test occurred. No retail path was read or launched. `RETAIL-01` remains incomplete, `COMPAT-04` remains unknown, and Plan 19-07 remains gated on four same-session gameplay predicates, cleanup and exact-scope compatibility reporting. Next: the desktop host must provide a supported process/window binding or host-mediated native-control route; then resume with the owned fixture.
 
 ### Phase 19 Plan 36 completed (2026-12-06)
 
@@ -93,12 +99,13 @@ Runtime/model: Codex / GPT-6; exact deployed root model ID unavailable. Independ
 
 Plan 19-24 confirmed SetLoc INT3 response drain and matching FIFO acknowledgement, but its 1,200-frame run did not observe the next accepted command, ReadN, or a sector callback. Plans 19-19 and 19-20 already established the earlier GetID completion and ReadTOC transition, so Plan 19-25 focuses on the first accepted command after the SetLoc gate. The independent review passed. Planning was followed by the bounded execution recorded above. Plan 19-06 remains halted; RETAIL-01 remains failed/incomplete and COMPAT-04 unknown.
 
-Phase: 19 (One retail game plays locally) — READY TO EXECUTE
-Current Plan: 37
-Total Plans in Phase: 37
+Prior state snapshot (superseded by Plan 19-43 on 2026-12-07):
+Phase: 19 (One retail game plays locally) — BLOCKED
+Current Plan: 38
+Total Plans in Phase: 39
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plan 19-37 independently checked; ready for bounded execution. Phase 19 remains open pending same-session gameplay acceptance.
-Last activity: 2026-12-06
+Status: Plan 19-37 producer is sealed and independently digest-checked. Plan 19-38 review and offline preflight passed, but local media access is still blocked until the concurrent scratch artifacts are attributed.
+Last activity: 2026-12-07
 
 ### Phase 19 Plan 24 planning (2026-12-06)
 
@@ -4486,8 +4493,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-06T03:10:05.834Z
-Stopped at: Completed 19-15; current Plan 19-06 owner-machine acceptance boundary
+Last session: 2026-12-08T23:13:54.049Z
+Stopped at: Paused at Phase 19 Plan 43 Task 1 of 3: resume after the CUA host exposes a supported project-app process/window binding; run the owned fixture first.
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.
