@@ -57,6 +57,14 @@ The remaining stall for both titles is a later instance of the same seam: after 
 guest flags (R-Type `0x80075C54`/`0x80075C58`) that its interrupt callback never writes, then re-seeks and retries.
 Interrupts fire throughout (I_STAT VBlank/CD/DMA, `mask=0Dh`), so the next probe is what the callback gates on.
 
+Probed further (R-Type, 2026-12-09): the spin at `0x80019300` is the game's **task-queue idle loop**. It runs queued
+work items from `0x80075CC4` through `0x800199E4` while `0x80075C58` (pending) is set, and leaves only when
+`0x80075C54` (done) becomes nonzero. The one work item submits a job through `0x80023814` with completion callback
+`0x80029A50`; that callback **never executes**, so `0x80075C54` is never written. The VBlank hook does run (the BIOS
+dispatcher reaches game code at `0x8001CCEC` and the game's handler writes `I_STAT`), and the CD driver acks INT1, so
+the job's completion path, not the interrupt dispatch, is the gap. Next probe: identify what `0x80023814` submits
+(DMA channel, SPU, or file read) and why its completion never fires — DICR has no channel enabled after cycle ~772M.
+
 ## Phased plan
 
 | Phase | Goal | Gate |

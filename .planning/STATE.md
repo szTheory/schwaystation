@@ -5293,3 +5293,12 @@ guest flags (R-Type `0x80075C54`/`0x80075C58`) that its interrupt callback never
 while VBlank/CD/DMA interrupts keep firing (`I_MASK=0Dh`). Local suite: all tests pass except the pre-existing
 `libretro.host.disc_control` failure, which fails identically at the prior head and with the uncommitted libretro
 test changes removed; it is not caused by the CD fixes.
+
+### Phase 19 Track B probe: the task-queue idle loop (2026-12-09)
+
+R-Type's remaining spin at `0x80019300` is the game's task-queue idle loop: it drains a queue at `0x80075CC4`
+through `0x800199E4` while `0x80075C58` is set and leaves only when `0x80075C54` becomes nonzero. The queued work
+item submits a job through `0x80023814` with completion callback `0x80029A50`; that callback never executes, so
+`0x80075C54` is never written. The VBlank hook runs (the BIOS dispatcher reaches game code at `0x8001CCEC`, which
+writes `I_STAT`) and the CD driver acks INT1, so interrupt dispatch is not the gap: the job's completion path is.
+DICR has no channel enabled after cycle ~772M. Next: identify what `0x80023814` submits and why it never completes.
