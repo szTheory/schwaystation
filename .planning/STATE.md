@@ -61,10 +61,22 @@ Two hypotheses, not yet separated:
 2. The cumulative probe's frame-boundary drain loses the single early `GP1 03h` write inside a busy boot frame —
    the same earliest-record loss Task 1 documented for the fixture's own GP1 setup.
 
-Next step: make the cumulative drain sub-frame and read-only (no change to the run loop or audio semantics), so
-every early write is captured; re-run; then fix the GPU field/display path (VDS/bit-31/enable) with a gated
-regression. RETAIL-01 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY
-exists yet.
+Follow-up probes (2026-12-09, owner media, local-only):
+- A captured retail frame is **not black**: 640x239, 19,653 non-black pixels, 39 colours. The display is enabled
+  and showing content.
+- Frame timeline: frame 100 black (256x240); frame 300 full-screen single colour; frame 600 full-screen 61
+  colours; frame 1200 a mostly-black logo/title (19,653 non-black, 39 colours); frames 2000 and 3000 are
+  **identical** to 1200 (same pixel sum). The picture changes through ~1200 then freezes.
+- Applying a scheduled Start press at frame 1250 and Cross at 1400 changes nothing: frames 1200-3000 remain
+  identical. The game is not waiting for input; it is frozen before the pad is polled.
+
+Refined interpretation: the game renders through ~frame 1200, then enters the GPUSTAT (bit 31 never set) + Timer 1
+wait loop and stops rendering. The display-enable hypothesis is weakened (the frame has content). The seam is the
+GPU field/VSync timing (beam/bit-31) or a timer condition, not the display enable and not input.
+
+Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
+the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
+and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
 
 ### Phase 19 post-19-44 retail probe (2026-12-08)
 
