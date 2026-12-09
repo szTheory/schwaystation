@@ -74,6 +74,23 @@ Refined interpretation: the game renders through ~frame 1200, then enters the GP
 wait loop and stops rendering. The display-enable hypothesis is weakened (the frame has content). The seam is the
 GPU field/VSync timing (beam/bit-31) or a timer condition, not the display enable and not input.
 
+**Corrected by a read-only debugger (2026-12-09): the GPU/timer hypotheses are ruled out.**
+- The "wait loop" loads GPUSTAT and Timer 1 into a dead register that is immediately overwritten by a cached tick;
+  both values are discarded. Its branches test RAM only (a cached tick, an event flag at `0x80032DD0` that goes
+  negative, and a re-armed deadline). The loop exits; the tick advances.
+- "No CD/DMA/IRQ in the tail" was a sampling artifact: the 4,096-record ring holds only the end-of-frame VBlank
+  slice, and the real activity is earlier in each frame.
+- The game is **CD-ROM streaming**: `ReadN` (command `0x06`) ~1027 times, DMA3 (MADR/BCR/CHCR) thousands of times,
+  CD IRQ codes 1/3 serviced, I_MASK `0x0D`, I_STAT bit 0 pending. No SIO/Timer 2 traffic, so the controller is never
+  polled — which is why Start/Cross do nothing.
+- The tick advances ~0.74/frame, not 1.0/frame (separate timing anomaly, not a deadlock).
+
+The real seam is the CD-ROM/DMA3 streaming path: does `ReadN` complete and advance the LBA, or is the game stuck
+re-reading the same sector? The next probe logs the command/param/IRQ sequence and the LBA before/after each ReadN
+(debugger follow-up in flight). If the LBA is not advancing, the fix belongs in `src/cdrom.c` (`begin_read`) or
+`src/cdrom_sector.c`/`src/dma.c` (channel 3 completion), with an owned Setloc+ReadN regression. Do not change the
+GPU bit-31 rule or the timer on this evidence.
+
 Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
 the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
