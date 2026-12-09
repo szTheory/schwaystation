@@ -558,7 +558,9 @@ uint32_t schway__spu_dma_ready(const schway *inst, uint32_t direction)
     const struct schway__spu *spu = &inst->spu;
     uint32_t mode = (spu_dma_attr(spu) >> 4) & 3u;
     if (direction != 0u) {
-        return mode == 2u && spu->transfer_count == 0u;
+        /* The request path uses FIFO availability, not emptiness: a pre-loaded
+           halfword must not block a RAM-to-SPU DMA (docs/hardware/spu.md). */
+        return mode == 2u && spu->transfer_count < SCHWAY__SPU_FIFO_HALFWORDS;
     }
     return mode == 3u;
 }
