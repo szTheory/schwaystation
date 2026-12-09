@@ -29,6 +29,13 @@ schway_add_test(NAME cdrom.command
   COMMAND schwaystation-test-cdrom command
   LABELS disc portable TIMEOUT 10)
 
+# Fault prevented: a command written while BUSYSTS is clear but a second
+# response is pending is dropped, leaving the BIOS polling a completion that
+# never arrives after the post-GetID directory walk.
+schway_add_test(NAME cdrom.post_getid_wait
+  COMMAND schwaystation-test-cdrom post-getid-wait
+  LABELS disc portable TIMEOUT 10)
+
 # Fault prevented: the Nop acknowledge arrives before or after the selected
 # 50,000-cycle deadline.
 schway_add_test(NAME cdrom.timing

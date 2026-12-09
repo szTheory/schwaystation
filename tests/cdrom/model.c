@@ -715,10 +715,69 @@ static void test_command_latches_with_pending_interrupt(void)
     schway_destroy(inst);
 }
 
+/* After the ISO-directory walk the retail BIOS polls HSTS (BUSYSTS) and
+   HINTSTS for the completion of the next command it writes. BUSYSTS is clear
+   while a command's second response is still pending, so the controller must
+   accept that write and queue both responses. Dropping it leaves the guest
+   polling a completion that never arrives (docs/hardware/cdrom.md#command-behavior). */
+static void test_command_latches_during_second_response(void)
+{
+    struct test_disc host;
+    schway *inst = make_pal_data_disc(&host);
+
+    /* GetID acknowledges INT3 while its eight-byte INT2 answer is pending. */
+    command(inst, 0x1Au);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 2u);
+    wr8(inst, 0u, 0u);
+    CHECK_EQ_U64(rd8(inst, 0u) & 0x80u, 0u); /* BUSYSTS clear: the write is legal. */
+
+    /* GetTN is written before GetID's answer arrives; it must not be dropped. */
+    command(inst, 0x13u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 1u);
+    wr8(inst, 0u, 0u);
+    CHECK_EQ_U64(rd8(inst, 0u) & 0x80u, 0x80u);
+
+    /* The pending GetID answer is delivered before GetTN's acknowledge. */
+    CHECK_EQ_U64(hint_status(inst) & 7u, 2u);
+    static const uint8_t id[8] = {0x02u, 0x00u, 0x20u, 0x00u, 'S', 'C', 'E', 'E'};
+    for (uint32_t i = 0u; i < 8u; i++) {
+        CHECK_EQ_U64(rd8(inst, 1u), id[i]);
+    }
+    acknowledge(inst, 2u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x00u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x01u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x02u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 0u);
+
+    /* SetLoc and ReadN follow with their documented single acknowledges. */
+    param(inst, 0u);
+    param(inst, 2u);
+    param(inst, 0u);
+    command(inst, 0x02u);
+    expect_first_ack(inst);
+    command(inst, 0x06u);
+    expect_first_ack(inst);
+    CHECK_EQ_U64(inst->cdrom.read_active, 1u);
+
+    /* The drive-status poll sees an idle controller, not a stuck completion. */
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    wr8(inst, 0u, 0u);
+    CHECK_EQ_U64(rd8(inst, 0u) & 0x80u, 0u);
+    schway_destroy(inst);
+}
+
 static void test_command_matrix(void)
 {
     test_command_settings();
     test_command_latches_with_pending_interrupt();
+    test_command_latches_during_second_response();
     test_command_media();
     test_command_seek_position();
     test_command_read_seeks_to_setloc();
@@ -1388,6 +1447,8 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "command") == 0) {
         test_command();
         test_command_matrix();
+    } else if (strcmp(argv[1], "post-getid-wait") == 0) {
+        test_command_latches_during_second_response();
     } else if (strcmp(argv[1], "timing") == 0) {
         test_timing();
     } else if (strcmp(argv[1], "bounds") == 0) {

@@ -1147,7 +1147,14 @@ void schway__cdrom_write(schway *inst, uint32_t address, uint8_t value, uint64_t
         if (offset == 1u) {
             /* A pending interrupt does not block the command latch: the retail
                BIOS writes SeekL before acknowledging SetLoc's INT3 and clears
-               INT3 within the 50,000-cycle command deadline (cdrom.md). */
+               INT3 within the 50,000-cycle command deadline (cdrom.md).
+               BUSYSTS is also clear while a second response is pending, so a
+               write in that window is accepted: deliver the queued response
+               first, then latch the new command behind it. Dropping the write
+               leaves the BIOS polling a completion that never arrives. */
+            if (cd->command_pending == 2u) {
+                complete_second_response(inst);
+            }
             if (cd->command_pending == 0u) {
                 cd->command = value;
                 cd->last_command = value;

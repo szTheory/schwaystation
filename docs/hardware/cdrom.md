@@ -47,7 +47,11 @@ FIFO and bit 7 resets the CD controller. IRQ2 is latched in I_STAT, so software 
 
 A command is latched while no command is busy (BUSYSTS clear); a pending interrupt does not block the latch, and
 the acknowledge may arrive before the command deadline (the retail BIOS writes SeekL before acknowledging SetLoc's
-INT3, and sending a command with an INT still pending at the deadline is otherwise unpredictable [SCM.02]). It reads
+INT3, and sending a command with an INT still pending at the deadline is otherwise unpredictable [SCM.02]). BUSYSTS
+also clears when the sub-CPU accepts a command whose second response is still pending (Pause, Init, GetID, ReadTOC,
+SeekL/SeekP, MotorOn, Stop, Setsession), so a write in that window is accepted: the queued second response is
+delivered first, then the new command's first acknowledge. This keeps the HSTS/HINTSTS poll moving after the
+post-GetID directory walk instead of waiting on a completion that was never queued. It reads
 its parameters from the bounded FIFO;
 wrong parameter counts return INT5 with error `20h`, and malformed BCD or ranges return INT5 with error `10h`. Rejected
 parameters remain in the FIFO, as do parameters after unsupported commands. Unsupported commands return INT5 with
@@ -64,7 +68,7 @@ SeekError, 1 for motor on and 0 for Error.
 | `07 MotorOn` | Starts the motor, returns INT3, then status and INT2 |
 | `08 Stop` | Stops Read/Play/Seek, returns INT3, then status and INT2 |
 | `09 Pause` | Stops Read/Play, returns INT3, then status and INT2 |
-| `0A Init` | Resets mode/activity, starts the motor and returns INT3 then INT2; a duplicate while pending is dropped |
+| `0A Init` | Resets mode/activity, starts the motor and returns INT3 then INT2; a duplicate before its first acknowledge is dropped |
 | `0B/0C Mute/Demute` | Changes the XA mute state and returns INT3 |
 | `0D Setfilter` | Stores file and channel bytes and returns INT3 |
 | `0E Setmode` | Stores mode and speed, returns INT3 |
