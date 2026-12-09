@@ -42,6 +42,30 @@ then runs the new command, gated by `cdrom.post_getid_wait` (red before `480df62
 `fuzz.regress.cdrom` pass; scoped `git diff --check` is clean. `RETAIL-01` and `COMPAT-04` remain open and Plan
 19-07 remains gated; no retail session was run in this plan.
 
+### Phase 19 post-19-45 GPU probe (2026-12-09)
+
+Plan 19-45 Task 1 landed the whole-run cumulative probe (`94ca864f`): `--trace iohist-cumulative` drains the
+ring each frame (frame-0 `have_seen`), plus a bounded `gpuval` table for GP1 writes / GPUSTAT reads keyed on the
+physical `0x1F801814` (KUSEG and KSEG1 folded). The retail run (3000 frames, aggregate only) shows:
+
+- GP1 writes over the whole run: reset `00`, reset buffer `01`, ack IRQ `02`, DMA direction `04` (0 and 2),
+  display area `05` (`0x05000400`), horizontal range `06` (`0x06c7e27e`), vertical range `07` (`0x0704682b` →
+  Y1=43, Y2=282), display mode `08` (`0x0800000b` then `0x0800002f` → PAL, 240 then 480i). **No `03` (display
+  enable) write appears.**
+- GPUSTAT reads: two dominant values `0x145e060b` / `0x145e260b` (bit 13 field phase toggles) and several
+  `0x145e02xx`/`0x405e02xx` variants. **Bit 31 is never set** in the observed values.
+- Timer 1 advances; the game runs from `0x8001xxxx+`; the picture is static under auto and PAL.
+
+Two hypotheses, not yet separated:
+1. The display is never enabled (`display_disabled` stays 1), so the output is frozen/blank.
+2. The cumulative probe's frame-boundary drain loses the single early `GP1 03h` write inside a busy boot frame —
+   the same earliest-record loss Task 1 documented for the fixture's own GP1 setup.
+
+Next step: make the cumulative drain sub-frame and read-only (no change to the run loop or audio semantics), so
+every early write is captured; re-run; then fix the GPU field/display path (VDS/bit-31/enable) with a gated
+regression. RETAIL-01 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY
+exists yet.
+
 ### Phase 19 post-19-44 retail probe (2026-12-08)
 
 After `480df627`, the retail boot no longer polls the CD-ROM controller. A bounded local probe (owner media,
