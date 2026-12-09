@@ -30,6 +30,12 @@ Decode COP0 CAUSE/EPC and the faulting instruction at the exception entry; ident
 single concrete core defect (an unimplemented instruction, a COP0/COP2 enable or latency error, or a bad
 address path). Fix in the owning CPU/COP module with a gated regression.
 
+**Track A result (2026-12-09): the RI is a symptom, not the root cause.** CAUSE `0x428` = ExcCode 10 (RI);
+EPC `0x80136010`; the word there is `0x01100001` (SPECIAL fn=1, not a MIPS I instruction) and the fetch
+matches RAM/ICache. The core correctly reports `SCHWAY_FAULT_RESERVED_INSTRUCTION`; the game executed a
+data word as code (a bad jump/return). The open question is **how the PC reached `0x80136010`** — an upstream
+branch/jump/return or state-corruption bug. That is a separate probe, so Track A is deferred behind Track B.
+
 **Track B — interrupt-callback dispatch (the flag waits, shared by most titles).**
 The BIOS/game callback dispatcher runs but does not write the game's flags. Determine whether:
 - the interrupt is delivered with the wrong source/code to the callback,
