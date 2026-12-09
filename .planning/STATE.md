@@ -5302,3 +5302,18 @@ item submits a job through `0x80023814` with completion callback `0x80029A50`; t
 `0x80075C54` is never written. The VBlank hook runs (the BIOS dispatcher reaches game code at `0x8001CCEC`, which
 writes `I_STAT`) and the CD driver acks INT1, so interrupt dispatch is not the gap: the job's completion path is.
 DICR has no channel enabled after cycle ~772M. Next: identify what `0x80023814` submits and why it never completes.
+
+### Phase 19 third fix: RDDATA sector-buffer replacement (2026-12-09)
+
+Runtime/model: Claude Code / preset model. The task-queue spin's root cause was the CD-ROM RDDATA cursor: the retail
+driver reads a 12-byte header then a 2048-byte payload and never reads the 280-byte ECC tail of a raw 2340-byte
+sector, so when the next sector was delivered the cursor stayed in the old sector and the next header read returned
+that tail as garbage. The game's position check then failed and it re-seeked the same LBA forever. The controller's
+buffer holds one sector, so a delivery while the host is part-way through the current sector replaces it and loses
+the unread tail; a sector the host has not started still queues in the ring. Commit `9528280e` implements that and
+adds `cdrom.sector_buffer_replace`.
+
+Result: R-Type Delta leaves the load loop, draws its controller screen, title screen and main menu, and accepts
+Start/Cross input (measured with the headless runner and an input script). It then enters a GPU wait (GPUSTAT
+polling) on the path after START GAME; that is the next blocker. Local suite: all tests pass except the pre-existing
+`libretro.host.disc_control` failure, which fails identically at the prior head.
