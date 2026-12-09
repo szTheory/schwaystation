@@ -123,6 +123,15 @@ own correct EOF sector for a game-specific reason (its file-table/position logic
 The next probe, if pursued, is why the guest's CD callback sets `d0` negative (what CD state/response byte it
 checks) — deep guest-code analysis with uncertain payoff.
 
+**Owner test (2026-12-09): the blocker is common, not game-specific.** In the owner's personal RetroArch with the
+new core, SotN, Ape Escape and Gran Turismo (Arcade) all freeze on the PlayStation logo. Headless Ape Escape shows
+the identical GP1/GPUSTAT values to SotN (the BIOS's boot setup), and 4096/4096 tail PCs are in `0x8001xxxx+`. So
+the games never start: the **BIOS boot** stalls at the PS logo after the license check, before loading the game.
+The BIOS reads the ISO root directory (LBA 18) but does not load SYSTEM.CNF/the executable. The debugger's "LBA 16
+has no PVD" was likely a raw-vs-user-data offset artifact (the BIOS is walking ISO9660, so the PVD must be there).
+The next probe verifies the delivered directory data, the read mode/size the BIOS uses, and why its parse does not
+find SYSTEM.CNF.
+
 Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
 the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
