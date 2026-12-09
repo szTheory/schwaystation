@@ -506,6 +506,9 @@ static void test_int4_data_end(void)
     start_read_at_zero(inst);
     run_cycles(inst, 451584u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    /* INT1 carries the drive status byte; Read (bit 5) must be set. */
+    wr8(inst, 0u, 0u);
+    CHECK((rd8(inst, 1u) & 0x20u) != 0u);
     acknowledge(inst, 1u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 4u);
     acknowledge(inst, 4u);

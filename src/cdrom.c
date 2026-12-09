@@ -150,6 +150,14 @@ static void response_status(schway *inst, uint8_t interrupt)
     response(inst, &status, 1u, interrupt);
 }
 
+/* Sector INT1 (data ready) and INT4 (data end) carry the same one-byte drive
+   status response as every other interrupt; games read it to see Read rise
+   (docs/hardware/cdrom.md, interrupt responses). */
+void schway__cdrom_sector_response_status(schway *inst, uint8_t interrupt)
+{
+    response_status(inst, interrupt);
+}
+
 static void finish_command(struct schway__cdrom *cd)
 {
     cd->command = 0u;
