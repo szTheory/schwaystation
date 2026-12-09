@@ -29,10 +29,11 @@ schway_add_test(NAME cdrom.command
   COMMAND schwaystation-test-cdrom command
   LABELS disc portable TIMEOUT 10)
 
-# Fault prevented: a Mode 2 EOF/EOR sector never reports INT4 data end, so the
-# guest re-seeks the same LBA forever, or a non-EOF sector reports one early.
-schway_add_test(NAME cdrom.int4_data_end
-  COMMAND schwaystation-test-cdrom int4-data-end
+# Fault prevented: a data read queues INT4 on an EOF/EOR sector, and the retail
+# BIOS CD driver (which acknowledges only INT1-INT3) never clears it, so every
+# later response stalls behind it.
+schway_add_test(NAME cdrom.data_read_int1_only
+  COMMAND schwaystation-test-cdrom data-read-int1-only
   LABELS disc portable TIMEOUT 10)
 
 # Fault prevented: a command written while BUSYSTS is clear but a second

@@ -64,7 +64,7 @@ SeekError, 1 for motor on and 0 for Error.
 | `02 Setloc` | Validates BCD minute, second and frame; records the target LBA and returns INT3 |
 | `03 Play` | Optional BCD track parameter selects the TOC track; zero continues from the current position |
 | `04/05 Forward/Backward` | INT3 while playing; otherwise INT5 with error `80h` |
-| `06 ReadN`, `1B ReadS` | Starts Read and returns INT3; if Setloc differs from the current position, the drive seeks before delivering sectors. Each delivered sector raises INT1; a Mode 2 data sector whose submode sets EOF (bit 0) or EOR (bit 7) then raises INT4 data end after that INT1. No disc or a region rejection returns INT5 (unlicensed read status `03h`, error `40h`) |
+| `06 ReadN`, `1B ReadS` | Starts Read and returns INT3; if Setloc differs from the current position, the drive seeks before delivering sectors. Each delivered sector raises INT1 and nothing else: the reference command table lists INT4 data end for Play, never for a data read (SCM.02). No disc or a region rejection returns INT5 (unlicensed read status `03h`, error `40h`) |
 | `07 MotorOn` | Starts the motor, returns INT3, then status and INT2 |
 | `08 Stop` | Stops Read/Play/Seek, returns INT3, then status and INT2 |
 | `09 Pause` | Stops Read/Play, returns INT3, then status and INT2 |
@@ -186,11 +186,12 @@ ring overwrites its oldest sector on overrun; RDDATA reads use the 800h or 924h 
 oldest-sector cursor, and repeat the documented tail byte after a window is consumed. BFRD gates reads and DRQ status.
 Starting ReadN/ReadS discards a raw target sector cached for GetlocL, so the first RDDATA bytes come from a sector
 delivered by the active read.
-At most one INT1 waits behind an already queued interrupt. A Mode 2 data sector is the last of a file when its
-submode sets EOF (bit 0) or EOR (bit 7) [SCM.03]; after that sector's INT1 the controller queues INT4 data end
-[SCM.02], delivered only once the INT1 is acknowledged. The immediate and deferred INT1 paths both queue the INT4
-behind the INT1, and a sector without EOF or EOR queues only INT1. This follows the submode and data-end definitions
-in [PSX-SPU-CDROM-AND-MDEC, sections 2.2 and 2.6](../../.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md).
+At most one INT1 waits behind an already queued interrupt. A data read raises INT1 per sector and no other
+interrupt: the reference command table gives ReadN/ReadS the responses INT3 then INT1 per sector, and lists INT4
+data end only for Play at the end of a track or disc [SCM.02]. The retail BIOS CD driver acknowledges HINTSTS with
+`07h` (INT1-INT3), so a data-read INT4 would sit at the head of the response queue and block every later response
+behind an interrupt the guest never clears. See
+[PSX-SPU-CDROM-AND-MDEC, section 2.2](../../.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md).
 ReadN retries a failed or malformed sector once; ReadS
 reports the failure immediately. A mismatched mode-2 file/channel filter retries once in ReadN and is skipped in ReadS.
 The mode-2 XA audio/realtime test runs before data selection, so accepted XA payloads do not reach RDDATA. A sector

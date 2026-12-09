@@ -495,12 +495,18 @@ static void start_read_at_zero(schway *inst)
     expect_first_ack(inst);
 }
 
-static void test_int4_data_end(void)
+/* A ReadN/ReadS stream raises INT1 per sector and nothing else: INT4 (data
+   end) belongs to Play at the end of a track or disc, never to a data read
+   (PSX-SPU-CDROM-AND-MDEC section 2.2, command set). The retail BIOS CD
+   driver acknowledges only INT1-INT3 (HINTSTS 07h), so an EOF sector that
+   queued INT4 would block every later response behind an interrupt the guest
+   never clears. */
+static void test_data_read_int1_only(void)
 {
     struct test_disc host;
     schway *inst = make_pal_data_disc(&host);
 
-    /* EOF/EOR sector: INT1 then INT4, delivered in order. */
+    /* An EOF+EOR data sector (submode 89h) delivers INT1 alone. */
     host.submode = 0x89u; /* EOR + data + EOF. */
     inst->cdrom.interrupt_mask = 0x1Fu;
     start_read_at_zero(inst);
@@ -510,12 +516,10 @@ static void test_int4_data_end(void)
     wr8(inst, 0u, 0u);
     CHECK((rd8(inst, 1u) & 0x20u) != 0u);
     acknowledge(inst, 1u);
-    CHECK_EQ_U64(hint_status(inst) & 7u, 4u);
-    acknowledge(inst, 4u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
     schway_destroy(inst);
 
-    /* Non-EOF/EOR data sector: INT1 only. */
+    /* A plain data sector (submode 08h) also delivers INT1 alone. */
     inst = make_pal_data_disc(&host);
     host.submode = 0x08u; /* Data only. */
     inst->cdrom.interrupt_mask = 0x1Fu;
@@ -526,7 +530,7 @@ static void test_int4_data_end(void)
     CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
     schway_destroy(inst);
 
-    /* Deferral: a queued INT3 holds the sector INT1; INT4 follows it. */
+    /* Deferral: a queued INT3 holds the sector's INT1; INT1 alone follows it. */
     inst = make_pal_data_disc(&host);
     host.submode = 0x89u;
     inst->cdrom.interrupt_mask = 0x1Fu;
@@ -539,14 +543,12 @@ static void test_int4_data_end(void)
     acknowledge(inst, 3u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
     acknowledge(inst, 1u);
-    CHECK_EQ_U64(hint_status(inst) & 7u, 4u);
-    acknowledge(inst, 4u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
     schway_destroy(inst);
 
-    /* Masked INT4 (HINTMSK=7, the retail data-read mask): an EOF/EOR sector
-       delivers INT1 and must not queue a masked INT4 that would sit at the head
-       and suppress the enabled INT1 of the next sector. */
+    /* A masked INT1 must not be queued ahead of later responses either: the
+       read mask leaves only the enabled interrupts, and the next sector's
+       INT1 still arrives. */
     inst = make_pal_data_disc(&host);
     host.submode = 0x89u;
     inst->cdrom.interrupt_mask = 0x07u;
@@ -1523,8 +1525,8 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "command") == 0) {
         test_command();
         test_command_matrix();
-    } else if (strcmp(argv[1], "int4-data-end") == 0) {
-        test_int4_data_end();
+    } else if (strcmp(argv[1], "data-read-int1-only") == 0) {
+        test_data_read_int1_only();
     } else if (strcmp(argv[1], "post-getid-wait") == 0) {
         test_command_latches_during_second_response();
     } else if (strcmp(argv[1], "timing") == 0) {
