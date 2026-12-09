@@ -143,6 +143,18 @@ Pending I_STAT bits include DMA (3) and SPU (9); I_MASK `0x9` enables VBlank+DMA
 completion wait whose handler/device progress is starved — most plausibly the DMA/SPU completion path. The next
 probe names the exact channel/event (see the handler-gated DMA/SPU probe).
 
+**SPU DMA4 fix (2026-12-09, `3fb872d2`).** Ape Escape's DMA handler starts SPU DMA channel 4 with a halfword
+already in the transfer FIFO; `schway__spu_dma_ready` required an *empty* FIFO, and nothing drains it in mode 2, so
+the channel never went busy and the completion IRQ never fired. The fix uses FIFO **availability**
+(`transfer_count < SCHWAY__SPU_FIFO_HALFWORDS`), matching `docs/hardware/spu.md`. Regression
+`check_dma_write_with_preloaded_fifo` passes (SPU suite 10/10). Ape Escape's picture is still static through
+12,000 frames, so this was a real bug but not the sole stall. The installed RetroArch core was rebuilt with it.
+
+**Verdict after the deep dive:** the core's BIOS boot, ISO9660 load, CD data/interrupts, IRQ/VBlank raise and SPU
+DMA4 are verified or fixed. The remaining stalls are guest-init waits (VBlank service rate / guest RAM flags) that
+need further per-title analysis; this is a sustained emulator-accuracy effort, not a quick fix. RETAIL-01 and
+COMPAT-04 remain open; 19-07 stays gated.
+
 Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
 the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
