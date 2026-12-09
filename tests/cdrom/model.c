@@ -502,6 +502,7 @@ static void test_int4_data_end(void)
 
     /* EOF/EOR sector: INT1 then INT4, delivered in order. */
     host.submode = 0x89u; /* EOR + data + EOF. */
+    inst->cdrom.interrupt_mask = 0x1Fu;
     start_read_at_zero(inst);
     run_cycles(inst, 451584u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
@@ -514,6 +515,7 @@ static void test_int4_data_end(void)
     /* Non-EOF/EOR data sector: INT1 only. */
     inst = make_pal_data_disc(&host);
     host.submode = 0x08u; /* Data only. */
+    inst->cdrom.interrupt_mask = 0x1Fu;
     start_read_at_zero(inst);
     run_cycles(inst, 451584u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
@@ -524,6 +526,7 @@ static void test_int4_data_end(void)
     /* Deferral: a queued INT3 holds the sector INT1; INT4 follows it. */
     inst = make_pal_data_disc(&host);
     host.submode = 0x89u;
+    inst->cdrom.interrupt_mask = 0x1Fu;
     start_read_at_zero(inst);
     command(inst, 0x01u); /* Nop queues INT3 before the sector arrives. */
     run_cycles(inst, 50000u);
@@ -535,6 +538,19 @@ static void test_int4_data_end(void)
     acknowledge(inst, 1u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 4u);
     acknowledge(inst, 4u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+
+    /* Masked INT4 (HINTMSK=7, the retail data-read mask): an EOF/EOR sector
+       delivers INT1 and must not queue a masked INT4 that would sit at the head
+       and suppress the enabled INT1 of the next sector. */
+    inst = make_pal_data_disc(&host);
+    host.submode = 0x89u;
+    inst->cdrom.interrupt_mask = 0x07u;
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
     schway_destroy(inst);
 }

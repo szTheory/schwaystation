@@ -234,8 +234,10 @@ void schway__cdrom_sector_ack(schway *inst)
         cd->sector_int1_pending = 0u;
         schway__cdrom_push_interrupt(inst, 1u);
         /* The deferred sector's INT1 is now current; queue its data-end INT4
-           behind it, as the immediate path does. */
-        if (sector_data_end(cd) != 0u) schway__cdrom_push_interrupt(inst, 4u);
+           behind it, as the immediate path does, only when the guest enabled it. */
+        if (sector_data_end(cd) != 0u && (cd->interrupt_mask & (1u << 3)) != 0u) {
+            schway__cdrom_push_interrupt(inst, 4u);
+        }
     }
 }
 
@@ -313,7 +315,11 @@ static void sector_interrupt(schway *inst, uint32_t data_end)
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u) {
         schway__cdrom_push_interrupt(inst, 1u);
-        if (data_end != 0u) schway__cdrom_push_interrupt(inst, 4u);
+        /* A masked INT4 must not be queued: the guest cannot acknowledge a
+           masked head, and it would suppress the enabled INT1 behind it. */
+        if (data_end != 0u && (cd->interrupt_mask & (1u << 3)) != 0u) {
+            schway__cdrom_push_interrupt(inst, 4u);
+        }
     } else {
         cd->sector_int1_pending = 1u;
     }
