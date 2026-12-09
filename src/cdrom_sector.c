@@ -214,12 +214,28 @@ static void sector_pop_oldest(struct schway__cdrom *cd)
     cd->sector_offset = 0u;
 }
 
+/* Mode 2 submode bit 0 (EOR) and bit 7 (EOF) mark the last sector of a file.
+   The controller then reports data end with INT4 after that sector's INT1
+   (docs/hardware/cdrom.md; PSX-SPU-CDROM-AND-MDEC sections 2.2 and 2.6). */
+static uint32_t sector_data_end(const struct schway__cdrom *cd)
+{
+    if (cd->sector_count == 0u) return 0u;
+    uint32_t newest = (cd->sector_head + cd->sector_count - 1u) % SCHWAY__CDROM_SECTOR_CAP;
+    if (cd->sector_size[newest] == SCHWAY__CDROM_SECTOR_BYTES) return 0u;
+    const uint8_t *sector = cd->sector[newest];
+    if (sector[15] != 2u || (sector[18] & 0x08u) == 0u) return 0u;
+    return (sector[18] & 0x81u) != 0u;
+}
+
 void schway__cdrom_sector_ack(schway *inst)
 {
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u && cd->sector_int1_pending != 0u) {
         cd->sector_int1_pending = 0u;
         schway__cdrom_push_interrupt(inst, 1u);
+        /* The deferred sector's INT1 is now current; queue its data-end INT4
+           behind it, as the immediate path does. */
+        if (sector_data_end(cd) != 0u) schway__cdrom_push_interrupt(inst, 4u);
     }
 }
 
@@ -292,11 +308,15 @@ static void sector_advance(schway *inst, uint32_t lba, uint32_t bad_q, uint32_t 
     if (lba != UINT32_MAX) inst->cdrom.target_lba = lba + 1u;
 }
 
-static void sector_interrupt(schway *inst)
+static void sector_interrupt(schway *inst, uint32_t data_end)
 {
     struct schway__cdrom *cd = &inst->cdrom;
-    if (cd->interrupt_count == 0u) schway__cdrom_push_interrupt(inst, 1u);
-    else cd->sector_int1_pending = 1u;
+    if (cd->interrupt_count == 0u) {
+        schway__cdrom_push_interrupt(inst, 1u);
+        if (data_end != 0u) schway__cdrom_push_interrupt(inst, 4u);
+    } else {
+        cd->sector_int1_pending = 1u;
+    }
 }
 
 static void sector_store(struct schway__cdrom *cd, const uint8_t sector[2352], uint32_t lba,
@@ -431,7 +451,7 @@ void schway__cdrom_sector_event(schway *inst, uint64_t now)
     }
 
     if (cd->play_active != 0u) {
-        if ((cd->mode & 0x04u) != 0u && (lba & 0x0Fu) == 0x0Fu) sector_interrupt(inst);
+        if ((cd->mode & 0x04u) != 0u && (lba & 0x0Fu) == 0x0Fu) sector_interrupt(inst, 0u);
         if (audio_track != 0u) {
             schway__cdrom_audio_cdda_sector(inst, sector);
             sector_store(cd, sector, lba, SCHWAY__CDROM_SECTOR_BYTES);
@@ -457,7 +477,9 @@ void schway__cdrom_sector_event(schway *inst, uint64_t now)
     sector_store(cd, sector, lba, (cd->mode & 0x20u) != 0u ? 2340u : 2048u);
     schway__dma_cdrom_ready(inst, now);
     cd->sector_retry = 0u;
-    sector_interrupt(inst);
+    uint32_t data_end = mode2 != 0u && (sector[18] & 0x08u) != 0u &&
+                        (sector[18] & 0x81u) != 0u;
+    sector_interrupt(inst, data_end);
     schway__cdrom_sector_schedule(inst, now);
 }
 

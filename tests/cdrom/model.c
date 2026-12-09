@@ -17,6 +17,7 @@ struct test_disc {
     schway_toc toc;
     const char *license;
     uint32_t reads;
+    uint8_t submode;
 };
 
 static void *test_alloc(void *user, size_t size)
@@ -52,16 +53,17 @@ static uint32_t read_sector(void *user, uint32_t lba, uint8_t sector[2352],
 {
     struct test_disc *disc = (struct test_disc *)user;
     disc->reads++;
+    uint8_t submode = disc->submode != 0u ? disc->submode : 8u;
     memset(sector, 0, 2352u);
     memset(subcode, 0, 96u);
     memset(&sector[1], 0xFF, 10u);
     sector[15] = 2u;
     sector[16] = 1u;
     sector[17] = 2u;
-    sector[18] = 8u;
+    sector[18] = submode;
     sector[20] = 1u;
     sector[21] = 2u;
-    sector[22] = 8u;
+    sector[22] = submode;
     if (lba == 4u && disc->license != NULL) {
         (void)memcpy(&sector[56], disc->license, 32u);
     }
@@ -479,6 +481,61 @@ static void test_readn_status_acceptance(void)
     CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
     CHECK_EQ_U64(rd8(inst, 1u), 0x42u);
     acknowledge(inst, 3u);
+    schway_destroy(inst);
+}
+
+/* A Mode 2 data sector whose submode sets EOF (bit 0) or EOR (bit 7) ends a
+   file: the controller reports INT4 data end after that sector's INT1, using
+   the same one-pending deferral (docs/hardware/cdrom.md; PSX-SPU-CDROM-AND-MDEC
+   sections 2.2 and 2.6). */
+static void start_read_at_zero(schway *inst)
+{
+    setloc_start(inst);
+    command(inst, 0x06u);
+    expect_first_ack(inst);
+}
+
+static void test_int4_data_end(void)
+{
+    struct test_disc host;
+    schway *inst = make_pal_data_disc(&host);
+
+    /* EOF/EOR sector: INT1 then INT4, delivered in order. */
+    host.submode = 0x89u; /* EOR + data + EOF. */
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 4u);
+    acknowledge(inst, 4u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+
+    /* Non-EOF/EOR data sector: INT1 only. */
+    inst = make_pal_data_disc(&host);
+    host.submode = 0x08u; /* Data only. */
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+
+    /* Deferral: a queued INT3 holds the sector INT1; INT4 follows it. */
+    inst = make_pal_data_disc(&host);
+    host.submode = 0x89u;
+    start_read_at_zero(inst);
+    command(inst, 0x01u); /* Nop queues INT3 before the sector arrives. */
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    run_cycles(inst, inst->cdrom.sector_deadline - inst->ticks);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 4u);
+    acknowledge(inst, 4u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
     schway_destroy(inst);
 }
 
@@ -1447,6 +1504,8 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "command") == 0) {
         test_command();
         test_command_matrix();
+    } else if (strcmp(argv[1], "int4-data-end") == 0) {
+        test_int4_data_end();
     } else if (strcmp(argv[1], "post-getid-wait") == 0) {
         test_command_latches_during_second_response();
     } else if (strcmp(argv[1], "timing") == 0) {

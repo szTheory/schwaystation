@@ -29,6 +29,12 @@ schway_add_test(NAME cdrom.command
   COMMAND schwaystation-test-cdrom command
   LABELS disc portable TIMEOUT 10)
 
+# Fault prevented: a Mode 2 EOF/EOR sector never reports INT4 data end, so the
+# guest re-seeks the same LBA forever, or a non-EOF sector reports one early.
+schway_add_test(NAME cdrom.int4_data_end
+  COMMAND schwaystation-test-cdrom int4-data-end
+  LABELS disc portable TIMEOUT 10)
+
 # Fault prevented: a command written while BUSYSTS is clear but a second
 # response is pending is dropped, leaving the BIOS polling a completion that
 # never arrives after the post-GetID directory walk.
