@@ -6,14 +6,14 @@ current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 43
 status: blocked
-stopped_at: "Paused at Phase 19 Plan 43 Task 1 of 3: resume after the CUA host exposes a supported project-app process/window binding; run the owned fixture first."
-last_updated: "2026-12-08T23:13:54.649Z"
-last_activity: 2026-12-07
-state_head: 88e3f0597f5a1c95446b4a238ba644fc30d50cb6
+stopped_at: "Phase 19 Plan 43 Task 1 passed headlessly (no CUA needed); the retail BIOS command-latch fix is committed as d1b367c5. Retail boot now reaches the PlayStation logo, then stalls after GetID/ISO parse with no further CD-ROM commands. Next: plan the post-GetID repair."
+last_updated: "2026-12-09T03:27:21.688Z"
+last_activity: 2026-12-08
+state_head: eb3957be92853bde98a197deb62f5b25083ef93a
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 70
+  total_plans: 71
   completed_plans: 68
   percent: 67
 ---
@@ -28,6 +28,16 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 **Current focus:** Phase 19 — One retail game plays locally
 
 ## Current Position
+
+### Phase 19 Plan 43 resumed: retail-BIOS command-latch fix (2026-12-08)
+
+Runtime/model: Claude Code / @preset/ivs-flash-sticky.
+
+The Plan 19-43 CUA blocker did not reproduce in this session. The project-local RetroArch launches from the shell, its window is capturable by CGWindowID while backgrounded, and the CI's own BSV replay route (`verify.py schedule-bsv` + `--play-replay`) delivers scheduled input with no focus or CUA. The owned fixture preflight, launch, scheduled Cross input, video/audio capture and reap all passed; the recorded input moved the red player and grew the score bar.
+
+The retail boot then reproduced the Sony-logo stall with both the retail disc and the owned disc, so the disc was not the cause. A device-filtered trace showed the BIOS writes SeekL (15h) while SetLoc's INT3 is still pending; the core's command latch required an empty interrupt queue, so the write was dropped and the BIOS waited forever. The latch now requires only that no command is busy (`src/cdrom.c`), with a regression in `tests/cdrom/model.c` (fails before the change, passes after) and an updated `docs/hardware/cdrom.md`. The focused cdrom/disc/libretro suites pass (114 tests, exit 0).
+
+After the change the retail disc passes the license check and reaches the PlayStation logo (the black screen after the Sony logo). A second stall remains: the BIOS issues ReadN, programs DMA3 (CHCR 0x11000000, MADR stepping 0x800) and transfers six sectors, then stops with DRQSTS still set while polling the CD-ROM status. That sector/DMA path is the next seam. `RETAIL-01` and `COMPAT-04` remain open, and Plan 19-07 remains gated.
 
 ### Phase 19 Plan 43 prelaunch stop (2026-12-07)
 
@@ -102,10 +112,10 @@ Plan 19-24 confirmed SetLoc INT3 response drain and matching FIFO acknowledgemen
 Prior state snapshot (superseded by Plan 19-43 on 2026-12-07):
 Phase: 19 (One retail game plays locally) — BLOCKED
 Current Plan: 38
-Total Plans in Phase: 39
+Total Plans in Phase: 40
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
 Status: Plan 19-37 producer is sealed and independently digest-checked. Plan 19-38 review and offline preflight passed, but local media access is still blocked until the concurrent scratch artifacts are attributed.
-Last activity: 2026-12-07
+Last activity: 2026-12-08
 
 ### Phase 19 Plan 24 planning (2026-12-06)
 
