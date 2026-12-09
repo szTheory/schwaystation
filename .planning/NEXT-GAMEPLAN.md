@@ -65,6 +65,19 @@ dispatcher reaches game code at `0x8001CCEC` and the game's handler writes `I_ST
 the job's completion path, not the interrupt dispatch, is the gap. Next probe: identify what `0x80023814` submits
 (DMA channel, SPU, or file read) and why its completion never fires — DICR has no channel enabled after cycle ~772M.
 
+**Track B result (2026-12-09, third fix).** The task-queue spin's root cause was the CD-ROM RDDATA cursor. The
+retail CD driver reads a 12-byte header then a 2048-byte payload and never reads the 280-byte ECC tail of a raw
+2340-byte sector, so when the next sector was delivered the cursor stayed in the old sector and the next header read
+returned that tail as garbage; the game's position check failed and it re-seeked the same LBA forever. The
+controller's buffer holds one sector, so a delivery while the host is part-way through the current sector replaces
+it (a sector the host has not started still queues). Commit `9528280e` implements that and pins it with
+`cdrom.sector_buffer_replace`.
+
+Result: R-Type Delta leaves the load loop and draws its controller screen, title screen and main menu; Start/Cross
+navigate the menu and the menu animates with audio. Silent Hill draws its SCET logo. After START GAME the screen is
+black while the game polls GPUSTAT; the next probe is what that wait is for (a level load, an intro movie, or a
+GPU/MDEC readiness gap).
+
 ## Phased plan
 
 | Phase | Goal | Gate |
