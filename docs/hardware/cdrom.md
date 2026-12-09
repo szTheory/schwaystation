@@ -45,7 +45,10 @@ FIFO and bit 7 resets the CD controller. IRQ2 is latched in I_STAT, so software 
 
 ## Command behavior
 
-A command is accepted only when no command or interrupt is pending. It reads its parameters from the bounded FIFO;
+A command is latched while no command is busy (BUSYSTS clear); a pending interrupt does not block the latch, and
+the acknowledge may arrive before the command deadline (the retail BIOS writes SeekL before acknowledging SetLoc's
+INT3, and sending a command with an INT still pending at the deadline is otherwise unpredictable [SCM.02]). It reads
+its parameters from the bounded FIFO;
 wrong parameter counts return INT5 with error `20h`, and malformed BCD or ranges return INT5 with error `10h`. Rejected
 parameters remain in the FIFO, as do parameters after unsupported commands. Unsupported commands return INT5 with
 status `11h` and error `40h`. The status byte uses bit 7 for Play, 6 for Seek, 5 for Read, 4 for sticky ShellOpen, 3 for IdError, 2 for

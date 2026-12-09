@@ -693,9 +693,32 @@ static void test_command_stop_reset(void)
     schway_destroy(inst);
 }
 
+/* The retail BIOS writes SeekL while SetLoc's INT3 is still pending and
+   acknowledges INT3 inside the 50,000-cycle command deadline. The latch must
+   not require an empty interrupt queue, or the boot stalls at the Sony logo. */
+static void test_command_latches_with_pending_interrupt(void)
+{
+    schway *inst = make();
+    command(inst, 0x01u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    CHECK_EQ_U64(inst->cdrom.interrupt_count, 1u);
+    command(inst, 0x01u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 1u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.interrupt_count, 0u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 3u);
+    schway_destroy(inst);
+}
+
 static void test_command_matrix(void)
 {
     test_command_settings();
+    test_command_latches_with_pending_interrupt();
     test_command_media();
     test_command_seek_position();
     test_command_read_seeks_to_setloc();
