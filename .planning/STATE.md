@@ -91,6 +91,20 @@ re-reading the same sector? The next probe logs the command/param/IRQ sequence a
 `src/cdrom_sector.c`/`src/dma.c` (channel 3 completion), with an owned Setloc+ReadN regression. Do not change the
 GPU bit-31 rule or the timer on this evidence.
 
+**Root cause found (2026-12-09): the core never delivers INT4 (data end).**
+- The payload/header/subheader match the disc image byte-for-byte at the stuck LBA and at working LBAs; the disc is
+  not ISO9660; file/channel match. The INT1/INT3/INT2 sequencing is correct (push/pop 1:1).
+- The stuck sector's Mode 2 submode is `0x89` (EOR bit 7 + Data bit 3 + EOF bit 0) — the last sector of a file.
+- The guest's CD interrupt dispatch table has a code-4 (INT4) entry; the core queues INT1 per sector but never
+  queues code 4 (`src/cdrom_sector.c` has no code-4 push). The guest's read-completion state machine waits for INT4,
+  never gets it, and re-issues Setloc/ReadN/Pause at the same LBA. DMA3 is never started because the read never
+  completes.
+- Working reads advance because mid-file sectors have no EOF/EOR, so no INT4 is expected; they also pause/re-seek at
+  each file's EOF, consistent with the same missing INT4.
+
+Plan 19-46 adds INT4 on EOF/EOR with the existing one-pending deferral and a `cdrom.int4_data_end` red→green
+regression. Source: `.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md` (INT4 data end; submode EOR/EOF).
+
 Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
 the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
