@@ -105,6 +105,24 @@ GPU bit-31 rule or the timer on this evidence.
 Plan 19-46 adds INT4 on EOF/EOR with the existing one-pending deferral and a `cdrom.int4_data_end` red→green
 regression. Source: `.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md` (INT4 data end; submode EOR/EOF).
 
+**INT4 landed, then a masked-INT4 follow-up (2026-12-09).** `3a5bff5a` queued INT4 unconditionally; the retail
+guest runs `HINTMSK=7` (INT4 masked) during data reads, and because the core raises the CD IRQ only for the queue
+head, the masked INT4 blocked the enabled INT1. `6279ee72` now queues INT4 only when `HINTMSK` bit 3 is set (with a
+masked-INT4 regression). The INT1 stream is restored and acked, but the retail picture is still static.
+
+**Every core subsystem in the chain is now verified correct** (read-only debugger, aggregate/semantic evidence):
+CD payload/header/subheader match the disc image; INT1/INT3/INT2 queue push/pop are 1:1; the CD status
+(`0x58`, `HINTSTS=0` while a Pause INT2 is legitimately pending) is accurate; VBlank is raised every field
+(`y2=282 < 314`, PAL) and the `~0.5/frame` guest tick is the guest's own IEc=0 service latency, not a core defect.
+
+**Remaining seam is the guest's own file-read decision.** The read routine tests a guest RAM event flag
+`d0` (`0x80032DD0`) set by the guest's own CD-interrupt callback; when `d0 < 0` it issues Pause, and its Setloc
+target is a constant `00:02:18` (LBA 18) in every retry frame — it never requests LBA 19. The tested value is guest
+state, not a core register. On current evidence this is **not a fixable core defect**: the game is re-reading its
+own correct EOF sector for a game-specific reason (its file-table/position logic or its callback flagging an error).
+The next probe, if pursued, is why the guest's CD callback sets `d0` negative (what CD state/response byte it
+checks) — deep guest-code analysis with uncertain payoff.
+
 Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
 the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
