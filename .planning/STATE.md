@@ -42,6 +42,26 @@ then runs the new command, gated by `cdrom.post_getid_wait` (red before `480df62
 `fuzz.regress.cdrom` pass; scoped `git diff --check` is clean. `RETAIL-01` and `COMPAT-04` remain open and Plan
 19-07 remains gated; no retail session was run in this plan.
 
+### Phase 19 post-19-44 retail probe (2026-12-08)
+
+After `480df627`, the retail boot no longer polls the CD-ROM controller. A bounded local probe (owner media,
+aggregate-only `--trace iohist` plus first-fault PC/value classification) shows:
+
+- Retained-tail PCs: 4096/4096 in game RAM (`0x8001xxxx`–`0x801FFFFF`), none in BIOS ROM or low-RAM kernel.
+  The executable is loaded and executing.
+- GPUSTAT (`0x1F801814`) reads return only two values, `0x145e060b` and `0x145e260b` — they differ only in bit 13
+  (field phase, toggling). Bit 31 is **always 0**.
+- Timer 1 (`0x1F801110`) advances normally (`0xd0fc`–`0xd100`).
+- No GPU command writes (`GP0`/`GP1`), no DMA, no IRQ, no SIO, and no CD-ROM activity in the retained ring.
+- The picture is static between frames 2000 and 3000 under both `--region auto` and `--region pal`; audio stream
+  changes.
+
+Interpretation: the game is in a frame/VSync wait loop reading GPUSTAT and Timer 1, not rendering. GPUSTAT bit 31
+is set by `gpu_status` only while `beam_line` is inside `[y1, y2)` from `vertical_range`; it is never set in the
+observed reads. The next seam is the GPU field/display path (VDS programming, beam/bit-31 timing, or the wait
+predicate), not the CD-ROM. This needs a bounded GPU probe (cumulative GP1/GPUSTAT, since the 4096-record ring
+only retains the tail) before any fix.
+
 ### Phase 19 Plan 43 resumed: retail-BIOS command-latch fix (2026-12-08)
 
 Runtime/model: Claude Code / @preset/ivs-flash-sticky.
