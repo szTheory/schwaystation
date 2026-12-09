@@ -521,6 +521,61 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
 "
         "exit ${fault_hang_rc}, records ${fault_hang_trace_count}")
     endif()
+  elseif(CASE STREQUAL "disc_iohist")
+    foreach(var RUN BIOS FIXTURES)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner BIOS-disc iohist case requires ${var}")
+      endif()
+    endforeach()
+    set(disc "${FIXTURES}/disc_boot.cue")
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 3 --hash --hash-audio
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_err)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 3 --trace iohist --hash --hash-audio
+      RESULT_VARIABLE hist_rc OUTPUT_VARIABLE hist_out ERROR_VARIABLE hist_err)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 3 --trace iohist --hash --hash-audio
+      RESULT_VARIABLE hist_repeat_rc OUTPUT_VARIABLE hist_repeat_out ERROR_VARIABLE hist_repeat_err)
+    set(plain_output "${plain_out}${plain_err}")
+    set(hist_output "${hist_out}${hist_err}")
+    set(hist_repeat_output "${hist_repeat_out}${hist_repeat_err}")
+    string(REPLACE "\r\n" "\n" plain_output "${plain_output}")
+    string(REPLACE "\r\n" "\n" hist_output "${hist_output}")
+    string(REPLACE "\r\n" "\n" hist_repeat_output "${hist_repeat_output}")
+    string(REPLACE "\n" ";" hist_lines "${hist_output}")
+    set(hist_device_lines 0)
+    set(hist_records "")
+    set(hist_without_histogram "")
+    foreach(line IN LISTS hist_lines)
+      if(line STREQUAL "")
+        continue()
+      endif()
+      if(line MATCHES "^iohist dev=[a-z0-9]+ reg=0x[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] rd=[0-9]+ wr=[0-9]+$")
+        math(EXPR hist_device_lines "${hist_device_lines} + 1")
+      elseif(line MATCHES "^iohist records=([0-9]+)$")
+        set(hist_records "${CMAKE_MATCH_1}")
+      else()
+        string(APPEND hist_without_histogram "${line}\n")
+      endif()
+    endforeach()
+    if(NOT plain_rc STREQUAL "0" OR NOT hist_rc STREQUAL "0" OR
+       NOT hist_repeat_rc STREQUAL "0" OR
+       hist_device_lines LESS 1 OR hist_records STREQUAL "" OR
+       hist_records LESS 1 OR hist_records GREATER 4096 OR
+       NOT hist_output STREQUAL hist_repeat_output OR
+       NOT plain_output STREQUAL hist_without_histogram OR
+       hist_output MATCHES "opcode=|pc=|value=")
+      message(FATAL_ERROR "bounded BIOS-disc iohist output changed frame/audio output, is not deterministic, "
+        "or violates its aggregate-only grammar:\n"
+        "plain (${plain_rc}): ${plain_output}\niohist (${hist_rc}): ${hist_output}\n"
+        "repeat (${hist_repeat_rc}): ${hist_repeat_output}")
+    endif()
+    refuse(--bios "${BIOS}" --trace iohist)
+    refuse(--bios "${BIOS}" --disc "${disc}" --trace iohist)
+    refuse(--bios "${BIOS}" --disc "${disc}" --bench 3 --trace iohist)
+    refuse(--bios "${BIOS}" --disc "${disc}" --frames 3 --trace iohist --trace iohist)
+    refuse(--exe "${BIOS}" --frames 3 --trace iohist)
   elseif(CASE STREQUAL "boot_full")
     foreach(var RUN BIOS FIXTURES)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
@@ -2435,6 +2490,15 @@ schway_add_test(NAME runner.disc.trace
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
 set_tests_properties(runner.disc.trace PROPERTIES
+  FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
+
+# Fault prevented: an aggregate-only device-register histogram that prints guest fields or bytes, is
+# non-deterministic, is accepted outside a bounded BIOS-disc run, or changes the frame/audio output.
+schway_add_test(NAME runner.disc.iohist
+  COMMAND ${runner_check} -DCASE=disc_iohist -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+set_tests_properties(runner.disc.iohist PROPERTIES
   FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
 
 set(runner_disc_legacy_timeout 120)

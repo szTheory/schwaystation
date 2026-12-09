@@ -22,6 +22,7 @@ runner.cheats.parser	portable,runner
 runner.disc.api	portable,runner
 runner.disc.api.chd	portable,runner
 runner.disc.chd	portable,runner
+runner.disc.iohist	portable,runner
 runner.disc.legacy	portable,runner
 runner.disc.load	portable,runner
 runner.disc.pbp	portable,runner

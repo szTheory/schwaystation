@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "schwaystation.h"
 
@@ -24,5 +25,16 @@ int schway__trace_write_record(char *buf, size_t cap, const schway_trace *r);
 const char *schway__trace_event_name(uint32_t event);
 const char *schway__trace_device_name(uint32_t device);
 const char *schway__trace_kind_name(uint32_t kind);
+
+/* Writes the device-register histogram of inst's trace ring to out. One line per distinct
+   (device, address) pair reached by a SCHWAY_TRACE_RD or SCHWAY_TRACE_WR record, in ascending
+   device then address order, and then one trailer:
+     iohist dev=<name> reg=0x<8 hex digits> rd=<count> wr=<count>
+     iohist records=<ring count>
+   The address is the record's raw 32-bit CPU virtual address; device-I/O therefore appears in its
+   KSEG1 form, and guest RAM/BIOS addresses may appear too. No pc, opcode, value or line field is
+   printed. Returns 0, or -1 when inst or out is NULL, the ring cannot be read or memory runs out.
+   Callers keep the output local: it names guest addresses from the supplied BIOS and disc. */
+int schway__trace_io_histogram(const schway *inst, FILE *out);
 
 #endif /* SCHWAYSTATION_RUNNER_TRACE_H */

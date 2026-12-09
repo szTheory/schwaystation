@@ -79,8 +79,10 @@
  * if the program made a fault, and keeps its own status. For --exe, --trace first-fault prints the last
  * 4,096 trace records, oldest first, after a fault line or mailbox hang. For a BIOS-disc run with an
  * explicit --frames cap, it prints the tail at that cap. Early completion does not print a cap tail.
- * Records use twelve tab-separated fields (trace.h). An --exe run that ends with a non-zero count of
- * accesses to devices that are not built prints one
+ * Records use twelve tab-separated fields (trace.h). --trace iohist instead aggregates the ring into
+ * one count line per (device, register address) pair and a records trailer, for a frame-bounded
+ * BIOS-disc run only; it prints no pc, opcode, value or line field. An --exe run that ends with a
+ * non-zero count of accesses to devices that are not built prints one
  * "unbuilt dev=<device> n=<count> last_pc=0x<pc>" line.
  *
  * SIGINT or SIGTERM ends the run after the frame in progress: what was asked
@@ -194,7 +196,7 @@ static const char synopsis_rest[] =
     "  --exe FILE         load a PS-EXE and run it (600 frames unless --frames or --bench)\n"
     "  --tty              print guest text as tty lines; needs --exe or --bios\n"
     "  --stop-on mailbox  end the run when the program's mailbox says done or fault; needs --exe or --disc\n"
-    "  --trace first-fault  print bounded tail; BIOS-disc requires --frames N, not --bench\n"
+    "  --trace first-fault|iohist  bounded tail or aggregate device-register histogram (BIOS-disc: --frames)\n"
     "  --no-stop-on-fault   keep running after the program's first fault; needs --exe\n"
     "  --probe FILE       print PS-EXE or disc metadata; runs nothing\n"
     "  --metadata-ledger CSV and --metadata-dat DAT  reveal identity only on exact match\n"
@@ -429,7 +431,8 @@ typedef struct options {
     int boot_fast;     /* --boot fast, else full/default */
     int tty;           /* --tty: debug-port flag and the tty lines */
     int stop_mailbox;  /* --stop-on mailbox */
-    int trace;         /* --trace first-fault */
+    int trace;         /* --trace first-fault, or any --trace mode */
+    int trace_iohist;  /* --trace iohist selects the device-register histogram */
     int keep_going;    /* --no-stop-on-fault */
     uint32_t region;
     int printed; /* --help or --version ran; nothing else to do */
@@ -964,10 +967,12 @@ static int parse_options(int argc, char **argv, options *o)
             if (o->trace) {
                 return usage("give --trace once");
             }
-            if (value == NULL || strcmp(value, "first-fault") != 0) {
-                return usage("--trace needs first-fault");
+            if (value == NULL ||
+                (strcmp(value, "first-fault") != 0 && strcmp(value, "iohist") != 0)) {
+                return usage("--trace needs first-fault or iohist");
             }
             o->trace = 1;
+            o->trace_iohist = strcmp(value, "iohist") == 0;
             i++;
         } else if (strcmp(arg, "--no-stop-on-fault") == 0) {
             o->keep_going = 1;
@@ -1120,6 +1125,10 @@ static int parse_options(int argc, char **argv, options *o)
     }
     if (o->stop_mailbox && o->exe == NULL && o->disc == NULL) {
         return usage("--stop-on needs --exe or --disc");
+    }
+    if (o->trace_iohist &&
+        (o->exe != NULL || o->bench || o->bios == NULL || o->disc == NULL || o->frames == 0u)) {
+        return usage("--trace iohist needs --bios, --disc and explicit --frames, not --exe or --bench");
     }
     if (o->trace && o->exe == NULL &&
         !(o->bios != NULL && o->disc != NULL && o->frames != 0u && !o->bench)) {
@@ -2376,7 +2385,7 @@ static int run(const options *opt)
     /* No done or fault status by the frame cap is a hang. */
     if (status == SCHWAY__EXIT_OK && opt->stop_mailbox && !ended) {
         printf("hang frames=%lu pc=0x%08lx\n", (unsigned long)ran, (unsigned long)guest_pc(inst));
-        if (opt->trace) {
+        if (opt->trace && !opt->trace_iohist) {
             print_tail(inst);
             trace_printed = 1;
         }
@@ -2386,14 +2395,22 @@ static int run(const options *opt)
         tty_emit(&tty);
     }
     /* A run that went on past its first fault (--no-stop-on-fault) still names it. */
-    if ((faulted || opt->keep_going) && print_fault(inst) && opt->trace && !trace_printed) {
+    if ((faulted || opt->keep_going) && print_fault(inst) && opt->trace &&
+        !opt->trace_iohist && !trace_printed) {
         print_tail(inst);
         trace_printed = 1;
     }
-    if (bios_disc_trace && !trace_printed && !opt->stop_mailbox && !ended &&
+    if (bios_disc_trace && !opt->trace_iohist && !trace_printed && !opt->stop_mailbox && !ended &&
         ran == opt->frames) {
         print_tail(inst);
         trace_printed = 1;
+    }
+    /* The histogram is the whole diagnostic: emit it once at run end, whatever stopped the run. */
+    if (opt->trace_iohist && schway__trace_io_histogram(inst, stdout) != 0) {
+        fprintf(stderr, "schwaystation-run: cannot format the trace histogram\n");
+        if (status == SCHWAY__EXIT_OK) {
+            status = SCHWAY__EXIT_FAILURE;
+        }
     }
     if (status == SCHWAY__EXIT_OK && exit_code != 0u) {
         printf("exit code=0x%02lx\n", (unsigned long)exit_code);
