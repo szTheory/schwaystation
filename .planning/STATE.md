@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 43
+current_plan: 44
 status: blocked
-stopped_at: "Phase 19 Plan 43 Task 1 passed headlessly (no CUA needed); the retail BIOS command-latch fix is committed as d1b367c5. Retail boot now reaches the PlayStation logo, then stalls after GetID/ISO parse with no further CD-ROM commands. Next: plan the post-GetID repair."
-last_updated: "2026-12-09T03:27:21.688Z"
+stopped_at: Completed 19-44-PLAN.md
+last_updated: "2026-12-09T04:14:07.299Z"
 last_activity: 2026-12-08
-state_head: eb3957be92853bde98a197deb62f5b25083ef93a
+state_head: 480df6273cb89dd3c8adf1e6d2c586e4e32d13c5
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 71
-  completed_plans: 68
+  completed_plans: 70
   percent: 67
 ---
 
@@ -28,6 +28,19 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 **Current focus:** Phase 19 — One retail game plays locally
 
 ## Current Position
+
+### Phase 19 Plan 44 completed: post-GetID drive-status poll (2026-12-08)
+
+Runtime/model: Claude Code / @preset/ivs-flash-sticky.
+
+Plan 19-44 added the aggregate `--trace iohist` diagnostic (`runner.disc.iohist`), classified the local post-GetID
+wait as `drive-status-poll` at `0x1f801803`, and reproduced the seam on self-authored media. The guest writes a
+command while BUSYSTS is clear but a second response is still pending; `src/cdrom.c` required `command_pending == 0`
+and dropped it, so the polled completion was never queued. The latch now delivers the queued second response and
+then runs the new command, gated by `cdrom.post_getid_wait` (red before `480df627`, green after). The focused
+`cdrom.(post_getid_wait|command|readtoc)` suite, all 75 `(cdrom|disc)` tests, the ten `core.state.*` tests and
+`fuzz.regress.cdrom` pass; scoped `git diff --check` is clean. `RETAIL-01` and `COMPAT-04` remain open and Plan
+19-07 remains gated; no retail session was run in this plan.
 
 ### Phase 19 Plan 43 resumed: retail-BIOS command-latch fix (2026-12-08)
 
@@ -111,7 +124,7 @@ Plan 19-24 confirmed SetLoc INT3 response drain and matching FIFO acknowledgemen
 
 Prior state snapshot (superseded by Plan 19-43 on 2026-12-07):
 Phase: 19 (One retail game plays locally) — BLOCKED
-Current Plan: 38
+Current Plan: 44
 Total Plans in Phase: 40
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
 Status: Plan 19-37 producer is sealed and independently digest-checked. Plan 19-38 review and offline preflight passed, but local media access is still blocked until the concurrent scratch artifacts are attributed.
@@ -3719,6 +3732,7 @@ plan review passed after correcting one shell-command quote. No tests or workflo
 | Phase 19 P09 | 30min | 2 tasks | 5 files |
 | Phase 19 P13 | 34m | 2 tasks | 12 files |
 | Phase 19 P15 | 37min | 2 tasks | 4 files |
+| Phase 19 P44 | Task 3 continuation: reproduction, fix, focused verification | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -4244,6 +4258,7 @@ Recent decisions affecting current work:
 - [Phase 19]: Treat the generated-disc full-BIOS exit 8 as inconclusive because the fixture lacks Sony licence data; keep RETAIL-01 and COMPAT-04 pending.
 - [Phase 19]: Checked ReadTOC INT3 and INT2 in the authored guest before its existing TOC/GetID/DMA3 sequence.
 - [Phase 19]: A passing OpenBIOS fixture run does not establish the cause of the Sony BIOS startup stall or retail playability.
+- [Phase 19]: The post-GetID drive-status poll was a dropped command: BUSYSTS is clear while a second response is pending, so the latch must accept the write, deliver the queued response, then run the new command (480df627).
 
 ### Pending Todos
 - [2026-10-20] [general] "Port the CI required roll-up check (policy.ci_required)" — [todo file](todos/pending/001-ci-required-gate.md)
@@ -4503,8 +4518,8 @@ come from `AGENTS.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-08T23:13:54.049Z
-Stopped at: Paused at Phase 19 Plan 43 Task 1 of 3: resume after the CUA host exposes a supported project-app process/window binding; run the owned fixture first.
+Last session: 2026-12-09T04:14:07.153Z
+Stopped at: Completed 19-44-PLAN.md
 Resume file: None
 
 Resume check (Codex/OpenGSD 1.23.0, primary model ID unavailable): `cmake "-DROOT=$PWD" '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=3901 -P tests/cmake/line_budget.cmake` exited 0 at 3,900 lines in the phase worktree and 1 at 4,694 lines in the isolated Plan 16-14 worktree. The draft is present and uncommitted. Plans 16-15 through 16-18 depend on 16-14 directly or transitively. The owner approved the measured ceiling after this check.

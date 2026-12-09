@@ -135,7 +135,9 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: 36/36 executed plans have execution summaries; Plan 19-07 remains gated. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 failed closed before runner launch or media-byte access. Plan 19-32 returned `uncomparable_window`; Plan 19-33 supplied the fixed handoff/window gates. Plan 19-34 returned `record_invalid` without a vector. Plan 19-35 corrected the bounded output parser and observer controls; its one PAL run exited 0, was reaped in 15,245 ms, and returned `uncomparable_window`, with no activity vector. Its raw streams were discarded and scratch removed. During later recovery from a stale Plan 19-33 checkpoint, one out-of-plan P34 invocation returned a valid window/activity vector; it is recorded in STATE.md and 19-34-VALIDATION.md, does not count toward Plan 19-34 completion, and does not reconstruct Plan 19-35's missing gates. Plan 19-36's plan-bound PAL run produced the complete ReadTOC/SetLoc/IRQ/I_STAT/RFE/generation handoff and final-frame vector; a second out-of-plan recovery observation produced the same vector and is disclosed in 19-36-VALIDATION.md. Neither run established gameplay or a defect. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
+**Plans**: Plan 19-37 completed its media-free retirement observer after an earlier aborted scratch attempt; its summary preserves both histories. The exact producer root and recorded digest were independently checked. Plan 19-38 owns independent source/controller review, offline preflight, and the single PAL observation. Plan 19-43 follows only when new evidence justifies a local acceptance attempt; Plan 19-07 remains unready until P43 completes with all four same-session gameplay predicates, cleanup, and exact-scope reporting passed. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 failed closed before runner launch or media-byte access. Plan 19-32 returned `uncomparable_window`; Plan 19-33 supplied the fixed handoff/window gates. Plan 19-34 returned `record_invalid` without a vector. Plan 19-35 corrected the bounded output parser and observer controls; its one PAL run exited 0, was reaped in 15,245 ms, and returned `uncomparable_window`, with no activity vector. Its raw streams were discarded and scratch removed. During later recovery from a stale Plan 19-33 checkpoint, one out-of-plan P34 invocation returned a valid window/activity vector; it is recorded in STATE.md and 19-34-VALIDATION.md, does not count toward Plan 19-34 completion, and does not reconstruct Plan 19-35's missing gates. Plan 19-36's plan-bound PAL run produced the complete ReadTOC/SetLoc/IRQ/I_STAT/RFE/generation handoff and final-frame vector; a second out-of-plan recovery observation produced the same vector and is disclosed in 19-36-VALIDATION.md. Neither run established gameplay or a defect. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
+- [x] 19-44-PLAN.md
+
 **Wave 1**
 - [x] 19-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
 - [x] 19-21-PLAN.md — Trace the ReadTOC completion response through BIOS interrupt return
@@ -201,11 +203,17 @@ Plans:
 - [x] 19-36-PLAN.md — Report fixed handoff/window gates for one reviewed PAL rerun; no historical reconstruction
 
 **Wave 16** *(blocked on Wave 15 completion)*
-- [ ] 19-37-PLAN.md
+- [x] 19-37-PLAN.md — Seal the media-free retirement observer; no retail acceptance claim
 - [x] 19-06-PLAN.md
 
 **Wave 17** *(blocked on Wave 16 completion)*
-- [ ] 19-07-PLAN.md
+- [x] 19-38-PLAN.md — Independently review, preflight and measure post-RFE retirement once
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [x] 19-43-PLAN.md — Attempt local acceptance only when new evidence justifies it
+
+**Wave 19** *(blocked on Wave 18 completion and same-session gameplay acceptance)*
+- [ ] 19-07-PLAN.md — Review and verify only after all four retail gameplay predicates pass
 
 **Cross-cutting constraints:** <!-- gsd:generated -->
 - Retail gameplay remains failed, compatibility remains unknown, and the halted acceptance and dependent plan stay gated.
@@ -246,7 +254,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 35/37 | In Progress | - |
+| 19. One retail game plays locally | 39/40 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 
