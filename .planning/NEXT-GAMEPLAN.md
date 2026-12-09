@@ -45,6 +45,18 @@ The BIOS/game callback dispatcher runs but does not write the game's flags. Dete
   not slow writes).
 This is likely one shared bug that unblocks several titles at once.
 
+**Track B result (2026-12-09, second fix).** The drive-status byte fix (`15ed26ee`) let the BIOS directory walk
+finish, and both R-Type Delta and SotN then advanced to a *new* shared stall: the BIOS CD driver acknowledged
+`HINTSTS` with `07h` while the core had queued INT4 (data end) behind an EOF/EOR sector's INT1. The driver never
+clears bit 3, so INT4 stayed at the head of the response queue and every later INT3/INT2 waited behind it. The
+reference command table gives ReadN/ReadS `INT3` then `INT1` per sector and lists INT4 only for Play at the end of a
+track or disc (SCM.02); the EOF/EOR rule was a misreading. Commit `cb07a8c9` removes it, and both titles now run
+entirely in game RAM (no BIOS PCs, no exception loop) and read their data files.
+
+The remaining stall for both titles is a later instance of the same seam: after a two-sector ReadN the game spins on
+guest flags (R-Type `0x80075C54`/`0x80075C58`) that its interrupt callback never writes, then re-seeks and retries.
+Interrupts fire throughout (I_STAT VBlank/CD/DMA, `mask=0Dh`), so the next probe is what the callback gates on.
+
 ## Phased plan
 
 | Phase | Goal | Gate |

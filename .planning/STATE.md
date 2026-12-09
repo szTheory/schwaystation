@@ -5275,3 +5275,21 @@ CI efficiency review: the PR description edit triggered full PR CI, and the ship
 PR matrix and Nightly because both classifiers use the cumulative source diff. Reusing a prior success safely
 would require checking exact-head success and proving no test-relevant input changed. Defer that routing design
 to the first later phase that needs it; do not bypass the current required jobs.
+
+### Phase 19 Track B second fix: data reads never raise INT4 (2026-12-09)
+
+Runtime/model: Claude Code / preset model; exact root runtime ID unavailable. The drive-status-byte fix (`15ed26ee`)
+let the BIOS directory walk finish, and R-Type Delta and SotN then stalled at a shared seam: the BIOS CD driver
+acknowledges `HINTSTS` with `07h` (INT1-INT3) while the core queued INT4 data end behind an EOF/EOR sector's INT1.
+The driver never clears bit 3, so INT4 stayed at the head of the response queue and every later INT3/INT2 waited
+behind it. The reference command table gives ReadN/ReadS `INT3` then `INT1` per sector and lists INT4 only for Play
+at the end of a track or disc (SCM.02); the EOF/EOR rule added by `3a5bff5a` was a misreading. Commit `cb07a8c9`
+removes it and pins INT1-only in `cdrom.data_read_int1_only`. Commit `9fcfee69` drains the INT1 status byte in the
+SBI test, which `15ed26ee` had left in the result FIFO.
+
+Both titles now run entirely in game RAM with no BIOS PCs and no exception loop, and read their own data files.
+The remaining shared stall is a later instance of the callback seam: after a two-sector ReadN the game spins on
+guest flags (R-Type `0x80075C54`/`0x80075C58`) that its interrupt callback never writes, then re-seeks and retries,
+while VBlank/CD/DMA interrupts keep firing (`I_MASK=0Dh`). Local suite: all tests pass except the pre-existing
+`libretro.host.disc_control` failure, which fails identically at the prior head and with the uncommitted libretro
+test changes removed; it is not caused by the CD fixes.
