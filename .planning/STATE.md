@@ -132,6 +132,17 @@ has no PVD" was likely a raw-vs-user-data offset artifact (the BIOS is walking I
 The next probe verifies the delivered directory data, the read mode/size the BIOS uses, and why its parse does not
 find SYSTEM.CNF.
 
+**Deep dive (2026-12-09): the BIOS boot succeeds; the games stall in their own early init.** The ISO9660 chain is
+correct (PVD LBA 16 → path table 18 → root dir 22 → SYSTEM.CNF 23 → EXE 24; the earlier "no PVD" was a raw-vs-user
+offset mistake). ReadTOC is status-only and that is what the games consume; SotN reads the correct 8-byte GetID
+answer. The three titles stall for different reasons, all in guest RAM waits whose handlers are starved:
+- SotN: raw-mode CD re-seek loop at LBA ~299–306 plus a tick wait.
+- Ape Escape: spins while halfword `0x800F769C` is non-zero; its clearing handler never runs after the set.
+- GT Arcade: spins while word `0x80011DCC` < 4; its incrementing handler stops at 2.
+Pending I_STAT bits include DMA (3) and SPU (9); I_MASK `0x9` enables VBlank+DMA. The common shape is a guest RAM
+completion wait whose handler/device progress is starved — most plausibly the DMA/SPU completion path. The next
+probe names the exact channel/event (see the handler-gated DMA/SPU probe).
+
 Next step: a bounded GPU beam-line probe at the GPUSTAT read (what beam line/field the reads observe, and whether
 the beam reaches the programmed VDS range), then the smallest `src/gpu.c` fix with a gated regression. RETAIL-01
 and COMPAT-04 remain open; 19-07 stays gated. 19-45 Tasks 2–3 are pending and no SUMMARY exists yet.
