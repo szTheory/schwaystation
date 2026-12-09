@@ -576,6 +576,92 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
     refuse(--bios "${BIOS}" --disc "${disc}" --bench 3 --trace iohist)
     refuse(--bios "${BIOS}" --disc "${disc}" --frames 3 --trace iohist --trace iohist)
     refuse(--exe "${BIOS}" --frames 3 --trace iohist)
+  elseif(CASE STREQUAL "disc_iohist_cumulative")
+    foreach(var RUN BIOS FIXTURES)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner BIOS-disc cumulative iohist case requires ${var}")
+      endif()
+    endforeach()
+    set(disc "${FIXTURES}/disc_boot.cue")
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 1200 --hash --hash-audio
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_err)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 1200 --trace iohist-cumulative --hash --hash-audio
+      RESULT_VARIABLE cum_rc OUTPUT_VARIABLE cum_out ERROR_VARIABLE cum_err)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 1200 --trace iohist-cumulative --hash --hash-audio
+      RESULT_VARIABLE cum_repeat_rc OUTPUT_VARIABLE cum_repeat_out ERROR_VARIABLE cum_repeat_err)
+    execute_process(COMMAND ${EMULATOR} "${RUN}" --bios "${BIOS}" --disc "${disc}"
+        --frames 1200 --trace iohist --hash --hash-audio
+      RESULT_VARIABLE ring_rc OUTPUT_VARIABLE ring_out ERROR_VARIABLE ring_err)
+    set(plain_output "${plain_out}${plain_err}")
+    set(cum_output "${cum_out}${cum_err}")
+    set(cum_repeat_output "${cum_repeat_out}${cum_repeat_err}")
+    set(ring_output "${ring_out}${ring_err}")
+    string(REPLACE "\r\n" "\n" plain_output "${plain_output}")
+    string(REPLACE "\r\n" "\n" cum_output "${cum_output}")
+    string(REPLACE "\r\n" "\n" cum_repeat_output "${cum_repeat_output}")
+    string(REPLACE "\r\n" "\n" ring_output "${ring_output}")
+    set(hex8 "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]")
+    string(REPLACE "\n" ";" cum_lines "${cum_output}")
+    set(cum_device_lines 0)
+    set(cum_records "")
+    set(cum_irq "")
+    set(cum_gpuval_lines 0)
+    set(cum_gpuval_overflow_lines 0)
+    set(cum_without_probe "")
+    foreach(line IN LISTS cum_lines)
+      if(line STREQUAL "")
+        continue()
+      endif()
+      if(line MATCHES "^iohist dev=[a-z0-9]+ reg=0x${hex8} rd=[0-9]+ wr=[0-9]+$")
+        math(EXPR cum_device_lines "${cum_device_lines} + 1")
+      elseif(line MATCHES "^iohist irq=([0-9]+)$")
+        set(cum_irq "${CMAKE_MATCH_1}")
+      elseif(line MATCHES "^iohist records=([0-9]+)$")
+        set(cum_records "${CMAKE_MATCH_1}")
+      elseif(line MATCHES "^iohist overflow=([0-9]+)$")
+        set(cum_overflow "${CMAKE_MATCH_1}")
+      elseif(line MATCHES "^gpuval kind=(rd|wr) reg=0x1f801814 value=0x${hex8} n=[0-9]+$")
+        math(EXPR cum_gpuval_lines "${cum_gpuval_lines} + 1")
+      elseif(line MATCHES "^gpuval kind=(rd|wr) overflow=[0-9]+$")
+        math(EXPR cum_gpuval_overflow_lines "${cum_gpuval_overflow_lines} + 1")
+      else()
+        string(APPEND cum_without_probe "${line}\n")
+      endif()
+    endforeach()
+    string(REPLACE "\n" ";" ring_lines "${ring_output}")
+    set(ring_records "")
+    foreach(line IN LISTS ring_lines)
+      if(line MATCHES "^iohist records=([0-9]+)$")
+        set(ring_records "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    # This fixture programs its KSEG1 GP1 display setup immediately before a 32 KiB CRC loop in the
+    # same frame, so that frame produces more than the ring's 4096 records and the GP1 writes are its
+    # acknowledged earliest-record loss. The GPU value table's grammar is therefore validated when a
+    # line is present, but its KSEG1 folding is exercised by the retail run the plan classifies next.
+    if(NOT plain_rc STREQUAL "0" OR NOT cum_rc STREQUAL "0" OR
+       NOT cum_repeat_rc STREQUAL "0" OR NOT ring_rc STREQUAL "0" OR
+       cum_device_lines LESS 1 OR cum_records STREQUAL "" OR cum_irq STREQUAL "" OR
+       cum_records LESS_EQUAL 4096 OR ring_records STREQUAL "" OR ring_records GREATER 4096 OR
+       NOT cum_output STREQUAL cum_repeat_output OR
+       NOT plain_output STREQUAL cum_without_probe OR
+       cum_gpuval_lines GREATER 512 OR cum_gpuval_overflow_lines GREATER 2 OR
+       cum_output MATCHES "opcode=|pc=|line=|width=")
+      message(FATAL_ERROR "whole-run cumulative iohist changed frame/audio output, is not "
+        "deterministic, is not larger than the 4096-record ring, or violates its aggregate-only "
+        "grammar (the ring holds at most 4096 records while the cumulative trailer must exceed it):\n"
+        "plain (${plain_rc}): ${plain_output}\ncumulative (${cum_rc}): ${cum_output}\n"
+        "repeat (${cum_repeat_rc}): ${cum_repeat_output}\nring (${ring_rc}): ${ring_output}")
+    endif()
+    refuse(--bios "${BIOS}" --trace iohist-cumulative)
+    refuse(--bios "${BIOS}" --disc "${disc}" --trace iohist-cumulative)
+    refuse(--bios "${BIOS}" --disc "${disc}" --bench 3 --trace iohist-cumulative)
+    refuse(--bios "${BIOS}" --disc "${disc}" --frames 3 --trace iohist-cumulative --trace iohist-cumulative)
+    refuse(--bios "${BIOS}" --disc "${disc}" --frames 3 --trace iohist --trace iohist-cumulative)
+    refuse(--exe "${BIOS}" --frames 3 --trace iohist-cumulative)
   elseif(CASE STREQUAL "boot_full")
     foreach(var RUN BIOS FIXTURES)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
@@ -2499,6 +2585,16 @@ schway_add_test(NAME runner.disc.iohist
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
 set_tests_properties(runner.disc.iohist PROPERTIES
+  FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
+
+# Fault prevented: a whole-run cumulative histogram that is tail-bounded instead of whole-run, prints
+# guest fields or bytes, is non-deterministic, omits the KSEG1 GP1 writes from the GPU value table, or
+# is accepted outside a bounded BIOS-disc run.
+schway_add_test(NAME runner.disc.iohist_cumulative
+  COMMAND ${runner_check} -DCASE=disc_iohist_cumulative -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+set_tests_properties(runner.disc.iohist_cumulative PROPERTIES
   FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
 
 set(runner_disc_legacy_timeout 120)

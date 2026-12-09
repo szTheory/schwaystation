@@ -81,7 +81,10 @@
  * explicit --frames cap, it prints the tail at that cap. Early completion does not print a cap tail.
  * Records use twelve tab-separated fields (trace.h). --trace iohist instead aggregates the ring into
  * one count line per (device, register address) pair and a records trailer, for a frame-bounded
- * BIOS-disc run only; it prints no pc, opcode, value or line field. An --exe run that ends with a
+ * BIOS-disc run only; it prints no pc, opcode, value or line field. --trace iohist-cumulative drains
+ * the ring once per frame into a whole-run accumulator plus a bounded GPU register-value table, so
+ * its records trailer is not capped at 4096; it is also legal only for a frame-bounded BIOS-disc run.
+ * An --exe run that ends with a
  * non-zero count of accesses to devices that are not built prints one
  * "unbuilt dev=<device> n=<count> last_pc=0x<pc>" line.
  *
@@ -196,7 +199,7 @@ static const char synopsis_rest[] =
     "  --exe FILE         load a PS-EXE and run it (600 frames unless --frames or --bench)\n"
     "  --tty              print guest text as tty lines; needs --exe or --bios\n"
     "  --stop-on mailbox  end the run when the program's mailbox says done or fault; needs --exe or --disc\n"
-    "  --trace first-fault|iohist  bounded tail or aggregate device-register histogram (BIOS-disc: --frames)\n"
+    "  --trace first-fault|iohist|iohist-cumulative  bounded tail, ring histogram or whole-run histogram (BIOS-disc: --frames)\n"
     "  --no-stop-on-fault   keep running after the program's first fault; needs --exe\n"
     "  --probe FILE       print PS-EXE or disc metadata; runs nothing\n"
     "  --metadata-ledger CSV and --metadata-dat DAT  reveal identity only on exact match\n"
@@ -433,6 +436,7 @@ typedef struct options {
     int stop_mailbox;  /* --stop-on mailbox */
     int trace;         /* --trace first-fault, or any --trace mode */
     int trace_iohist;  /* --trace iohist selects the device-register histogram */
+    int trace_iohist_cumulative; /* --trace iohist-cumulative selects the whole-run accumulator */
     int keep_going;    /* --no-stop-on-fault */
     uint32_t region;
     int printed; /* --help or --version ran; nothing else to do */
@@ -968,11 +972,13 @@ static int parse_options(int argc, char **argv, options *o)
                 return usage("give --trace once");
             }
             if (value == NULL ||
-                (strcmp(value, "first-fault") != 0 && strcmp(value, "iohist") != 0)) {
-                return usage("--trace needs first-fault or iohist");
+                (strcmp(value, "first-fault") != 0 && strcmp(value, "iohist") != 0 &&
+                 strcmp(value, "iohist-cumulative") != 0)) {
+                return usage("--trace needs first-fault, iohist or iohist-cumulative");
             }
             o->trace = 1;
             o->trace_iohist = strcmp(value, "iohist") == 0;
+            o->trace_iohist_cumulative = strcmp(value, "iohist-cumulative") == 0;
             i++;
         } else if (strcmp(arg, "--no-stop-on-fault") == 0) {
             o->keep_going = 1;
@@ -1129,6 +1135,11 @@ static int parse_options(int argc, char **argv, options *o)
     if (o->trace_iohist &&
         (o->exe != NULL || o->bench || o->bios == NULL || o->disc == NULL || o->frames == 0u)) {
         return usage("--trace iohist needs --bios, --disc and explicit --frames, not --exe or --bench");
+    }
+    if (o->trace_iohist_cumulative &&
+        (o->exe != NULL || o->bench || o->bios == NULL || o->disc == NULL || o->frames == 0u)) {
+        return usage("--trace iohist-cumulative needs --bios, --disc and explicit --frames, "
+                     "not --exe or --bench");
     }
     if (o->trace && o->exe == NULL &&
         !(o->bios != NULL && o->disc != NULL && o->frames != 0u && !o->bench)) {
@@ -2250,6 +2261,7 @@ static int run(const options *opt)
     int ended = 0;           /* the loop ended before the frame cap, by a stop of any kind */
     int faulted = 0;         /* the core stopped the run on the program's first fault */
     int bios_disc_trace = opt->trace && opt->bios != NULL && opt->disc != NULL;
+    int trace_aggregate = opt->trace_iohist || opt->trace_iohist_cumulative;
     int trace_printed = 0;
     schway_budget budget;    /* EXE and opted-in BIOS-disc runs use schway_run */
     memset(&budget, 0, sizeof budget);
@@ -2265,6 +2277,16 @@ static int run(const options *opt)
     schway__sha256 audio_digest;
     if (opt->hash_audio) {
         schway__sha256_init(&audio_digest);
+    }
+    /* The whole-run accumulator is fed one frame at a time; it is NULL unless the cumulative mode
+       was asked for. A failed allocation leaves status non-OK, so the loop below does not run. */
+    schway__trace_cumulative *cumulative = NULL;
+    if (opt->trace_iohist_cumulative) {
+        cumulative = schway__trace_cumulative_create();
+        if (cumulative == NULL) {
+            fprintf(stderr, "schwaystation-run: out of memory\n");
+            status = SCHWAY__EXIT_FAILURE;
+        }
     }
     for (uint32_t n = 1; n <= opt->frames && status == SCHWAY__EXIT_OK; n++) {
         if (opt->inputs != NULL) {
@@ -2306,6 +2328,11 @@ static int run(const options *opt)
         res.size = (uint32_t)sizeof res;
         st = (opt->exe != NULL || bios_disc_trace) ?
              schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
+        /* Drain the ring once per consumed frame so the histogram is whole-run, not the tail. */
+        if (cumulative != NULL && schway__trace_cumulative_drain(cumulative, inst) != 0) {
+            fprintf(stderr, "schwaystation-run: cannot read the trace ring\n");
+            status = SCHWAY__EXIT_FAILURE;
+        }
         if (opt->bench) {
             samples[ran] = schway__bench_us(schway__clock_ns() - start_ns);
         }
@@ -2385,7 +2412,7 @@ static int run(const options *opt)
     /* No done or fault status by the frame cap is a hang. */
     if (status == SCHWAY__EXIT_OK && opt->stop_mailbox && !ended) {
         printf("hang frames=%lu pc=0x%08lx\n", (unsigned long)ran, (unsigned long)guest_pc(inst));
-        if (opt->trace && !opt->trace_iohist) {
+        if (opt->trace && !trace_aggregate) {
             print_tail(inst);
             trace_printed = 1;
         }
@@ -2396,11 +2423,11 @@ static int run(const options *opt)
     }
     /* A run that went on past its first fault (--no-stop-on-fault) still names it. */
     if ((faulted || opt->keep_going) && print_fault(inst) && opt->trace &&
-        !opt->trace_iohist && !trace_printed) {
+        !trace_aggregate && !trace_printed) {
         print_tail(inst);
         trace_printed = 1;
     }
-    if (bios_disc_trace && !opt->trace_iohist && !trace_printed && !opt->stop_mailbox && !ended &&
+    if (bios_disc_trace && !trace_aggregate && !trace_printed && !opt->stop_mailbox && !ended &&
         ran == opt->frames) {
         print_tail(inst);
         trace_printed = 1;
@@ -2412,6 +2439,15 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
     }
+    /* The cumulative aggregate is the whole-run diagnostic; emit it once at run end. */
+    if (opt->trace_iohist_cumulative &&
+        schway__trace_cumulative_write(cumulative, stdout) != 0) {
+        fprintf(stderr, "schwaystation-run: cannot format the cumulative trace histogram\n");
+        if (status == SCHWAY__EXIT_OK) {
+            status = SCHWAY__EXIT_FAILURE;
+        }
+    }
+    schway__trace_cumulative_destroy(cumulative);
     if (status == SCHWAY__EXIT_OK && exit_code != 0u) {
         printf("exit code=0x%02lx\n", (unsigned long)exit_code);
         status = SCHWAY__EXIT_FIXTURE;
