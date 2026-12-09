@@ -309,6 +309,11 @@ static void sector_interrupt(schway *inst)
 static void sector_store(struct schway__cdrom *cd, const uint8_t sector[2352], uint32_t lba,
                          uint32_t size)
 {
+    /* The controller's RDDATA buffer holds one sector: a delivery while the host
+       is part-way through the previous sector replaces it, and the unread tail is
+       lost. A sector the host has not started (offset 0) still queues, which is
+       the bounded ring's job (docs/hardware/cdrom.md, RDDATA delivery). */
+    uint32_t was_reading = cd->sector_count != 0u && cd->sector_offset > 0u;
     if (cd->sector_count != 0u && cd->sector_offset >= cd->sector_size[cd->sector_head]) {
         sector_pop_oldest(cd);
     }
@@ -318,6 +323,11 @@ static void sector_store(struct schway__cdrom *cd, const uint8_t sector[2352], u
     cd->sector_lba[tail] = lba;
     cd->sector_size[tail] = size;
     cd->sector_count++;
+    if (was_reading != 0u) {
+        cd->sector_head = tail;
+        cd->sector_offset = 0u;
+        cd->sector_count = 1u;
+    }
 }
 
 void schway__cdrom_sector_seek(schway *inst)

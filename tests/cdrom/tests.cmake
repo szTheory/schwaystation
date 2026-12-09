@@ -36,6 +36,13 @@ schway_add_test(NAME cdrom.data_read_int1_only
   COMMAND schwaystation-test-cdrom data-read-int1-only
   LABELS disc portable TIMEOUT 10)
 
+# Fault prevented: a new sector delivery leaves the RDDATA cursor in the previous
+# sector's unread tail, so the next header read returns garbage and the retail
+# CD driver re-seeks the same LBA forever.
+schway_add_test(NAME cdrom.sector_buffer_replace
+  COMMAND schwaystation-test-cdrom sector-buffer-replace
+  LABELS disc portable TIMEOUT 10)
+
 # Fault prevented: a command written while BUSYSTS is clear but a second
 # response is pending is dropped, leaving the BIOS polling a completion that
 # never arrives after the post-GetID directory walk.

@@ -484,10 +484,7 @@ static void test_readn_status_acceptance(void)
     schway_destroy(inst);
 }
 
-/* A Mode 2 data sector whose submode sets EOF (bit 0) or EOR (bit 7) ends a
-   file: the controller reports INT4 data end after that sector's INT1, using
-   the same one-pending deferral (docs/hardware/cdrom.md; PSX-SPU-CDROM-AND-MDEC
-   sections 2.2 and 2.6). */
+/* Start a ReadN at LBA 0 after a Setloc and take the INT3 acknowledgement. */
 static void start_read_at_zero(schway *inst)
 {
     setloc_start(inst);
@@ -557,6 +554,44 @@ static void test_data_read_int1_only(void)
     CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
     acknowledge(inst, 1u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+}
+
+/* The controller's RDDATA buffer holds one sector: a delivery while the host
+   is part-way through the previous sector replaces it, so the next read starts
+   at the new sector rather than the old sector's unread tail. The retail CD
+   driver reads a 12-byte header then a 2048-byte payload and never reads the
+   280-byte ECC tail; without this rule the next header read returns that tail
+   as garbage, the position check fails, and the game re-seeks forever. */
+static void test_new_sector_replaces_partial_read(void)
+{
+    struct test_disc host;
+    schway *inst = make_pal_data_disc(&host);
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(inst->cdrom.sector_count, 1u);
+    CHECK_EQ_U64(inst->cdrom.sector_lba[inst->cdrom.sector_head], 0u);
+    wr8(inst, 0u, 0u);
+    wr8(inst, 3u, 0x80u); /* BFRD enables RDDATA reads. */
+    (void)rd8(inst, 2u);
+    (void)rd8(inst, 2u);
+    CHECK_EQ_U64(inst->cdrom.sector_offset, 2u);
+    acknowledge(inst, 1u);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(inst->cdrom.sector_count, 1u);
+    CHECK_EQ_U64(inst->cdrom.sector_offset, 0u);
+    CHECK_EQ_U64(inst->cdrom.sector_lba[inst->cdrom.sector_head], 1u);
+    schway_destroy(inst);
+
+    /* A sector the host has not started still queues behind the current one. */
+    inst = make_pal_data_disc(&host);
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    acknowledge(inst, 1u);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(inst->cdrom.sector_count, 2u);
+    CHECK_EQ_U64(inst->cdrom.sector_offset, 0u);
+    CHECK_EQ_U64(inst->cdrom.sector_lba[inst->cdrom.sector_head], 0u);
     schway_destroy(inst);
 }
 
@@ -1525,6 +1560,8 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "command") == 0) {
         test_command();
         test_command_matrix();
+    } else if (strcmp(argv[1], "sector-buffer-replace") == 0) {
+        test_new_sector_replaces_partial_read();
     } else if (strcmp(argv[1], "data-read-int1-only") == 0) {
         test_data_read_int1_only();
     } else if (strcmp(argv[1], "post-getid-wait") == 0) {

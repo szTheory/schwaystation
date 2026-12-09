@@ -183,7 +183,10 @@ Opening the lid cancels active reads, play and seek, sets sticky ShellOpen and q
 `08h`. Nop clears ShellOpen after the host closes the lid. ReadN/ReadS and Play request one sector per 451,584 cycles,
 halved at double speed. Host callbacks run only while a public run call advances the instance. The bounded eight-slot
 ring overwrites its oldest sector on overrun; RDDATA reads use the 800h or 924h window selected by Setmode, advance the
-oldest-sector cursor, and repeat the documented tail byte after a window is consumed. BFRD gates reads and DRQ status.
+oldest-sector cursor, and repeat the documented tail byte after a window is consumed. A delivery while the host is
+part-way through the current sector replaces it: the cursor moves to the new sector and the unread tail is lost, which
+is what the controller's single-sector buffer does. A sector the host has not started still queues in the ring. BFRD
+gates reads and DRQ status.
 Starting ReadN/ReadS discards a raw target sector cached for GetlocL, so the first RDDATA bytes come from a sector
 delivered by the active read.
 At most one INT1 waits behind an already queued interrupt. A data read raises INT1 per sector and no other
