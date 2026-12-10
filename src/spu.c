@@ -103,7 +103,7 @@ static uint16_t spu_register_value(const schway *inst, uint32_t address)
         if (mode == 1u && inst->spu.transfer_count != 0u) {
             value |= 0x0400u;
         }
-        if (mode == 2u && inst->spu.transfer_count == 0u) {
+        if (mode == 2u && inst->spu.transfer_count < SCHWAY__SPU_FIFO_HALFWORDS) {
             value |= 0x0100u;
         } else if (mode == 3u) {
             value |= 0x0200u;

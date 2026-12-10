@@ -721,6 +721,11 @@ static void check_manual_fifo_and_ram_transfer(void)
     CHECK((schway__spu_reg_peek(inst, 0x1F801DAEu) & 0x0100u) != 0u);
     for (uint32_t i = 0u; i < SCHWAY__SPU_FIFO_HALFWORDS; i++) {
         spu_write16(inst, 0x1F801DA8u, (uint16_t)(0xC000u + i));
+        if (i == 0u) {
+            /* Availability, not emptiness: one pre-loaded halfword still
+               leaves room for a RAM-to-SPU DMA. */
+            CHECK((schway__spu_reg_peek(inst, 0x1F801DAEu) & 0x0100u) != 0u);
+        }
     }
     CHECK_EQ_U64(inst->spu.transfer_count, SCHWAY__SPU_FIFO_HALFWORDS);
     CHECK_EQ_U64(schway__spu_reg_peek(inst, 0x1F801DAEu) & 0x0100u, 0u);
