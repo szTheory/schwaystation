@@ -38,13 +38,13 @@ def load_module(name, path):
 generator = load_module("schwaystation_gen_disc", generator_path)
 edc_reference = load_module("schwaystation_gen_ecm", generator_path.with_name("gen_ecm.py"))
 DEFAULT_WORK_ROOT = PROJECT_ROOT / "build" / "phase18-media-parity"
-HISTORICAL_RUN = 46444103198
-HISTORICAL_HEAD = "18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5"
+HISTORICAL_RUN = 48622795972
+HISTORICAL_HEAD = "e6b1afedb5bd4117d22829a198478e4cd914e809"
 HISTORICAL_ARTIFACT = "hashes-linux-x64"
-HISTORICAL_ARTIFACT_ID = 15392130194
-HISTORICAL_ARTIFACT_SHA256 = "7b9b431d77169972d3bb0b9e9ece867bc6f5f9f195ff2c2ab3adb21e92c75b7d"
-HISTORICAL_OPENBIOS_JOB = 141936832542
-HISTORICAL_LINUX_JOB = 141938222607
+HISTORICAL_ARTIFACT_ID = 16444902706
+HISTORICAL_ARTIFACT_SHA256 = "062ac3b4f34649b21abcb93353f434df9e68e52b3a024017c0f538da0d9b9202"
+HISTORICAL_OPENBIOS_JOB = 149425486159
+HISTORICAL_LINUX_JOB = 149425696078
 HISTORICAL_FIXTURE_PATHS = (
     "SYSTEM.CNF", "SYSTEM.CNF.playlist", "disc_boot.bin", "disc_boot.chd",
     "disc_boot.cue", "disc_boot.exe", "disc_boot.xml", "disc_boot_legacy.ccd",
@@ -78,8 +78,8 @@ NEW_PLAYABLE_FIXTURE_PATHS = (
 HISTORICAL_PROVENANCE_KEYS = (
     "run", "head", "attempt", "openbios_job", "linux_x64_job", "artifact",
     "artifact_id", "artifact_sha256", "raw_hashes_sha256", "runner_image",
-    "runner_image_version", "runner_os", "psxavenc_commit", "ffmpeg_package",
-    "ffmpeg_libraries",
+    "runner_image_version", "runner_os", "psxavenc_commit", "ffmpeg_version",
+    "encoder_fingerprint",
 )
 EXPECTED_LGPL_OPTIONS = (
     "--disable-gpl", "--disable-nonfree", "--disable-version3", "--disable-autodetect",
@@ -290,8 +290,11 @@ def collect_historical_identity(*, download_archive=False, work_root=DEFAULT_WOR
             artifact.get("digest") != f"sha256:{HISTORICAL_ARTIFACT_SHA256}"):
         raise MediaVerificationError("historical text artifact ID, availability or digest changed")
 
-    producer_log = normalize_job_log(gh_job_log(HISTORICAL_OPENBIOS_JOB))
-    linux_log = normalize_job_log(gh_job_log(HISTORICAL_LINUX_JOB))
+    # The linux-x64 job builds the fixture media with the pinned encoder and generator; the openbios job builds the
+    # BIOS. The log must show that pinned encoder source, the encoder's own fingerprint for the pinned FFmpeg
+    # version, and the generator's coverage line.
+    producer_log = normalize_job_log(gh_job_log(HISTORICAL_LINUX_JOB))
+    linux_log = producer_log
     image_match = re.search(r"Image: (ubuntu-26[.]04)\s+Version: ([0-9.]+)", producer_log)
     if not image_match:
         raise MediaVerificationError("historical producer log does not identify its Ubuntu runner image/version")
@@ -300,20 +303,19 @@ def collect_historical_identity(*, download_archive=False, work_root=DEFAULT_WOR
         raise MediaVerificationError("historical producer log does not identify Ubuntu 26.04.1 LTS")
     pins = history_pin_rows()
     psxavenc_commit = pins["psxavenc"][1]
-    if (f"psxavenc-{psxavenc_commit}" not in producer_log or
-            "python3 tools/gen_disc.py --output-dir build/disc-media --encoder build/psxavenc/psxavenc" not in producer_log):
-        raise MediaVerificationError("historical media producer log does not show the pinned encoder/generator")
-    package_version = "7:8.0.1-3ubuntu2"
-    packages = ("libavformat-dev", "libavcodec-dev", "libavutil-dev", "libswresample-dev", "libswscale-dev")
-    for package in packages:
-        if not re.search(rf"Setting up {re.escape(package)}:[^ ]+ \({re.escape(package_version)}\)", producer_log):
-            raise MediaVerificationError(f"historical producer log lacks exact package identity for {package}")
-    versions = {}
-    for library in ("libavformat", "libavcodec", "libavutil", "libswresample", "libswscale"):
-        found = re.findall(rf"Found {library}, version ([0-9.]+)", producer_log)
-        if len(found) != 1:
-            raise MediaVerificationError(f"historical producer log lacks one CMake version for {library}")
-        versions[library] = found[0]
+    ffmpeg_version = pins["ffmpeg-fixture-8.0.3"][1]
+    if f"psxavenc-{psxavenc_commit}" not in producer_log:
+        raise MediaVerificationError("historical media producer log does not show the pinned encoder source")
+    fingerprints = re.findall(
+        r'\{"encoder_fingerprint": "([0-9a-f]{64})", "ffmpeg_version": "([0-9.]+)", '
+        r'"psxavenc_help_exit_status": 1, "runtime_launcher": ""\}', producer_log)
+    if len(fingerprints) != 1:
+        raise MediaVerificationError("historical producer log lacks one pinned encoder fingerprint")
+    encoder_fingerprint, logged_ffmpeg_version = fingerprints[0]
+    if logged_ffmpeg_version != ffmpeg_version:
+        raise MediaVerificationError("historical media producer built a different FFmpeg version")
+    if not re.search(r"disc media coverage: XA=\d+, CD-DA=\d+, STR=\d+ frames", producer_log):
+        raise MediaVerificationError("historical media producer log does not show the generator's coverage line")
     if f"name: {HISTORICAL_ARTIFACT}" not in linux_log or f"Artifact ID {HISTORICAL_ARTIFACT_ID}" not in linux_log:
         raise MediaVerificationError("successful Linux job log does not identify the historical hashes artifact")
     if f"SHA256 digest of uploaded artifact is {HISTORICAL_ARTIFACT_SHA256}" not in linux_log:
@@ -333,10 +335,10 @@ def collect_historical_identity(*, download_archive=False, work_root=DEFAULT_WOR
         "runner_image_version": image_match.group(2),
         "runner_os": runner_os,
         "psxavenc_commit": psxavenc_commit,
-        "ffmpeg_package": package_version,
-        "ffmpeg_libraries": versions,
-        "historical_encoder_command": "cmake -DOUTPUT=build/psxavenc -DBUILD_ROOT=build/pins/psxavenc -P cmake/Psxavenc.cmake",
-        "historical_generation_command": "python3 tools/gen_disc.py --output-dir build/disc-media --encoder build/psxavenc/psxavenc",
+        "ffmpeg_version": ffmpeg_version,
+        "encoder_fingerprint": encoder_fingerprint,
+        "historical_encoder_command": "tools/build-fixture-media.sh build/ci/phase18-media-tools build/ci/disc-media",
+        "historical_generation_command": "python3 tools/gen_disc.py --output-dir build/ci/disc-media --encoder build/ci/phase18-media-tools/bin/psxavenc",
     }
     if download_archive:
         scratch = pathlib.Path(work_root) / "scratch"
@@ -365,7 +367,6 @@ def collect_historical_identity(*, download_archive=False, work_root=DEFAULT_WOR
 
 
 def baseline_headers(identity):
-    libraries = ",".join(f"{name}:{version}" for name, version in sorted(identity["ffmpeg_libraries"].items()))
     return {
         "schema": "schwaystation-media-expected-v1",
         "run": str(identity["run"]),
@@ -381,14 +382,27 @@ def baseline_headers(identity):
         "runner_image_version": identity["runner_image_version"],
         "runner_os": identity["runner_os"],
         "psxavenc_commit": identity["psxavenc_commit"],
-        "ffmpeg_package": identity["ffmpeg_package"],
-        "ffmpeg_libraries": libraries,
+        "ffmpeg_version": identity["ffmpeg_version"],
+        "encoder_fingerprint": identity["encoder_fingerprint"],
         "row_count": str(len(HISTORICAL_FIXTURE_PATHS)),
     }
 
 
+def historical_rows(text):
+    # The artifact also carries the playable fixture added after the frozen rows; the baseline projects only the
+    # frozen paths, so the inventory check accepts exactly that known extra set.
+    rows = parse_fixture_rows(text, require_complete=False)
+    expected = set(HISTORICAL_FIXTURE_PATHS)
+    missing = sorted(expected - set(rows))
+    extra = sorted(set(rows) - expected)
+    if missing or extra != sorted(NEW_PLAYABLE_FIXTURE_PATHS):
+        raise MediaVerificationError(
+            f"historical fixture inventory mismatch: missing={missing}, extra={extra}")
+    return rows
+
+
 def render_baseline(identity, original_text):
-    rows = parse_fixture_rows(original_text)
+    rows = historical_rows(original_text)
     headers = baseline_headers(identity)
     lines = [f"# {key}={value}" for key, value in headers.items()]
     lines.extend(f"fixture {path} sha256 {rows[path]}" for path in HISTORICAL_FIXTURE_PATHS)
@@ -411,7 +425,8 @@ def import_media_baseline(baseline_path, work_root):
     immutable_write(history_root / "artifact.identity.json", identity_payload)
     immutable_write(baseline_path, baseline_payload)
     baseline_headers_out, baseline_rows = parse_baseline_text(baseline_payload.decode("ascii"))
-    if baseline_rows != parse_fixture_rows(original_text):
+    artifact_rows = historical_rows(original_text)
+    if baseline_rows != {path: artifact_rows[path] for path in HISTORICAL_FIXTURE_PATHS}:
         raise MediaVerificationError("historical projection changed fixture hashes")
     print(json.dumps({
         "baseline": baseline_path.relative_to(PROJECT_ROOT).as_posix(),
@@ -1181,12 +1196,8 @@ class MediaNormalizationTests(unittest.TestCase):
             "runner_image_version": "20261122.9.1",
             "runner_os": "Ubuntu 26.04.1 LTS",
             "psxavenc_commit": "bdc24e897ed09d2fd3d64cdbadc625b0673c76db",
-            "ffmpeg_package": "7:8.0.1-3ubuntu2",
-            "ffmpeg_libraries": {
-                "libavcodec": "62.11.100", "libavformat": "62.3.100",
-                "libavutil": "60.8.100", "libswresample": "6.1.100",
-                "libswscale": "9.1.100",
-            },
+            "ffmpeg_version": "8.0.3",
+            "encoder_fingerprint": "0" * 64,
         }
         rows = "\n".join(f"fixture {path} sha256 {'0' * 64}" for path in HISTORICAL_FIXTURE_PATHS)
         return render_baseline(identity, rows).decode("ascii")
@@ -1317,7 +1328,7 @@ class MediaNormalizationTests(unittest.TestCase):
         lines = baseline.splitlines()
         with self.assertRaisesRegex(MediaVerificationError, "historical fixture inventory mismatch"):
             parse_baseline_text("\n".join(lines[:-1]) + "\n")
-        without_provenance = "\n".join(line for line in lines if not line.startswith("# ffmpeg_package="))
+        without_provenance = "\n".join(line for line in lines if not line.startswith("# ffmpeg_version="))
         with self.assertRaisesRegex(MediaVerificationError, "historical baseline provenance missing"):
             parse_baseline_text(without_provenance)
 

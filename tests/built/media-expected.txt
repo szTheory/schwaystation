@@ -1,19 +1,19 @@
 # schema=schwaystation-media-expected-v1
-# run=46444103198
-# head=18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5
+# run=48622795972
+# head=e6b1afedb5bd4117d22829a198478e4cd914e809
 # attempt=1
-# openbios_job=141936832542
-# linux_x64_job=141938222607
+# openbios_job=149425486159
+# linux_x64_job=149425696078
 # artifact=hashes-linux-x64
-# artifact_id=15392130194
-# artifact_sha256=7b9b431d77169972d3bb0b9e9ece867bc6f5f9f195ff2c2ab3adb21e92c75b7d
-# raw_hashes_sha256=964aaf2c1032d9a4f4a1b984cc98d0d818bdfba7f77381b5fee109f3f525ef16
+# artifact_id=16444902706
+# artifact_sha256=062ac3b4f34649b21abcb93353f434df9e68e52b3a024017c0f538da0d9b9202
+# raw_hashes_sha256=2abeffb62e21f90a2fc055e796462463673d3fabc86339d2b463deddfdcd08bf
 # runner_image=ubuntu-26.04
-# runner_image_version=20261122.9.1
+# runner_image_version=20261207.23.1
 # runner_os=Ubuntu 26.04.1 LTS
 # psxavenc_commit=bdc24e897ed09d2fd3d64cdbadc625b0673c76db
-# ffmpeg_package=7:8.0.1-3ubuntu2
-# ffmpeg_libraries=libavcodec:62.11.100,libavformat:62.3.100,libavutil:60.8.100,libswresample:6.1.100,libswscale:9.1.100
+# ffmpeg_version=8.0.3
+# encoder_fingerprint=7d58c0bafc9c6ab8483c8d59db3763f2e5c710c6efa64d6de1ebf9208bf5e60f
 # row_count=73
 fixture SYSTEM.CNF sha256 a3a9b3b4fa6a886b3704102fa9f641706f7a117cd6996c80e8846d8a32930a26
 fixture SYSTEM.CNF.playlist sha256 265962ad1528daa85ccd6667eda06f49b4e2731234ff48efa6e40f5c21275452
@@ -49,7 +49,7 @@ fixture disc_boot_track02.bin sha256 519d5428f857a2aa823d3f970448e72c04f83ad02ba
 fixture dma_chain.exe sha256 0123bee90b6c56a2e17a5dacaa192f7621d29abe850a10fc153ce89aedf9602a
 fixture exc_default.exe sha256 bbd81f1084e9f2eadf7014db1a89d5e4125da0041868d28df4b980c1af80f3d9
 fixture exc_handler.exe sha256 ccfbd71728dd50c7eb2384fed44bb56efe185dd6a98190775756ff4786153d31
-fixture exc_matrix.exe sha256 185e8b3a7e590aafe8db4c942aa9c96d185d03d6046aa8ea9c69f049d85fabea
+fixture exc_matrix.exe sha256 33a666e3c415d479783925aeda33a1d0ddebcb695b29f721b0a6ed7ad208976d
 fixture exit_port.exe sha256 62756c6b7f3392bf111abba968b0e24e638fbfcbc54f7d52642636fbc222540e
 fixture exit_port_fail.exe sha256 946f234f2e6eee530494e481f7969b8ce31db7a5a373292dbee2d5c21e5f44b6
 fixture fault_cop_unusable.exe sha256 f5dc6b5d7985a7cc6fba432bbb2079fc1998ea0ee1210687d841d5c3ee9bd281

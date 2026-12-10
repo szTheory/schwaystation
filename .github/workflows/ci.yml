@@ -496,8 +496,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >-
           python3 tests/fixtures/media_generator.py tools/gen_disc.py --import-baseline
-          --historical-run 46444103198 --historical-artifact hashes-linux-x64
-          --historical-head 18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5
+          --historical-run 48622795972 --historical-artifact hashes-linux-x64
+          --historical-head e6b1afedb5bd4117d22829a198478e4cd914e809
           --baseline tests/built/media-expected.txt --work-root build/phase18-media-parity
       - name: Stable state size preflight
         if: matrix.os == 'linux' && matrix.arch == 'x64'
