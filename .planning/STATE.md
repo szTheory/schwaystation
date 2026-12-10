@@ -5448,3 +5448,28 @@ unchanged because the perf fixtures do not touch the CD path. Remaining: confirm
 `0eef5ad9`, mark PR #55 ready, `gh pr merge --auto --squash`, merge the release PR, confirm the release workflow,
 then the v3.0 milestone audit, completion and cleanup. The GitHub API rate limit is shared and has been exhausted
 twice; wait for the hourly reset before bursts of `gh` calls.
+
+### Phase 19 blocker: frozen media baseline vs. a changed bus fixture (2026-12-10)
+
+The hosted `fixtures.disc.media_reproducible` fails on `exc_matrix.exe`: the phase's bus change (empty expansion
+reads return all ones; an instruction fetch still faults) required `tests/fixtures/src/exc_matrix.asm` to move its
+data read from `1F000000h` to `1F900000h`, and that fixture is part of the frozen `tests/built/media-expected.txt`
+baseline. The disc-boot fixture is untouched (its earlier edit was reverted). The media test compares the generated
+media to the baseline imported from historical run 46444103198, so a changed first-party fixture cannot pass without
+a new historical artifact. The import verifies the historical run is a successful pull_request run with successful
+openbios and linux-x64 jobs, so the re-pin needs a producer run.
+
+Re-pin plan (not started; needs a fresh context):
+1. Producer run: on the linux-x64 lane only, allow `fixtures.disc.media_reproducible` to skip for one run (add it to
+   the "Every test ran" allowance for ubuntu-26.04, or register it with `SKIP_RETURN_CODE 77` on that lane), push,
+   and let the run succeed so it uploads `hashes-linux-x64`. Restore the gate immediately after.
+2. Import the new artifact:
+   `python3 tests/fixtures/media_generator.py tools/gen_disc.py --import-baseline --historical-run <run>
+   --historical-artifact hashes-linux-x64 --historical-head <head> --baseline tests/built/media-expected.txt
+   --work-root build/phase18-media-parity`.
+3. Update `tests/fixtures/media_generator.py`'s HISTORICAL_RUN/HISTORICAL_HEAD/HISTORICAL_ARTIFACT_ID/
+   HISTORICAL_ARTIFACT_SHA256 and the workflow's `--import-baseline` arguments to the producer run.
+4. Push; the next run must pass the media test against the new baseline, then merge PR #55, release, and close v3.0.
+
+Everything else on head `b78cfb20` is green: wasm32, perf, the nightly full vectors and `cdrom.reference.controls`,
+the disc and libretro suites (including the frozen `disc_control`), the focused compat set, and the local workflow.
