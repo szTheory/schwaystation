@@ -26,7 +26,7 @@ available or required. A one-title pass does not establish broad compatibility o
 
 - [x] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence; goal-backward verification passed 22/22, TUNE-10 closed on a measured 2,485-second route, and release v0.17.0 completed. (released 2026-11-30)
 - [x] **Phase 18: An owned game plays in RetroArch CI** - One generated homebrew disc boots, responds to input, moves and sounds, with deterministic runner parity. (completed 2026-12-04)
-- [ ] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
+- [x] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
 
 ## Phase Details
 
@@ -136,6 +136,11 @@ Plans:
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
 **Plans**: Plan 19-37 completed its media-free retirement observer after an earlier aborted scratch attempt; its summary preserves both histories. The exact producer root and recorded digest were independently checked. Plan 19-38 owns independent source/controller review, offline preflight, and the single PAL observation. Plan 19-43 follows only when new evidence justifies a local acceptance attempt; Plan 19-07 remains unready until P43 completes with all four same-session gameplay predicates, cleanup, and exact-scope reporting passed. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 failed closed before runner launch or media-byte access. Plan 19-32 returned `uncomparable_window`; Plan 19-33 supplied the fixed handoff/window gates. Plan 19-34 returned `record_invalid` without a vector. Plan 19-35 corrected the bounded output parser and observer controls; its one PAL run exited 0, was reaped in 15,245 ms, and returned `uncomparable_window`, with no activity vector. Its raw streams were discarded and scratch removed. During later recovery from a stale Plan 19-33 checkpoint, one out-of-plan P34 invocation returned a valid window/activity vector; it is recorded in STATE.md and 19-34-VALIDATION.md, does not count toward Plan 19-34 completion, and does not reconstruct Plan 19-35's missing gates. Plan 19-36's plan-bound PAL run produced the complete ReadTOC/SetLoc/IRQ/I_STAT/RFE/generation handoff and final-frame vector; a second out-of-plan recovery observation produced the same vector and is disclosed in 19-36-VALIDATION.md. Neither run established gameplay or a defect. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
+Phase 19 completed on 2026-12-10: Point Blank 3 (Europe) reached interactive gameplay in one bounded private
+RetroArch session with gameplay, input-driven change, picture motion and audible game audio all measured, and one
+exact-scope compatibility row (PAL, CHD) is recorded while every other combination stays unknown. The review, its
+fixes, the local and nightly suites and the exact producer bounds are recorded in `19-REVIEW.md`,
+`19-VERIFICATION.md` and `19-CI-EFFICIENCY.md`.
 - [x] 19-44-PLAN.md
 
 **Wave 1**

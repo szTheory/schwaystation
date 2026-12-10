@@ -74,8 +74,8 @@ measured total at ship.
 
 ### Retail playability and compatibility evidence
 
-- [ ] **RETAIL-01**: One owner-selected retail title reaches interactive gameplay in a local RetroArch session with the owner's BIOS and disc; input changes gameplay, the picture changes over time, and audible output is present. The result is recorded only with the title identity and predicates permitted by `ASSET_POLICY.md`; all commercial bytes, captures and private paths remain local.
-- [ ] **COMPAT-04**: Compatibility reporting records only the retail title and exact profile, media and playability predicates actually measured; every untested title or combination remains `unknown`, and libretro remains experimental until every required capability row passes.
+- [x] **RETAIL-01**: One owner-selected retail title reaches interactive gameplay in a local RetroArch session with the owner's BIOS and disc; input changes gameplay, the picture changes over time, and audible output is present. The result is recorded only with the title identity and predicates permitted by `ASSET_POLICY.md`; all commercial bytes, captures and private paths remain local.
+- [x] **COMPAT-04**: Compatibility reporting records only the retail title and exact profile, media and playability predicates actually measured; every untested title or combination remains `unknown`, and libretro remains experimental until every required capability row passes.
 
 ## Future Requirements
 
@@ -104,8 +104,8 @@ measured total at ship.
 | TUNE-11 | Phase 17 | Complete |
 | PLAY-01 | Phase 18 | Complete |
 | PLAY-02 | Phase 18 | Complete |
-| RETAIL-01 | Phase 19 | Pending |
-| COMPAT-04 | Phase 19 | Pending |
+| RETAIL-01 | Phase 19 | Complete |
+| COMPAT-04 | Phase 19 | Complete |
 
 **Coverage:**
 - v1 requirements: 9 total
