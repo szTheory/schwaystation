@@ -5,14 +5,14 @@ milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 7
-status: in_progress
-stopped_at: "Phase 19 re-pin: host frame-accounting regression fixed; next is the producer run"
-last_updated: "2026-12-10T12:45:00.000Z"
+status: milestone_closeout
+stopped_at: "v0.19.0 released; next is the v3.0 milestone audit, completion and cleanup"
+last_updated: "2026-12-10T22:20:00.000Z"
 last_activity: 2026-12-10
-state_head: a4778a44
+state_head: 3b1052c9
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 71
   completed_plans: 70
   percent: 67
@@ -5574,3 +5574,12 @@ are the known extra set and are projected out of the frozen rows. The temporary 
 Local evidence: the media parity reproduction passes (`a_equals_b`, `a_equals_baseline`, 73 fixtures), the
 generator self-test passes 16/16, and the full workflow passes. Next: push, require the full PR matrix green
 (including `fixtures.disc.media_reproducible` on ubuntu-26.04), then merge PR #55 and the release PR.
+
+### Phase 19 shipped: v0.19.0 released (2026-12-10)
+
+PR #55 merged as `3949113f` after the full matrix (run 48636104729) and Nightly (48635940393) passed; the media
+test passed on ubuntu-26.04 against the re-pinned baseline. Release PR #56 merged as `3b1052c9`, and the release
+workflow (run 48652421757) published v0.19.0 with all 16 archives and SHA256SUMS. The Linux x64 libretro archive
+carries `cores/schwaystation_libretro.so` and `info/schwaystation_libretro.info`.
+
+Next: the v3.0 milestone audit, completion and cleanup.
