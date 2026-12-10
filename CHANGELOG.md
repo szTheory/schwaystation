@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/szTheory/schwaystation/compare/v0.18.0...v0.19.0) (2026-12-10)
+
+
+### Features
+
+* **retail:** one retail game plays locally ([#55](https://github.com/szTheory/schwaystation/issues/55)) ([3949113](https://github.com/szTheory/schwaystation/commit/3949113f28ab94ea1c2825d6819bae843478f689))
+
 ## [0.18.0](https://github.com/szTheory/schwaystation/compare/v0.17.0...v0.18.0) (2026-12-04)
 
 
