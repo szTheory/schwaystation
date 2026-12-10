@@ -2340,6 +2340,8 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     schway *reference = NULL;
     schway_info info;
     schway_run_result result;
+    schway_audio audio;
+    int16_t reference_audio[MAX_PAIRS * 2u];
     uint64_t max_field;
     unsigned char *module_ram;
     uint32_t reset_count = 0u, progress = 0u;
@@ -2392,14 +2394,32 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     CHECK_EQ_U64(result.frame, 0u);
     CHECK(result.ticks >= max_field);
     CHECK(result.ticks < max_field + 1024u);
+    /* The call ran a field without completing it. The host still receives the
+       scanout and the queued audio, so its frame and input accounting stays
+       one call to one frame; read the reference's audio at the same point. */
+    memset(&audio, 0, sizeof audio);
+    audio.size = (uint32_t)sizeof audio;
+    audio.samples = reference_audio;
+    audio.capacity = info.max_audio_frames;
+    CHECK_EQ_U64(schway_get_audio(reference, &audio), SCHWAY_STATUS_OK);
+    ref_convert(reference);
     run_one();
-    CHECK_EQ_U64(video_calls, video_before);
+    CHECK_EQ_U64(video_calls, video_before + 1u);
     CHECK_EQ_U64(video_bad, bad_before);
-    CHECK_EQ_U64(audio_sample_calls, sample_before);
-    CHECK_EQ_U64(audio_batch_calls, batch_before);
+    check_frame("incomplete frame after finite guest reset");
+    CHECK_EQ_U64(got_pairs, audio.written);
+    CHECK_EQ_U64(audio.dropped, 0u);
+    if (single_audio != 0) {
+        CHECK_EQ_U64(audio_sample_calls, sample_before + (unsigned)audio.written);
+        CHECK_EQ_U64(audio_batch_calls, batch_before);
+    } else {
+        CHECK_EQ_U64(audio_sample_calls, sample_before);
+        CHECK_EQ_U64(audio_batch_calls, batch_before + (audio.written != 0u ? 1u : 0u));
+    }
     if (expect_logs != 0) {
-        CHECK_EQ_U64(log_calls, logs_before + 1u);
-        CHECK(strstr(log_message, "state=execution-stop reason=budget") != NULL);
+        CHECK_EQ_U64(log_calls, logs_before + 2u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL ||
+              strstr(log_message, "state=display-disabled") != NULL);
     } else {
         CHECK_EQ_U64(log_calls, logs_before);
     }
@@ -2418,7 +2438,7 @@ static void recovery_run_case(const char *exe_path, uint32_t region, int use_sin
     CHECK(progress != 0u);
 
     CHECK(recovery_check_complete(reference, region, 1u, 1u, 0u,
-                                  "frame after finite guest reset", 1, expect_logs, 1,
+                                  "frame after finite guest reset", 1, expect_logs, 0,
                                   NULL, NULL, NULL));
     CHECK(recovery_check_complete(reference, region, 2u, 1u, 0u,
                                   "second frame after finite guest reset", 1, expect_logs, 0,
@@ -2440,6 +2460,8 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
     schway *reference = NULL;
     schway_info info;
     schway_run_result result;
+    schway_audio audio;
+    int16_t reference_audio[MAX_PAIRS * 2u];
     uint64_t max_field;
     uint64_t previous_ticks = 0u;
     uint64_t tone_pair_bound = 0u, drained_pairs = 0u;
@@ -2500,13 +2522,31 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
         CHECK(result.ticks > previous_ticks);
         CHECK(result.ticks - previous_ticks >= max_field);
         CHECK(result.ticks - previous_ticks < max_field + 1024u);
+        memset(&audio, 0, sizeof audio);
+        audio.size = (uint32_t)sizeof audio;
+        audio.samples = reference_audio;
+        audio.capacity = info.max_audio_frames;
+        CHECK_EQ_U64(schway_get_audio(reference, &audio), SCHWAY_STATUS_OK);
+        ref_convert(reference);
         run_one();
-        CHECK_EQ_U64(video_calls, video_before);
+        CHECK_EQ_U64(video_calls, video_before + 1u);
         CHECK_EQ_U64(video_bad, bad_before);
-        CHECK_EQ_U64(audio_sample_calls, sample_before);
-        CHECK_EQ_U64(audio_batch_calls, batch_before);
+        check_frame("incomplete frame after repeated guest resets");
+        CHECK_EQ_U64(got_pairs, audio.written);
+        CHECK_EQ_U64(audio.dropped, 0u);
+        if (single_audio != 0) {
+            CHECK_EQ_U64(audio_sample_calls, sample_before + (unsigned)audio.written);
+            CHECK_EQ_U64(audio_batch_calls, batch_before);
+        } else {
+            CHECK_EQ_U64(audio_sample_calls, sample_before);
+            CHECK_EQ_U64(audio_batch_calls, batch_before + (audio.written != 0u ? 1u : 0u));
+        }
         if (expect_logs != 0) {
-            CHECK(strstr(log_message, "state=execution-stop reason=budget") != NULL);
+            CHECK_EQ_U64(log_calls, logs_before + 2u);
+            CHECK(strstr(log_message, "state=video-delivered") != NULL ||
+                  strstr(log_message, "state=display-disabled") != NULL);
+        } else {
+            CHECK_EQ_U64(log_calls, logs_before);
         }
 
         CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
@@ -2523,11 +2563,6 @@ static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
         }
         previous_reset_count = reset_count;
         previous_progress = progress;
-        if (expect_logs == 0 || reset == 2u) {
-            CHECK_EQ_U64(log_calls, logs_before);
-        } else {
-            CHECK_EQ_U64(log_calls, logs_before + 1u);
-        }
         previous_ticks = result.ticks;
     }
 
@@ -5494,8 +5529,8 @@ cleanup:
     return matched;
 }
 
-/* Indexes traces by completed video fields; BIOS resets may spend calls without
-   delivering a field or its queued audio. */
+/* Indexes traces by completed video fields. A budget stop still delivers the
+   scanout it reached and its queued audio; only a fault leaves a call silent. */
 static void capture_completed_content_trace(struct pbp_frame_trace *trace, unsigned frames)
 {
     unsigned completed = 0u;
@@ -6333,8 +6368,9 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
     }
     p_set_controller_port_device(0u, RETRO_DEVICE_JOYPAD);
 
-    /* BIOS video resets can withhold callbacks while audio stays queued. Keep
-       running after the mailbox seals until its exact runner PCM prefix drains. */
+    /* A budget stop still delivers its scanout and queued audio; a silent call
+       is a fault. Keep running after the mailbox seals until its exact runner
+       PCM prefix drains. */
     while (frames < 1200u) {
         unsigned video_before = video_calls;
         unsigned sample_before = audio_sample_calls;

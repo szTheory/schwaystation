@@ -2212,10 +2212,14 @@ void retro_run(void)
         return;
     }
     if (result.stop != SCHWAY_STOP_FRAME && result.stop != SCHWAY_STOP_HOOK) {
-        /* A fault or budget stop leaves no completed frame to deliver; the
-           guest's own exit hook still completes the frame it ran. */
+        /* The host is told the call stopped early. A budget stop still shows
+           the scanout it reached and the audio it queued, so the host's frame
+           and input accounting stays one call to one frame; a fault leaves
+           nothing to deliver. */
         lr_log_frame_diagnostic(LR_DIAGNOSTIC_EXECUTION_STOP, result.stop);
-        return;
+        if (result.stop == SCHWAY_STOP_FAULT) {
+            return;
+        }
     }
     for (unsigned port = 0u; port < 2u; port++) {
         uint8_t small = (uint8_t)(result.rumble[port] & 0xFFu);
