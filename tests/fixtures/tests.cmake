@@ -1000,7 +1000,9 @@ if(WIN32)
 else()
   set(schway__media_encoder_suffix "")
 endif()
-if(schway__media_parity_runner STREQUAL "ubuntu-26.04")
+option(SCHWAYSTATION_MEDIA_REPIN "Temporary: hold the media parity test back for one producer run" OFF)
+
+if(schway__media_parity_runner STREQUAL "ubuntu-26.04" AND NOT SCHWAYSTATION_MEDIA_REPIN)
   schway_add_test(NAME fixtures.disc.media_reproducible
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/fixtures/media_generator.py"
       "${PROJECT_SOURCE_DIR}/tools/gen_disc.py" --reproduce
