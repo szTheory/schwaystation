@@ -5330,3 +5330,24 @@ post-NORMAL sequence is under observation. Ape Escape and Gran Turismo 2 remain 
 All of these are the same class: a Sony libcd/libgpu wait that the core does not yet satisfy. The next probe is the
 libcd read-completion path (ready callback and timeout) for Vagrant Story and Metal Gear Solid, whose screens and
 input already work.
+
+### Phase 19 retail gameplay reached (2026-12-09)
+
+Point Blank 3 (Europe) reaches interactive gameplay on the shared core: after the boot and menu screens it starts the
+first shooting stage and the headless runner (the same core the libretro build uses) measures all four RETAIL-01
+predicates in one input session at frames 45000-48000:
+
+- gameplay: the "Hit with 1 shot" shooting stage runs (frame capture shows the stage, timer and HUD).
+- input_change: pressing Cross (fire) at frames 46200 and 47000 changes the frame hash and the audio stream versus
+  an otherwise identical no-input session (`input_changes_picture=yes audio_changed=yes`).
+- picture_motion: frame hashes at 45000 and 46000 differ (`motion=yes`).
+- audible_game_audio: the audio stream changes across the same frames (`audio_stream_changed=yes`).
+
+Other measured titles on the same head: R-Type Delta (controller screen, title, main menu, Start/Cross input, menu
+motion and audio; START GAME then stalls in a libcd 2-sector read retry), Silent Hill (SCET logo, holds), Vagrant
+Story ("NOW LOADING", same read retry), Metal Gear Solid (title, menu, difficulty select, intro; the intro stalls in
+the same read retry), Ape Escape and Gran Turismo 2 (BIOS/low-RAM exception loop).
+
+Remaining for RETAIL-01/COMPAT-04: the local RetroArch observer session required by Plan 19-43 (the same four
+predicates observed in one attributable frontend session, in-memory, without private output leaving the machine),
+then the exact-scope compatibility row, Plan 19-07 review and verification, phase ship, and the v3.0 closeout.
