@@ -537,8 +537,16 @@ static void test_data_read_int1_only(void)
     CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
     run_cycles(inst, inst->cdrom.sector_deadline - inst->ticks);
     CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    /* The Nop's own status byte precedes the deferred sector byte. */
+    wr8(inst, 0u, 0u);
+    (void)rd8(inst, 1u);
+    /* A command clearing Read before the acknowledgement must not change what
+       the deferred INT1 reports: the byte was sampled at delivery. */
+    inst->cdrom.status &= (uint8_t)~0x20u;
     acknowledge(inst, 3u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    wr8(inst, 0u, 0u);
+    CHECK((rd8(inst, 1u) & 0x20u) != 0u);
     acknowledge(inst, 1u);
     CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
     schway_destroy(inst);

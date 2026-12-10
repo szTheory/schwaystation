@@ -83,5 +83,6 @@ uint32_t schway__cdrom_sector_q_valid(const schway *inst, const uint8_t q[12]);
 void schway__cdrom_sector_ack(schway *inst);
 void schway__cdrom_push_interrupt(schway *inst, uint8_t code);
 void schway__cdrom_sector_response_status(schway *inst, uint8_t interrupt);
+void schway__cdrom_sector_push_status(schway *inst);
 
 #endif /* SCHWAYSTATION_CDROM_H */

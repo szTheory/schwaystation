@@ -219,7 +219,8 @@ void schway__cdrom_sector_ack(schway *inst)
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u && cd->sector_int1_pending != 0u) {
         cd->sector_int1_pending = 0u;
-        schway__cdrom_sector_response_status(inst, 1u);
+        /* The deferred status byte (if any) was queued at delivery time. */
+        schway__cdrom_push_interrupt(inst, 1u);
     }
 }
 
@@ -295,13 +296,24 @@ static void sector_advance(schway *inst, uint32_t lba, uint32_t bad_q, uint32_t 
 /* A delivered sector raises INT1 (data ready) with the drive status byte. A
    ReadN/ReadS stream carries only INT1 per sector; the reference command table
    lists INT4 (data end) for Play at the end of a track or disc, never for a
-   data read (PSX-SPU-CDROM-AND-MDEC section 2.2, command set). */
-static void sector_interrupt(schway *inst)
+   data read (PSX-SPU-CDROM-AND-MDEC section 2.2, command set).
+
+   A Play report INT1 carries no bytes here: the reference report is eight
+   time bytes every 10h sectors (SCM.02), which this model does not yet
+   produce, so it must not reuse the one-byte data-ready response. */
+static void sector_interrupt(schway *inst, int with_status)
 {
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u) {
-        schway__cdrom_sector_response_status(inst, 1u);
+        if (with_status != 0) {
+            schway__cdrom_sector_response_status(inst, 1u);
+        } else {
+            schway__cdrom_push_interrupt(inst, 1u);
+        }
     } else {
+        /* The status byte is sampled now, while the earlier interrupt's bytes
+           already precede it in the result FIFO; only the interrupt waits. */
+        if (with_status != 0) schway__cdrom_sector_push_status(inst);
         cd->sector_int1_pending = 1u;
     }
 }
@@ -448,7 +460,7 @@ void schway__cdrom_sector_event(schway *inst, uint64_t now)
     }
 
     if (cd->play_active != 0u) {
-        if ((cd->mode & 0x04u) != 0u && (lba & 0x0Fu) == 0x0Fu) sector_interrupt(inst);
+        if ((cd->mode & 0x04u) != 0u && (lba & 0x0Fu) == 0x0Fu) sector_interrupt(inst, 0);
         if (audio_track != 0u) {
             schway__cdrom_audio_cdda_sector(inst, sector);
             sector_store(cd, sector, lba, SCHWAY__CDROM_SECTOR_BYTES);
@@ -474,7 +486,7 @@ void schway__cdrom_sector_event(schway *inst, uint64_t now)
     sector_store(cd, sector, lba, (cd->mode & 0x20u) != 0u ? 2340u : 2048u);
     schway__dma_cdrom_ready(inst, now);
     cd->sector_retry = 0u;
-    sector_interrupt(inst);
+    sector_interrupt(inst, 1);
     schway__cdrom_sector_schedule(inst, now);
 }
 
