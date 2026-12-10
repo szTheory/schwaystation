@@ -147,4 +147,3 @@ stay open and 19-07 stays gated.
 - `19-44-SUMMARY.md` exists and carries the Task 2 `wait_class`/`wait_reg`/`wait_evidence` keys.
 - Task 3 fix commit `480df627` is an ancestor of HEAD, and these planning artifacts are committed in the current HEAD.
 - `cdrom.post_getid_wait` is registered once in the sorted inventory and passes after failing before the fix.
-

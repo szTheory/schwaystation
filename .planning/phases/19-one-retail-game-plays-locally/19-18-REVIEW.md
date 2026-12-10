@@ -2,8 +2,8 @@
 
 ## PASS
 
-**Phase:** 19 — One retail game plays locally  
-**Plans reviewed:** 19-18 and downstream 19-06 contract  
+**Phase:** 19 — One retail game plays locally
+**Plans reviewed:** 19-18 and downstream 19-06 contract
 **Status:** No blocking findings
 
 ### Coverage

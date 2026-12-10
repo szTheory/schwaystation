@@ -27,9 +27,9 @@ status: issues_found
 
 # Phase 19: Plan 19-15 Pre-run Review Report
 
-**Reviewed:** 2026-12-06T02:53:58Z  
-**Depth:** standard  
-**Files Reviewed:** 12  
+**Reviewed:** 2026-12-06T02:53:58Z
+**Depth:** standard
+**Files Reviewed:** 12
 **Status:** PASS — no blocking findings
 
 ## Summary
@@ -64,6 +64,6 @@ The earlier negative-label mismatch is resolved in the exact staged source. The 
 
 ---
 
-_Reviewed: 2026-12-06T02:53:58Z_  
-_Reviewer: the agent (gsd-code-reviewer)_  
+_Reviewed: 2026-12-06T02:53:58Z_
+_Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

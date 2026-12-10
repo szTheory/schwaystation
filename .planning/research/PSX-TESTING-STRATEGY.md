@@ -1,6 +1,6 @@
 # PS1 BIOS Stall: Diagnostic and Test Strategy
 
-**Researched:** 2026-12-05  
+**Researched:** 2026-12-05
 **Scope:** Narrow the Sony-logo stall and slow-audio symptom without guessing at a root cause. Commercial BIOS/disc bytes and raw local logs/traces stay outside the repository; no external media or firmware was downloaded.
 
 ## Recommendation
