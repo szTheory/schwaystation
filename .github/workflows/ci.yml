@@ -528,13 +528,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMPAT_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
           SCHWAYSTATION_DISC_MEDIA_DIR: ${{ github.workspace }}/build/${{ matrix.preset }}/disc-media
-        run: |
-          cmake --preset ${{ matrix.preset }} -DSCHWAYSTATION_MEDIA_REPIN=${{ matrix.os == 'linux' && matrix.arch == 'x64' && 'ON' || 'OFF' }}
-          cmake --workflow --preset ${{ matrix.preset }}
+          SCHWAYSTATION_MEDIA_REPIN: ${{ matrix.os == 'linux' && matrix.arch == 'x64' && 'ON' || 'OFF' }}
+        run: cmake --workflow --preset ${{ matrix.preset }}
       - name: Every test ran
         run: >-
           cmake -DJUNIT=build/${{ matrix.preset }}/junit.xml -DINVENTORY=tests/inventory/ci.txt
-          -DEXCLUDE=release -DALLOW_ABSENT=fixtures.disc.media_reproducible
+          -DEXCLUDE=release ${{ matrix.runner != 'ubuntu-26.04' && '-DALLOW_ABSENT=fixtures.disc.media_reproducible' || '' }}
+          -DALLOW_ABSENT=fixtures.disc.media_reproducible
           -P tests/cmake/check_junit.cmake
       - name: Every release test ran
         run: >-
