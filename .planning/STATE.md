@@ -5,11 +5,11 @@ milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
 current_plan: 7
-status: blocked
-stopped_at: "Phase 19 re-pin blocked on the RetroArch seed frame-count regression"
-last_updated: "2026-12-10T18:00:00.000Z"
+status: in_progress
+stopped_at: "Phase 19 re-pin: host frame-accounting regression fixed; next is the producer run"
+last_updated: "2026-12-10T12:45:00.000Z"
 last_activity: 2026-12-10
-state_head: 9bf5fc8e
+state_head: a4778a44
 progress:
   total_phases: 3
   completed_phases: 2
@@ -26,34 +26,19 @@ Phase 19's retail acceptance is **measured and recorded**; the phase is marked c
 but PR #55 cannot merge until one process step finishes: re-pinning the frozen media baseline, which the phase's
 `exc_matrix` fixture change requires.
 
-Read, in order: `19-RETAIL-EVIDENCE.md`, `19-REVIEW.md`, `19-VERIFICATION.md`, `19-CI-EFFICIENCY.md`, then the last
-three STATE entries ("Re-pin producer attempt 2", its diagnosis, and "Phase 19 blocker").
+Read, in order: `19-RETAIL-EVIDENCE.md`, `19-REVIEW.md`, `19-VERIFICATION.md`, `19-CI-EFFICIENCY.md`, then the
+"Re-pin blocker resolved" entry below.
 
-### The one open defect
+### The one open defect is fixed
 
-The macOS Phase 18 RetroArch host integration fails with
-`verify: unexpected replay header fields` from `tests/retroarch/run_retroarch.cmake:203`: the neutral seed movie's
-frame count no longer matches the scheduler's `FRAMES - 1` expectation. Diagnose it locally:
-
-```sh
-cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
-  -DCORE=build/ci/libretro/schwaystation_libretro.dylib \
-  -DINFO=build/ci/libretro/info/schwaystation_libretro.info \
-  -DTEMPLATE=tests/retroarch/test.cfg.in -DRA_DIR=build/ra-game-a -DSHOT=build/ra-game-a/game \
-  -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue \
-  -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm \
-  -DFFMPEG=build/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg \
-  -DFFPROBE=build/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe \
-  -DVERIFY=tests/retroarch/verify.py -DINPUTS=tests/fixtures/playable.inputs \
-  -DINPUT_FRAME_OFFSET=2 -DCAPTURE_FRAME_OFFSET=1 -DVIDEO_INDEX_OFFSET=2 -DSAMPLE_PREFIX_FRAMES=0 \
-  -DRUNNER=build/runner/bin/schwaystation-run -DMODE=game -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
-```
-
-Fetch the pinned RetroArch and extract the packaged runner first if absent:
-`scripts/fetch-pin.sh retroarch-dmg build/dmg` and
-`unzip -q build/ci/schwaystation-runner-macos-arm64.zip -d build/runner`.
-Likely owners: the libretro stop handling (`df7c6f31`, fault/budget stops return before video/audio) or the on-demand
-INT1 status changing boot frame delivery. Fix in the core with a red→green test, then re-run the Phase 18 action.
+The macOS Phase 18 RetroArch host integration failed with `verify: unexpected replay header fields` because the
+neutral seed movie had 1503 frames where the scheduler expects 1499. The cause was the Phase 19 libretro
+diagnostics change: it stopped delivering video and audio on any non-frame stop, and the review restored only the
+guest exit hook (`df7c6f31`). RetroArch counts *delivered* fields for `--max-frames`, so every budget stop spent an
+extra host call and added a recording entry, and the video stream's indices drifted from the runner's call
+sequence. `libretro/libretro.c` now logs the early stop and delivers the scanout and queued audio for a budget
+stop, skipping delivery only on a fault. The two recovery tests in `tests/libretro/host.c` assert the delivery.
+Re-run locally with the command in the "Re-pin blocker resolved" entry.
 
 ### Then finish the re-pin
 
@@ -5556,3 +5541,24 @@ The re-pin is blocked until the RetroArch seed regression is fixed and a produce
 provenance constants in `tests/fixtures/media_generator.py` (run 48577468587) are uncommitted and must be replaced
 with the successful run's values. The temporary media-parity gate (`SCHWAYSTATION_MEDIA_REPIN`) is committed on the
 branch and must be restored after the import.
+
+### Re-pin blocker resolved: host frame accounting (2026-12-10)
+
+Reproduced locally with the pinned RetroArch 1.22.2 and the owned fixture. The neutral seed movie had 1503 frames,
+not 1499: four host calls stopped on BUDGET, and the Phase 19 libretro diagnostics change (`fa7de8da`) returned
+before the video and audio callbacks on every non-frame stop; the review's fix (`df7c6f31`) restored only the guest
+exit hook. RetroArch counts *delivered* fields for `--max-frames`, so each budget stop spent an extra host call and
+added a recording entry, and the captured video's frame indices drifted from the runner's call sequence (the
+comparison failed one frame off even when the count was adjusted). The Phase 18-era core (`origin/main` `82d5073c`)
+delivered on every call; a worktree build of it on the same fixture produced 1499 frames, proving the stop handling,
+not the fixture or the GPU reset at frame 41, is the regression.
+
+Fix: `retro_run` still logs every early stop, and a budget stop now delivers the scanout it reached and its queued
+audio; only a fault returns before delivery. `tests/libretro/host.c`'s two recovery cases assert one delivered frame
+and the queued audio on a budget stop; the trace comments match. The GPU beam being frozen until the guest's first
+device access after content load is a separate, pre-existing accuracy defect, recorded as
+`SEED-261210-load-scheduler-sync` and not fixed here because it shifts the host integration's tuned offsets.
+
+Evidence (local): the Phase 18 host integration (MODE=game, FRAMES=1500) passes end to end with a fresh audio
+reference from `build/ci/tests/schwaystation-run-test --frames 1501`; the 45-test `libretro` label passes; the full
+`cmake --workflow --preset ci` passes. The re-pin producer run is next.

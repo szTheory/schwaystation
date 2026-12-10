@@ -50,6 +50,17 @@ The retail BIOS and disc links are removed, the recordings and movies were delet
 `build/phase19-retroarch-isolated/p19-43-retail/out/` is empty. The private task directory remains git-ignored for a
 future local session. No private path, commercial byte, screenshot, RAM, save or trace was retained.
 
+## Post-verification amendment (2026-12-10)
+
+The macOS Phase 18 RetroArch host integration, part of the required PR matrix, failed after verification: the
+neutral seed movie recorded 1503 frames where the scheduler expects 1499. The cause was the reviewed stop-handling
+change (`fa7de8da`, `df7c6f31`): it returned before the video and audio callbacks on a budget stop, and RetroArch
+counts delivered fields, so each budget stop spent an extra host call and added a recording entry. The core now
+delivers the scanout and queued audio for a budget stop and skips delivery only on a fault; the two recovery cases
+in `tests/libretro/host.c` assert it. The retail predicates above were measured before this change; the change only
+affects calls that stop on BUDGET (a guest GPU reset mid-frame), and the retail session's four predicates do not
+depend on how such a call is presented. The full local workflow and the `libretro` label pass on the amended head.
+
 ## Ship-only observations handed off
 
 The first eligible Main route after merge and the full Release matrix plus publication are observed at ship, not
