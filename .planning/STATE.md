@@ -5436,3 +5436,15 @@ oldest unread byte (`src/cdrom.c`, `docs/hardware/cdrom.md`). The retail BIOS dr
 unchanged; the frozen fixture's disk-control test reads the newest TOC and passes. The temporary CI artifact-upload
 change is reverted with it. The exact perf/WASI bounds may move by the few instructions the wrap adds; they are
 re-measured from the next hosted producer rather than guessed.
+
+### Phase 19 ship state (2026-12-10)
+
+Head `0eef5ad9` (code at `1d796c43`): RETAIL-01 and COMPAT-04 are marked complete; Phase 19 is checked in the
+roadmap. The frozen disc-boot fixture is untouched and the INT1 status byte is synthesized on a result read, so
+`libretro.host.disc_control` passes with the frozen fixture. Local `cmake --workflow --preset ci` and
+`ctest --preset nightly` pass; the focused compat set passes 16/16. The exact WASI size bound may need one more
+recorded update from the current run's producer (the on-demand status changes the module size); the perf bounds are
+unchanged because the perf fixtures do not touch the CD path. Remaining: confirm the hosted CI and Nightly on
+`0eef5ad9`, mark PR #55 ready, `gh pr merge --auto --squash`, merge the release PR, confirm the release workflow,
+then the v3.0 milestone audit, completion and cleanup. The GitHub API rate limit is shared and has been exhausted
+twice; wait for the hourly reset before bursts of `gh` calls.
