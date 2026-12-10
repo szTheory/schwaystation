@@ -1,5 +1,5 @@
 {
-  "runtime": "codex",
+  "runtime": "claude",
   "model_profile": "adaptive",
   "model_profile_overrides": {
     "codex": {
@@ -8,9 +8,9 @@
       "haiku": "gpt-6-luna"
     },
     "claude": {
-      "opus": "claude-opus-5-5",
-      "sonnet": "claude-sonnet-5-5",
-      "haiku": "claude-haiku-5-5"
+      "opus": "opus",
+      "sonnet": "sonnet",
+      "haiku": "haiku"
     }
   },
   "commit_docs": true,
@@ -69,7 +69,7 @@
     "tdd_mode": false,
     "schema_push_detection": false,
     "schema_drift_gate": false,
-    "use_worktrees": true,
+    "use_worktrees": false,
     "test_command": "cmake --workflow --preset ci",
     "test_gate_timeout": 240,
     "_auto_chain_active": false
@@ -91,7 +91,7 @@
   },
   "mode": "interactive",
   "granularity": "coarse",
-  "resolve_model_ids": true,
+  "resolve_model_ids": false,
   "intel": {
     "enabled": false
   },
@@ -100,9 +100,10 @@
   },
   "effort": {
     "routing_tier_defaults": {
-      "light": "xhigh",
-      "standard": "xhigh",
+      "light": "low",
+      "standard": "medium",
       "heavy": "high"
-    }
+    },
+    "default": "medium"
   }
 }

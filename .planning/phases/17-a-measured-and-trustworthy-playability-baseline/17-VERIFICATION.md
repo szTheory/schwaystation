@@ -1,13 +1,12 @@
 ---
 phase: 17-a-measured-and-trustworthy-playability-baseline
-verified: 2026-11-30T17:03:42Z
+verified: 2026-12-06T18:05:03Z
 status: passed
 score: 22/22 truths verified
 re_verification:
-  previous_status: gaps_found
-  previous_score: 21/22
-  gaps_closed:
-    - "Published quality bounds match remeasured existing producers, and a maintainer can trace each current quality metric to its exact producer, configuration, and measured output."
+  previous_status: passed
+  previous_score: 22/22
+  gaps_closed: []
   gaps_remaining: []
   regressions: []
 covered_files:
@@ -73,22 +72,40 @@ covered_files:
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-REVIEW.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-SKELETON.md
   - .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-UPGRADE-AUDIT.md
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-08-SUMMARY.md
+  - .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-CAPTURE-EVIDENCE.md
+  - .planning/phases/19-one-retail-game-plays-locally/19-07-PLAN.md
   - .planning/seeds/SEED-261130-xaf.md
   - .planning/todos/pending/022-windows-dll-crt-consumer-flake.md
+  - README.md
   - docs/compatibility.md
+  - docs/hardware/bus.md
+  - docs/hardware/cop0.md
+  - docs/maintaining.md
   - docs/testing.md
   - quality.json
+  - scripts/apply-repo-settings.sh
   - scripts/ci-critical-path.sh
+  - tests/cmake/budgets.cmake
+  - tests/cmake/install_line.cmake
   - tests/cmake/quality.cmake
   - tests/cmake/quality_controls.cmake
   - tests/cmake/workflows.cmake
   - tests/compat/ledger.csv
   - tests/compat/tests.cmake
+  - tests/core/sched_tests.c
+  - tests/core/test_trace.c
+  - tests/cpu/cop2_tests.c
+  - tests/cpu/delay_tests.c
+  - tests/diag/expected.csv
   - tests/fixtures/media_generator.py
+  - tests/fixtures/src/exc_matrix.asm
   - tests/fixtures/tests.cmake
   - tests/hygiene/tests.cmake
+  - tests/libretro/host.c
+  - tests/libretro/tests.cmake
   - tools/gen_disc.py
-covered_digest: "v4:sha256:f6083d5b70d34ad83fb6f6e728da03a0c81001939e400d8109bd117809a2cc68"
+covered_digest: "v4:sha256:451fb12848f456c2621d247fd8329cd65ed85bd4b37a2d8cc81e09f6ac33e364"
 behavior_unverified: 0
 overrides_applied: 0
 decision_coverage:
@@ -100,9 +117,9 @@ decision_coverage:
 # Phase 17: A measured and trustworthy playability baseline — Verification Report
 
 **Phase Goal:** Players and maintainers can rely on current installation guidance, scoped compatibility claims and measured performance and CI limits before playability work begins.
-**Verified:** 2026-11-30T17:03:42Z
+**Verified:** 2026-12-05T19:43:43Z
 **Status:** passed
-**Re-verification:** Yes — after Plan 17-22's exact matched broad/media run; the prior TUNE-10 gap is closed.
+**Re-verification:** Yes — freshness refresh after later shared workflow, documentation and quality-registry updates; Plan 17-22 had closed the prior TUNE-10 gap.
 
 ## Goal Achievement
 
@@ -114,11 +131,11 @@ decision_coverage:
 | 2 | Roadmap SC2 / Plan 17-02 T2: changed timeouts and flaky-check changes have traceable evidence, or remain unchanged where the cohort cannot support them. | ✓ VERIFIED | `17-RELIABILITY.md` records the two matching release-please durations (9s, 11s), calculates `ceil(2 × 11 / 60) = 1` minute, and retains the 5-minute floor. It classifies the four failures and changes no timeout or test. |
 | 3 | Plan 17-02 T3: maintainers can see whether the Windows DLL and runner/checkpoint repeat-work claims are supported. | ✓ VERIFIED | The report lists ten Windows-x64 jobs, seven explicit clean consumer results, and three not-clean signals; TODO-022 remains pending. TODO-049 records why repeated outputs serve independent assertions. |
 | 4 | Plan 17-01 T1: maintainers can identify exact current test registrations and inventories. | ✓ VERIFIED | `17-SKELETON.md` records 24 hygiene and 12 policy rows, sorted names/labels, and the CMake inventory registration path. `tests/tests.cmake` includes `tests/policy/tests.cmake`; the existing deferred inventory check enforces the set. |
-| 5 | Plan 17-01 T2: a user can follow the current README installer into an isolated home and obtain the released core and metadata. | ✓ VERIFIED | The recorded `install_line.cmake` run installed the v0.16.0 dylib and `.info` under an isolated HOME. The flipped-byte control rejected the modified archive and installed nothing. The README command is the exact line exercised by that CMake script. |
-| 6 | Roadmap SC5 / Plan 17-01 T3, 17-04 T1–T3, and 17-08 T1/T3: installation, compatibility and maintenance claims have source-backed dispositions; current docs, repository policy, pins, unknown combinations, and update behavior remain scoped. | ✓ VERIFIED | `17-DOC-AUDIT.md` has dispositions for each inspected claim, corrects four archived links, and preserves 13,407 unknown title entries, 27 unknown required-profile rows, and experimental metadata. `17-UPGRADE-AUDIT.md` maps active runners and consumed pins; the read-only settings check exited 0, and no unrelated pins/caches changed. `DECISIONS.md` and the source confirm Dependabot auto-merge stays off. |
-| 7 | Roadmap SC4 / TUNE-10: published quality bounds match remeasured producers, and each current metric has exact producer/configuration/output evidence. | ✓ VERIFIED | The hosted WASI producer supports the 1,014,665-byte point bound. Matched control [run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731) measured 4,170s; selected broad/media [run 46444103198, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46444103198) measured 2,485s at fingerprint `316ea0b4…`, with all 23 required jobs successful and preserved 694-case JUnit, media/OpenBIOS, hash, image and tool evidence. The unchanged 2,249–3,293 comparator exits 0 for 2,485; only the exact workload fingerprint changed in `quality.json`. |
+| 5 | Plan 17-01 T2: a user can follow the current README installer into an isolated home and obtain the released core and metadata. | ✓ VERIFIED | The recorded `install_line.cmake` run installed the v0.16.0 dylib and `.info` under an isolated HOME, and its flipped-byte control rejected a tampered archive. The current README install command also passed against the latest release in a disposable home and installed the core and `.info`. |
+| 6 | Roadmap SC5 / Plan 17-01 T3, 17-04 T1–T3, and 17-08 T1/T3: installation, compatibility and maintenance claims have source-backed dispositions; current docs, repository policy, pins, unknown combinations, and update behavior remain scoped. | ✓ VERIFIED | `17-DOC-AUDIT.md` has dispositions for each inspected claim, corrects four archived links, and preserves 13,407 unknown title entries, 27 unknown required-profile rows, and experimental metadata. `17-UPGRADE-AUDIT.md` maps active runners and consumed pins; current compatibility freshness, document budgets, and read-only repository-settings checks exited 0. No unrelated pins/caches changed. `DECISIONS.md` and the source confirm Dependabot auto-merge stays off. |
+| 7 | Roadmap SC4 / TUNE-10: published quality bounds match remeasured producers, and each current metric has exact producer/configuration/output evidence. | ✓ VERIFIED | The current WASI point bound is 1,001,090 bytes, confirmed by the successful exact-head Phase 18 `wasm32` job 145151513280 in [run 47364699451](https://github.com/szTheory/schwaystation/actions/runs/47364699451/job/145151513280); the same linked producer output is recorded in Phase 18 capture evidence. Phase 17's matched control [run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731) measured 4,170s and selected broad/media [run 46444103198, attempt 1](https://github.com/szTheory/schwaystation/actions/runs/46444103198) measured 2,485s at matching fingerprint `316ea0b4…`; all 23 required jobs and preserved 694-case JUnit/media/OpenBIOS/hash evidence passed. The unchanged 2,249–3,293 comparator exits 0 for 2,485. Later Phase 18 run 47364699451 measured 2,610s at `e413af3a…` while the registry recorded `76b24c47…`; the producer explicitly deferred the unmatched comparison, so it makes no new speedup claim. |
 | 8 | Plan 17-03 T2 / Plan 17-08 T2: users can distinguish measured producer values from device/browser assumptions. | ✓ VERIFIED | `17-BASELINES.md`, `docs/testing.md`, `.planning/PRODUCT-ROADMAP.md`, and `PROMPT-COVERAGE.md` label low-power throughput as assumed, browser speed as unmeasured, and Wasmtime as determinism coverage only. |
-| 9 | Plan 17-03 T3: no quality limit changes merely to hide a failure or compensate for unavailable evidence. | ✓ VERIFIED | `quality.json` retains the measured 1,014,665-byte WASI point bound and unchanged 2,249–3,293-second interval. The exact selected 2,485-second result is within that interval; the registry changes only its workload fingerprint. No numeric bound was widened or guessed. |
+| 9 | Plan 17-03 T3: no quality limit changes merely to hide a failure or compensate for unavailable evidence. | ✓ VERIFIED | The Phase 17 timing interval remains 2,249–3,293 seconds and its matched selected result is 2,485 seconds. The current WASI point bound changed later to the exact 1,001,090-byte hosted measurement, not an estimate. The Phase 18 2,610-second route has a different fingerprint and is explicitly unbaselined; no speedup claim or guessed numeric bound is made for it. |
 | 10 | Plan 17-04 T1: maintainers can inspect read-only repository-policy drift and upstream evidence for active runners and tools. | ✓ VERIFIED | `17-UPGRADE-AUDIT.md` records the `--check` result, active runner labels, actual tool consumers, pin identities, official evidence, and keep/change-needed/unavailable dispositions. `scripts/apply-repo-settings.sh --check` exited 0. |
 | 11 | Plan 17-04 T2: update PRs remain reviewable and Dependabot auto-merge remains disabled. | ✓ VERIFIED | `.github/dependabot.yml` is absent, no Dependabot auto-merge workflow was added, and the later settled policy is explicitly reconciled in `DECISIONS.md`. |
 | 12 | Plan 17-05 / 17-14 T1: the exact portable-test partition includes both long libretro tests. | ✓ VERIFIED | `17-BE32-REVIEW.md` and the matched candidate artifacts record a disjoint 692 + 1 + 1 partition equal to the 694-name inventory; `libretro.host` and `libretro.input.movies` appear once each. |
@@ -147,8 +164,8 @@ None. No remaining Phase 17 item is deferred to a later phase.
 | `17-DOC-AUDIT.md` | Source-to-claim drift and correction record | ✓ VERIFIED | Dispositions cover installation, compatibility, hardware, metrics, and maintainer claims; later updated with final output identities. |
 | `17-CI-EFFICIENCY.md` | Run membership, exact attempts, comparisons, timing, and occupancy | ✓ VERIFIED | 40 runs, 556 jobs, fingerprints, critical path and explicit measurement limits. |
 | `17-RELIABILITY.md` | Timeout/flakiness dispositions and DLL evidence | ✓ VERIFIED | Exact matching sample, formulas, failure classes, ten Windows jobs, and pending shortfall. |
-| `17-BASELINES.md` | Five metric producer/config/output records and bounds | ✓ VERIFIED | All five keys have producer evidence. WASI is 1,014,665 bytes; selected CI timing is 2,485s inside 2,249–3,293 with matching fingerprint. |
-| `quality.json` | Producer-supported metric registry | ✓ VERIFIED | Registry schema passes. WASI remains at 1,014,665 bytes; CI timing bounds remain 2,249–3,293 and fingerprint `316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e` matches the exact producer. The baseline diff changes only this fingerprint. |
+| `17-BASELINES.md` | Five metric producer/config/output records and bounds | ✓ VERIFIED | Phase 17's records cover all five keys and support its 2,485s selected route inside 2,249–3,293. The later Phase 18 WASI producer measured 1,001,090 bytes and the current registry tracks that exact output. |
+| `quality.json` | Producer-supported metric registry | ✓ VERIFIED | Current schema passes; WASI is 1,001,090 bytes and its exact Phase 18 producer passes. Phase 17's numeric CI interval remains 2,249–3,293. The current Phase 18 route logged 2,610s under a different fingerprint and correctly deferred comparison. |
 | `17-MEASUREMENT.md` | Exact hosted PR producers and controlled topology comparison | ✓ VERIFIED | Records control 46387041731 and selected run 46444103198 attempt 1, full route/job timing arithmetic, exact fingerprints, raw input/artifact equality, image/tool identity and comparator output. |
 | `17-12-PLAN.md` | One bounded measurement attempt and terminal-result acceptance | ✓ VERIFIED | Corrected branches preserve the interval and fingerprint for incomplete/unmatched output; plan structure and shell validation pass. |
 | `17-12` attempt-2 evidence in `17-MEASUREMENT.md` | Exact attempt identity, jobs, failure, missing timing and registry disposition | ✓ VERIFIED | Fresh GitHub API assertion confirms completed failure on the expected head and 22 unique jobs: 17 success, two failures and three skips. The saved JSON has null timing/comparator fields, retains the original fingerprint and leaves TUNE-10 open. |
@@ -158,14 +175,14 @@ None. No remaining Phase 17 item is deferred to a later phase.
 | `.planning/preparation/DECISIONS.md` | Reconcile older Dependabot wording | ✓ VERIFIED | DEC.94 history is retained and superseding no-auto-merge policy is linked. |
 | `17-BE32-REVIEW.md` | Earlier selector, JUnit, fixture, hash, and hosted disposition | ✓ VERIFIED | Historical 692/1/1 selector ownership and preservation contract remain documented; Plan 17-21/22 supersede that candidate with the selected 692/2 route. |
 | `17-18-XA-REVIEW.md`, `tools/gen_disc.py`, `tests/fixtures/media_generator.py`, `tests/fixtures/tests.cmake` | Normalized XA producer, independent regression, registration, and review | ✓ VERIFIED | The producer normalizes padding/EDC before manifest generation; the focused regression passes 2/2 and the existing CTest registration remains active. |
-| `17-20-SPLIT-REVIEW.md`, `.github/workflows/ci.yml`, `scripts/ci-critical-path.sh`, `tests/cmake/quality_controls.cmake`, `tests/cmake/workflows.cmake` | Reviewed historical candidate and selected full-route wiring | ✓ VERIFIED | The rejected three-lane candidate is distinguished from the selected broad/media route; current workflow/control source matches exact tested head `18b6ba0e`, and the current CI path requires merged reports and hash consumers. |
+| `17-20-SPLIT-REVIEW.md`, `.github/workflows/ci.yml`, `scripts/ci-critical-path.sh`, `tests/cmake/quality_controls.cmake`, `tests/cmake/workflows.cmake` | Reviewed historical candidate and selected full-route wiring | ✓ VERIFIED | The Phase 17 measured source is identified against exact head `18b6ba0e`. Later Phase 18/19 changes mean current files no longer match that historical head; the current disc-registration workflow control passes. The current timing comparator retains fingerprint-based deferral for changed workloads. |
 | `17-21-MEDIA-REVIEW.md`, `17-21-SUMMARY.md` | Reviewed 692/2 broad/media selectors, route controls and docs | ✓ VERIFIED | Exact selector strings, 694-case partition, report merge, broad-only hashes, full route and local controls are present; the independent source review is recorded. |
 | `17-22-SUMMARY.md` | Exact hosted candidate result and conditional reconciliation | ✓ VERIFIED | Run 46444103198, 23/23 jobs, exact 2,485s result/fingerprint, unchanged numeric interval, preserved artifacts, TODO completion and review outcome are recorded. |
 | `052-be32-movie-test-shard.md` | Selected candidate evidence and completed status | ✓ VERIFIED | TODO-052 is in completed, with the exact matched route and preservation evidence supporting its acceptance criteria. |
 | `17-QUALITY-REVIEW.md` | Seven scores and impact-based weakest-dimension selection | ✓ VERIFIED | Complete seven-dimension table and tie-break. |
 | `17-IMPROVEMENT-CONTRACT.md` | One selected path, exact before/after and proof contract | ✓ VERIFIED | Selects one fixture predicate and claim boundary. |
 | `17-IMPROVEMENT-EVIDENCE.md` | Actual outcome and focused proof | ✓ VERIFIED | Direct hash output and active positive/negative controls recorded. |
-| `docs/testing.md` | Current producer guidance and evidence links | ✓ VERIFIED | Describes the selected broad/media BE32 route and links canonical `quality.json` and Phase 17 evidence; current document budget check passes at 61,429/61,440 bytes. |
+| `docs/testing.md` | Current producer guidance and evidence links | ✓ VERIFIED | Describes current test lanes, the broad/media BE32 route, canonical `quality.json`, and Phase 17 evidence; current document budget check passes at 60,864/61,440 bytes. |
 | `docs/maintaining.md` | Current scoped maintenance guidance | ✓ VERIFIED | Existing guidance was audited and remained current; file exists and links to CI procedures. |
 | `17-DOC-AUDIT.md` | Final dispositions for original drift items | ✓ VERIFIED | Each audited row has a retained/corrected/blocked disposition. |
 | `.planning/PRODUCT-ROADMAP.md` | Current tune-up outcomes and unchanged playability boundary | ✓ VERIFIED | Links evidence and keeps later phase scope intact. |
@@ -215,9 +232,9 @@ None. No remaining Phase 17 item is deferred to a later phase.
 |---|---|---|---|---|
 | `quality.json` | `ir_per_frame.testcard` | Cachegrind frames 60/360 from the runner | Yes; exact `1,620,381` Ir/frame | ✓ FLOWING |
 | `quality.json` | `ir_per_frame.gpu_motion` | Cachegrind frames 10/60 on the pinned generated fixture | Yes; exact `138,406,446` Ir/frame | ✓ FLOWING |
-| `quality.json` | `size.wasm` | Linked `build/wasm32/schwaystation-run` passed to `quality.cmake` | Yes; three exact hosted jobs report `1,014,665` bytes, matching the point bound | ✓ FLOWING |
+| `quality.json` | `size.wasm` | Linked `build/wasm32/schwaystation-run` passed to `quality.cmake` | Yes; Phase 18 exact hosted job reports `1,001,090` bytes, matching the current point bound | ✓ FLOWING |
 | `quality.json` | `state.bytes` | Stable save/load/save producer on Linux x64 | Yes; exact `3,757,754` bytes | ✓ FLOWING |
-| `quality.json` | `ci.critical_path_s` | Exact Actions attempt job payload → `scripts/ci-critical-path.sh` → `tests/cmake/quality.cmake`; exact workload fingerprint stored in the registry | Yes; selected run 46444103198 emits 2,485s with fingerprint `316ea0b4…`; the unchanged registry interval accepts it. The comparator command exits 0. | ✓ FLOWING |
+| `quality.json` | `ci.critical_path_s` | Exact Actions attempt job payload → `scripts/ci-critical-path.sh` → `tests/cmake/quality.cmake`; workload fingerprint stored in the registry | Yes; Phase 17's matched selected run 46444103198 emits 2,485s at `316ea0b4…` and passes the interval. Later Phase 18 run 47364699451 emits 2,610s at `e413af3a…` versus registry `76b24c47…`; the helper correctly defers unmatched comparison, so it makes no new speedup claim. | ✓ FLOWING |
 | `docs/compatibility.md` | fixture evidence rows | Runner output → `compat.ratchet.rows` → `tests/compat/ledger.csv` → `scripts/compat-doc.sh` | Yes; fresh frame-120 row uses the pinned fixture predicate and generator check passes | ✓ FLOWING |
 | `media.sha256` | generated XA bytes | pinned XA encoder → `normalize_generated_xa_coding` → media manifest | Yes; the active regression passes, and both exact hosted runs preserve identical normalized XA media and manifest bytes | ✓ FLOWING |
 
@@ -227,7 +244,7 @@ None. No remaining Phase 17 item is deferred to a later phase.
 |---|---|---|---|
 | Existing and new `gpu_motion` frame predicates agree with their pinned hashes | `ctest --test-dir build/ci --no-tests=error --output-on-failure -R '^fixtures[.]gpu_motion[.]hash[.](60|120|self_test)$'` | Exit 0; 3/3 passed, per `17-IMPROVEMENT-EVIDENCE.md`. | ✓ PASS |
 | Live ledger rows, transitions, protected wrong/missing controls, and doc freshness | `ctest --test-dir build/ci --no-tests=error --output-on-failure -R '^compat[.]ratchet[.](rows|transitions|protected_controls)$|^policy[.]compat_doc_fresh$'` | Exit 0; 9/9 passed, per `17-IMPROVEMENT-EVIDENCE.md`. | ✓ PASS |
-| Final local configured CI build, packaging and registered test set | `cmake --workflow --preset ci` | Exit 0; 273 build targets and 742/742 CI tests passed, per final orchestrator evidence. | ✓ PASS |
+| Final local configured CI build, packaging and registered test set | `cmake --workflow --preset ci` | Current-tree refresh: exit 0; 767/767 tests and 8/8 release checks passed, and all three macOS arm64 packages were produced. | ✓ PASS |
 | Final hosted required CI workflow | [Run 46112240653](https://github.com/szTheory/schwaystation/actions/runs/46112240653) | GitHub API confirms `workflow_dispatch`, head `a61d25944125fe42a0f6f59065812c399379fd18`, 18 success jobs, 4 event-inapplicable skips, and successful `CI required`. BE32 passed 694/694 in 5,033s. | ✓ PASS (event-scoped) |
 | Historical PR timing producer | [Job 141069205674](https://github.com/szTheory/schwaystation/actions/runs/46170139230/job/141069205674) | Direct job log prints `measured=2761 s`, fingerprint `453c9901…`, and the stored fingerprint. This prior observation passes the retained comparator but does not establish the current fingerprint. | ✓ PASS (historical matching observation) |
 | Matched monolithic control route and critical-path producer | [Run 46387041731](https://github.com/szTheory/schwaystation/actions/runs/46387041731) and `gh api` run/jobs queries | Completed PR; 22/22 jobs succeeded. Job durations `changes=9`, `openbios=30`, `be32=4,124`, `hash-equality=7` reproduce 4,170s. | ✓ PASS (complete route); ✗ quality comparator (above ceiling) |
@@ -307,7 +324,7 @@ No full local CI workflow was rerun. The current verification reuses the previou
 |---|---|---:|---:|---|---|---|
 | `tests/compat/tests.cmake` | TUNE-09 | Yes | 0 | No | Behavioral and value | PASS; fresh runner values are compared with the ledger and protected controls reject wrong/missing frame-120 values. |
 | `tests/fixtures/tests.cmake` | TUNE-09 | Yes | 0 | No | Value | PASS; frame-120 expectation is pinned independently in the fixture test. |
-| `tests/cmake/quality.cmake` and `quality_controls.cmake` | TUNE-10 | Yes | 0 | No | Bound/value and malformed-input | PASS; controls pass, three exact WASI outputs support the size point bound, and exact selected run 46444103198 measured 2,485s with the current workload fingerprint. Its exact integer passes the unchanged interval comparator. |
+| `tests/cmake/quality.cmake` and `quality_controls.cmake` | TUNE-10 | Yes | 0 | No | Bound/value and malformed-input | PASS; the current registry comparator and active quality controls passed in `policy.quality_metrics` during the 2026-12-06 full workflow. |
 | `tests/cmake/check_junit.cmake` | TUNE-07, TUNE-08 | Yes | 0 | No | Exact set/status | PASS; existing checker is wired to the inventory; BE32's one-off cross-report control rejected missing, duplicate, extra, wrong-shard, failure, and skipped cases. |
 | `tests/fixtures/media_generator.py` and `tests/fixtures/tests.cmake` | TUNE-10 comparison input normalization | Yes | 0 | No | Independent byte/value assertions | PASS; two active tests check padding invariance, recomputed EDC, payload preservation, malformed rejection, and atomicity; `fixtures.disc.media_normalize` remains registered. |
 
@@ -337,24 +354,55 @@ The seven probe items serialized in `17-DELIVERY-EVIDENCE.md` remain unresolved 
 | TUNE-07 | 17-02, 17-05, 17-09 | ✓ SATISFIED | Bounded 40-run matching/exclusion analysis, exact critical-path/job evidence, no unmatched speedup claim; BE32 selector and preservation review. |
 | TUNE-08 | 17-02, 17-05, 17-07, 17-09 | ✓ SATISFIED | Timeout derivation uses the slowest exact matching job; no timeout or test was weakened. Failure review and TODO-022's three-sample shortfall are explicit; no flaky product-test removal/change is claimed. |
 | TUNE-09 | 17-01, 17-06, 17-07, 17-09 | ✓ SATISFIED | Seven linked scores selected compatibility breadth from the minimum tie; the existing fixture's frame-120 result is freshly produced, tested and documented. |
-| TUNE-10 | 17-03, 17-08–17-22 | ✓ SATISFIED | Three exact hosted WASI outputs support its point bound. Matched control 46387041731 measured 4,170s; selected broad/media run 46444103198 measured 2,485s at the registered exact fingerprint. The unchanged 2,249–3,293 comparator exits 0; no numeric bound changed. |
+| TUNE-10 | 17-03, 17-08–17-22 | ✓ SATISFIED | Phase 17's exact matched control/selected results were 4,170s and 2,485s; the latter passes the unchanged 2,249–3,293 comparator. The current WASI point bound tracks the later exact hosted output of 1,001,090 bytes. A later 2,610s route has a different fingerprint and its comparison is explicitly deferred, with no speedup claim. |
 | TUNE-11 | 17-01, 17-04, 17-06, 17-07, 17-08, 17-09 | ✓ SATISFIED | Read-only settings/pin audit, update-policy reconciliation, scoped guidance, roadmap/prompt coverage, compatibility freshness and evidence-backed lesson disposition. |
 
 All five Phase 17 requirement IDs appear in at least one plan; no Phase 17 requirement is orphaned. TUNE-10 is now satisfied by the exact matched result and refreshed workload fingerprint; no later-phase deferral is needed.
 
 ### Advisory (New Scope, Unevidenced)
 
-None. This re-verification found no new-scope concern that lacked deterministic evidence.
+No Phase 17 concern remains. The 2026-12-06 full workflow also passes the current shared quality-controls harness; Phase 19's separate retail acceptance remains open as recorded in its own plan artifacts.
 
 ## Human Verification Required
 
 N/A — Phase 17 is an infrastructure/documentation baseline with no owner-machine, BIOS/disc, visual, audio, or interactive playability check. Installation was exercised under isolated HOME, compatibility output has a machine-checked generator, and the current full PR runs are observable through GitHub's job API.
 
+## Current-tree Refresh (2026-12-05)
+
+The Phase 17 release remains supported by its exact matched 4,170s control and 2,485s selected route. Later Phase 18 changed the exact WASI point bound to 1,001,090 bytes, which the current successful hosted WASI producer confirms. The most recent inspected Phase 18 CI required-job producer emitted 2,610s at fingerprint `e413af3a…` while the registry held `76b24c47…`; its log says the comparison is deferred until the fingerprint matches. This preserves the Phase 17 rule against making timing or speedup claims from unmatched workloads. Phase 19's unfinished workflow changes are covered by its own final verification plan, which requires a fresh exact-head required CI run.
+
+| Command or run | Exit | Result |
+|---|---:|---|
+| `cmake -DQUALITY=quality.json -P tests/cmake/quality.cmake`; `cmake -DQUALITY=quality.json -DMETRIC=size.wasm -DMEASURED=1001090 -P tests/cmake/quality.cmake`; `cmake -DQUALITY=quality.json -DMETRIC=ci.critical_path_s -DMEASURED=2485 -P tests/cmake/quality.cmake` | 0 each | Current schema, exact hosted WASI point bound and Phase 17 matched timing value pass the production comparator. |
+| `gh api 'repos/szTheory/schwaystation/actions/runs/47364699451/attempts/1/jobs?per_page=100' --jq '{total_count,successful,failed}'` | 0 | Exact successful Phase 18 run lists 22 successful jobs and no failures. |
+| `XDG_CACHE_HOME=<task-temp>/cache gh run view 47364699451 --job 145151513280 --log --repo szTheory/schwaystation` filtered for WASI quality output | 0 | The exact hosted job prints `quality: size.wasm: measured 1001090; within configured bounds`. |
+| `XDG_CACHE_HOME=<task-temp>/cache gh run view 47364699451 --job 145179697186 --log --repo szTheory/schwaystation` filtered for the timing producer | 0 | The exact required job prints 2,610 seconds at `e413af3a…` and explicitly defers comparison against the registry's `76b24c47…` fingerprint. |
+| `cmake -DROOT=$PWD -DCASE=disc_registration -P tests/cmake/workflows.cmake`; `sh -n scripts/ci-critical-path.sh`; `sh scripts/compat-doc.sh tests/compat/ledger.csv docs/compatibility.md --check`; `cmake -DROOT=. -P tests/cmake/budgets.cmake`; `sh scripts/apply-repo-settings.sh --check` | 0 each | Current workflow selector, shell syntax, compatibility output, document budgets and live repository settings check pass. `docs/testing.md` is 60,864/61,440 bytes. |
+| `TMPDIR=<task-temp> cmake -DREADME=$PWD/README.md -DBASE_URL=https://github.com/szTheory/schwaystation/releases/latest/download/ -DHOME_DIR=<task-temp>/home -P tests/cmake/install_line.cmake` | 0 | The current README command installed the latest core and `.info` into a disposable home; the task-owned temporary directory was removed after the process exited. |
+| `cmake -DROOT=$PWD -DBIN=<task-temp>/quality -P tests/cmake/quality_controls.cmake` | 1 (regression found) | The current Phase 19 harness fails its `required_match` case: generated wrapper reads `DUPLICATE_PROOF` under `set -u`, but the test wrapper does not set it. This is outside Phase 17's shipped changes; it was sent to the Phase 19 parent for repair. |
+
+The exact current Phase 17 requirements remain satisfied. The shared quality-controls harness failure observed during the December 5 refresh was subsequently corrected; the December 6 full workflow confirms the active quality-metrics selector passes.
+
+## Current-tree Refresh (2026-12-06)
+
+Fresh full verification exposed two old libretro harness assumptions after budget-stopped BIOS startup calls: the disc-audio test treated every `retro_run()` as a delivered field, and the PBP trace indexed host calls instead of completed fields. The harness now verifies that incomplete calls withhold callbacks, compares the entire retained disc PCM stream through mailbox completion, and records 1,200 completed PBP/CUE and legacy fields. Per-field cadence remains covered by the reset-free audio selector. The unassigned-bus test fixtures now use a genuinely unmapped address rather than the empty expansion data-read window. No production emulator code changed.
+
+| Command | Exit | Result |
+|---|---:|---|
+| `cmake --workflow --preset ci` | 0 | Configure, build, 767/767 tests, package creation for library/libretro/runner, and 8/8 release checks passed. The CTest step took 93.80 seconds. This was a local run, so there is no hosted URL. |
+| `ctest --test-dir build/ci --output-on-failure -R '^libretro[.]host[.]disc_audio$' --no-tests=error` | 0 | The NTSC-U/PAL disc PCM selector passed both batch and single-sample modes after accounting for incomplete startup calls. |
+| `ctest --test-dir build/ci --output-on-failure -R '^libretro[.]content[.](pbp|legacy)$' --no-tests=error` | 0 | Six selectors passed, including fixture preflights, image parity, PBP/CUE output-trace parity, and legacy-media trace parity. |
+| `ctest --test-dir build/ci --output-on-failure -R '^libretro[.]frame_budget[.](recovery|repeated)$|^libretro[.]host[.]disc_audio$|^policy[.]quality_metrics$|^docs[.]budgets$' --no-tests=error` | 0 | Five focused selectors passed before the full workflow; the quality-metrics control took 46.64 seconds. |
+| `cmake -DROOT=. -P tests/cmake/budgets.cmake` | 0 | All current repository documentation and header byte budgets passed. |
+| `git diff --check` | 0 | No whitespace errors in the reviewed worktree diff. |
+
+Code review is recorded in `17-REVIEW.md`: the test updates are bounded, preserve exact PCM and completed-field parity, and do not change callback delivery or production behavior. The original hosted metric evidence and all five Phase 17 requirement dispositions remain unchanged; this refresh adds no timing or speedup claim.
+
 ## Gaps Summary
 
-No gaps found. The exact selected PR run passed 23/23 jobs, produced 2,485 seconds with fingerprint `316ea0b45c7636b9d567d125e91a1de787fb7e3f0c5f4ebd84ae8333a19df13e`, preserved all 694 portable test identities and required artifacts, and passed the unchanged 2,249–3,293-second comparator. The matched 4,170-second monolithic control and selected result use the same measured inputs and tools; the route is 1,685 seconds shorter, while raw runner occupancy was 5 seconds higher. `quality.json` changes only the exact workload fingerprint. All 22 truths and five requirements are verified, with no behavior-unverified items, gaps or human checks. Phase 17 is ready for its authorized ship step; no owner-machine input is needed.
+No Phase 17 gaps found. Its exact selected PR run passed 23/23 jobs, produced 2,485 seconds at the matched `316ea0b45c…` fingerprint, preserved all 694 portable test identities and required artifacts, and passed the unchanged 2,249–3,293-second comparator. The matched 4,170-second control used the same measured inputs and tools. Later Phase 18 measurement changes are separately recorded above: its 1,001,090-byte WASI output is supported, and its 2,610-second route is explicitly unbaselined because the workload fingerprints differ. No new timing or speedup claim is made from that run. No human or owner-machine check is needed.
 
 ---
 
-_Verified: 2026-11-30T17:03:42Z_
+_Verified: 2026-12-06T18:05:03Z_
 _Verifier: the agent (gsd-verifier)_

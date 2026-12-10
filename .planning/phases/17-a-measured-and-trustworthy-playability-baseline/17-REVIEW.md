@@ -54,4 +54,12 @@ _Depth: standard_
 
 ## Focused Review Update (2026-12-06)
 
+Reviewed the trace, scheduler, CPU delay-slot, COP2 and exception-matrix fault fixtures and bus/CPU exception documentation after reproducing `core.trace.last_is_fault` on a fresh build. Fault fixtures now read `1F900000h` through KUSEG or KSEG1, which the physical map leaves unassigned; the trace assertion expects `SCHWAY_DEVICE_UNMAPPED`. The former `1F000000h` access is an empty expansion data read and correctly returns all ones. The bus documentation now distinguishes those data reads from instruction-fetch faults, and the exception matrix's DBE case now uses an unassigned address. Full-suite failures exposed the same stale address assumption; no separate emulator defect was found. All six directly affected selectors pass focused checks; the complete workflow remains the final verification gate.
+
+## Focused Review Update (2026-12-06)
+
 The changed `tests/cmake/quality_controls.cmake` fixture and its registered test and CI roll-up wiring were reviewed at standard depth. No new defects were found. This focused update does not change the historical WR-01 finding above, which remains deferred as recorded in `17-REVIEW-DISPOSITION.md`.
+
+## Focused Review Update (2026-12-06)
+
+Reviewed the `libretro.host.disc_audio` harness, `capture_completed_content_trace`, and the affected test comment against the existing bounded-frame and PCM-parity contracts. BIOS startup can produce incomplete calls that withhold frontend callbacks while retaining queued audio; the revised disc test requires callback suppression, drains through mailbox completion, and compares the full captured PCM stream. PBP/CUE and legacy trace comparisons collect 1,200 completed fields with a bounded call ceiling and preserve the full video/audio digest comparison. Regional per-field cadence remains gating in the reset-free `libretro.host` selector. Buffer handling is bounded, incomplete/complete calls are accounted for, and no production delivery policy changed. Standards and spec review found no new findings; the historical WR-01 remains unchanged.

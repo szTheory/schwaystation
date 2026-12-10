@@ -212,3 +212,13 @@ Keep the compressed-unit coverage preflight before media execution. Continue
 through Phase 6 review, the remaining local and hosted gates, ship, and the v1.0 audit/completion/cleanup under the
 existing authorization. This approval does not authorize starting v2.0 before v1.0 is complete or published and
 does not claim hardware accuracy beyond the retained evidence.
+
+On 2026-12-06, the owner explicitly renewed autonomous OpenGSD development through the project milestones,
+directing continued progress without routine check-ins. This supersedes the preceding v3.0-only authorization
+and its boundary against starting v4.0. Finish v3.0 through Phase 19's actual retail acceptance, exact-scope
+compatibility reporting, review, verification, ship/release and milestone audit/completion/cleanup. After that
+release and cleanup, use `$gsd-new-milestone` and continue the milestone lifecycle autonomously, deriving scope
+from approved requirements, roadmap items, seeds and settled decisions. Do not invent a product goal. Ask only
+for identity-bound consent, an actual owner-hardware action, a material scope decision not answerable from project
+artifacts, or a concrete external blocker. This renewal does not authorize deleting or reusing unknown data;
+resolve temporary-resource collisions with attributable, reversible steps and preserve user data.
