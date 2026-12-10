@@ -5376,3 +5376,28 @@ doc edits do not force re-verification. Not adopted: a libfuturo adapter (zero r
 per-title retail harness (forbidden for a one-off by Plan 19-06), and any new gate or quota. Adopted for upcoming
 work: a short current-state page, in-step harness repair, a documented owner-local diagnostic lane, a fault `stage`
 field, and push/prune hygiene at ship.
+
+### Phase 19 retail acceptance passed (2026-12-09)
+
+Point Blank 3 (Europe) reaches interactive gameplay in one bounded private RetroArch 1.22.2 session on the shared
+core. The harness observed, in the same session family: `motion=yes`, `input_change=yes`, `audio_present=yes`,
+`audio_motion=yes`, `audio_change=yes` (audio peak 22767) with the real coreaudio route. The playable replay's
+compared frame is the Dr. Don card stage; the no-fire control differs at the same frame, so the only difference is
+the fire input. The owner also played the game live through the same frontend as a smoke observation; that is
+recorded separately and is not one of the four predicates. Evidence: `19-RETAIL-EVIDENCE.md`; plan record:
+`19-43-SUMMARY.md` (status complete).
+
+Compatibility: one exact ledger row (`retail/point-blank-3-europe`, PAL, CHD, four predicates, 2026-12-09) joined
+to the committed `tests/compat/retail-evidence.csv`; serial/MD5/track SHA-1 omitted as unvalidated. The generated
+`docs/compatibility.md` includes it, every other combination stays unknown, and libretro stays experimental. The
+focused compat set passes 16/16.
+
+Failed attempts, disclosed: one aborted launch where the owner interacted with the neutral seed (rejected by
+design, no evidence), and one aborted launch where the shared BSV scheduler's 1,500-frame bound rejected the
+34,002-frame retail movie (fixed with a private bound in the task-local harness). The measured observation bound
+is ~17m25s for three 34,000-frame passes at ~110 frames/second; the plan's 120-second bound was written for a
+shorter boot check and is recorded as exceeded by measurement.
+
+Next: Plan 19-07 review and goal-backward verification, then phase 19 ship and release, then the v3.0 milestone
+audit, completion and cleanup. The pre-existing `libretro.host.disc_control` failure still needs a fix before CI is
+green; the off-center retail title is a dormant seed (`SEED-261209-display-offset`).
