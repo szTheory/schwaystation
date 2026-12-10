@@ -120,3 +120,23 @@ verification tool, run once per candidate head, not a new repository gate.
 Finish the in-flight Ape exception decode (CAUSE/EPC/faulting instruction), then land the Track A fix and
 re-run the harness on all titles. If Track A is not a core defect, start Track B with the callback
 dispatcher trace.
+
+## Adopted process changes from the 2026-12-09 cross-project review
+
+Verified by four read-only agents against this repository; details and IDs in LESSONS.md (XFER-123..132).
+
+1. **Human-visible gate per milestone.** The four-predicate retail session stays the only way a playability
+   milestone closes; fixtures alone do not close one.
+2. **Short current-state page.** Add `.planning/CURRENT.md` (target: under 100 lines: phase, plan, stop, next
+   action) and keep STATE.md as the append-only history. Do this at the next phase boundary, not mid-acceptance.
+3. **Fix harness faults inside the step.** A broken observer or wrapper is repaired in place with a recorded
+   reason; it no longer spawns a prerequisite plan. One-shot claims stay for retail media only.
+4. **Owner-local diagnostic lane.** Document the existing route (process-local env values, aggregate traces,
+   released reference binaries as read-only triage, no commercial bytes retained) in `docs/testing.md`.
+5. **Fault records.** Add a `stage` field and real opcodes at bus/COP0 fault sites so a first-fault log names
+   where it happened.
+6. **Host-test budget.** Record `tests/retroarch/` (1,958 lines) as a seed to reduce, not a new gate; no fixed
+   ceiling without a named recurring fault.
+7. **Branch hygiene.** Push the phase branch at ship; prune local branches whose remotes are gone.
+8. **Not adopted:** a libfuturo adapter (zero grounded references here), a permanent per-title retail harness
+   (Plan 19-06 forbids it for a one-off), and any planning-file fingerprint change (already correct).
