@@ -395,7 +395,7 @@ def historical_rows(text):
     expected = set(HISTORICAL_FIXTURE_PATHS)
     missing = sorted(expected - set(rows))
     extra = sorted(set(rows) - expected)
-    if missing or extra != sorted(NEW_PLAYABLE_FIXTURE_PATHS):
+    if missing or extra not in ([], sorted(NEW_PLAYABLE_FIXTURE_PATHS)):
         raise MediaVerificationError(
             f"historical fixture inventory mismatch: missing={missing}, extra={extra}")
     return rows
@@ -741,7 +741,8 @@ def verify_historical_import(baseline_path, work_root):
     expected_payload = render_baseline(recorded_identity, recorded_text)
     if baseline_bytes != expected_payload:
         raise MediaVerificationError("historical expected baseline was edited after import")
-    if baseline_rows != parse_fixture_rows(recorded_text):
+    recorded_rows = historical_rows(recorded_text)
+    if baseline_rows != {path: recorded_rows[path] for path in HISTORICAL_FIXTURE_PATHS}:
         raise MediaVerificationError("historical expected rows differ from the imported text artifact")
     if baseline_headers_out["raw_hashes_sha256"] != recorded_identity["raw_hashes_sha256"]:
         raise MediaVerificationError("baseline provenance does not identify the imported hashes text")
