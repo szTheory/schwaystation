@@ -5485,3 +5485,21 @@ succeeds. Next: read the macOS host-integration and Windows build logs when the 
 failure is transient (retry the producer run) or a real regression from the on-demand INT1 status model (fix the
 core first), then import the baseline, update the workflow's `--import-baseline` arguments, restore the temporary
 media-parity gate, push, and run the final verification.
+
+### Re-pin producer attempt 2 diagnosis (2026-12-10)
+
+The producer run concluded failure. Two independent causes:
+- `build (macos-arm64)` failed in the RetroArch host integration at `tests/retroarch/run_retroarch.cmake:203`:
+  "Could not transform the neutral BSV from the canonical schedule (1): verify: unexpected replay header fields".
+  The neutral seed movie's frame count no longer matches the scheduler's expectation (`FRAMES - 1`, 1499 for
+  `--max-frames=1500`; the parser caps at 1500). This is a real libretro frame-accounting regression relative to the
+  Phase 18 PR, most likely from the stop-handling change (fault/budget stops return before the video/audio callbacks)
+  or the on-demand INT1 status altering the boot's frame delivery. It needs a focused diagnosis: run the Phase 18
+  `run_retroarch.cmake` MODE=game locally (macOS) and compare the recorded movie frame count with `FRAMES - 1`.
+- `build (windows-x64)` and `build (windows-arm64)` failed on `ci.main_tree_proof` (Timeout), a policy test unrelated
+  to the core; it likely needs a runner-speed allowance or a retry, not a code change.
+
+The re-pin is blocked until the RetroArch seed regression is fixed and a producer run concludes success. The staged
+provenance constants in `tests/fixtures/media_generator.py` (run 48577468587) are uncommitted and must be replaced
+with the successful run's values. The temporary media-parity gate (`SCHWAYSTATION_MEDIA_REPIN`) is committed on the
+branch and must be restored after the import.
