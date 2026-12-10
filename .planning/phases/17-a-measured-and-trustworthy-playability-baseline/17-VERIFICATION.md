@@ -357,7 +357,7 @@ The seven probe items serialized in `17-DELIVERY-EVIDENCE.md` remain unresolved 
 | TUNE-10 | 17-03, 17-08–17-22 | ✓ SATISFIED | Phase 17's exact matched control/selected results were 4,170s and 2,485s; the latter passes the unchanged 2,249–3,293 comparator. The current WASI point bound tracks the later exact hosted output of 1,001,090 bytes. A later 2,610s route has a different fingerprint and its comparison is explicitly deferred, with no speedup claim. |
 | TUNE-11 | 17-01, 17-04, 17-06, 17-07, 17-08, 17-09 | ✓ SATISFIED | Read-only settings/pin audit, update-policy reconciliation, scoped guidance, roadmap/prompt coverage, compatibility freshness and evidence-backed lesson disposition. |
 
-All five Phase 17 requirement IDs appear in at least one plan; no Phase 17 requirement is orphaned. TUNE-10 is now satisfied by the exact matched result and refreshed workload fingerprint; no later-phase deferral is needed.
+All five Phase 17 requirement IDs appear in at least one plan; no Phase 17 requirement is orphaned. TUNE-10 is satisfied for Phase 17's measured route. Correction (2026-12-10): both later PRs measured a new workload fingerprint, so the timing gate has deferred its comparison since Phase 18 (Phase 19 run 48636104729 measured 4,731 s at `6c7e7abb…`); `SEED-261210-ci-critical-path-refresh` tracks the refresh.
 
 ### Advisory (New Scope, Unevidenced)
 

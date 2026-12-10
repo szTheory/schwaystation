@@ -80,6 +80,13 @@ Plan 04's separate cheap workflow preflight found 64 pinned action references an
 
 ## Frozen historical producer
 
+> **Re-pinned in Phase 19 (2026-12-10).** The bus fix changed `exc_matrix.exe`, so the baseline now comes from
+> successful run [48622795972](https://github.com/szTheory/schwaystation/actions/runs/48622795972), attempt 1, head
+> `e6b1afedb5bd4117d22829a198478e4cd914e809`; `hashes-linux-x64` is artifact `16444902706`, and the header records
+> the pinned `ffmpeg_version=8.0.3` and the encoder fingerprint in place of the retired runner FFmpeg packages. The
+> media producer is the `build (linux-x64)` job since the Phase 18 workflow change. The text below is the Phase 18
+> historical account.
+
 The baseline was imported from successful CI run [46444103198](https://github.com/szTheory/schwaystation/actions/runs/46444103198), attempt 1, head `18b6ba0eb98f6a478a7b5035abf7f78b0bd78fb5`. The `openbios` producer job (ID `141936832542`) built the pinned `psxavenc` and generated media; the successful `build (linux-x64)` job (ID `141938222607`) uploaded artifact `hashes-linux-x64` (ID `15392130194`). GitHub reports its archive digest as `7b9b431d77169972d3bb0b9e9ece867bc6f5f9f195ff2c2ab3adb21e92c75b7d`. The downloaded archive contained only `hashes.txt`; its exact text SHA-256 is `964aaf2c1032d9a4f4a1b984cc98d0d818bdfba7f77381b5fee109f3f525ef16`. The committed baseline is the immutable 73-row `fixture … sha256 …` projection in `tests/built/media-expected.txt`; only text hashes and provenance are retained.
 
 The producer log identifies Ubuntu `26.04.1 LTS`, runner image `ubuntu-26.04` version `20261122.9.1`, and `psxavenc` commit `bdc24e897ed09d2fd3d64cdbadc625b0673c76db`. It installed FFmpeg development packages `7:8.0.1-3ubuntu2`, with `libavformat 62.3.100`, `libavcodec 62.11.100`, `libavutil 60.8.100`, `libswresample 6.1.100`, and `libswscale 9.1.100`. This package identity remains historical provenance. The selected candidate closure is the official FFmpeg 8.0.3 source release with the same explicit LGPL-only configuration; its archive SHA and public signed source identity are recorded above. The historical rows remain frozen, and the real A/B gate must establish exact parity before routing can proceed.

@@ -1,7 +1,8 @@
 # Owned-game playability check
 
-The required `retroarch` job builds the self-authored `playable` disc in its
-build tree, then runs the pinned RetroArch 1.22.2 core on macOS arm64. Both
+The required `build (macos-arm64)` job runs the RetroArch host integration
+step: it builds the self-authored `playable` disc in its build tree, then runs
+the pinned RetroArch 1.22.2 core on macOS arm64. Both
 accepted runs use that generated CUE, the checked OpenBIOS image, full boot,
 the same 1,500-callback bound, and [`tests/fixtures/playable.inputs`](../tests/fixtures/playable.inputs).
 The host config selects a digital controller on port 1. Each run gets a fresh
