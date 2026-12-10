@@ -1259,6 +1259,18 @@ static void run_one(void)
     p_run();
 }
 
+static int run_until_video(unsigned max_calls)
+{
+    for (unsigned call = 0u; call < max_calls; call++) {
+        unsigned video_before = video_calls;
+        run_one();
+        if (video_calls != video_before) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Movie references bound poisoning to their expected packed active extent. */
 static void run_one_movie(unsigned expected_width, unsigned expected_height)
 {
@@ -5482,24 +5494,56 @@ cleanup:
     return matched;
 }
 
-static void capture_content_trace(struct pbp_frame_trace *trace, unsigned frames)
+/* Indexes traces by completed video fields; BIOS resets may spend calls without
+   delivering a field or its queued audio. */
+static void capture_completed_content_trace(struct pbp_frame_trace *trace, unsigned frames)
 {
-    for (unsigned i = 0u; i < frames; i++) {
+    unsigned completed = 0u;
+    unsigned calls = 0u;
+    unsigned incomplete_calls = 0u;
+    unsigned callback_policy_valid = 1u;
+    unsigned saw_budget_stop = 0u;
+
+    memset(trace, 0, (size_t)frames * sizeof *trace);
+    if (log_interface_available != 0) {
+        log_message[0] = '\0';
+    }
+    while (completed < frames && calls < frames * 2u) {
+        unsigned video_before = video_calls;
+        unsigned sample_before = audio_sample_calls;
+        unsigned batch_before = audio_batch_calls;
         run_one();
+        calls++;
+        if (video_calls == video_before) {
+            incomplete_calls++;
+            if (got_pairs != 0u || audio_sample_calls != sample_before ||
+                audio_batch_calls != batch_before) {
+                callback_policy_valid = 0u;
+            }
+            if (log_interface_available != 0 &&
+                strstr(log_message, "state=execution-stop reason=budget") != NULL) {
+                saw_budget_stop = 1u;
+            }
+            continue;
+        }
         int valid_frame = frame_w != 0u && frame_w <= MAX_W &&
                           frame_h != 0u && frame_h <= MAX_H;
         CHECK(valid_frame);
         CHECK(got_pairs <= MAX_PAIRS);
         CHECK_EQ_U64(video_bad, 0u);
-        trace[i].width = frame_w;
-        trace[i].height = frame_h;
-        trace[i].audio_pairs = got_pairs;
-        trace[i].video_hash = valid_frame
+        trace[completed].width = frame_w;
+        trace[completed].height = frame_h;
+        trace[completed].audio_pairs = got_pairs;
+        trace[completed].video_hash = valid_frame
             ? pbp_hash_bytes(UINT64_C(14695981039346656037), frame,
                 (size_t)frame_w * frame_h * sizeof frame[0]) : 0u;
-        trace[i].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
+        trace[completed].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
             got_pairs <= MAX_PAIRS ? got_pairs * 2u * sizeof got_audio[0] : 0u);
+        completed++;
     }
+    CHECK_EQ_U64(completed, frames);
+    CHECK(callback_policy_valid != 0u);
+    CHECK(incomplete_calls == 0u || log_interface_available == 0 || saw_budget_stop != 0u);
 }
 
 static void check_content_trace_equal(const struct pbp_frame_trace *left,
@@ -5696,19 +5740,7 @@ static int test_content_pbp(const char *pbp_path, const char *cue_path,
     CHECK(strcmp(active_path, expected_path) == 0);
     if (check_failures != 0) goto cleanup;
 
-    for (unsigned i = 0u; i < PBP_TRACE_FRAMES; i++) {
-        run_one();
-        CHECK(frame_w != 0u && frame_w <= MAX_W && frame_h != 0u && frame_h <= MAX_H);
-        CHECK(got_pairs <= MAX_PAIRS);
-        CHECK_EQ_U64(video_bad, 0u);
-        pbp_trace[i].width = frame_w;
-        pbp_trace[i].height = frame_h;
-        pbp_trace[i].audio_pairs = got_pairs;
-        pbp_trace[i].video_hash = pbp_hash_bytes(UINT64_C(14695981039346656037),
-            frame, (size_t)frame_w * frame_h * sizeof frame[0]);
-        pbp_trace[i].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
-            got_pairs <= MAX_PAIRS ? got_pairs * 2u * sizeof got_audio[0] : 0u);
-    }
+    capture_completed_content_trace(pbp_trace, PBP_TRACE_FRAMES);
     CHECK_EQ_U64(video_calls, PBP_TRACE_FRAMES);
     CHECK_EQ_U64(video_bad, 0u);
     system_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
@@ -5763,16 +5795,7 @@ static int test_content_pbp(const char *pbp_path, const char *cue_path,
     CHECK_EQ_U64(p_load_game(&game), 1u);
     CHECK_EQ_U64(disk_control.get_num_images(), 1u);
     CHECK_EQ_U64(disk_control.get_image_index(), 0u);
-    for (unsigned i = 0u; i < PBP_TRACE_FRAMES; i++) {
-        run_one();
-        cue_trace[i].width = frame_w;
-        cue_trace[i].height = frame_h;
-        cue_trace[i].audio_pairs = got_pairs;
-        cue_trace[i].video_hash = pbp_hash_bytes(UINT64_C(14695981039346656037),
-            frame, (size_t)frame_w * frame_h * sizeof frame[0]);
-        cue_trace[i].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
-            got_pairs <= MAX_PAIRS ? got_pairs * 2u * sizeof got_audio[0] : 0u);
-    }
+    capture_completed_content_trace(cue_trace, PBP_TRACE_FRAMES);
     CHECK_EQ_U64(video_calls, PBP_TRACE_FRAMES * 2u);
     CHECK_EQ_U64(video_bad, 0u);
     for (unsigned i = 0u; i < PBP_TRACE_FRAMES; i++) {
@@ -5897,7 +5920,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK(disk_control.get_image_path(0u, current_path, sizeof current_path));
     CHECK(strcmp(current_path, ecm_active_path) == 0);
     p_reset();
-    capture_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
     system_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     CHECK(system_ram != NULL);
     if (system_ram != NULL) memcpy(saved_ram, system_ram, 2u * 1024u * 1024u);
@@ -5917,7 +5940,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK_EQ_U64(loaded, 1u);
     if (!loaded) goto cleanup;
     p_reset();
-    capture_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
     check_content_trace_equal(provider_trace, cue_trace, LEGACY_TRACE_FRAMES);
 
     p_unload_game();
@@ -5934,7 +5957,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK(disk_control.get_image_path(0u, current_path, sizeof current_path));
     CHECK(strcmp(current_path, ccd_active_path) == 0);
     p_reset();
-    capture_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
     p_reset();
     ccd_mailbox_frames = run_disc_to_mailbox(ccd_toc);
     CHECK(ccd_mailbox_frames != 0u);
@@ -5957,7 +5980,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK_EQ_U64(loaded, 1u);
     if (!loaded) goto cleanup;
     p_reset();
-    capture_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
     check_content_trace_equal(provider_trace, cue_trace, LEGACY_TRACE_FRAMES);
     p_reset();
     cue_mailbox_frames = run_disc_to_mailbox(cue_toc);
@@ -6264,16 +6287,16 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
     uint8_t first_frame[4u * MAX_PAIRS];
     size_t offset = 0u;
     size_t first_frame_bytes = 0u;
-    uint64_t steady_pairs = 0u;
+    size_t tail_bytes = 0u;
     unsigned frames = 0u;
-    unsigned steady_frames = 0u;
     unsigned nonzero = 0u;
-    unsigned saw_floor = 0u;
-    unsigned saw_ceil = 0u;
-    unsigned pairs_valid = 1u;
     unsigned stream_valid = 1u;
-    const unsigned steady_start_frame = 16u;
-    unsigned floor_pairs = region == SCHWAY_REGION_PAL ? 886u : 737u;
+    unsigned callback_policy_valid = 1u;
+    unsigned saw_budget_stop = 0u;
+    unsigned mailbox_sealed = 0u;
+    unsigned max_callback_pairs = region == SCHWAY_REGION_PAL ? 887u : 738u;
+    unsigned video_frames = 0u;
+    unsigned incomplete_calls = 0u;
     unsigned video_start = video_calls;
     unsigned video_bad_start = video_bad;
 
@@ -6310,96 +6333,102 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
     }
     p_set_controller_port_device(0u, RETRO_DEVICE_JOYPAD);
 
+    /* BIOS video resets can withhold callbacks while audio stays queued. Keep
+       running after the mailbox seals until its exact runner PCM prefix drains. */
     while (frames < 1200u) {
+        unsigned video_before = video_calls;
+        unsigned sample_before = audio_sample_calls;
+        unsigned batch_before = audio_batch_calls;
         run_one();
         frames++;
-        if (got_pairs > MAX_PAIRS) {
-            pairs_valid = 0u;
-            continue;
-        }
-        /* BIOS video-mode setup can split a sample frame across early public
-           calls; exact PCM parity above still covers those startup callbacks. */
-        if (frames > steady_start_frame) {
-            if (got_pairs != floor_pairs && got_pairs != floor_pairs + 1u) {
-                fprintf(stderr, "disc steady audio frame %u delivered %lu pairs\n", frames,
-                        (unsigned long)got_pairs);
-                pairs_valid = 0u;
+        if (video_calls == video_before) {
+            incomplete_calls++;
+            if (got_pairs != 0u || audio_sample_calls != sample_before ||
+                audio_batch_calls != batch_before) {
+                callback_policy_valid = 0u;
             }
-            saw_floor |= got_pairs == floor_pairs;
-            saw_ceil |= got_pairs == floor_pairs + 1u;
-            steady_pairs += got_pairs;
-            steady_frames++;
-        }
-        size_t frame_bytes = got_pairs * 4u;
-        if (offset > pcm_size || frame_bytes > pcm_size - offset) {
-            fprintf(stderr, "disc audio frame %u exceeds runner stream at byte %lu\n", frames,
-                    (unsigned long)offset);
-            stream_valid = 0u;
+            if (log_interface_available != 0 &&
+                strstr(log_message, "state=execution-stop reason=budget") != NULL) {
+                saw_budget_stop = 1u;
+            }
         } else {
-            for (size_t pair = 0u; pair < got_pairs; pair++) {
-                uint16_t left = (uint16_t)got_audio[2u * pair];
-                uint16_t right = (uint16_t)got_audio[2u * pair + 1u];
-                callback_bytes[4u * pair] = (uint8_t)left;
-                callback_bytes[4u * pair + 1u] = (uint8_t)(left >> 8);
-                callback_bytes[4u * pair + 2u] = (uint8_t)right;
-                callback_bytes[4u * pair + 3u] = (uint8_t)(right >> 8);
-                nonzero |= left != 0u || right != 0u;
-            }
-            if (frames == 1u && frame_bytes <= sizeof first_frame) {
-                memcpy(first_frame, callback_bytes, frame_bytes);
-                first_frame_bytes = frame_bytes;
-            }
-            if (!pcm_bytes_equal(callback_bytes, frame_bytes, runner_pcm + offset,
-                                 frame_bytes)) {
-                if (stream_valid != 0u) {
-                    size_t byte = 0u;
-                    while (byte < frame_bytes && callback_bytes[byte] == runner_pcm[offset + byte]) {
-                        byte++;
-                    }
-                    printf("# disc audio frame %u differs at stream byte %lu\n", frames,
-                           (unsigned long)(offset + byte));
-                }
-                stream_valid = 0u;
-            }
-            offset += frame_bytes;
+            video_frames++;
         }
+        if (got_pairs > max_callback_pairs) {
+            stream_valid = 0u;
+        }
+        size_t kept_pairs = got_pairs <= MAX_PAIRS ? got_pairs : MAX_PAIRS;
+        size_t frame_bytes = kept_pairs * 4u;
+        for (size_t pair = 0u; pair < kept_pairs; pair++) {
+            uint16_t left = (uint16_t)got_audio[2u * pair];
+            uint16_t right = (uint16_t)got_audio[2u * pair + 1u];
+            callback_bytes[4u * pair] = (uint8_t)left;
+            callback_bytes[4u * pair + 1u] = (uint8_t)(left >> 8);
+            callback_bytes[4u * pair + 2u] = (uint8_t)right;
+            callback_bytes[4u * pair + 3u] = (uint8_t)(right >> 8);
+            nonzero |= left != 0u || right != 0u;
+        }
+        if (frame_bytes != 0u && first_frame_bytes == 0u) {
+            memcpy(first_frame, callback_bytes, frame_bytes);
+            first_frame_bytes = frame_bytes;
+        }
+        size_t compare_bytes = offset < pcm_size ? pcm_size - offset : 0u;
+        if (compare_bytes > frame_bytes) {
+            compare_bytes = frame_bytes;
+        }
+        if (compare_bytes != 0u &&
+            !pcm_bytes_equal(callback_bytes, compare_bytes, runner_pcm + offset,
+                             compare_bytes)) {
+            if (stream_valid != 0u) {
+                size_t byte = 0u;
+                while (byte < compare_bytes && callback_bytes[byte] == runner_pcm[offset + byte]) {
+                    byte++;
+                }
+                printf("# disc audio differs at stream byte %lu\n",
+                       (unsigned long)(offset + byte));
+            }
+            stream_valid = 0u;
+        }
+        offset += compare_bytes;
+        tail_bytes += frame_bytes - compare_bytes;
         unsigned char *ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
         if (ram != NULL && memcmp(ram + 0x10000u, "SWMB", 4u) == 0 &&
             ram[0x10008u] == 0u) {
+            mailbox_sealed = 1u;
+        }
+        if (mailbox_sealed != 0u && offset == pcm_size) {
             break;
         }
     }
-    audio_expect(frames < 1200u, "disc guest seals its mailbox within the frame bound");
-    audio_expect(pairs_valid != 0u && steady_frames != 0u,
-                 "steady disc callbacks keep the native region pair count per frame");
-    audio_expect(saw_floor != 0u && saw_ceil != 0u,
-                 "steady disc audio cadence exercises both sides of the region sample remainder");
-    if (audio_reference != NULL && info.fps_num != 0u && info.sample_rate_den != 0u) {
-        uint64_t numerator = (uint64_t)info.sample_rate_num * info.fps_den * steady_frames;
-        uint64_t denominator = (uint64_t)info.sample_rate_den * info.fps_num;
-        uint64_t expected = numerator / denominator;
-        audio_expect(steady_pairs + 1u >= expected && steady_pairs <= expected + 1u,
-                     "steady disc pair total follows native AV cadence without drift");
-    } else {
-        audio_expect(0, "core rates are available for total disc cadence comparison");
-    }
-    audio_expect(video_calls - video_start == frames && video_bad == video_bad_start,
-                 "every disc audio frame has one valid video callback");
+    audio_expect(mailbox_sealed != 0u && frames < 1200u,
+                 "disc guest seals its mailbox within the frame bound");
+    audio_expect(callback_policy_valid != 0u &&
+                     (incomplete_calls == 0u || log_interface_available == 0 ||
+                      saw_budget_stop != 0u),
+                 "incomplete startup calls withhold audio until a completed field");
+    audio_expect(video_frames != 0u && video_frames + incomplete_calls == frames &&
+                     video_calls - video_start == video_frames &&
+                     video_bad == video_bad_start,
+                 "completed disc fields deliver valid video callbacks");
+    audio_expect(offset == pcm_size && tail_bytes <= (size_t)max_callback_pairs * 4u,
+                 "completed callbacks deliver the exact runner PCM through the mailbox");
     audio_expect(stream_valid && offset == pcm_size,
-                 "batch or single callback PCM exactly equals the runner stream");
+                 "disc PCM callback bytes exactly match the runner stream");
     audio_expect(nonzero != 0u, "the XA and CD-DA fixture produces audible PCM");
 
     p_reset();
-    run_one();
+    int reset_completed = run_until_video(16u);
     unsigned reset_nonzero = 0u;
     for (size_t pair = 0u; pair < got_pairs && pair < MAX_PAIRS; pair++) {
         reset_nonzero |= got_audio[2u * pair] != 0 || got_audio[2u * pair + 1u] != 0;
     }
-    audio_expect(reset_nonzero == 0u, "power reset clears queued disc PCM");
+    audio_expect(reset_completed != 0 && got_pairs != 0u && got_pairs <= MAX_PAIRS &&
+                     reset_nonzero == 0u,
+                 "power reset clears queued disc PCM before its first completed field");
 
     p_unload_game();
     audio_expect(p_load_game(&game), "disc content reloads after unload");
-    run_one();
+    int reload_completed = run_until_video(16u);
     size_t reload_bytes = got_pairs <= MAX_PAIRS ? got_pairs * 4u : sizeof callback_bytes + 1u;
     for (size_t pair = 0u; pair < got_pairs && pair < MAX_PAIRS; pair++) {
         uint16_t left = (uint16_t)got_audio[2u * pair];
@@ -6409,18 +6438,27 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
         callback_bytes[4u * pair + 2u] = (uint8_t)right;
         callback_bytes[4u * pair + 3u] = (uint8_t)(right >> 8);
     }
-    audio_expect(first_frame_bytes != 0u && reload_bytes == first_frame_bytes &&
+    audio_expect(reload_completed != 0 && first_frame_bytes != 0u &&
+                     reload_bytes == first_frame_bytes &&
                      memcmp(callback_bytes, first_frame, first_frame_bytes) == 0,
-                 "disc reload delivers its first PCM frame intact");
+                 "disc reload delivers its first completed PCM frame intact");
 
+    unsigned muted_video_start = video_calls;
+    unsigned muted_sample_start = audio_sample_calls;
+    unsigned muted_batch_start = audio_batch_calls;
     p_set_audio_sample(NULL);
     p_set_audio_sample_batch(NULL);
-    run_one();
-    audio_expect(got_pairs == 0u, "muted frontend receives no disc sample callbacks");
+    int muted_completed = run_until_video(16u);
+    audio_expect(muted_completed != 0 && got_pairs == 0u &&
+                     video_calls == muted_video_start + 1u &&
+                     audio_sample_calls == muted_sample_start &&
+                     audio_batch_calls == muted_batch_start,
+                 "muted frontend receives no disc sample callbacks");
     p_set_audio_sample(sample);
     p_set_audio_sample_batch(single_audio ? NULL : batch);
-    run_one();
-    audio_expect(got_pairs != 0u && got_pairs <= floor_pairs + 1u,
+    int resumed_completed = run_until_video(16u);
+    audio_expect(resumed_completed != 0 && got_pairs != 0u &&
+                     got_pairs <= max_callback_pairs,
                  "disc sample callbacks resume after mute");
 
     p_unload_game();

@@ -189,8 +189,8 @@ schway_add_test(NAME libretro.host.disc_control
     ${PROJECT_BINARY_DIR}/openbios ${PROJECT_BINARY_DIR}/tests/libretro-disc-control
   LABELS libretro portable TIMEOUT 240)
 
-# Fault prevented: the libretro core changes disc XA/CD-DA samples, callback
-# batching, or NTSC/PAL frame cadence relative to the runner.
+# Fault prevented: the libretro core changes disc XA/CD-DA samples or callback
+# batching. Regional cadence remains covered by the reset-free libretro.host lane.
 string(REPLACE ";" "$<SEMICOLON>" libretro_disc_audio_emulator
   "${CMAKE_CROSSCOMPILING_EMULATOR}")
 schway_add_test(NAME libretro.host.disc_audio
