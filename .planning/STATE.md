@@ -5473,3 +5473,15 @@ Re-pin plan (not started; needs a fresh context):
 
 Everything else on head `b78cfb20` is green: wasm32, perf, the nightly full vectors and `cdrom.reference.controls`,
 the disc and libretro suites (including the frozen `disc_control`), the focused compat set, and the local workflow.
+
+### Re-pin producer attempt 2 (2026-12-10)
+
+Producer run 48577468587 (`90762b4d`, attempt 1, pull_request) uploaded `hashes-linux-x64` (artifact 16419734097,
+sha256 87af75d3...) from a successful linux-x64 job, but the run's build (macos-arm64) failed at the RetroArch host
+integration step and the Windows x64/arm64 builds failed in "Build, test, package", so the run's conclusion will be
+failure and the strict import will refuse it. The provenance constants in `tests/fixtures/media_generator.py` are
+staged (uncommitted) to that run; they must not be committed until a producer run concludes success and the import
+succeeds. Next: read the macOS host-integration and Windows build logs when the run completes, decide whether the
+failure is transient (retry the producer run) or a real regression from the on-demand INT1 status model (fix the
+core first), then import the baseline, update the workflow's `--import-baseline` arguments, restore the temporary
+media-parity gate, push, and run the final verification.
