@@ -5351,3 +5351,28 @@ the same read retry), Ape Escape and Gran Turismo 2 (BIOS/low-RAM exception loop
 Remaining for RETAIL-01/COMPAT-04: the local RetroArch observer session required by Plan 19-43 (the same four
 predicates observed in one attributable frontend session, in-memory, without private output leaving the machine),
 then the exact-scope compatibility row, Plan 19-07 review and verification, phase ship, and the v3.0 closeout.
+
+### Phase 19 retail baseline substitution (2026-12-09, owner-confirmed)
+
+The owner selected Point Blank 3 (Europe) as the measured retail baseline after Castlevania: Symphony of the Night
+stayed at a black screen at 20,000 frames on the current core; its retained tail is RAM reads only (no device
+I/O), the same flag-wait class that needed a multi-hour debug for R-Type Delta. The substitution is recorded as a
+dated D-01 amendment in `19-CONTEXT.md`; the original SotN choice and its measured stop remain on record, and this
+is not a claim that SotN is broken beyond that stop. Point Blank 3's measured flow on the same head: main menu at
+~9,000 frames (Cross selects Arcade), language screen, BASIC RULES briefing by ~30,000, then Start into the first
+shooting stage. The local RetroArch observer harness under `build/phase19-retroarch-isolated/p19-43-retail/` is
+proven on the owned fixture (`P43|status=fixture_pass|motion=yes|input_change=yes|audio_present=yes|
+audio_motion=yes|audio_change=yes`), and the retail session is the next step.
+
+### Cross-project advice review (2026-12-09)
+
+Owner-supplied cross-project advice was checked by four read-only agents against this repository (no sibling code
+opened, nothing built). Verified and recorded as XFER-123..132 in `LESSONS.md`, with the adopted process changes
+in `NEXT-GAMEPLAN.md`. Confirmed here: 80.6% of commits touch `.planning`/`docs`; STATE.md is 5,365 lines with no
+short status page; Phase 19 has 42 plans, including the 19-31..19-38 observer/bookkeeping chain; `tests/retroarch/`
+is 1,958 lines; the phase branch is 118 commits ahead of `origin/main` and unpushed; `docs/embedding.md` claimed
+API version 10 while the header is 11 (fixed). Refuted: planning files are not in any verification fingerprint, so
+doc edits do not force re-verification. Not adopted: a libfuturo adapter (zero references here), a permanent
+per-title retail harness (forbidden for a one-off by Plan 19-06), and any new gate or quota. Adopted for upcoming
+work: a short current-state page, in-step harness repair, a documented owner-local diagnostic lane, a fault `stage`
+field, and push/prune hygiene at ship.

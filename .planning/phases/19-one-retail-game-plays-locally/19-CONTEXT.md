@@ -59,6 +59,16 @@ compatibility claim.
 - **D-06:** Run cheap selector, inventory, artifact and budget checks before any long local or hosted run. Use
   act only where it adds host-reproducible coverage beyond the local suite; retain hosted-only gates.
 
+### Retail baseline substitution (2026-12-09, owner-confirmed)
+
+- **D-01 amendment:** The owner selected Point Blank 3 (Europe) as the measured retail baseline for RETAIL-01
+  after Castlevania: Symphony of the Night remained at a black screen at 20,000 frames on the current core (the
+  guest spins on a RAM flag with no device I/O, the same class of stall that needed a multi-hour debug for
+  R-Type Delta). Point Blank 3 reaches its first shooting stage on the same core. The original D-01 choice and
+  the measured SotN stop remain recorded above; the substitution is not a claim that SotN is unsupported or
+  broken beyond its measured stop point. Everything else in this context still applies, including D-02 (one
+  ordinary RetroArch session, four predicates) and D-03 (local-only bytes and captures).
+
 ### the agent's Discretion
 
 Choose the smallest evidence-backed boot fix, the authored regression-test seam, and the safest local RetroArch
