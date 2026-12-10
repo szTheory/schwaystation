@@ -2211,7 +2211,9 @@ void retro_run(void)
         lr_log_frame_diagnostic(LR_DIAGNOSTIC_EXECUTION_ERROR, (uint32_t)run_status);
         return;
     }
-    if (result.stop != SCHWAY_STOP_FRAME) {
+    if (result.stop != SCHWAY_STOP_FRAME && result.stop != SCHWAY_STOP_HOOK) {
+        /* A fault or budget stop leaves no completed frame to deliver; the
+           guest's own exit hook still completes the frame it ran. */
         lr_log_frame_diagnostic(LR_DIAGNOSTIC_EXECUTION_STOP, result.stop);
         return;
     }
