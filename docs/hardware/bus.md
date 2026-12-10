@@ -155,8 +155,9 @@ The rest of the I/O page between and around those ranges is a gap.
 
 ## Expansion regions and the debug ports
 
-A read or fetch of the first (`1F000000h`-`1F7FFFFFh`) or third (`1FA00000h`-`1FBFFFFFh`) expansion region is a bus error
-naming it, because nothing is plugged in; a write is dropped and costs the port's write cost. Of the second region
+A data read of the empty first (`1F000000h`-`1F7FFFFFh`) or third (`1FA00000h`-`1FBFFFFFh`) expansion region returns
+all ones at the access width, as measured above; an instruction fetch there remains a bus error naming the region,
+and a write is dropped and costs the port's write cost. Of the second region
 (`1F802000h`-`1F803FFFh`), two addresses are debug ports and one exact byte write is a modeled POST sink. Every other
 address is a bus error naming the region, and the POST address has only the byte-write behavior described below.
 

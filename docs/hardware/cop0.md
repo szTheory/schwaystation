@@ -205,7 +205,7 @@ rows of `tests/diag/expected.csv` do, each a `doc` row that cites the document t
 | `SYSCALL`, then `SYSCALL` in the delay slot of a taken branch | CAUSE, EPC |
 | `BREAK`, then `BREAK` in a delay slot | CAUSE, EPC |
 | a misaligned `LH`, `LW` (AdEL) and `SW` (AdES) | CAUSE, EPC, BadVaddr |
-| `ADD` overflowing, a reserved instruction, `COP1` with `CU1` clear, a read of expansion region 1 (DBE) | CAUSE, EPC |
+| `ADD` overflowing, a reserved instruction, `COP1` with `CU1` clear, a read from an unassigned physical address (DBE) | CAUSE, EPC |
 | the vertical blank with I_MASK bit 0 set and SR masking it | CAUSE as read, the handler entries so far |
 | the CAUSE value read in the instruction right after an I_STAT write | CAUSE |
 | the same line after `MTC0` to SR unmasks it | CAUSE and EPC in the handler |
