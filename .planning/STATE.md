@@ -4,12 +4,12 @@ milestone: v3.0
 milestone_name: Prove a game plays
 current_phase: 19
 current_phase_name: One retail game plays locally
-current_plan: 44
+current_plan: 7
 status: blocked
-stopped_at: Completed 19-44-PLAN.md
-last_updated: "2026-12-09T04:14:07.299Z"
-last_activity: 2026-12-08
-state_head: 480df6273cb89dd3c8adf1e6d2c586e4e32d13c5
+stopped_at: "Phase 19 re-pin blocked on the RetroArch seed frame-count regression"
+last_updated: "2026-12-10T18:00:00.000Z"
+last_activity: 2026-12-10
+state_head: 9bf5fc8e
 progress:
   total_phases: 3
   completed_phases: 2
@@ -19,6 +19,59 @@ progress:
 ---
 
 # Project State
+
+## Resume here (fresh context)
+
+Phase 19's retail acceptance is **measured and recorded**; the phase is marked complete in REQUIREMENTS/ROADMAP,
+but PR #55 cannot merge until one process step finishes: re-pinning the frozen media baseline, which the phase's
+`exc_matrix` fixture change requires.
+
+Read, in order: `19-RETAIL-EVIDENCE.md`, `19-REVIEW.md`, `19-VERIFICATION.md`, `19-CI-EFFICIENCY.md`, then the last
+three STATE entries ("Re-pin producer attempt 2", its diagnosis, and "Phase 19 blocker").
+
+### The one open defect
+
+The macOS Phase 18 RetroArch host integration fails with
+`verify: unexpected replay header fields` from `tests/retroarch/run_retroarch.cmake:203`: the neutral seed movie's
+frame count no longer matches the scheduler's `FRAMES - 1` expectation. Diagnose it locally:
+
+```sh
+cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch \
+  -DCORE=build/ci/libretro/schwaystation_libretro.dylib \
+  -DINFO=build/ci/libretro/info/schwaystation_libretro.info \
+  -DTEMPLATE=tests/retroarch/test.cfg.in -DRA_DIR=build/ra-game-a -DSHOT=build/ra-game-a/game \
+  -DSYSTEM_BIOS=build/ci/openbios/openbios.bin -DCONTENT=build/ci/fixtures/playable/playable.cue \
+  -DREFERENCE_PCM=build/ci/retroarch/game-reference.pcm \
+  -DFFMPEG=build/phase18-media-tools/encoder/ffmpeg/install/bin/ffmpeg \
+  -DFFPROBE=build/phase18-media-tools/encoder/ffmpeg/install/bin/ffprobe \
+  -DVERIFY=tests/retroarch/verify.py -DINPUTS=tests/fixtures/playable.inputs \
+  -DINPUT_FRAME_OFFSET=2 -DCAPTURE_FRAME_OFFSET=1 -DVIDEO_INDEX_OFFSET=2 -DSAMPLE_PREFIX_FRAMES=0 \
+  -DRUNNER=build/runner/bin/schwaystation-run -DMODE=game -DFRAMES=1500 -P tests/retroarch/run_retroarch.cmake
+```
+
+Fetch the pinned RetroArch and extract the packaged runner first if absent:
+`scripts/fetch-pin.sh retroarch-dmg build/dmg` and
+`unzip -q build/ci/schwaystation-runner-macos-arm64.zip -d build/runner`.
+Likely owners: the libretro stop handling (`df7c6f31`, fault/budget stops return before video/audio) or the on-demand
+INT1 status changing boot frame delivery. Fix in the core with a red→green test, then re-run the Phase 18 action.
+
+### Then finish the re-pin
+
+1. Restore the temporary media gate: remove `SCHWAYSTATION_MEDIA_REPIN` from `tests/fixtures/tests.cmake` and the
+   workflow env, and the extra `-DALLOW_ABSENT` line in `.github/workflows/ci.yml` (the staging is commit
+   `90762b4d`).
+2. Producer run: with the gate held back once more, push and wait for a **successful** run; take its run ID, head,
+   openbios and linux-x64 job IDs, and `hashes-linux-x64` artifact ID/digest.
+3. Update the six `HISTORICAL_*` constants in `tests/fixtures/media_generator.py` (still at the old run
+   46444103198; the failed attempt 2 values are recorded in the diagnosis entry) and the workflow's
+   `--import-baseline` arguments to the new run/head.
+4. Import: `python3 tests/fixtures/media_generator.py tools/gen_disc.py --import-baseline --historical-run <run>
+   --historical-artifact hashes-linux-x64 --historical-head <head> --baseline tests/built/media-expected.txt
+   --work-root build/phase18-media-parity` (needs `GH_TOKEN`).
+5. Restore the gate, push, require the full PR matrix green, then mark PR #55 ready and
+   `gh pr merge 55 --auto --squash`, merge the release PR, and run the v3.0 audit/complete/cleanup.
+
+The Windows `ci.main_tree_proof` timeout is unrelated; retry or give that policy test a measured allowance.
 
 ## Project Reference
 

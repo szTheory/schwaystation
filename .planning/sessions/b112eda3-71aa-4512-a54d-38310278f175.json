@@ -1,0 +1,8 @@
+{
+  "session_id": "b112eda3-71aa-4512-a54d-38310278f175",
+  "role": null,
+  "role_id": null,
+  "stopped_at": "Phase 19 retail acceptance measured and recorded; PR #55 open as a draft. Blocked on one real regression: the Phase 18 RetroArch seed movie frame count no longer matches the scheduler (verify: unexpected replay header fields), which blocks the successful producer run needed to re-pin the frozen media baseline after the exc_matrix fixture change. Resume from STATE.md's 'Resume here (fresh context)' block: diagnose and fix the seed frame count, redo the producer run, import the baseline, restore the SCHWAYSTATION_MEDIA_REPIN gate, then merge PR #55, release and close v3.0.",
+  "last_session": "2026-12-10T18:00:00.000Z",
+  "resume_file": ".planning/STATE.md"
+}
