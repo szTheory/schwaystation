@@ -5317,3 +5317,16 @@ Result: R-Type Delta leaves the load loop, draws its controller screen, title sc
 Start/Cross input (measured with the headless runner and an input script). It then enters a GPU wait (GPUSTAT
 polling) on the path after START GAME; that is the next blocker. Local suite: all tests pass except the pre-existing
 `libretro.host.disc_control` failure, which fails identically at the prior head.
+
+### Phase 19 progress after the sector-buffer fix (2026-12-09)
+
+With the RDDATA replacement rule in place, the measured per-title state on the headless runner (same core as the
+libretro build) is: R-Type Delta draws its controller screen, title and main menu and accepts Start/Cross; the menu
+animates with audio; START GAME leads to a black screen while the game polls the GPU and CD. Silent Hill draws its
+SCET logo and holds there. Vagrant Story draws "NOW LOADING..." and repeats a two-sector Setloc/ReadN chunk (libcd
+timeout-retry). Metal Gear Solid reaches its title, main menu and "SELECT GAME LEVEL" screen with input, then the
+post-NORMAL sequence is under observation. Ape Escape and Gran Turismo 2 remain in the BIOS/low-RAM exception loop.
+
+All of these are the same class: a Sony libcd/libgpu wait that the core does not yet satisfy. The next probe is the
+libcd read-completion path (ready callback and timeout) for Vagrant Story and Metal Gear Solid, whose screens and
+input already work.
