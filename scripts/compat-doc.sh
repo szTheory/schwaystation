@@ -42,9 +42,7 @@ awk -F, 'NR > 1 { print $8 "\t" $5 "\t" $6 }' "$ledger" |
     uniq -c |
     awk '{ printf "%s\t%s\t%s\t%s\n", $2, $3, $4, $1 }' > "$prefix.counts"
 awk -F, 'NR > 1 {
-    if ($9 ~ /^fixtures\./ || $9 ~ /^built\./) confidence = "measured fixture"
-    else if ($9 ~ /^retail\./) confidence = "measured retail session"
-    else confidence = "source unverified"
+    confidence = ($9 ~ /^fixtures\./ || $9 ~ /^built\./) ? "measured fixture" : ($9 ~ /^retail\./ ? "measured retail session" : "source unverified")
     printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $4, $1, $8, $7, confidence, $9, $10
 }' "$ledger" |
     LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2 > "$prefix.titles"
