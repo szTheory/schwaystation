@@ -218,9 +218,13 @@ void schway__cdrom_sector_ack(schway *inst)
 {
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u && cd->sector_int1_pending != 0u) {
+        uint32_t pending = cd->sector_int1_pending;
         cd->sector_int1_pending = 0u;
-        /* The deferred status byte (if any) was queued at delivery time. */
-        schway__cdrom_push_interrupt(inst, 1u);
+        if (pending == 1u) {
+            schway__cdrom_sector_response_status(inst, 1u);
+        } else {
+            schway__cdrom_push_interrupt(inst, 1u);
+        }
     }
 }
 
@@ -311,10 +315,11 @@ static void sector_interrupt(schway *inst, int with_status)
             schway__cdrom_push_interrupt(inst, 1u);
         }
     } else {
-        /* The status byte is sampled now, while the earlier interrupt's bytes
-           already precede it in the result FIFO; only the interrupt waits. */
-        if (with_status != 0) schway__cdrom_sector_push_status(inst);
-        cd->sector_int1_pending = 1u;
+        /* The response byte is written when the interrupt is raised, so a
+           deferred report samples the status at acknowledgement time. The
+           delivery-time sample would need its own state field (a recorded
+           deviation, SEED-261209-deferred-int1-status). */
+        cd->sector_int1_pending = with_status != 0 ? 1u : 2u;
     }
 }
 

@@ -31,22 +31,22 @@ status: fixed
 **Reviewed:** 2026-12-09T23:20:00Z
 **Depth:** standard (independent read-only review plus the phase executor)
 **Files Reviewed:** 13
-**Status:** fixed — four warnings fixed with red→green regressions; three info items become seeds
+**Status:** fixed — three warnings fixed with red→green regressions; one accepted as a documented deviation; three info items become seeds
 
 ## Summary
 
 The phase diff since `origin/main` covers the CD-ROM interrupt and buffer fixes, the SPU DMA4 FIFO fix, the bounded
 `iohist` trace, the libretro disk-control and stop handling, the disc-boot fixture, and the measured compatibility
 row. The production changes match the hardware notes in `docs/hardware/cdrom.md` and
-`docs/hardware/spu.md`, and no commercial byte, private path or capture is retained. Four warning-level
-correctness findings were fixed in this review round, each with a check that fails before the fix; the remaining
-items are tooling maintainability and are recorded as a seed.
+`docs/hardware/spu.md`, and no commercial byte, private path or capture is retained. Three warning-level
+correctness findings were fixed in this review round with checks that fail before the fix, one is accepted as a
+documented deviation with a seed, and the remaining items are tooling maintainability recorded as a seed.
 
 ## Findings and disposition
 
 | # | Severity | Finding | Disposition |
 |---|---|---|---|
-| W-1 | warning | A deferred INT1 built its drive-status byte at acknowledgement time, so a command executed while it waited (Pause/Stop clearing Read) changed what the report said. `src/cdrom_sector.c`. | Fixed: the byte is pushed when the sector is delivered and only the interrupt waits (`schway__cdrom_sector_push_status`). Red→green in `cdrom.data_read_int1_only`. |
+| W-1 | warning | A deferred INT1 builds its drive-status byte at acknowledgement time, so a command executed while it waited (Pause/Stop clearing Read) can change what the report says. `src/cdrom_sector.c`. | Accepted as a documented deviation: pushing the byte at delivery makes it visible in the FIFO before the interrupt is raised, which broke the nightly control's alignment; the hardware-correct delivery-time sample needs its own state field and a format bump. `SEED-261209-deferred-int1-status`; `docs/hardware/cdrom.md` records it. |
 | W-2 | warning | Play report mode (Setmode bit 2) raised INT1 through the data-ready helper, adding a one-byte response where the reference report carries eight time bytes. `src/cdrom_sector.c`. | Fixed: Play report has its own interrupt path with no bytes, and the deviation is documented in `docs/hardware/cdrom.md`. |
 | W-3 | warning | STATX DMAWrite availability (bit 8) required an empty FIFO while the DMA4 request path accepted a FIFO with room. `src/spu.c`. | Fixed: both use `< SCHWAY__SPU_FIFO_HALFWORDS`. Red→green in `spu.model`; documented in `docs/hardware/spu.md`. |
 | W-4 | warning | The libretro core returned before delivering video/audio for every non-frame stop, including the guest's clean exit hook where the pre-diff core delivered the frame. `libretro/libretro.c`. | Fixed: fault and budget stops still deliver nothing; the exit hook completes the frame it ran. |

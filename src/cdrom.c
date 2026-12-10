@@ -158,15 +158,6 @@ void schway__cdrom_sector_response_status(schway *inst, uint8_t interrupt)
     response_status(inst, interrupt);
 }
 
-/* A deferred INT1 samples its status byte when the sector is delivered, not
-   when the guest finally acknowledges the interrupt: a command executed in
-   between must not change what the report says (docs/hardware/cdrom.md,
-   interrupt responses). */
-void schway__cdrom_sector_push_status(schway *inst)
-{
-    uint8_t status = (uint8_t)inst->cdrom.status;
-    push_result(&inst->cdrom, status);
-}
 
 static void finish_command(struct schway__cdrom *cd)
 {

@@ -193,11 +193,12 @@ At most one INT1 waits behind an already queued interrupt. A data read raises IN
 interrupt: the reference command table gives ReadN/ReadS the responses INT3 then INT1 per sector, and lists INT4
 data end only for Play at the end of a track or disc [SCM.02]. The retail BIOS CD driver acknowledges HINTSTS with
 `07h` (INT1-INT3), so a data-read INT4 would sit at the head of the response queue and block every later response
-behind an interrupt the guest never clears. A deferred INT1 samples its drive-status byte when the sector is
-delivered, not when the guest finally acknowledges it, so a command executed in between cannot change what the
-report says; games wait for Read to rise, not Seek to fall. Play report mode (Setmode bit 2) raises INT1 every
-`10h` sectors; the reference report carries eight time bytes [SCM.02], and this model raises the interrupt without
-them (a recorded deviation, not a data-ready response). See
+behind an interrupt the guest never clears. A deferred INT1 writes its drive-status byte when the guest
+acknowledges it, not when the sector is delivered; a command executed in between can therefore change what the
+report says (a recorded deviation, SEED-261209-deferred-int1-status; games wait for Read to rise, not Seek to
+fall). Play report mode (Setmode bit 2) raises INT1 every `10h` sectors; the reference report carries eight time
+bytes [SCM.02], and this model raises the interrupt without them (a recorded deviation, not a data-ready
+response). See
 [PSX-SPU-CDROM-AND-MDEC, section 2.2](../../.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md).
 ReadN retries a failed or malformed sector once; ReadS
 reports the failure immediately. A mismatched mode-2 file/channel filter retries once in ReadN and is skipped in ReadS.
