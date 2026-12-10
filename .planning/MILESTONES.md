@@ -1,5 +1,49 @@
 # Project Milestones: schwaystation
 
+## v3.0 Prove a game plays (Shipped: 2026-12-10)
+
+**Phases completed:** 3 phases, 73 plans, 73 tasks
+
+**Key accomplishments:**
+- Recorded the existing test-registration skeleton, verified the released README installer, and mapped current documentation drift.
+- Captured a bounded Actions baseline and left unmatched timing, timeout, and flake decisions unchanged.
+- Recorded current quality producers and kept limits unchanged where exact matching evidence did not justify a ratchet.
+- Recorded live maintenance state and kept update policy reviewable without speculative churn.
+- Proved the current 694-test BE32 partition and retained the production gate pending comparable hosted shard evidence.
+- Current evidence selects one compatibility-report improvement: add a freshly measured row for the existing gpu_motion frame-120 predicate.
+- The live compatibility ledger now records the pinned gpu_motion frame-120 hash alongside its unchanged frame-60 result.
+- Current producer references and four archived links are corrected; compatibility and hardware claims retain their measured scope.
+- Phase 17's roadmap, compatibility, and quality handoff preserves measured results and makes pending producer evidence explicit.
+- The linked-WASI comparator now reports its exact bounded byte count through the existing CI control, and the reviewed draft PR has started the supported producer run.
+- The hosted WASI byte bound now matches three exact runs; the out-of-range Run 3 timing remains visible without changing its supported interval or Run 2 fingerprint.
+- The complete PR attempt produced a current-fingerprint 5,048-second critical path; the unchanged timing registry rejected it and TUNE-10 remains open.
+- The deterministic monolithic source completed the full hosted PR route at 4,170 seconds, with its exact media, OpenBIOS, JUnit, hashes, runner image and tools retained for Plan 17-20.
+- The reviewed broad/media route passed its exact matched comparison at 2,485 seconds, preserving all inputs and cases while improving the complete producer DAG by 1,685 seconds.
+- A normal-OpenBIOS disc tracer and the preserved RetroArch host contract now gate the fixtures inventory.
+- A self-authored 900-frame PS1 game now runs directly and from a generated OpenBIOS disc with measured input, video, and PCM references.
+- Pinned x86_64 media reconstruction now matches the authenticated historical fixture baseline across independent A/B builds.
+- Canonical runner input schedules now transform into bounded RetroArch replay records with exact snapshot checks.
+- The host job now runs the authored game twice and has exact input, video and audio parity controls ready for measurement.
+- The owned homebrew game now boots and responds in hosted RetroArch with exact repeated audio/video and runner parity.
+- The pinned media tool now uses a verified x86_64 build and launch route on the current macOS ARM host, while the Windows and Linux ARM paths fail closed on missing or mismatched tools.
+- The owned OpenBIOS runner boot passes and CMake inventories are established; public sources do not define absent-DEV0 behavior or server-side artifact-attempt identity.
+- Measured empty-expansion reads now avoid the reproduced preboot bus fault while genuine memory gaps retain their exceptions.
+- The libretro adapter reports content-profile provenance and bounded video/runtime transitions without logging private assets or guest data.
+- Main skips duplicate matrix jobs only after the exact tested-tree PR proof succeeds, while every other Main push keeps full CI.
+- The normal local Symphony of the Night session reached the Sony intro logo and stopped; retail acceptance failed, so no compatibility claim was published.
+- A self-authored guest now proves the libretro adapter suppresses callbacks at a genuine budget stop and restores matching video and audio on two later frames across both regions and callback modes.
+- The repeated-reset guest now proves bounded progress, callback suppression, exact retained PCM parity and eventual tone across both regions and libretro audio callback modes.
+- Implemented the CD-ROM ReadTOC response path and a focused register/scheduler regression; retail playability remains unproven.
+- The runner now traces explicitly bounded BIOS-disc runs; the local diagnostic completed without establishing the cause of the retail logo stall.
+- The authored OpenBIOS guest completed ReadTOC and its existing TOC/GetID/DMA3 path; retail acceptance remains pending.
+- The scratch observer and offline build passed; the single local controller invocation failed closed before launching the runner.
+- One PAL headless run exited cleanly but returned `uncomparable_window`; no post-RFE predicate record was available.
+- The single PAL run passed the CPU IRQ/RFE handoff and 1,200-frame comparability window, but issued no further mapped CD-ROM reads or commands and did not reach gameplay.
+- A sealed, media-free producer now classifies successful post-RFE retirements, and its authored controls verify RAM, BIOS, other, invalidation, and frame-boundary cases.
+- The one approved PAL diagnostic completed and cleaned up, but the observer window never opened, so this run provides no comparable RAM-retirement result.
+
+---
+
 ## v2.0 The whole library (Shipped: 2026-11-26)
 
 **Phases completed:** 10 phases, 125 plans, 221 tasks

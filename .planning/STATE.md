@@ -2,55 +2,35 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: Prove a game plays
-current_phase: 19
-current_phase_name: One retail game plays locally
-current_plan: 7
-status: milestone_closeout
-stopped_at: "v0.19.0 released; next is the v3.0 milestone audit, completion and cleanup"
-last_updated: "2026-12-10T22:20:00.000Z"
+status: Awaiting next milestone
+stopped_at: "Phase 19 complete — all phases complete; v3.0 archived"
+last_updated: "2026-12-10T23:00:28.149Z"
 last_activity: 2026-12-10
-state_head: 3b1052c9
+last_activity_desc: Milestone v3.0 completed and archived
+state_head: 4c9974f416154c3ad4a1268f29c1dfb2127fc16a
 progress:
   total_phases: 3
   completed_phases: 3
-  total_plans: 71
-  completed_plans: 70
-  percent: 67
+  total_plans: 73
+  completed_plans: 72
+  percent: 99
 ---
 
 # Project State
 
 ## Resume here (fresh context)
 
-Phase 19's retail acceptance is **measured and recorded**; the phase is marked complete in REQUIREMENTS/ROADMAP.
-The host frame-accounting regression is fixed and the frozen media baseline is re-pinned from a successful
-producer. The only work left is the ship: push, require the full PR matrix green, merge PR #55, merge the release
-PR, then the v3.0 milestone audit, completion and cleanup.
+**v3.0 “Prove a game plays” is complete and archived.** The milestone shipped as v0.19.0 on 2026-12-10:
+an owned homebrew disc plays in hosted RetroArch with deterministic runner parity (PLAY-01/02), and Point Blank 3
+(Europe) reached interactive gameplay in a local RetroArch session, recorded as one exact-scope compatibility row
+(RETAIL-01/COMPAT-04). The [audit](milestones/v3.0-MILESTONE-AUDIT.md) found no blocker and two seeds
+(`SEED-261210-ci-critical-path-refresh`, `SEED-261210-retail-evidence-crosscheck`).
 
-Read, in order: `19-RETAIL-EVIDENCE.md`, `19-REVIEW.md`, `19-VERIFICATION.md`, `19-CI-EFFICIENCY.md`, then the
-"Re-pin blocker resolved" and "Media baseline re-pinned" entries below.
+The archived milestone lives in `.planning/milestones/v3.0-*`; the phase directories are in
+`.planning/milestones/v3.0-phases/`. Plan 19-45 was a diagnostic probe whose findings are recorded in this file and
+has no SUMMARY, so the progress figure reads 72/73.
 
-### The one open defect is fixed
-
-The macOS Phase 18 RetroArch host integration failed with `verify: unexpected replay header fields` because the
-neutral seed movie had 1503 frames where the scheduler expects 1499. The cause was the Phase 19 libretro
-diagnostics change: it stopped delivering video and audio on any non-frame stop, and the review restored only the
-guest exit hook (`df7c6f31`). RetroArch counts *delivered* fields for `--max-frames`, so every budget stop spent an
-extra host call and added a recording entry, and the video stream's indices drifted from the runner's call
-sequence. `libretro/libretro.c` now logs the early stop and delivers the scanout and queued audio for a budget
-stop, skipping delivery only on a fault. The two recovery tests in `tests/libretro/host.c` assert the delivery.
-Re-run locally with the command in the "Re-pin blocker resolved" entry.
-
-### Then finish the ship
-
-1. Push the branch. The media test is registered again on ubuntu-26.04 and must pass against the new baseline.
-2. Require the full PR matrix and the Nightly workflow green on the pushed head.
-3. Mark PR #55 ready, `gh pr merge 55 --auto --squash`, and confirm a CI run exists on the head commit.
-4. After the merge, confirm the release pull request is green, merge it, then run the v3.0 milestone audit,
-   completion and cleanup (`/gsd-audit-milestone`, `/gsd-complete-milestone`).
-
-The three Windows policy-test allowances are committed with the measured runs (`ci.main_tree_proof` 600 s,
-`ci.required_rollup` 120 s, `policy.quality_metrics` 300 s); no case or assertion changed.
+Next: `/gsd-new-milestone` when the owner is ready. No requirements are active.
 
 ## Project Reference
 
@@ -60,6 +40,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 **Current focus:** Phase 19 — One retail game plays locally
 
 ## Current Position
+
+Phase: Milestone v3.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-10 — Milestone v3.0 completed and archived
 
 ### Phase 19 Plan 44 completed: post-GetID drive-status poll (2026-12-08)
 
@@ -296,8 +281,8 @@ Phase: 19 (One retail game plays locally) — BLOCKED
 Current Plan: 44
 Total Plans in Phase: 40
 Phase 18: 9/9 plans complete; goal verification passed 26/26 — COMPLETE
-Status: Plan 19-37 producer is sealed and independently digest-checked. Plan 19-38 review and offline preflight passed, but local media access is still blocked until the concurrent scratch artifacts are attributed.
-Last activity: 2026-12-08
+Status: v3.0 milestone complete
+Last activity: 2026-12-10
 
 ### Phase 19 Plan 24 planning (2026-12-06)
 
@@ -1740,7 +1725,7 @@ Runtime/model: Codex/GSD executor gpt-6-luna; root orchestrator owns the fresh p
 
 Runtime/model: Codex/OpenGSD 1.23.0; verifier model ID unavailable in this Codex session. The report is `17-VERIFICATION.md`, status `gaps_found`, score 21/22. The only failed truth is TUNE-10: the selected monolithic run 46387041731 measured 4,170 seconds, 877 above the unchanged 3,293-second ceiling; matched split run 46406715785 measured 2,128 seconds, 121 below the unchanged 2,249-second floor. Both routes passed every required job, and the candidate's complete DAG is 2,042 seconds shorter, but neither result passes the existing comparator. No quality bound or fingerprint changed, and the selected source remains the reviewed monolithic topology. The smallest next action is to investigate, using the matched shard timings, whether a workload-preserving intermediate topology or other measured improvement can land within the existing interval; preserve all tests and required jobs, add no artificial work, and do not widen bounds. Phase 17 remains before ship; no owner-machine action is required.
 
-Progress: [███████░░░] 67%
+Progress: [█████████░] 99%
 
 ### Phase 17 fresh verification (2026-11-30)
 
@@ -4884,7 +4869,8 @@ Runtime/model: Codex/OpenGSD 1.20.0; primary GPT-6 model ID unavailable; gsd-ver
 ## Operator Next Steps
 
 
-- Start the next milestone with $gsd-new-milestone
+
+- Start the next milestone with /gsd-new-milestone
 
 
 ### v2.0 roadmap creation (2026-11-18)

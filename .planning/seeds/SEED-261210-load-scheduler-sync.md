@@ -5,6 +5,10 @@ planted: 2026-12-10
 planted_during: Phase 19 re-pin blocker diagnosis
 trigger_when: the next phase that changes the frame boundary, the GPU beam, or the scheduler after content load
 scope: small
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261210: The GPU beam is frozen until the guest's first device access

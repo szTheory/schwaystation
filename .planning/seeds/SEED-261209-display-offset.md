@@ -5,6 +5,10 @@ planted: 2026-12-09
 planted_during: Phase 19 retail acceptance (owner observation, Point Blank 3)
 trigger_when: the next phase that touches GPU display output, or any milestone that claims visual accuracy
 scope: small
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261209: Retail title renders off center

@@ -5,6 +5,10 @@ planted: 2026-12-10
 planted_during: v3.0 milestone audit
 trigger_when: the next phase that changes the compatibility ledger or the retail evidence file
 scope: small
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261210: The retail ledger row and its evidence file are only predicate-checked

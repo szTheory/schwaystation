@@ -1,13 +1,13 @@
 ---
 slug: retail-boot-stall
-status: investigating
+status: resolved
 trigger: >-
   Ape Escape boot was a bit faster but still flickered through the BIOS/logo and
   appeared off center like Castlevania; neither got past the boot sequence/logo,
   regardless of controller or laptop-keyboard input. R-Type Delta shows the same
   boot stall.
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-10
 ---
 
 # Retail boot stall
@@ -71,3 +71,16 @@ updated: 2026-12-05
   reason: The core recognizes the discs, the BIOS logo is shown, and the sanitized logs contain no content-load or firmware-load failure.
 - hypothesis: Region-profile fallback is the sole cause of the common stall.
   reason: Ape Escape was profiled as PAL with a successful probe and still exhibited the same budget-stop/black-frame pattern.
+
+## Resolution (2026-12-10)
+
+The stall was a cluster of CD-ROM defects, not one CPU/GPU frame-progression fault. Phase 19's diagnosis found and
+fixed: INT1-only data reads with no INT4, the drive-status byte delivered with INT1/INT4, the command latch during a
+pending interrupt, the one-sector RDDATA buffer replacement, and the on-demand INT1 status byte. The accepted
+retail title was substituted to Point Blank 3 (Europe) by the dated D-01 amendment after Castlevania: Symphony of
+the Night stayed at a black screen; the accepted session then reached interactive gameplay with motion,
+input-driven change and audible audio (`19-RETAIL-EVIDENCE.md`).
+
+This closes the session's purpose (unblock a retail boot). It does not establish that every reported title now
+plays: SotN's 20,000-frame stop is recorded as a measured stop, and Ape Escape and R-Type Delta were not re-run.
+The off-center presentation is tracked separately as `SEED-261209-display-offset`.

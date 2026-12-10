@@ -5,6 +5,10 @@ planted: 2026-12-10
 planted_during: v3.0 milestone audit
 trigger_when: the next phase that changes the CI route, the quality producers, or the timing bounds
 scope: medium
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261210: The critical-path timing gate has not compared a matching workload since Phase 17

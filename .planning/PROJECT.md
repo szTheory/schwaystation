@@ -29,15 +29,19 @@ matrix. The Redump inventory is not playability evidence: untested titles and co
 libretro remains experimental while required capabilities are incomplete. The accepted MDEC hardware and full
 frame/movie conformance limits remain explicit in the [v2.0 audit](milestones/v2.0-MILESTONE-AUDIT.md).
 
-The active v3.0 milestone, “Prove a game plays,” turns that unknown into two bounded proofs: a self-authored
-interactive homebrew disc in automated RetroArch CI, and one locally run retail title using the owner's BIOS and
-disc. Commercial bytes and paths stay on the owner's machine. A pass for one game will not imply broad library
-compatibility; the required-capability matrix still governs public compatibility claims.
+The v3.0 milestone, “Prove a game plays,” completed across phases 17–19 and 73 plans. A self-authored homebrew
+disc plays in hosted RetroArch with input-driven motion, audio and exact runner parity; one owner-selected retail
+title (Point Blank 3, Europe) reached interactive gameplay in a local RetroArch session and is recorded as one
+exact-scope compatibility row. Commercial bytes and paths stayed on the owner's machine. v0.19.0 was published,
+and the [v3.0 audit](milestones/v3.0-MILESTONE-AUDIT.md) records the quality-gate debt it deferred. A pass for one
+game does not imply broad library compatibility; the required-capability matrix still governs public compatibility
+claims and libretro remains experimental.
 
-## Current Milestone: v3.0 Prove a game plays
+## Completed Milestone: v3.0 Prove a game plays
 
-**Goal:** Demonstrate a title reaches input-driven gameplay in RetroArch with visible and audible output, first
-through an automated owned fixture and then with one locally owned retail game.
+**Goal (met):** Demonstrate a title reaches input-driven gameplay in RetroArch with visible and audible output,
+first through an automated owned fixture and then with one locally owned retail game. Shipped 2026-12-10 as
+v0.19.0; no next milestone is planned yet.
 
 **Target features:**
 - One bootable self-authored homebrew fixture exercises BIOS handoff, disc access, input-driven visible change,
@@ -68,15 +72,12 @@ through an automated owned fixture and then with one locally owned retail game.
 - ✓ Phase 15: GUN-01–02 and SIO-05 — GunCon/Justifier input and supported special-controller behavior — v2.0.
 - ✓ Phase 16: PATCH-01, CHEAT-01, COMPAT-01 and COMPAT-03 — host-side PPF/BPS overlays, bounded GameShark support and evidence-gated compatibility claims — v2.0; released as v0.16.0.
 - ✓ Phase 17: TUNE-07–11 — current CI and workload evidence, scoped quality and timeout decisions, one measured improvement, and refreshed maintainer guidance — v3.0 verification.
+- ✓ Phase 18: PLAY-01–02 — an owned homebrew disc boots, responds to input, moves and sounds in hosted RetroArch with deterministic runner parity — v3.0; released as v0.18.0.
+- ✓ Phase 19: RETAIL-01 and COMPAT-04 — one retail title reaches interactive gameplay locally, recorded as one exact-scope compatibility row with libretro still experimental — v3.0; released as v0.19.0.
 
 ### Active
 
-- [ ] v3.0: Prove one integrated, self-authored bootable homebrew session in RetroArch CI and compare its
-  deterministic result with the runner.
-- [ ] v3.0: Prove one owner-selected retail title reaches playable gameplay locally through RetroArch using the
-  owner's BIOS and disc, without putting commercial bytes or private paths in the repository.
-- [ ] v3.0: Keep compatibility reporting title- and predicate-specific; a single title result does not clear the
-  experimental marker or imply broad compatibility.
+(None — v3.0 shipped; the next milestone's requirements are not planned yet.)
 
 ### Out of Scope
 
@@ -142,7 +143,9 @@ through an automated owned fixture and then with one locally owned retail game.
 | PPF and BPS patches are validated host-side sector overlays; the source image stays unchanged | Patch inputs are untrusted, and patched reads must reuse the common disc boundary | ✓ Phase 16: PPF/BPS identity, bounds, source immutability and deterministic overlay tests passed. |
 | GameShark strings use one bounded host parser and an explicit checked RAM write; canonical cheat state participates in hashes and libretro serialization | Keep cheat parsing and mutation outside the deterministic core while preserving reproducible state | ✓ Phase 16: runner and libretro paths, invalid-input behavior, hashing and serialization passed. |
 | DAT occurrence accounting is not playability evidence; libretro stays experimental until every required capability row passes | Compatibility claims must follow measured boot-to-play evidence, not inventory counts | ✓ Phase 16: all 13,407 DAT occurrences remain accounted, the 51-row matrix retains unknowns, and experimental metadata remains true. |
-| v3.0 playability requires both an automated self-authored RetroArch game session and one local retail-game pass | The fixture makes recurring CI deterministic; a real title proves the user-visible commercial path without distributing its BIOS or disc | — v3.0 planning: one title-specific result will not imply library-wide compatibility. |
+| v3.0 playability requires both an automated self-authored RetroArch game session and one local retail-game pass | The fixture makes recurring CI deterministic; a real title proves the user-visible commercial path without distributing its BIOS or disc | ✓ v3.0: PLAY-01/02 and RETAIL-01/COMPAT-04 verified; v0.19.0 published with one exact-scope retail row; broad compatibility remains unknown. |
+| A host call always presents one frame except on a fault; the recording and input accounting follow the guest's call sequence | RetroArch counts delivered fields, so withholding a budget stop's frame desynchronized replay from the runner | ✓ v3.0 ship fix (`08b1bef4`): budget stops deliver the scanout and queued audio; only a fault returns early. |
+| The frozen media baseline is re-pinned only from a successful producer whose log shows the pinned encoder and generator | A changed first-party fixture cannot pass against an old baseline; the producer proves which tools built the bytes | ✓ v3.0: run 48622795972 imported; only `exc_matrix.exe` changed; the gate was restored immediately after. |
 | Card bytes stay instance-owned and file access stays in hosts. Runner save names use normalized serials when valid and content-derived fallbacks otherwise; libretro card 1 belongs to frontend SAVE_RAM and card 2 persists separately. PocketStation support is storage-only over the card port. | Preserve deterministic host boundaries, portable card files and frontend ownership without claiming a PocketStation handheld emulator | ✓ Phase 8 verification: SAVE-01–05 passed local and hosted behavior checks; v0.8.0 was published. |
 | Nothing speed-changing exists: no CPU, GTE or GPU clock scale, no CD speedup; enhancements never enter the hashed path | rcheevos restricts such options; speedrun boards forbid them; accuracy complaints about PGXP and overclock | ✓ v1.0: no speed-changing option or enhancement enters the hashed path. |
 | Every phase ends in an automated release; phase 1 is the content-free walking skeleton ported from cogmaster and muhtari at public pins | Sibling velocity evidence | ✓ Six phase PRs merged; the automatic release workflow published v0.6.0. |
@@ -166,4 +169,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-11-30 after Phase 17 verification*
+*Last updated: 2026-12-10 after v3.0 milestone completion*

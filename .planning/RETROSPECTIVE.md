@@ -93,6 +93,51 @@
 - Model mix and session count were not measured consistently. No local test, fuzz or Docker process was started for milestone auditing or cleanup.
 - Timeline: Phase 7's v0.7.0 release began the milestone delivery; Phase 16's v0.16.0 release and the audit completed the v2.0 scope.
 
+## Milestone: v3.0 — Prove a game plays
+
+**Shipped:** 2026-12-10
+**Phases:** 3 | **Plans:** 73 | **Tasks:** 73
+
+### What Was Built
+
+- An owned homebrew disc plays in hosted RetroArch: input changes gameplay, the picture moves, audio is present, and the runner's A/V references match exactly (PLAY-01/02).
+- One retail title (Point Blank 3, Europe) reached interactive gameplay in a local RetroArch session and is recorded as one exact-scope compatibility row; libretro stays experimental (RETAIL-01/COMPAT-04).
+- CD-ROM fixes that unblocked the retail boot: the drive-status byte with INT1/INT4, the command latch during a pending interrupt, INT1-only data reads, the one-sector RDDATA replacement, the on-demand status byte, and the wrapping result FIFO.
+- The frozen media baseline was re-pinned from a successful producer after the bus fix changed `exc_matrix.exe`; only that row changed.
+
+### What Worked
+
+- The Phase 18-era core in a temporary worktree settled the frame-accounting regression in one comparison: same fixture, 1,499 frames, proving the Phase 19 stop handling was the cause.
+- Local end-to-end reproduction of the hosted host integration (pinned RetroArch, owned fixture, runner parity) made the fix testable without waiting for CI.
+- Cheap preflights (self-tests, sorted inventories, workflow selectors) and the full local workflow caught every regression before the hosted runs.
+- The milestone audit's independent integration pass found the stale Phase 19 records and the below-2× timeouts that the phase-level verification had not.
+
+### What Was Inefficient
+
+- The host frame-accounting regression was introduced by a diagnostics change and only partly fixed in review; it surfaced two producer runs later and cost a full producer cycle.
+- Editing the PR body re-triggered CI through the `edited` trigger and cancelled the in-flight matrix; PR metadata edits should wait for a green run.
+- The critical-path quality gate has deferred its comparison since Phase 18 (fingerprint stale), so the timing bound did not enforce on this milestone's workload; the BE32 shard is now 78m15s.
+- Two job/step timeouts were below the project's 2× derivation and were corrected at the audit with measured values.
+
+### Patterns Established
+
+- Treat "no delivered frame on a budget stop" as a host-contract bug: RetroArch counts delivered fields, so the replay and input accounting must follow the guest's call sequence.
+- A producer re-pin must check the log evidence the *current* workflow produces (the linux-x64 job builds the media), not the retired workflow's commands.
+- Before a milestone audit, run the phase artifacts against the final hosted head and the current workflow shape; stale citations are the most common finding.
+
+### Key Lessons
+
+1. A libretro core that skips a video callback desynchronizes the host's replay, frame limit and input schedule; deliver the scanout on every non-fault call.
+2. Diagnose a host-integration failure against the last known-good core in a worktree before changing the test's expectations.
+3. Re-pin provenance from the workflow that exists now, with its own log evidence, and restore temporary gates immediately.
+4. Do not edit PR metadata while the matrix runs; the `edited` trigger shares the concurrency group.
+
+### Cost Observations
+
+- The final CI matrix ran about 79 minutes with `be32 (broad)` as the critical path; the release CI added the same matrix on the release commit.
+- Local evidence (full workflow, 772 tests plus 8 release tests, the host integration, the media parity reproduction) preceded every hosted run.
+- Timeline: v0.17.0 (Phase 17) → v0.18.0 (Phase 18) → v0.19.0 (Phase 19, 2026-12-10).
+
 ## Cross-Milestone Trends
 
-Both milestones used per-phase pull requests and automated releases. v2.0's CI lanes are materially different from the early v1.0 runs, so the available timings do not support a comparable trend in Actions cost or critical-path duration. Keep the BE32 evidence and TODO-052 for the next workflow design that can measure a comparable before/after result.
+All three milestones used per-phase pull requests and automated releases, and every phase ended in a published package. CI lanes changed between milestones (v1.0's early runs, v2.0's BE32-heavy matrix, v3.0's added host integration and 78-minute BE32 shard), so the available timings still do not support a comparable trend in Actions cost or critical-path duration. The critical-path quality gate deferred its comparison from Phase 18 onward; `SEED-261210-ci-critical-path-refresh` keeps the measured evidence for the next workflow change.
