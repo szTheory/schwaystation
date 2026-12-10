@@ -7,20 +7,20 @@ schway_add_test(NAME ci.classify_policy
     -P ${policy_scripts}/ci_route_controls.cmake
   LABELS policy TIMEOUT 30)
 # Fault prevented: accepting a stale, ambiguous or mismatched checkout receipt for Main CI.
-# The synthetic history drives dozens of git processes. Measured 19 s on macOS and over 120 s on both Windows
-# runners in run 48577468587 (x64 and arm64 both timed out at the old bound), so the allowance covers the slowest
-# measured host with margin; every assertion is unchanged.
+# The synthetic history drives dozens of git processes. Measured 19 s on macOS, 153 s on Windows x64 (run
+# 48606171349) and over 300 s on Windows arm64 (the same run timed out at the 300 s bound), so the allowance
+# covers the slowest measured host with margin; every assertion is unchanged.
 schway_add_test(NAME ci.main_tree_proof
   COMMAND ${CMAKE_COMMAND} -DCASE=main_tree_proof -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/main-tree-proof
     -P ${policy_scripts}/ci_route_controls.cmake
-  LABELS policy TIMEOUT 300)
+  LABELS policy TIMEOUT 600)
 # Fault prevented: a missing, failed, cancelled or unexplained required job passing the real roll-up.
-# Windows arm64 timed out at 30 s in run 48577468587; the allowance covers that measured host.
+# Windows arm64 measured 63 s in run 48606171349 against the old 30 s bound; the allowance covers that host.
 schway_add_test(NAME ci.required_rollup
   COMMAND ${CMAKE_COMMAND} -DCASE=required_rollup -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/required-rollup
     -P ${policy_scripts}/ci_route_controls.cmake
   LABELS policy TIMEOUT 120)
-# Windows arm64 measured 156 s against the old 180 s bound in run 48577468587; the allowance keeps the same
+# Windows arm64 measured 191 s in run 48606171349 against the old 180 s bound; the allowance keeps the same
 # metrics and bounds with room for the slowest measured host.
 schway_add_test(NAME policy.quality_metrics
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR} -DBIN=${PROJECT_BINARY_DIR}/policy/quality
