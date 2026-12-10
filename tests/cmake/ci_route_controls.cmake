@@ -8,7 +8,6 @@ if(CMAKE_HOST_WIN32)
 endif()
 find_program(SH sh PATHS ${git_usr_bin} REQUIRED)
 file(MAKE_DIRECTORY "${BIN}")
-
 function(route name count paths heavy release nightly_full pbp_only)
   set(mode "${ARGV7}")
   file(CONFIGURE OUTPUT "${BIN}/paths.txt" CONTENT "${paths}" @ONLY NEWLINE_STYLE UNIX)
@@ -21,7 +20,6 @@ function(route name count paths heavy release nightly_full pbp_only)
     message(FATAL_ERROR "ci.classify_policy: ${name} outputs unexpected: ${result} (exit ${rc}) ${err}")
   endif()
 endfunction()
-
 if(CASE STREQUAL "classify_policy")
 # These inputs still classify as light; only the independent exact-tree proof
 # may skip the Main matrix for a direct main push.
@@ -52,7 +50,6 @@ endforeach()
 route(rename-both-sides 3 "__renamed__\ntests/disc/pbp.c\nhost/disc_pbp.h\n" true false true false)
 return()
 endif()
-
 if(CASE STREQUAL "required_rollup")
   file(READ "${ROOT}/.github/workflows/ci.yml" rollup_workflow)
   string(FIND "${rollup_workflow}" "# QUALITY_CI_ROLLUP_BEGIN\n" rollup_start)
@@ -146,7 +143,6 @@ if(CASE STREQUAL "required_rollup")
   file(REMOVE_RECURSE "${BIN}")
   return()
 endif()
-
 if(CASE STREQUAL "main_tree_proof")
 find_program(GIT git REQUIRED)
 find_program(JQ jq REQUIRED)
@@ -167,7 +163,6 @@ file(MAKE_DIRECTORY "${BIN}")
 set(proof_root "${BIN}/main-proof")
 file(REMOVE_RECURSE "${proof_root}")
 file(MAKE_DIRECTORY "${proof_root}/repo" "${proof_root}/bin" "${proof_root}/api" "${proof_root}/artifact" "${proof_root}/tmp")
-
 function(git_capture output)
   execute_process(COMMAND "${GIT}" -C "${proof_root}/repo" ${ARGN}
     OUTPUT_VARIABLE value OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rc)
