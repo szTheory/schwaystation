@@ -35,7 +35,7 @@ status: fixed
 ## Summary
 
 The phase diff since `origin/main` covers the CD-ROM interrupt and buffer fixes, the SPU DMA4 FIFO fix, the bounded
-`iohist` trace, the libretro disk-control and stop handling, the wrapping result FIFO, and the measured compatibility
+`iohist` trace, the libretro disk-control and stop handling, the on-demand INT1 status byte, and the measured compatibility
 row. The production changes match the hardware notes in `docs/hardware/cdrom.md` and
 `docs/hardware/spu.md`, and no commercial byte, private path or capture is retained. Three warning-level
 correctness findings were fixed in this review round with checks that fail before the fix, one is accepted as a
@@ -52,7 +52,7 @@ documented deviation with a seed, and the remaining items are tooling maintainab
 | I-1 | info | `runner/trace.c` duplicates the `iohist` line format and histogram update between the tail and cumulative paths. | Seed `SEED-261209-tooling-cohesion`: one writer and one updater so the two paths cannot drift. |
 | I-2 | info | Test-only diagnostics mode numbers are duplicated between `libretro/libretro.c` and `tests/libretro/host.c`; reordering the enum would silently drive a different mode. | Seed `SEED-261209-tooling-cohesion`: share the constants through a test-only header. |
 | I-3 | info | The recovery tests assert self-derived instruction counts and cycle constants as exact values, so a queue-depth or tick regression moves the bound with the implementation. | Seed `SEED-261209-tooling-cohesion`: hand-derive the count in a comment and assert a one-sided, independently justified ceiling. |
-| I-4 | info | The result FIFO now wraps when full, replacing the oldest unread byte; a guest that relies on drop-new would see the newest response instead. | Accepted: the reference describes the FIFO as wrapping, the retail BIOS drains every response, and the frozen disc-boot fixture needs the newest TOC. `docs/hardware/cdrom.md` records it. |
+| I-4 | info | The INT1 status byte is synthesized on a result read rather than stored, so a guest that never reads it cannot fill the FIFO with status bytes. | Accepted: a draining guest sees the same byte; the frozen disc-boot fixture no longer loses its later TOC responses. `docs/hardware/cdrom.md` records it. |
 
 ## Fix evidence
 

@@ -218,13 +218,8 @@ void schway__cdrom_sector_ack(schway *inst)
 {
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u && cd->sector_int1_pending != 0u) {
-        uint32_t pending = cd->sector_int1_pending;
         cd->sector_int1_pending = 0u;
-        if (pending == 1u) {
-            schway__cdrom_sector_response_status(inst, 1u);
-        } else {
-            schway__cdrom_push_interrupt(inst, 1u);
-        }
+        schway__cdrom_push_interrupt(inst, 1u);
     }
 }
 
@@ -297,29 +292,20 @@ static void sector_advance(schway *inst, uint32_t lba, uint32_t bad_q, uint32_t 
     if (lba != UINT32_MAX) inst->cdrom.target_lba = lba + 1u;
 }
 
-/* A delivered sector raises INT1 (data ready) with the drive status byte. A
-   ReadN/ReadS stream carries only INT1 per sector; the reference command table
-   lists INT4 (data end) for Play at the end of a track or disc, never for a
-   data read (PSX-SPU-CDROM-AND-MDEC section 2.2, command set).
-
-   A Play report INT1 carries no bytes here: the reference report is eight
-   time bytes every 10h sectors (SCM.02), which this model does not yet
-   produce, so it must not reuse the one-byte data-ready response. */
-static void sector_interrupt(schway *inst, int with_status)
+/* A delivered sector raises INT1 (data ready). A ReadN/ReadS stream carries
+   only INT1 per sector; the reference command table lists INT4 (data end) for
+   Play at the end of a track or disc, never for a data read
+   (PSX-SPU-CDROM-AND-MDEC section 2.2, command set). The drive status byte is
+   synthesized by a result read while INT1 is current, so nothing is queued
+   here. A Play report INT1 carries the reference's eight time bytes in
+   hardware; this model raises the interrupt without them (SCM.02). */
+static void sector_interrupt(schway *inst)
 {
     struct schway__cdrom *cd = &inst->cdrom;
     if (cd->interrupt_count == 0u) {
-        if (with_status != 0) {
-            schway__cdrom_sector_response_status(inst, 1u);
-        } else {
-            schway__cdrom_push_interrupt(inst, 1u);
-        }
+        schway__cdrom_push_interrupt(inst, 1u);
     } else {
-        /* The response byte is written when the interrupt is raised, so a
-           deferred report samples the status at acknowledgement time. The
-           delivery-time sample would need its own state field (a recorded
-           deviation, SEED-261209-deferred-int1-status). */
-        cd->sector_int1_pending = with_status != 0 ? 1u : 2u;
+        cd->sector_int1_pending = 1u;
     }
 }
 
@@ -465,7 +451,7 @@ void schway__cdrom_sector_event(schway *inst, uint64_t now)
     }
 
     if (cd->play_active != 0u) {
-        if ((cd->mode & 0x04u) != 0u && (lba & 0x0Fu) == 0x0Fu) sector_interrupt(inst, 0);
+        if ((cd->mode & 0x04u) != 0u && (lba & 0x0Fu) == 0x0Fu) sector_interrupt(inst);
         if (audio_track != 0u) {
             schway__cdrom_audio_cdda_sector(inst, sector);
             sector_store(cd, sector, lba, SCHWAY__CDROM_SECTOR_BYTES);
@@ -491,7 +477,7 @@ void schway__cdrom_sector_event(schway *inst, uint64_t now)
     sector_store(cd, sector, lba, (cd->mode & 0x20u) != 0u ? 2340u : 2048u);
     schway__dma_cdrom_ready(inst, now);
     cd->sector_retry = 0u;
-    sector_interrupt(inst, 1);
+    sector_interrupt(inst);
     schway__cdrom_sector_schedule(inst, now);
 }
 

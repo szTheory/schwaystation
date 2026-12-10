@@ -104,8 +104,9 @@ row) found four warnings and three tooling items:
 - seeded: `SEED-261209-tooling-cohesion`.
 
 The review also aligned the nightly `cdrom.reference.controls` with the INT1 status byte. The disc-boot guest is
-frozen by the media baseline, so `libretro.host.disc_control` is fixed in the core instead: the result FIFO wraps and
-replaces the oldest unread byte (`src/cdrom.c`, documented in `docs/hardware/cdrom.md`).
+frozen by the media baseline, so `libretro.host.disc_control` is fixed in the core instead: the INT1 status byte is
+synthesized on a result read rather than stored, so a guest that never reads it cannot fill the FIFO and lose later
+responses (`src/cdrom.c`, documented in `docs/hardware/cdrom.md`).
 
 ## Verification
 

@@ -36,8 +36,9 @@ data request in bit 6 when BFRD is enabled and unread data is available, and com
 is set after a command write until the sub-CPU accepts it; it can clear while the separate status byte still reports
 Seek or Read. Bit 2 (ADPBUSY) stays clear until XA decoding is called by the sector path. The
 parameter and result FIFOs each hold 16 bytes. Writes to a full parameter FIFO are ignored; empty result reads return
-zero. The circular result FIFO wraps: a write when it is full replaces the oldest unread byte, so a guest that does
-not drain it reads the newest response rather than a stale one.
+zero. An INT1 status byte is returned on demand: while INT1 is the current interrupt and the result FIFO is empty, a
+result read returns the live drive status. A guest that reads it sees the same byte the console would queue; a guest
+that does not cannot fill the FIFO with status bytes and lose later responses.
 
 HINTSTS bits 0-2 contain the current queued interrupt number. Bits 3-4 report result-empty and parameter-write-ready;
 bits 5-7 read as one. Interrupt numbers are queued as distinct values: INT1 through INT5 are never combined with a bitwise
