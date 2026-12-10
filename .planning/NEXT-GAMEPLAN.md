@@ -78,6 +78,18 @@ navigate the menu and the menu animates with audio. Silent Hill draws its SCET l
 black while the game polls GPUSTAT; the next probe is what that wait is for (a level load, an intro movie, or a
 GPU/MDEC readiness gap).
 
+**Milestone result (2026-12-09): gameplay reached.** Point Blank 3 (Europe) reaches its first shooting stage on the
+shared core. The headless runner measures all four RETAIL-01 predicates in one session at frames 45000-48000:
+gameplay (the "Hit with 1 shot" stage), input-driven change (Cross fire changes the frame hash and audio versus a
+no-input twin), picture motion (hashes differ across frames) and changing audio. The same head also reaches R-Type
+Delta's title/menu, Metal Gear Solid's title/menu/difficulty/intro, Vagrant Story's "NOW LOADING" and Silent Hill's
+SCET logo; those four then stall in one shared libcd two-sector read retry, which is the next technical seam.
+
+Remaining for v3.0: (1) the local RetroArch observer session Plan 19-43 requires, observing the same four
+predicates in one attributable frontend session in-memory; (2) the exact-scope COMPAT-04 row; (3) Plan 19-07 review
+and verification; (4) phase 19 ship and release; (5) v3.0 audit, completion and cleanup. The pre-existing
+`libretro.host.disc_control` failure must also be fixed before CI can be green.
+
 ## Phased plan
 
 | Phase | Goal | Gate |
