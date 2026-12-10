@@ -98,9 +98,11 @@ and capture. The `ATTR` roles follow the public [psx-spx SPU guide](https://psx-
 and the controller notes in `.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md`.
 
 `STATX` reports delayed `ATTR` control bits, IRQ9, manual-transfer busy, DMARead/DMAWrite FIFO availability, and the
-capture half. Every modeled SPU RAM read or write uses the shared little-endian helper. A matching eight-byte `IRQA`
-range raises IRQ9 only when SPU enable and IRQ9 enable are both set; clearing IRQ9 enable acknowledges the latch.
-The model checks IRQ at each modeled RAM access, but does not claim measured sub-tick access placement.
+capture half. DMAWrite availability (bit 8) is set while the FIFO has room, matching the DMA4 request path, not
+only when it is empty. Every modeled SPU RAM read or write uses the shared little-endian helper. A matching
+eight-byte `IRQA` range raises IRQ9 only when SPU enable and IRQ9 enable are both set; clearing IRQ9 enable
+acknowledges the latch. The model checks IRQ at each modeled RAM access, but does not claim measured sub-tick
+access placement.
 
 ## Reverb
 

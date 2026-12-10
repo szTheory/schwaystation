@@ -726,13 +726,13 @@ an unknown one included, and never `NULL`.
 built with), `abi`, `behaviour_revision` (raised when the same inputs give different frames, audio or states) and
 `state_format`.
 
-`SCHWAY_API_VERSION` is 10. A version only appends names or size-tagged fields, so a program built against an earlier header runs unchanged.
+`SCHWAY_API_VERSION` is 11. A version only appends names or size-tagged fields, so a program built against an earlier header runs unchanged.
 Version 3 added `SCHWAY_FAULT_DMA`; version 4 added read-only `schway_span` memory views, card loading and card
 generation queries, plus copied BIOS loading and SHA-256 reporting. Version 5 added the host-supplied disc and TOC
 callbacks, lid control, and disc swapping; version 6 appended disc identity; version 7 appended `disc_flags` to
 `schway_profile`; version 8 appended the board selection; version 9 adds the size-bounded multitap and
 controller-endpoint input fields; version 10 appends direct-port GunCon and Justifier input after the complete
-v9 prefix. A program that switches on the fault kind should treat a value it does not
+v9 prefix; version 11 appends `schway_write_ram` for host-written guest memory. A program that switches on the fault kind should treat a value it does not
 know as a fault it cannot name.
 
 ## The test card

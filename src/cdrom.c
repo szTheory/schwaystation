@@ -150,6 +150,15 @@ static void response_status(schway *inst, uint8_t interrupt)
     response(inst, &status, 1u, interrupt);
 }
 
+/* Sector INT1 (data ready) and INT4 (data end) carry the same one-byte drive
+   status response as every other interrupt; games read it to see Read rise
+   (docs/hardware/cdrom.md, interrupt responses). */
+void schway__cdrom_sector_response_status(schway *inst, uint8_t interrupt)
+{
+    response_status(inst, interrupt);
+}
+
+
 static void finish_command(struct schway__cdrom *cd)
 {
     cd->command = 0u;
@@ -972,6 +981,22 @@ static void begin_getid(schway *inst, uint64_t now)
     }
 }
 
+static void begin_read_toc(schway *inst, uint64_t now)
+{
+    struct schway__cdrom *cd = &inst->cdrom;
+    uint8_t p[SCHWAY__CDROM_FIFO_CAP] = {0u};
+    /* ReadTOC is vC1+ and returns status rather than TOC bytes (docs/hardware/cdrom.md). */
+    if (inst->cd_firmware == 0u) {
+        command_invalid(inst);
+        return;
+    }
+    if (command_parameters(inst, 0u, 0u, p) == 0u) {
+        return;
+    }
+    response_status(inst, 3u);
+    schedule_second(cd, now, UINT64_C(33868800));
+}
+
 static void begin_reset(schway *inst)
 {
     struct schway__cdrom *cd = &inst->cdrom;
@@ -1026,6 +1051,7 @@ static void begin_command(schway *inst, uint64_t now)
     case 0x19u: begin_test(inst); return;
     case 0x1Au: begin_getid(inst, now); return;
     case 0x1Cu: begin_reset(inst); return;
+    case 0x1Eu: begin_read_toc(inst, now); return;
     case 0x50u: case 0x51u: case 0x52u: case 0x53u:
     case 0x54u: case 0x55u: case 0x56u:
         command_unlock(inst);
@@ -1100,6 +1126,13 @@ uint8_t schway__cdrom_read(schway *inst, uint32_t address, uint64_t now)
     case 0u:
         return status_read(cd);
     case 1u:
+        /* An INT1 status byte is returned on demand rather than stored: a
+           guest that reads it sees the live drive status, and a guest that
+           does not (a frozen test fixture) cannot fill the FIFO with status
+           bytes and lose later responses (docs/hardware/cdrom.md). */
+        if (cd->result_count == 0u && current_interrupt(cd) == 1u) {
+            return (uint8_t)cd->status;
+        }
         return pop_result(cd);
     case 2u:
         return schway__cdrom_sector_read(inst);
@@ -1128,7 +1161,17 @@ void schway__cdrom_write(schway *inst, uint32_t address, uint8_t value, uint64_t
     switch (cd->bank) {
     case 0u:
         if (offset == 1u) {
-            if (cd->command_pending == 0u && cd->interrupt_count == 0u) {
+            /* A pending interrupt does not block the command latch: the retail
+               BIOS writes SeekL before acknowledging SetLoc's INT3 and clears
+               INT3 within the 50,000-cycle command deadline (cdrom.md).
+               BUSYSTS is also clear while a second response is pending, so a
+               write in that window is accepted: deliver the queued response
+               first, then latch the new command behind it. Dropping the write
+               leaves the BIOS polling a completion that never arrives. */
+            if (cd->command_pending == 2u) {
+                complete_second_response(inst);
+            }
+            if (cd->command_pending == 0u) {
                 cd->command = value;
                 cd->last_command = value;
                 cd->command_pending = 1u;

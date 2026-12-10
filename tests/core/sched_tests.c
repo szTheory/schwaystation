@@ -87,13 +87,12 @@ static schway_fault fault_of(const schway *inst)
     return f;
 }
 
-/* 40 no-ops, then a load from 1F000000h, the first expansion region, which
-   answers nothing, then a no-op. */
+/* 40 no-ops, then a load from 1F900000h, an unassigned physical region. */
 static void load_nops_then_fault(schway *inst)
 {
     uint32_t words[44];
     memset(words, 0, sizeof words);
-    words[40] = 0x3C081F00u; /* lui t0, 1F00h */
+    words[40] = 0x3C081F90u; /* lui t0, 1F90h */
     words[41] = 0x8D090000u; /* lw  t1, 0(t0) */
     load(inst, words, 44u);
 }

@@ -743,14 +743,18 @@ static int bus_access(schway *inst, uint32_t kind, uint32_t addr, uint32_t width
         return exp2_access(inst, kind, addr, p, width, value, cycles);
     case CLS_EXP1:
     case CLS_EXP3: {
-        /* Reads and fetches find nothing and are bus errors; a write is
-           dropped (docs/hardware/bus.md, Segments and the physical map). */
+        /* Empty DEV0 and DEV1 data reads return all ones (docs/hardware/bus.md,
+           Empty expansion reads). Fetch faults remain the existing model; a
+           write to an empty expansion is dropped. */
         uint32_t dev = cls == CLS_EXP1 ? SCHWAY__DEV_EXP1 : SCHWAY__DEV_EXP3;
-        if (kind != K_WRITE) {
+        uint32_t port = dev == SCHWAY__DEV_EXP1 ? SCHWAY__PORT_EXP1 : SCHWAY__PORT_EXP3;
+        if (kind == K_FETCH) {
             return gap(inst, kind, dev, addr, width);
         }
-        charge_port(&inst->bus, dev == SCHWAY__DEV_EXP1 ? SCHWAY__PORT_EXP1 : SCHWAY__PORT_EXP3,
-                    kind, width, cycles);
+        if (kind == K_READ) {
+            *value = lane_mask(width);
+        }
+        charge_port(&inst->bus, port, kind, width, cycles);
         return 0;
     }
     case CLS_BIOS:

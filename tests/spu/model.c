@@ -567,6 +567,36 @@ static void check_dma_fifo_ram_round_trip(void)
     schway_destroy(inst);
 }
 
+/* Fault prevented: a pre-loaded FIFO halfword blocking a RAM-to-SPU DMA4
+   request. The request path needs FIFO availability, not emptiness
+   (docs/hardware/spu.md, SPU transfer behavior). */
+static void check_dma_write_with_preloaded_fifo(void)
+{
+    schway *inst = make(SCHWAY_REGION_NTSC_U);
+    if (inst == NULL) {
+        return;
+    }
+    for (uint32_t i = 0u; i < 8u; i++) {
+        inst->bus.ram[0x2000u + i] = (uint8_t)(0x10u + i);
+    }
+    spu_write16(inst, 0x1F801DA8u, 0x1234u); /* one halfword while ATTR mode 0 */
+    spu_write16(inst, 0x1F801DA6u, 0x20u);
+    spu_write16(inst, 0x1F801DAAu, 0x0020u); /* ATTR mode 2: DMAWrite */
+    CHECK_EQ_U64(schway__spu_dma_ready(inst, 1u), 1u);
+    spu_next_tick(inst);
+    dma_reg_write(inst, 0x1F8010F0u, 0x0FEDCBA9u);
+    dma_reg_write(inst, 0x1F8010F4u, 0x00900000u);
+    dma_reg_write(inst, 0x1F8010C0u, 0x2000u);
+    dma_reg_write(inst, 0x1F8010C4u, 0x00010002u);
+    dma_reg_write(inst, 0x1F8010C8u, 0x01000201u);
+    CHECK_EQ_U64(inst->dma.cur, 4u);
+    schway__dma_event(inst, inst->dma.busy_until);
+    CHECK_EQ_U64(inst->dma.chcr[4] & SCHWAY__DMA_CHCR_BUSY, 0u);
+    CHECK((inst->irq.stat & (1u << 3)) != 0u);
+    CHECK_EQ_HEX(schway__spu_ram_peek(inst, 0x100u), 0x1234u);
+    schway_destroy(inst);
+}
+
 /* Fault prevented: DEV4's documented DMA-read insertion being ignored, or
    the workaround value being read from anything other than memory-control
    state. The SPU emits FFFFh at each 32-halfword boundary unless DEV4_CTRL
@@ -691,6 +721,11 @@ static void check_manual_fifo_and_ram_transfer(void)
     CHECK((schway__spu_reg_peek(inst, 0x1F801DAEu) & 0x0100u) != 0u);
     for (uint32_t i = 0u; i < SCHWAY__SPU_FIFO_HALFWORDS; i++) {
         spu_write16(inst, 0x1F801DA8u, (uint16_t)(0xC000u + i));
+        if (i == 0u) {
+            /* Availability, not emptiness: one pre-loaded halfword still
+               leaves room for a RAM-to-SPU DMA. */
+            CHECK((schway__spu_reg_peek(inst, 0x1F801DAEu) & 0x0100u) != 0u);
+        }
     }
     CHECK_EQ_U64(inst->spu.transfer_count, SCHWAY__SPU_FIFO_HALFWORDS);
     CHECK_EQ_U64(schway__spu_reg_peek(inst, 0x1F801DAEu) & 0x0100u, 0u);
@@ -906,6 +941,7 @@ int main(int argc, char **argv)
     check_spu_enable_gates_irq();
     check_manual_fifo_and_ram_transfer();
     check_dma_fifo_ram_round_trip();
+    check_dma_write_with_preloaded_fifo();
     check_dma_read_dev4_control();
     check_capture_gate_status_and_irqa();
     check_scheduled_split_runs();

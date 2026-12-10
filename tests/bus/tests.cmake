@@ -47,10 +47,16 @@ schway_add_test(NAME bus.exp2_post
   COMMAND schwaystation-test-bus exp2_post
   LABELS bus portable TIMEOUT 10)
 
-# Fault prevented: an expansion read that returns data, a debug port that acts
-# with the profile flag clear, or a neighbour of a debug port that answers.
+# Fault prevented: an empty expansion returns the wrong read value, a debug port
+# acts with the profile flag clear, or a neighbour of a debug port answers.
 schway_add_test(NAME bus.exp_regions
   COMMAND schwaystation-test-bus exp_regions
+  LABELS bus portable TIMEOUT 10)
+
+# Fault prevented: an empty DEV0 read that raises a false bus error or returns
+# a value other than the measured all-ones result.
+schway_add_test(NAME bus.dev0_absent
+  COMMAND schwaystation-test-bus dev0_absent
   LABELS bus portable TIMEOUT 10)
 
 # Fault prevented: an ATTR read-after-write poll stuck at zero, a shared latch,

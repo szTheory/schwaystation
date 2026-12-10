@@ -20,6 +20,7 @@ schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FIL
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N] [--tty]
                   [--patch FILE [--patch-source-sha256 HEX]]
                   [--stop-on mailbox] [--inputs FILE] [--cheat CODE ...] [--hash] [--hash-audio]
+                  [--trace first-fault|iohist|iohist-cumulative] (BIOS-disc requires --frames N, not --bench)
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --exe FILE [--frames N] [--tty] [--stop-on mailbox]
                   [--trace first-fault] [--no-stop-on-fault] [--inputs FILE] [--save-dir DIR]
                   [--memcard-names basename|serial] [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state]
@@ -41,7 +42,9 @@ schwaystation-run --help | --version
 | `--exe FILE` | Load the PS-EXE file and run it. Without `--frames` or `--bench` the run is 600 frames; a count given with either option wins. Give it once. See [Running a PS-EXE](#running-a-ps-exe). |
 | `--tty` | Print guest text as [`tty` lines](#tty) and let it end the run through the [exit port](#exit-port). Needs `--exe` or `--bios`. |
 | `--stop-on mailbox` | End the run when the program's [mailbox](#mailbox) reports done or fault; a run that reaches the frame cap with neither is a [hang](#mailbox). Needs `--exe` or `--disc`. Give it once. |
-| `--trace first-fault` | After a [fault](#diagnostics) or a hang, print the last 4096 trace records as twelve-field lines. Needs `--exe`. Give it once. |
+| `--trace first-fault` | For an EXE, print the last 4096 trace records after a fault or mailbox hang. For a BIOS-disc run, requires explicit `--frames N` (not `--bench`) and prints the bounded trace tail at that cap. Early mailbox completion or another early stop emits no cap tail. Give it once. Raw traces can contain BIOS or game instructions and guest addresses; keep commercial runs and their raw traces local. |
+| `--trace iohist` | For a frame-bounded BIOS-disc run, print a device-register histogram of the trace ring instead of the record tail: one count line per distinct (device, address) pair, then a records trailer. Give it once; it needs `--bios`, `--disc` and explicit `--frames N`, and is refused with `--exe`, `--bench` or `--trace first-fault`. See [the histogram](#device-register-histogram). |
+| `--trace iohist-cumulative` | For a frame-bounded BIOS-disc run, drain the ring once per frame into a whole-run device-register histogram plus a bounded GPU register-value table. The records trailer is the whole-run total and is not capped at 4096. Give it once; it needs `--bios`, `--disc` and explicit `--frames N`, and is refused with `--exe`, `--bench` or another `--trace` mode. See [the whole-run histogram](#whole-run-cumulative-histogram). |
 | `--no-stop-on-fault` | Keep running after the program's first fault instead of stopping at it. Needs `--exe`. |
 | `--hash` | After the last frame, print the SHA-256 of its picture. |
 | `--hash-audio` | Print the SHA-256 of the native 44.1 kHz stereo PCM stream through the last frame that ran. |
@@ -64,8 +67,8 @@ Options may come in any order, except `--probe`, which takes no other option exc
 `--metadata-dat` pair. Anything else on the command line is
 a usage error and nothing runs; that includes a file name that does not follow `--bios`, `--disc`, `--exe` or `--probe`,
 `--bios`, `--disc`, `--exe` or `--patch` twice, either patch option without its required companion, `--patch` without `--disc`, `--patch` with `--bench` or `--probe`, `--hash-audio` twice, `--bios` together with `--exe`, `--disc` without `--bios`, `--boot` without both `--bios` and `--disc`, `--exe` with `--probe`, `--tty` without `--exe` or
-`--bios`, `--stop-on`, `--trace` or `--no-stop-on-fault` without `--exe`, `--stop-on` with anything but `mailbox`,
-`--trace` with anything but `first-fault`, `--hash-state` with `--disc`, `--serial` without serial naming, serial naming
+`--bios`, `--stop-on` without `--exe` or `--disc`, `--trace` without `--exe` or an explicitly frame-bounded BIOS-disc run, `--no-stop-on-fault` without `--exe`, `--stop-on` with anything but `mailbox`,
+`--trace` with anything but `first-fault`, `iohist` or `iohist-cumulative`, `--hash-state` with `--disc`, `--serial` without serial naming, serial naming
 without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, and any option
 this release does not have.
 
@@ -108,9 +111,11 @@ That public development image is a one-day CI handoff, not part of a runner, lib
 digest identifies the supplied bytes independently of the path used to name them.
 
 Without `--frames` or `--bench`, the runner allows 600 frames for BIOS startup. `--tty` enables the debug ports and
-prints text or a nonzero exit-port result. `--stop-on mailbox` works with PS-EXE and disc runs; `--trace first-fault`
-and `--no-stop-on-fault` need `--exe`. The separate `--exe FILE` path continues to run without a BIOS file, using the
-core's stub kernel.
+prints text or a nonzero exit-port result. `--stop-on mailbox` works with PS-EXE and disc runs. `--trace first-fault`
+can capture the EXE fault path or a bounded BIOS-disc run; it requires `--exe` or `--bios`, `--disc` and explicit
+`--frames N`. A completed mailbox run and other early stops do not emit a frame-cap tail. BIOS-disc trace records
+can contain commercial firmware/game instructions and guest addresses, so keep raw output local. The separate
+`--exe FILE` path continues to run without a BIOS file, using the core's stub kernel.
 
 ## Running a disc
 
@@ -448,8 +453,9 @@ the GPU keeps a beam. `kind` is one of:
 A SYSCALL, BREAK, arithmetic overflow or interrupt is an exception the program's own handler takes and is not a
 fault, and neither is an unaligned load or store by LWL, LWR, SWL or SWR.
 
-`--trace first-fault` prints, after that line, the core's trace ring: the last 4096 records, oldest first, one per line
-as twelve tab-separated fields. A run that stopped on its fault ends with a `fault` event for it.
+For an EXE, `--trace first-fault` prints the core's trace ring after a fault or mailbox-hang line. A BIOS-disc run
+with an explicit frame cap prints the same ring after its final frame. Each tail contains at most 4096 records,
+oldest first, one per line as twelve tab-separated fields. A run that stopped on its fault ends with a `fault` event.
 
 ```text
 frame  line  dot   cycle  pc          opcode      event  addr        width  device    value       note
@@ -469,7 +475,57 @@ kind's number as the library header lists it. `device` is `none` for events that
 The ring holds 4096 records, a limit fixed when the trace was built. Reads and writes are records as well, so the tail
 reaches back about 1,500 to 2,500 instructions, depending on how much of the code touches memory. A shorter run prints
 all of its records. An EXE that never faults prints no fault line and no tail under `--trace first-fault`, and a hang
-([`--stop-on mailbox`](#mailbox)) prints its line and then the same tail, without a `fault` event.
+([`--stop-on mailbox`](#mailbox)) prints its line and then the same tail, without a `fault` event. A successful
+mailbox completion or another early stop in a BIOS-disc run emits no frame-cap tail.
+
+### Device-register histogram
+
+`--trace iohist` reads the same 4096-record ring but prints aggregates instead of records. It is valid only for a
+frame-bounded BIOS-disc run. Each line counts the `rd` and `wr` records that reached one (device, address) pair, and
+the lines are sorted by device then address, so two runs over the same fixture print the same bytes:
+
+```text
+iohist dev=cdrom reg=0xbf801800 rd=12 wr=0
+iohist dev=ram reg=0x80010000 rd=4 wr=2
+iohist records=4096
+```
+
+The `reg` is the record's raw 32-bit CPU virtual address. Device I/O therefore appears in its KSEG1 form (for example
+`0xbf801800`, the CD-ROM status register whose physical address is `0x1f801800`), and guest RAM or BIOS addresses may
+appear too. Only `rd` and `wr` records are counted; instruction, interrupt and fault records are not. No `pc`, opcode,
+value, line or byte field is printed, and the trailer is the number of records the ring held, from 1 to 4096. Because
+the addresses come from the supplied BIOS and disc, the histogram is a local diagnostic: keep commercial output out of
+logs, tests, CI and artifacts.
+
+### Whole-run cumulative histogram
+
+`--trace iohist-cumulative` is the same aggregate-only diagnostic, but whole-run instead of tail-only. The ring holds
+4096 records, so `iohist` can miss the display setup a game programmed long before the retained tail. The cumulative
+mode drains the ring after every frame into an accumulator, counting each frame once, so the histogram covers every
+record the run produced (frame 0 included):
+
+```text
+iohist dev=cdrom reg=0xbf801800 rd=29 wr=60
+iohist dev=gpu reg=0xbf801814 rd=1234 wr=6
+iohist irq=600
+iohist records=98765
+gpuval kind=rd reg=0x1f801814 value=0x145e060b n=1200
+gpuval kind=wr reg=0x1f801814 value=0x08000011 n=1
+```
+
+`iohist records=` is the whole-run total of `rd`, `wr` and `irq` records and is not capped at 4096; the separate
+`iohist irq=` line counts interrupts. Because each frame is drained once, a run whose ring is full still reports the
+full record set — the regression checks that a 1200-frame run reports more than 4096 records while the same-length
+`iohist` run reports at most 4096. A single frame that produces more than 4096 records under-reports only that frame's
+earliest records.
+
+The GPU value table is the second addition. A read or write record whose physical address `(addr & 0x1FFFFFFF)` is
+`0x1F801814` feeds one of two bounded tables: `kind=rd` holds distinct GPUSTAT values the CPU read, and `kind=wr` holds
+distinct GP1 command values it wrote. Both KUSEG `0x1F801814` and KSEG1 `0xBF801814` fold into the same normalized
+`reg=0x1f801814`, so a fixture that programs display mode through `0xBF801814` still appears. Each table holds at most
+256 distinct values, sorted by value, and the pair histogram holds at most 4096 distinct (device, address) pairs; past
+either bound the record is counted on a bounded `iohist overflow=` or `gpuval kind=... overflow=` line instead of
+growing memory. Like `iohist`, the output names guest addresses, so keep commercial runs and their output local.
 
 At the end of an `--exe` run in which the program touched a device the core does not build yet, as the GPU, SPU,
 CD-ROM, MDEC and serial ports are not at this release, the runner prints one more line, after a fault's or a hang's

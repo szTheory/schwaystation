@@ -120,9 +120,9 @@ t_cop1:
   .word 0x44080000
 r_cop1:
 
-  ; A data bus error: a word read from the first expansion region, 1F000000h.
+  ; A data bus error: a word read from unassigned physical address 1F900000h.
   arm t_dbe, r_dbe, 0
-  li t2, 0xBF000000
+  li t2, 0xBF900000
 t_dbe:
   lw t0, 0(t2)
 r_dbe:

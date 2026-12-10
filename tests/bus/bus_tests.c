@@ -474,20 +474,27 @@ static void exp_regions(void)
 {
     schway *inst = make();
     uint32_t v = 0u;
+    uint32_t config_cycles = 0u;
     static const uint32_t widths[3] = {1u, 2u, 4u};
+    static const uint32_t values[3] = {0xFFu, 0xFFFFu, 0xFFFFFFFFu};
+    /* Slow DEV0 remains at reset timing so DEV1's selected read port is
+       distinguishable in the cycle assertions below. */
+    CHECK_EQ_U64(schway__bus_write(inst, 0xBF80100Cu, 4u, 0x00000F0Fu, &config_cycles), 0u);
+    CHECK(memcmp(inst->bus.cost[SCHWAY__PORT_EXP1], inst->bus.cost[SCHWAY__PORT_EXP3], 3u) != 0);
     for (size_t i = 0; i < 3u; i++) {
         clear_fault(inst);
-        CHECK(rd(inst, 0xBF000000u, widths[i], &v) != 0);
-        CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_UNMAPPED_READ);
-        CHECK_EQ_U64(inst->fault.device, SCHWAY__DEV_EXP1);
-        CHECK_EQ_U64(inst->fault.width, widths[i]);
+        CHECK_EQ_U64(rd(inst, 0xBF000000u, widths[i], &v), 0u);
+        CHECK_EQ_HEX(v, values[i]);
+        CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
         clear_fault(inst);
-        CHECK(rd(inst, 0xBFBFFFFCu & ~(widths[i] - 1u), widths[i], &v) != 0);
-        CHECK_EQ_U64(inst->fault.device, SCHWAY__DEV_EXP3);
+        uint32_t cycles = 0u;
+        CHECK_EQ_U64(schway__bus_read(inst, 0xBFA00000u, widths[i], &v, &cycles), 0u);
+        CHECK_EQ_HEX(v, values[i]);
+        CHECK_EQ_U64(cycles, inst->bus.cost[SCHWAY__PORT_EXP3][i]);
+        CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
     }
     clear_fault(inst);
-    CHECK(rd(inst, 0x9F7FFFFFu, 1u, &v) != 0);
-    CHECK_EQ_U64(inst->fault.device, SCHWAY__DEV_EXP1);
+    CHECK_EQ_U64(schway__bus_device(0x9F7FFFFFu), SCHWAY__DEV_EXP1);
     CHECK_EQ_U64(wr(inst, 0xBF000000u, 4u, 1u), 0u);
     CHECK_EQ_U64(wr(inst, 0xBFA00000u, 1u, 1u), 0u);
     uint32_t cycles = 0u;
@@ -538,6 +545,32 @@ static void exp_regions(void)
     CHECK_EQ_U64(wr(inst, 0xBF802082u, 1u, 0u), 0u);
     CHECK_EQ_U64(inst->exit_code, 0u);
     CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
+    drop(inst);
+}
+
+/* Empty expansion 1 reads all ones at each documented width on the measured
+   SCPH-5501; these accesses also use the existing DEV0 port-cost model.
+   Fault prevented: an empty DEV0 read taking an uninstalled exception vector. */
+static void dev0_absent(void)
+{
+    schway *inst = make();
+    uint32_t config_cycles = 0u;
+    static const uint32_t addresses[2] = {0x1F000000u, 0xBF000000u};
+    static const uint32_t widths[3] = {1u, 2u, 4u};
+    static const uint32_t values[3] = {0xFFu, 0xFFFFu, 0xFFFFFFFFu};
+    /* Change only DEV0's read delay; a wrong expansion port now costs more. */
+    CHECK_EQ_U64(schway__bus_write(inst, 0xBF801008u, 4u, 0x00000F0Fu, &config_cycles), 0u);
+    CHECK(memcmp(inst->bus.cost[SCHWAY__PORT_EXP1], inst->bus.cost[SCHWAY__PORT_EXP3], 3u) != 0);
+    for (size_t a = 0u; a < 2u; a++) {
+        for (size_t i = 0u; i < 3u; i++) {
+            uint32_t value = 0xA5A5A5A5u;
+            uint32_t cycles = 0u;
+            CHECK_EQ_U64(schway__bus_read(inst, addresses[a], widths[i], &value, &cycles), 0u);
+            CHECK_EQ_HEX(value, values[i]);
+            CHECK_EQ_U64(cycles, inst->bus.cost[SCHWAY__PORT_EXP1][i]);
+            CHECK_EQ_U64(inst->fault.kind, SCHWAY__FAULT_NONE);
+        }
+    }
     drop(inst);
 }
 
@@ -963,6 +996,8 @@ int main(int argc, char **argv)
         bios_window();
     } else if (strcmp(c, "exp_regions") == 0) {
         exp_regions();
+    } else if (strcmp(c, "dev0_absent") == 0) {
+        dev0_absent();
     } else if (strcmp(c, "exp2_post") == 0) {
         exp2_post();
     } else if (strcmp(c, "kseg2") == 0) {

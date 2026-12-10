@@ -17,6 +17,7 @@ struct test_disc {
     schway_toc toc;
     const char *license;
     uint32_t reads;
+    uint8_t submode;
 };
 
 static void *test_alloc(void *user, size_t size)
@@ -52,16 +53,17 @@ static uint32_t read_sector(void *user, uint32_t lba, uint8_t sector[2352],
 {
     struct test_disc *disc = (struct test_disc *)user;
     disc->reads++;
+    uint8_t submode = disc->submode != 0u ? disc->submode : 8u;
     memset(sector, 0, 2352u);
     memset(subcode, 0, 96u);
     memset(&sector[1], 0xFF, 10u);
     sector[15] = 2u;
     sector[16] = 1u;
     sector[17] = 2u;
-    sector[18] = 8u;
+    sector[18] = submode;
     sector[20] = 1u;
     sector[21] = 2u;
-    sector[22] = 8u;
+    sector[22] = submode;
     if (lba == 4u && disc->license != NULL) {
         (void)memcpy(&sector[56], disc->license, 32u);
     }
@@ -482,6 +484,117 @@ static void test_readn_status_acceptance(void)
     schway_destroy(inst);
 }
 
+/* Start a ReadN at LBA 0 after a Setloc and take the INT3 acknowledgement. */
+static void start_read_at_zero(schway *inst)
+{
+    setloc_start(inst);
+    command(inst, 0x06u);
+    expect_first_ack(inst);
+}
+
+/* A ReadN/ReadS stream raises INT1 per sector and nothing else: INT4 (data
+   end) belongs to Play at the end of a track or disc, never to a data read
+   (PSX-SPU-CDROM-AND-MDEC section 2.2, command set). The retail BIOS CD
+   driver acknowledges only INT1-INT3 (HINTSTS 07h), so an EOF sector that
+   queued INT4 would block every later response behind an interrupt the guest
+   never clears. */
+static void test_data_read_int1_only(void)
+{
+    struct test_disc host;
+    schway *inst = make_pal_data_disc(&host);
+
+    /* An EOF+EOR data sector (submode 89h) delivers INT1 alone. */
+    host.submode = 0x89u; /* EOR + data + EOF. */
+    inst->cdrom.interrupt_mask = 0x1Fu;
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    /* INT1 carries the drive status byte; Read (bit 5) must be set. */
+    wr8(inst, 0u, 0u);
+    CHECK((rd8(inst, 1u) & 0x20u) != 0u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+
+    /* A plain data sector (submode 08h) also delivers INT1 alone. */
+    inst = make_pal_data_disc(&host);
+    host.submode = 0x08u; /* Data only. */
+    inst->cdrom.interrupt_mask = 0x1Fu;
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+
+    /* Deferral: a queued INT3 holds the sector's INT1; INT1 alone follows it. */
+    inst = make_pal_data_disc(&host);
+    host.submode = 0x89u;
+    inst->cdrom.interrupt_mask = 0x1Fu;
+    start_read_at_zero(inst);
+    command(inst, 0x01u); /* Nop queues INT3 before the sector arrives. */
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    run_cycles(inst, inst->cdrom.sector_deadline - inst->ticks);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+
+    /* A masked INT1 must not be queued ahead of later responses either: the
+       read mask leaves only the enabled interrupts, and the next sector's
+       INT1 still arrives. */
+    inst = make_pal_data_disc(&host);
+    host.submode = 0x89u;
+    inst->cdrom.interrupt_mask = 0x07u;
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 1u);
+    acknowledge(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    schway_destroy(inst);
+}
+
+/* The controller's RDDATA buffer holds one sector: a delivery while the host
+   is part-way through the previous sector replaces it, so the next read starts
+   at the new sector rather than the old sector's unread tail. The retail CD
+   driver reads a 12-byte header then a 2048-byte payload and never reads the
+   280-byte ECC tail; without this rule the next header read returns that tail
+   as garbage, the position check fails, and the game re-seeks forever. */
+static void test_new_sector_replaces_partial_read(void)
+{
+    struct test_disc host;
+    schway *inst = make_pal_data_disc(&host);
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(inst->cdrom.sector_count, 1u);
+    CHECK_EQ_U64(inst->cdrom.sector_lba[inst->cdrom.sector_head], 0u);
+    wr8(inst, 0u, 0u);
+    wr8(inst, 3u, 0x80u); /* BFRD enables RDDATA reads. */
+    (void)rd8(inst, 2u);
+    (void)rd8(inst, 2u);
+    CHECK_EQ_U64(inst->cdrom.sector_offset, 2u);
+    acknowledge(inst, 1u);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(inst->cdrom.sector_count, 1u);
+    CHECK_EQ_U64(inst->cdrom.sector_offset, 0u);
+    CHECK_EQ_U64(inst->cdrom.sector_lba[inst->cdrom.sector_head], 1u);
+    schway_destroy(inst);
+
+    /* A sector the host has not started still queues behind the current one. */
+    inst = make_pal_data_disc(&host);
+    start_read_at_zero(inst);
+    run_cycles(inst, 451584u);
+    acknowledge(inst, 1u);
+    run_cycles(inst, 451584u);
+    CHECK_EQ_U64(inst->cdrom.sector_count, 2u);
+    CHECK_EQ_U64(inst->cdrom.sector_offset, 0u);
+    CHECK_EQ_U64(inst->cdrom.sector_lba[inst->cdrom.sector_head], 0u);
+    schway_destroy(inst);
+}
+
 static void test_read_discards_only_seek_header(void)
 {
     struct test_disc host;
@@ -693,9 +806,91 @@ static void test_command_stop_reset(void)
     schway_destroy(inst);
 }
 
+/* The retail BIOS writes SeekL while SetLoc's INT3 is still pending and
+   acknowledges INT3 inside the 50,000-cycle command deadline. The latch must
+   not require an empty interrupt queue, or the boot stalls at the Sony logo. */
+static void test_command_latches_with_pending_interrupt(void)
+{
+    schway *inst = make();
+    command(inst, 0x01u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    CHECK_EQ_U64(inst->cdrom.interrupt_count, 1u);
+    command(inst, 0x01u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 1u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.interrupt_count, 0u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 3u);
+    schway_destroy(inst);
+}
+
+/* After the ISO-directory walk the retail BIOS polls HSTS (BUSYSTS) and
+   HINTSTS for the completion of the next command it writes. BUSYSTS is clear
+   while a command's second response is still pending, so the controller must
+   accept that write and queue both responses. Dropping it leaves the guest
+   polling a completion that never arrives (docs/hardware/cdrom.md#command-behavior). */
+static void test_command_latches_during_second_response(void)
+{
+    struct test_disc host;
+    schway *inst = make_pal_data_disc(&host);
+
+    /* GetID acknowledges INT3 while its eight-byte INT2 answer is pending. */
+    command(inst, 0x1Au);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 2u);
+    wr8(inst, 0u, 0u);
+    CHECK_EQ_U64(rd8(inst, 0u) & 0x80u, 0u); /* BUSYSTS clear: the write is legal. */
+
+    /* GetTN is written before GetID's answer arrives; it must not be dropped. */
+    command(inst, 0x13u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 1u);
+    wr8(inst, 0u, 0u);
+    CHECK_EQ_U64(rd8(inst, 0u) & 0x80u, 0x80u);
+
+    /* The pending GetID answer is delivered before GetTN's acknowledge. */
+    CHECK_EQ_U64(hint_status(inst) & 7u, 2u);
+    static const uint8_t id[8] = {0x02u, 0x00u, 0x20u, 0x00u, 'S', 'C', 'E', 'E'};
+    for (uint32_t i = 0u; i < 8u; i++) {
+        CHECK_EQ_U64(rd8(inst, 1u), id[i]);
+    }
+    acknowledge(inst, 2u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x00u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x01u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x02u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 0u);
+
+    /* SetLoc and ReadN follow with their documented single acknowledges. */
+    param(inst, 0u);
+    param(inst, 2u);
+    param(inst, 0u);
+    command(inst, 0x02u);
+    expect_first_ack(inst);
+    command(inst, 0x06u);
+    expect_first_ack(inst);
+    CHECK_EQ_U64(inst->cdrom.read_active, 1u);
+
+    /* The drive-status poll sees an idle controller, not a stuck completion. */
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    wr8(inst, 0u, 0u);
+    CHECK_EQ_U64(rd8(inst, 0u) & 0x80u, 0u);
+    schway_destroy(inst);
+}
+
 static void test_command_matrix(void)
 {
     test_command_settings();
+    test_command_latches_with_pending_interrupt();
+    test_command_latches_during_second_response();
     test_command_media();
     test_command_seek_position();
     test_command_read_seeks_to_setloc();
@@ -793,6 +988,126 @@ static void test_timing(void)
     test_timing_init();
     test_timing_pause_1x();
     test_timing_pause_2x();
+}
+
+static void test_readtoc(void)
+{
+    struct test_disc host;
+    schway *inst = make();
+    board_profile(inst, SCHWAY_BOARD_PU18, 0u);
+    attach_two_track_disc(inst, &host, SCHWAY_DISC_TRACK_MODE2, SCHWAY_DISC_TRACK_MODE2, NULL);
+
+    param(inst, 0x40u);
+    command(inst, 0x0Eu);
+    expect_first_ack(inst);
+    param(inst, 7u);
+    param(inst, 2u);
+    command(inst, 0x0Du);
+    expect_first_ack(inst);
+
+    command(inst, 0x1Eu);
+    run_cycles(inst, 49999u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    run_cycles(inst, 1u);
+    if ((hint_status(inst) & 7u) != 3u) {
+        CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+        schway_destroy(inst);
+        return;
+    }
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 2u);
+    CHECK_EQ_U64(inst->cdrom.command_deadline, inst->ticks + UINT64_C(33868800));
+    CHECK_EQ_U64(inst->cdrom.mode, 0x40u);
+    CHECK_EQ_U64(inst->cdrom.file, 7u);
+    CHECK_EQ_U64(inst->cdrom.channel, 2u);
+    CHECK_EQ_U64(host.reads, 0u);
+
+    run_cycles(inst, UINT64_C(33868799));
+    CHECK_EQ_U64(hint_status(inst) & 7u, 0u);
+    run_cycles(inst, 1u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 2u);
+    (void)rd8(inst, 1u);
+    acknowledge(inst, 2u);
+    CHECK_EQ_U64(inst->cdrom.command_pending, 0u);
+    CHECK_EQ_U64(inst->cdrom.command_event, 0u);
+    CHECK_EQ_U64(host.reads, 0u);
+
+    command(inst, 0x13u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    CHECK_EQ_U64(rd8(inst, 1u), 1u);
+    CHECK_EQ_U64(rd8(inst, 1u), 2u);
+    acknowledge(inst, 3u);
+    param(inst, 2u);
+    command(inst, 0x14u);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+    (void)rd8(inst, 1u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0u);
+    CHECK_EQ_U64(rd8(inst, 1u), 4u);
+    acknowledge(inst, 3u);
+    CHECK_EQ_U64(host.reads, 0u);
+    schway_destroy(inst);
+
+    static const struct {
+        uint32_t board;
+        uint32_t gpu_v0;
+        uint32_t firmware;
+    } supported[] = {
+        {SCHWAY_BOARD_PU8_LATE, 0u, 1u},
+        {SCHWAY_BOARD_PU18, 0u, 2u},
+        {SCHWAY_BOARD_PU22, 0u, 3u},
+    };
+    for (size_t i = 0u; i < sizeof supported / sizeof supported[0]; i++) {
+        struct test_disc version_host;
+        inst = make();
+        board_profile(inst, supported[i].board, supported[i].gpu_v0);
+        CHECK_EQ_U64(inst->cd_firmware, supported[i].firmware);
+        attach_disc(inst, &version_host, SCHWAY_DISC_TRACK_MODE2, NULL);
+        command(inst, 0x1Eu);
+        run_cycles(inst, 50000u);
+        CHECK_EQ_U64(hint_status(inst) & 7u, 3u);
+        (void)rd8(inst, 1u);
+        acknowledge(inst, 3u);
+        fire_command_event(inst);
+        CHECK_EQ_U64(hint_status(inst) & 7u, 2u);
+        (void)rd8(inst, 1u);
+        acknowledge(inst, 2u);
+        CHECK_EQ_U64(version_host.reads, 0u);
+        schway_destroy(inst);
+    }
+
+    struct test_disc old_host;
+    inst = make();
+    board_profile(inst, SCHWAY_BOARD_PU7, 1u);
+    attach_disc(inst, &old_host, SCHWAY_DISC_TRACK_MODE2, NULL);
+    command(inst, 0x1Eu);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 5u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x11u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x40u);
+    acknowledge(inst, 5u);
+    CHECK_EQ_U64(inst->cdrom.command_event, 0u);
+    CHECK_EQ_U64(old_host.reads, 0u);
+    schway_destroy(inst);
+
+    struct test_disc parameter_host;
+    inst = make();
+    board_profile(inst, SCHWAY_BOARD_PU18, 0u);
+    attach_disc(inst, &parameter_host, SCHWAY_DISC_TRACK_MODE2, NULL);
+    param(inst, 0x55u);
+    command(inst, 0x1Eu);
+    run_cycles(inst, 50000u);
+    CHECK_EQ_U64(hint_status(inst) & 7u, 5u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x01u);
+    CHECK_EQ_U64(rd8(inst, 1u), 0x20u);
+    acknowledge(inst, 5u);
+    CHECK_EQ_U64(inst->cdrom.parameter_count, 1u);
+    CHECK_EQ_U64(inst->cdrom.command_event, 0u);
+    CHECK_EQ_U64(parameter_host.reads, 0u);
+    schway_destroy(inst);
 }
 
 static void test_bounds(void)
@@ -1245,6 +1560,12 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "command") == 0) {
         test_command();
         test_command_matrix();
+    } else if (strcmp(argv[1], "sector-buffer-replace") == 0) {
+        test_new_sector_replaces_partial_read();
+    } else if (strcmp(argv[1], "data-read-int1-only") == 0) {
+        test_data_read_int1_only();
+    } else if (strcmp(argv[1], "post-getid-wait") == 0) {
+        test_command_latches_during_second_response();
     } else if (strcmp(argv[1], "timing") == 0) {
         test_timing();
     } else if (strcmp(argv[1], "bounds") == 0) {
@@ -1253,6 +1574,8 @@ int main(int argc, char **argv)
         test_region();
     } else if (strcmp(argv[1], "profile-firmware") == 0) {
         test_profile_firmware();
+    } else if (strcmp(argv[1], "readtoc") == 0) {
+        test_readtoc();
     } else if (strcmp(argv[1], "sectors") == 0 || strcmp(argv[1], "delivery") == 0) {
         return schway__cdrom_sector_test(argv[1]);
     } else {

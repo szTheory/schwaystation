@@ -159,6 +159,8 @@ static void sbi_read_one(schway *inst, struct sbi_host *host)
     sbi_run(inst, SECTOR_PERIOD);
     CHECK_EQ_U64(host->reads, 1u);
     CHECK_EQ_U64(sbi_irq(inst), 1u);
+    /* INT1 carries the drive status byte; drain it before the acknowledge. */
+    (void)sbi_rd8(inst, 1u);
     sbi_ack(inst, 1u);
 }
 
@@ -230,6 +232,8 @@ static void test_good_q_readn_getlocp(void)
     CHECK_EQ_U64(host.reads, 1u);
     CHECK_EQ_U64(inst->cdrom.q_record_valid, 1u);
     CHECK_EQ_U64(sbi_irq(inst), 1u);
+    /* INT1 carries the drive status byte; drain it before the acknowledge. */
+    (void)sbi_rd8(inst, 1u);
     sbi_ack(inst, 1u);
 
     sbi_wr8(inst, 0u, 0u);

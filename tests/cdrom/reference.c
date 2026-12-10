@@ -724,6 +724,7 @@ static int getloc_byte_controls(const char *log_path)
     uint8_t read_address[3] = {0x40u, 0u, 0x16u};
     uint8_t hsts = 0u;
     uint8_t irq = 0u;
+    uint8_t int1_status = 0u;
     uint32_t reads_before = 0u;
     const char *failed = NULL;
     if (schway_set_profile(inst, &profile) != SCHWAY_STATUS_OK) {
@@ -810,6 +811,10 @@ static int getloc_byte_controls(const char *log_path)
         goto getloc_done;
     }
     if (!control_write(inst, 0u, 1u) || !control_read(inst, 3u, &irq) || (irq & 7u) != 1u ||
+        /* INT1 carries the drive-status byte; drain it before acknowledging so
+           the later Pause/Nop responses stay aligned. */
+        !control_write(inst, 0u, 0u) || !control_read(inst, 1u, &int1_status) ||
+        (int1_status & 0x20u) == 0u ||
         !control_write(inst, 0u, 0u) || !control_write(inst, 3u, 0x80u) ||
         !control_write(inst, 0u, 1u) || !control_write(inst, 3u, 0x5Fu) ||
         !control_write(inst, 0u, 0u) || !control_read(inst, 0u, &hsts) ||

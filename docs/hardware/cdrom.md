@@ -36,7 +36,9 @@ data request in bit 6 when BFRD is enabled and unread data is available, and com
 is set after a command write until the sub-CPU accepts it; it can clear while the separate status byte still reports
 Seek or Read. Bit 2 (ADPBUSY) stays clear until XA decoding is called by the sector path. The
 parameter and result FIFOs each hold 16 bytes. Writes to a full parameter FIFO are ignored; empty result reads return
-zero. The circular result FIFO preserves unread bytes when new responses wrap around it.
+zero. An INT1 status byte is returned on demand: while INT1 is the current interrupt and the result FIFO is empty, a
+result read returns the live drive status. A guest that reads it sees the same byte the console would queue; a guest
+that does not cannot fill the FIFO with status bytes and lose later responses.
 
 HINTSTS bits 0-2 contain the current queued interrupt number. Bits 3-4 report result-empty and parameter-write-ready;
 bits 5-7 read as one. Interrupt numbers are queued as distinct values: INT1 through INT5 are never combined with a bitwise
@@ -45,7 +47,14 @@ FIFO and bit 7 resets the CD controller. IRQ2 is latched in I_STAT, so software 
 
 ## Command behavior
 
-A command is accepted only when no command or interrupt is pending. It reads its parameters from the bounded FIFO;
+A command is latched while no command is busy (BUSYSTS clear); a pending interrupt does not block the latch, and
+the acknowledge may arrive before the command deadline (the retail BIOS writes SeekL before acknowledging SetLoc's
+INT3, and sending a command with an INT still pending at the deadline is otherwise unpredictable [SCM.02]). BUSYSTS
+also clears when the sub-CPU accepts a command whose second response is still pending (Pause, Init, GetID, ReadTOC,
+SeekL/SeekP, MotorOn, Stop, Setsession), so a write in that window is accepted: the queued second response is
+delivered first, then the new command's first acknowledge. This keeps the HSTS/HINTSTS poll moving after the
+post-GetID directory walk instead of waiting on a completion that was never queued. It reads
+its parameters from the bounded FIFO;
 wrong parameter counts return INT5 with error `20h`, and malformed BCD or ranges return INT5 with error `10h`. Rejected
 parameters remain in the FIFO, as do parameters after unsupported commands. Unsupported commands return INT5 with
 status `11h` and error `40h`. The status byte uses bit 7 for Play, 6 for Seek, 5 for Read, 4 for sticky ShellOpen, 3 for IdError, 2 for
@@ -57,11 +66,11 @@ SeekError, 1 for motor on and 0 for Error.
 | `02 Setloc` | Validates BCD minute, second and frame; records the target LBA and returns INT3 |
 | `03 Play` | Optional BCD track parameter selects the TOC track; zero continues from the current position |
 | `04/05 Forward/Backward` | INT3 while playing; otherwise INT5 with error `80h` |
-| `06 ReadN`, `1B ReadS` | Starts Read and returns INT3; if Setloc differs from the current position, the drive seeks before delivering sectors. No disc or a region rejection returns INT5 (unlicensed read status `03h`, error `40h`) |
+| `06 ReadN`, `1B ReadS` | Starts Read and returns INT3; if Setloc differs from the current position, the drive seeks before delivering sectors. Each delivered sector raises INT1 and nothing else: the reference command table lists INT4 data end for Play, never for a data read (SCM.02). No disc or a region rejection returns INT5 (unlicensed read status `03h`, error `40h`) |
 | `07 MotorOn` | Starts the motor, returns INT3, then status and INT2 |
 | `08 Stop` | Stops Read/Play/Seek, returns INT3, then status and INT2 |
 | `09 Pause` | Stops Read/Play, returns INT3, then status and INT2 |
-| `0A Init` | Resets mode/activity, starts the motor and returns INT3 then INT2; a duplicate while pending is dropped |
+| `0A Init` | Resets mode/activity, starts the motor and returns INT3 then INT2; a duplicate before its first acknowledge is dropped |
 | `0B/0C Mute/Demute` | Changes the XA mute state and returns INT3 |
 | `0D Setfilter` | Stores file and channel bytes and returns INT3 |
 | `0E Setmode` | Stores mode and speed, returns INT3 |
@@ -75,6 +84,7 @@ SeekError, 1 for motor on and 0 for Error.
 | `19 Test 20h/22h` | Returns the selected regional firmware date/version or region string |
 | `1A GetID` | Returns INT3, then the eight-byte media/licence answer and INT2 or INT5 |
 | `1C Reset` | Resets mode/activity and returns INT3 after `400000h` cycles |
+| `1E ReadTOC` | vC1+ only; status-only INT3 then INT2, using the host-supplied current-session TOC; GetTN/GetTD return TOC values |
 | `50h`-`56h` unlock | Ordered payload sequence; each command returns INT5/error `40h`; supported only by the non-Japanese unlock profile |
 | `57 Lock` | Clears the unlocked state; INT5 with status `11h` and error `40h` |
 
@@ -98,9 +108,14 @@ fixed point was selected and do not claim that every console drive has identical
 | First command ACK | 50,000 cycles | Selected from the ps1-tests average 45,993; measured runs span 24,024-137,104 cycles (SCM.12, medium confidence) |
 | Init completion | 476,000 cycles after ACK | Selected from the ps1-tests completion average 476,300 (SCM.12, medium confidence) |
 | GetID answer | `4A00h` cycles after ACK | Published controller average (SCM.02, medium confidence) |
+| ReadTOC completion | 33,868,800 cycles after ACK | Deterministic choice for the documented approximate one-second completion; not a measured ReadTOC delay (SCM.02, medium confidence) |
 | Pause completion | 2,170,000 cycles at 1x; half at 2x; 7,666 when already paused | Fixed DEC.44 baseline from published averages; tests pin both speeds and the short repeated case |
 | Seek | Integer Q16 square-root model, 1-150 ticks, plus 3 ticks; 80 more ticks after a speed change; scale by 1x/2x | Deterministic approximation; a public SCPH-5501 capture records noisy, nonmonotonic seek times and does not define one portable curve |
 | Reset response | `400000h` cycles | Published controller behavior (SCM.02) |
+
+ReadTOC's first response is described as late, with initialization similar to Init. This model uses the shared
+50,000-cycle first-ACK baseline from DEC.44; the ReadTOC-specific one-second completion remains an approximate
+model value, not a measured per-drive timing.
 
 The pinned timing source log records minimum, maximum and average bands. The release guest's TTY prints the row
 template with literal format placeholders, so the harness checks its ordered rows and compares host callback
@@ -170,10 +185,24 @@ Opening the lid cancels active reads, play and seek, sets sticky ShellOpen and q
 `08h`. Nop clears ShellOpen after the host closes the lid. ReadN/ReadS and Play request one sector per 451,584 cycles,
 halved at double speed. Host callbacks run only while a public run call advances the instance. The bounded eight-slot
 ring overwrites its oldest sector on overrun; RDDATA reads use the 800h or 924h window selected by Setmode, advance the
-oldest-sector cursor, and repeat the documented tail byte after a window is consumed. BFRD gates reads and DRQ status.
+oldest-sector cursor, and repeat the documented tail byte after a window is consumed. A delivery while the host is
+part-way through the current sector replaces it: the cursor moves to the new sector and the unread tail is lost, which
+is what the controller's single-sector buffer does. A sector the host has not started still queues in the ring. BFRD
+gates reads and DRQ status.
 Starting ReadN/ReadS discards a raw target sector cached for GetlocL, so the first RDDATA bytes come from a sector
 delivered by the active read.
-At most one INT1 waits behind an already queued interrupt. ReadN retries a failed or malformed sector once; ReadS
+At most one INT1 waits behind an already queued interrupt. A data read raises INT1 per sector and no other
+interrupt: the reference command table gives ReadN/ReadS the responses INT3 then INT1 per sector, and lists INT4
+data end only for Play at the end of a track or disc [SCM.02]. The retail BIOS CD driver acknowledges HINTSTS with
+`07h` (INT1-INT3), so a data-read INT4 would sit at the head of the response queue and block every later response
+behind an interrupt the guest never clears. A deferred INT1 writes its drive-status byte when the guest
+acknowledges it, not when the sector is delivered; a command executed in between can therefore change what the
+report says (a recorded deviation, SEED-261209-deferred-int1-status; games wait for Read to rise, not Seek to
+fall). Play report mode (Setmode bit 2) raises INT1 every `10h` sectors; the reference report carries eight time
+bytes [SCM.02], and this model raises the interrupt without them (a recorded deviation, not a data-ready
+response). See
+[PSX-SPU-CDROM-AND-MDEC, section 2.2](../../.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md).
+ReadN retries a failed or malformed sector once; ReadS
 reports the failure immediately. A mismatched mode-2 file/channel filter retries once in ReadN and is skipped in ReadS.
 The mode-2 XA audio/realtime test runs before data selection, so accepted XA payloads do not reach RDDATA. A sector
 that passes the mode, audio/realtime, and optional file/channel filter is decoded into the XA ring before data

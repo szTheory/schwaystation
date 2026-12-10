@@ -1,10 +1,14 @@
 # Tests this directory registers: name<TAB>labels, labels sorted and comma-separated, lines sorted in byte order.
 cdrom.bounds	disc,portable
 cdrom.command	disc,portable
+cdrom.data_read_int1_only	disc,portable
 cdrom.delivery	disc,portable
+cdrom.post_getid_wait	disc,portable
 cdrom.profile.firmware	disc,portable
+cdrom.readtoc	disc,portable
 cdrom.region	disc,portable
 cdrom.sbi	disc,portable
+cdrom.sector_buffer_replace	disc,portable
 cdrom.sectors	disc,portable
 cdrom.timing	disc,portable
 disc.audio.cdda	disc,portable
