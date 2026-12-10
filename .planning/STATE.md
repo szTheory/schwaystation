@@ -22,12 +22,13 @@ progress:
 
 ## Resume here (fresh context)
 
-Phase 19's retail acceptance is **measured and recorded**; the phase is marked complete in REQUIREMENTS/ROADMAP,
-but PR #55 cannot merge until one process step finishes: re-pinning the frozen media baseline, which the phase's
-`exc_matrix` fixture change requires.
+Phase 19's retail acceptance is **measured and recorded**; the phase is marked complete in REQUIREMENTS/ROADMAP.
+The host frame-accounting regression is fixed and the frozen media baseline is re-pinned from a successful
+producer. The only work left is the ship: push, require the full PR matrix green, merge PR #55, merge the release
+PR, then the v3.0 milestone audit, completion and cleanup.
 
 Read, in order: `19-RETAIL-EVIDENCE.md`, `19-REVIEW.md`, `19-VERIFICATION.md`, `19-CI-EFFICIENCY.md`, then the
-"Re-pin blocker resolved" entry below.
+"Re-pin blocker resolved" and "Media baseline re-pinned" entries below.
 
 ### The one open defect is fixed
 
@@ -40,23 +41,16 @@ sequence. `libretro/libretro.c` now logs the early stop and delivers the scanout
 stop, skipping delivery only on a fault. The two recovery tests in `tests/libretro/host.c` assert the delivery.
 Re-run locally with the command in the "Re-pin blocker resolved" entry.
 
-### Then finish the re-pin
+### Then finish the ship
 
-1. Restore the temporary media gate: remove `SCHWAYSTATION_MEDIA_REPIN` from `tests/fixtures/tests.cmake` and the
-   workflow env, and the extra `-DALLOW_ABSENT` line in `.github/workflows/ci.yml` (the staging is commit
-   `90762b4d`).
-2. Producer run: with the gate held back once more, push and wait for a **successful** run; take its run ID, head,
-   openbios and linux-x64 job IDs, and `hashes-linux-x64` artifact ID/digest.
-3. Update the six `HISTORICAL_*` constants in `tests/fixtures/media_generator.py` (still at the old run
-   46444103198; the failed attempt 2 values are recorded in the diagnosis entry) and the workflow's
-   `--import-baseline` arguments to the new run/head.
-4. Import: `python3 tests/fixtures/media_generator.py tools/gen_disc.py --import-baseline --historical-run <run>
-   --historical-artifact hashes-linux-x64 --historical-head <head> --baseline tests/built/media-expected.txt
-   --work-root build/phase18-media-parity` (needs `GH_TOKEN`).
-5. Restore the gate, push, require the full PR matrix green, then mark PR #55 ready and
-   `gh pr merge 55 --auto --squash`, merge the release PR, and run the v3.0 audit/complete/cleanup.
+1. Push the branch. The media test is registered again on ubuntu-26.04 and must pass against the new baseline.
+2. Require the full PR matrix and the Nightly workflow green on the pushed head.
+3. Mark PR #55 ready, `gh pr merge 55 --auto --squash`, and confirm a CI run exists on the head commit.
+4. After the merge, confirm the release pull request is green, merge it, then run the v3.0 milestone audit,
+   completion and cleanup (`/gsd-audit-milestone`, `/gsd-complete-milestone`).
 
-The Windows `ci.main_tree_proof` timeout is unrelated; retry or give that policy test a measured allowance.
+The three Windows policy-test allowances are committed with the measured runs (`ci.main_tree_proof` 600 s,
+`ci.required_rollup` 120 s, `policy.quality_metrics` 300 s); no case or assertion changed.
 
 ## Project Reference
 
@@ -5562,3 +5556,21 @@ device access after content load is a separate, pre-existing accuracy defect, re
 Evidence (local): the Phase 18 host integration (MODE=game, FRAMES=1500) passes end to end with a fresh audio
 reference from `build/ci/tests/schwaystation-run-test --frames 1501`; the 45-test `libretro` label passes; the full
 `cmake --workflow --preset ci` passes. The re-pin producer run is next.
+
+### Media baseline re-pinned (2026-12-10)
+
+Producer run 48622795972 (head `e6b1afed`, attempt 1, pull_request) concluded success with every job green,
+including both Windows lanes after the measured policy-test allowances. `hashes-linux-x64` (artifact 16444902706,
+sha256 062ac3b4...) was imported: among the 73 frozen rows only `exc_matrix.exe` changed (185e8b3a → 33a666e3),
+which is the phase's bus fix. The baseline now records the producer's `ffmpeg_version=8.0.3` and
+`encoder_fingerprint` in place of the retired runner ffmpeg packages.
+
+The import verification follows the current workflow: the media producer is the linux-x64 job (the openbios job
+builds the BIOS since Phase 18's workflow change), so the log checks are the pinned psxavenc source, the encoder's
+fingerprint for the pinned FFmpeg version, and the generator's coverage line. The artifact's playable fixture files
+are the known extra set and are projected out of the frozen rows. The temporary media gate is reverted
+(`e5856a70`).
+
+Local evidence: the media parity reproduction passes (`a_equals_b`, `a_equals_baseline`, 73 fixtures), the
+generator self-test passes 16/16, and the full workflow passes. Next: push, require the full PR matrix green
+(including `fixtures.disc.media_reproducible` on ubuntu-26.04), then merge PR #55 and the release PR.
