@@ -31,6 +31,7 @@ cpu.exception.break_bd	cpu,portable
 cpu.exception.break_epc	cpu,portable
 cpu.exception.cop1_unusable	cpu,portable
 cpu.exception.dbe_unmapped_read	cpu,portable
+cpu.exception.dev0_preboot	cpu,portable
 cpu.exception.doc_cause_in_delay_slot	cpu,portable
 cpu.exception.doc_cause_write	cpu,portable
 cpu.exception.doc_imask_write	cpu,portable
@@ -47,6 +48,8 @@ cpu.exception.irq_with_queued_stores	cpu,portable
 cpu.exception.overflow_add	cpu,portable
 cpu.exception.priority	cpu,portable
 cpu.exception.reserved_instruction	cpu,portable
+cpu.exception.reset_rom_dbe	cpu,portable
+cpu.exception.reset_rom_dev0	cpu,portable
 cpu.exception.syscall_bd	cpu,portable
 cpu.exception.syscall_epc	cpu,portable
 cpu.timing.div_36	cpu,portable

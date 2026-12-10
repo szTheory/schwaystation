@@ -3,10 +3,10 @@ set(hygiene_scripts ${CMAKE_CURRENT_LIST_DIR}/../cmake)
 
 # Fault prevented: repository-check code growing past its budget. Every line
 # of the shell scripts, the CMake check scripts and the hooks counts, at most
-# 4809, the Phase 18 approved ceiling, ratcheted to the measured total at ship.
+# 5460, the measured Phase 19 ceiling, ratcheted to the measured total at ship.
 schway_add_test(NAME policy.gate_budget
   COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR}
-    "-DPATTERNS=scripts/*.sh$<SEMICOLON>tests/cmake/*.cmake$<SEMICOLON>.githooks/*" -DLIMIT=4809
+    "-DPATTERNS=scripts/*.sh$<SEMICOLON>tests/cmake/*.cmake$<SEMICOLON>.githooks/*" -DLIMIT=5460
     -P ${hygiene_scripts}/line_budget.cmake
   LABELS hygiene policy TIMEOUT 30)
 set(hygiene_budget ${CMAKE_BINARY_DIR}/hygiene/line_budget_fixture)
@@ -203,10 +203,24 @@ string(SUBSTRING "${hygiene_ci_step}" 10 -1 hygiene_ci_step)
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/hygiene")
 set(hygiene_ci_script ${CMAKE_BINARY_DIR}/hygiene/classifier-step.sh)
 file(WRITE "${hygiene_ci_script}" "#!/bin/bash\nset -euo pipefail\n${hygiene_ci_step}\n")
+string(FIND "${hygiene_ci_workflow}" "# CI_PROOF_TEST_BEGIN\n" hygiene_proof_start)
+string(FIND "${hygiene_ci_workflow}" "\n          # CI_PROOF_TEST_END" hygiene_proof_end)
+if(hygiene_proof_start EQUAL -1 OR hygiene_proof_end EQUAL -1 OR hygiene_proof_end LESS hygiene_proof_start)
+  message(FATAL_ERROR "ci.classify: missing Main proof shell markers")
+endif()
+string(LENGTH "# CI_PROOF_TEST_BEGIN\n" hygiene_proof_marker_length)
+math(EXPR hygiene_proof_start "${hygiene_proof_start} + ${hygiene_proof_marker_length}")
+math(EXPR hygiene_proof_length "${hygiene_proof_end} - ${hygiene_proof_start}")
+string(SUBSTRING "${hygiene_ci_workflow}" ${hygiene_proof_start} ${hygiene_proof_length} hygiene_proof_step)
+string(REPLACE "\n          " "\n" hygiene_proof_step "${hygiene_proof_step}")
+string(SUBSTRING "${hygiene_proof_step}" 10 -1 hygiene_proof_step)
+set(hygiene_proof_script ${CMAKE_BINARY_DIR}/hygiene/proof-step.sh)
+file(WRITE "${hygiene_proof_script}" "#!/bin/bash\nset -euo pipefail\n${hygiene_proof_step}\n")
 set(hygiene_classify [=[
 workflow=$1
 source_root=$2
 fixture_root=$3
+proof_script=$4
 n=0
 check_paths() {
   got=$(printf '%b' "$3" | sh "$source_root/scripts/classify-changes.sh" "${4-2}" |
@@ -385,6 +399,26 @@ printf '{"number":1,"user":{"login":"%s","type":"%s"},"head":{"ref":"%s","sha":"
 GH
 chmod +x "$fixture_root/bin/gh"
 bin=$fixture_root/bin
+# If the verifier process itself fails, continue-on-error keeps the changes job
+# alive and the job output expression must resolve the missing output to false.
+mkdir -p "$fixture_root/proof-failure-bin"
+cat > "$fixture_root/proof-failure-bin/sh" <<'PROOF_SH'
+#!/bin/sh
+if [ "${1-}" = scripts/main-ci-proof.sh ]; then exit 1; fi
+exec /bin/sh "$@"
+PROOF_SH
+chmod +x "$fixture_root/proof-failure-bin/sh"
+: > "$output"
+if (cd "$source_root" && GITHUB_SHA="$planning" GITHUB_OUTPUT="$output" \
+  PATH="$fixture_root/proof-failure-bin:$PATH" bash -euo pipefail "$proof_script"); then
+  echo "ci.classify: verifier failure unexpectedly succeeded"
+  exit 1
+fi
+if [ -s "$output" ]; then
+  echo "ci.classify: verifier failure emitted reusable proof output"
+  exit 1
+fi
+
 git_path=$fixture_root/diff-failure
 mkdir -p "$git_path"
 real_git=$(command -v git)
@@ -535,7 +569,7 @@ echo "ci.classify: $n lists"
 ]=])
 schway_add_test(NAME ci.classify
   COMMAND ${SCHWAYSTATION_SH} -c "${hygiene_classify}" sh "${hygiene_ci_script}"
-    "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/hygiene/ci-classifier"
+    "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/hygiene/ci-classifier" "${hygiene_proof_script}"
   LABELS hygiene TIMEOUT 30)
 
 # Fault prevented: a release with a missing or extra archive, or a SHA256SUMS

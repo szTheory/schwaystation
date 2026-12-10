@@ -153,6 +153,18 @@ static int(RETRO_CALLCONV *p_test_poll_bytes)(unsigned, unsigned, uint8_t *, siz
 static int(RETRO_CALLCONV *p_test_gun_input)(unsigned, schway_gun_input *);
 static int(RETRO_CALLCONV *p_test_gun_sensor)(unsigned, unsigned *, unsigned *);
 static int(RETRO_CALLCONV *p_test_fill_gun_frame)(void);
+static int(RETRO_CALLCONV *p_test_diagnostics_mode)(unsigned);
+
+enum {
+    DIAGNOSTICS_NORMAL = 0u,
+    DIAGNOSTICS_RUN_ERROR = 1u,
+    DIAGNOSTICS_RUN_STOP = 2u,
+    DIAGNOSTICS_DISPLAY_OFF = 3u,
+    DIAGNOSTICS_VIDEO_GET_ERROR = 4u,
+    DIAGNOSTICS_VIDEO_INVALID = 5u,
+    DIAGNOSTICS_VIDEO_CONVERSION_ERROR = 6u,
+    DIAGNOSTICS_DISPLAY_ON = 7u
+};
 
 static const char *missing;
 
@@ -427,6 +439,10 @@ static void resolve_all(int inspect_card2)
         RESOLVE(p_test_gun_sensor, "schway__libretro_test_gun_sensor");
         RESOLVE(p_test_fill_gun_frame, "schway__libretro_test_fill_gun_frame");
     }
+    void *diagnostics = module_sym("schway__libretro_test_diagnostics_mode");
+    if (diagnostics != NULL) {
+        memcpy(&p_test_diagnostics_mode, &diagnostics, sizeof p_test_diagnostics_mode);
+    }
 }
 
 /* ---- frontend callbacks: record what the core does ---- */
@@ -450,6 +466,7 @@ static unsigned frame_w, frame_h;
 static uint32_t frame[MAX_W * MAX_H];
 static int16_t got_audio[MAX_PAIRS * 2u];
 static size_t got_pairs;
+static unsigned audio_sample_calls, audio_batch_calls;
 static int content_test;
 static unsigned content_polls;
 static int input_movie_mode;
@@ -494,6 +511,7 @@ static unsigned input_capabilities_calls;
 static int input_capabilities_available = 1;
 static uint64_t input_capabilities = UINT64_C(1) << RETRO_DEVICE_LIGHTGUN;
 static unsigned log_calls;
+static int log_interface_available = 1;
 static int rumble_available;
 static int rumble_axis_mode;
 static unsigned audio_tap_checks;
@@ -827,7 +845,7 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
         check_variables((const struct retro_variable *)data);
         return true;
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
-        if (data == NULL) {
+        if (!log_interface_available || data == NULL) {
             return false;
         }
         ((struct retro_log_callback *)data)->log = log_printf;
@@ -978,7 +996,7 @@ static void RETRO_CALLCONV video(const void *data, unsigned width, unsigned heig
 
 /* Both audio callbacks append to one buffer per frame; pairs past its end
    are counted and not kept. */
-static void RETRO_CALLCONV sample(int16_t left, int16_t right)
+static void audio_append(int16_t left, int16_t right)
 {
     if (got_pairs < MAX_PAIRS) {
         got_audio[2u * got_pairs] = left;
@@ -987,11 +1005,18 @@ static void RETRO_CALLCONV sample(int16_t left, int16_t right)
     got_pairs++;
 }
 
+static void RETRO_CALLCONV sample(int16_t left, int16_t right)
+{
+    audio_sample_calls++;
+    audio_append(left, right);
+}
+
 static size_t RETRO_CALLCONV batch(const int16_t *data, size_t frames)
 {
     size_t i;
+    audio_batch_calls++;
     for (i = 0; i < frames; i++) {
-        sample(data[2u * i], data[2u * i + 1u]);
+        audio_append(data[2u * i], data[2u * i + 1u]);
     }
     return frames;
 }
@@ -1234,6 +1259,18 @@ static void run_one(void)
     p_run();
 }
 
+static int run_until_video(unsigned max_calls)
+{
+    for (unsigned call = 0u; call < max_calls; call++) {
+        unsigned video_before = video_calls;
+        run_one();
+        if (video_calls != video_before) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Movie references bound poisoning to their expected packed active extent. */
 static void run_one_movie(unsigned expected_width, unsigned expected_height)
 {
@@ -1419,6 +1456,7 @@ static void test_content_profile(const char *path, const char *bios_directory)
     schway_host_disc_probe_status probe_status;
     uint32_t exe_licence = SCHWAY_LICENCE_NONE;
     schway__region_resolution resolution;
+    char identity_serial[sizeof probe.serial];
     struct retro_game_info game;
     struct retro_system_av_info av;
 
@@ -1439,12 +1477,17 @@ static void test_content_profile(const char *path, const char *bios_directory)
             exe_licence = exe.licence_area;
         }
     }
+    memcpy(identity_serial, probe.serial, sizeof identity_serial);
+    identity_serial[sizeof identity_serial - 1u] = '\0';
     resolution = schway__region_resolve(
         probe_status == SCHWAY_HOST_DISC_PROBE_OK ? probe.serial : NULL,
         probe_status == SCHWAY_HOST_DISC_PROBE_OK ? probe.licence_area : SCHWAY_LICENCE_NONE,
         exe_licence);
     schway__disc_probe_dispose(&probe);
     schway_disc_image_close(image);
+    const char *source = resolution.serial_region != 0u ? "serial" :
+                         resolution.disc_region != 0u ? "licence" :
+                         resolution.exe_region != 0u ? "exe" : "fallback";
 
     memset(&game, 0, sizeof game);
     game.path = path;
@@ -1455,6 +1498,12 @@ static void test_content_profile(const char *path, const char *bios_directory)
     CHECK_EQ_U64(p_load_game(&game), true);
     CHECK_EQ_U64(p_get_region(), resolution.region == SCHWAY_REGION_PAL
                                     ? RETRO_REGION_PAL : RETRO_REGION_NTSC);
+    CHECK(strstr(log_message, "content profile region=") != NULL);
+    CHECK(strstr(log_message, "probe=ok") != NULL);
+    CHECK(strstr(log_message, "board=pu8-early") != NULL);
+    CHECK(strstr(log_message, source) != NULL);
+    CHECK(strstr(log_message, path) == NULL);
+    CHECK(identity_serial[0] == '\0' || strstr(log_message, identity_serial) == NULL);
     memset(&av, 0, sizeof av);
     p_get_system_av_info(&av);
     check_av(&av, resolution.region);
@@ -1468,6 +1517,8 @@ static void test_content_profile(const char *path, const char *bios_directory)
     log_message[0] = '\0';
     CHECK_EQ_U64(p_load_game(&game), true);
     CHECK_EQ_U64(p_get_region(), RETRO_REGION_PAL);
+    CHECK(strstr(log_message,
+                 "content profile region=pal source=override probe=ok board=pm41") != NULL);
     memset(&av, 0, sizeof av);
     p_get_system_av_info(&av);
     check_av(&av, SCHWAY_REGION_PAL);
@@ -1891,6 +1942,731 @@ static int test_content_psexe(const char *exe_path, const char *directory)
 cleanup:
     if (copied) {
         (void)remove(psexe_path);
+    }
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
+#define RECOVERY_EXE_SIZE 0x1000u
+#define RECOVERY_EXE_BODY 0x800u
+#define RECOVERY_GUEST_PC UINT32_C(0x80010100)
+#define RECOVERY_RESET_WORD 0x30200u
+#define RECOVERY_PROGRESS_WORD 0x30204u
+#define RECOVERY_RELEASE_WORD 0x30208u
+#define RECOVERY_BRR_TRANSFER_WORDS 16u
+#define RECOVERY_BRR_TRANSFER_INSNS 7u
+#define RECOVERY_TONE_DELAY_ITERATIONS 4096u
+#define RECOVERY_TONE_DELAY_INSNS 3u
+/* docs/embedding.md documents the four-longest-field audio queue. */
+#define RECOVERY_FIFO_PAIRS 3548u
+#define RECOVERY_CYCLES_PER_AUDIO_PAIR 768u
+/* docs/hardware/cpu.md bounds each executed instruction at 1,024 cycles. */
+#define RECOVERY_MAX_INSN_CYCLES 1024u
+
+static uint64_t recovery_release_to_keyon_insns;
+
+static uint32_t recovery_i(unsigned op, unsigned rs, unsigned rt, int imm)
+{
+    return ((uint32_t)op << 26u) | ((uint32_t)rs << 21u) | ((uint32_t)rt << 16u) |
+           (uint16_t)imm;
+}
+
+static void recovery_emit(uint32_t *code, size_t *count, uint32_t instruction)
+{
+    code[(*count)++] = instruction;
+}
+
+static void recovery_emit_li(uint32_t *code, size_t *count, unsigned reg, uint32_t value)
+{
+    recovery_emit(code, count, recovery_i(15u, 0u, reg, (int)(value >> 16u)));
+    recovery_emit(code, count, recovery_i(13u, reg, reg, (int)(value & 0xFFFFu)));
+}
+
+static void recovery_patch_bne(uint32_t *code, size_t branch, size_t target, unsigned rs,
+                               unsigned rt)
+{
+    int offset = (int)target - (int)(branch + 1u);
+    code[branch] = recovery_i(5u, rs, rt, offset);
+}
+
+static void recovery_put_u32(unsigned char *bytes, size_t offset, uint32_t value)
+{
+    bytes[offset] = (unsigned char)value;
+    bytes[offset + 1u] = (unsigned char)(value >> 8u);
+    bytes[offset + 2u] = (unsigned char)(value >> 16u);
+    bytes[offset + 3u] = (unsigned char)(value >> 24u);
+}
+
+/* Build an authored guest: the countdown leaves a quarter-field margin before
+   the original wrap, then one GP1(00h) restarts the beam. Display and SPU
+   register writes are guest instructions, following docs/hardware/gpu.md and
+   docs/hardware/spu.md. */
+static int recovery_guest(unsigned region, unsigned char image[RECOVERY_EXE_SIZE], int repeated)
+{
+    uint32_t code[128];
+    size_t count = 0u;
+    size_t loop, branch, reset_loop, release_branch = 0u, release_poll_branch = 0u;
+    size_t recovery_entry;
+    size_t keyon_index;
+    uint64_t frame_cycles, delay_cycles, iterations, fps_num, fps_den;
+    static const unsigned char brr[32] = {
+        0x04u, 0x07u, 0x12u, 0x34u, 0x56u, 0x78u, 0x9Au, 0xBCu,
+        0xDEu, 0xF1u, 0x23u, 0x45u, 0x67u, 0x89u, 0xABu, 0xCDu,
+        0x04u, 0x07u, 0xFEu, 0xDCu, 0xBAu, 0x98u, 0x76u, 0x54u,
+        0x32u, 0x10u, 0xEFu, 0xCDu, 0xABu, 0x89u, 0x67u, 0x45u};
+
+    memset(image, 0, RECOVERY_EXE_SIZE);
+    recovery_release_to_keyon_insns = 0u;
+    memcpy(image, "PS-X EXE", 8u);
+    recovery_put_u32(image, 0x10u, RECOVERY_GUEST_PC);
+    recovery_put_u32(image, 0x18u, UINT32_C(0x80010000));
+    recovery_put_u32(image, 0x1Cu, 0x800u);
+    recovery_put_u32(image, 0x30u, UINT32_C(0x801FF000));
+    recovery_put_u32(image, 0x34u, 0x1000u);
+
+    if (region == SCHWAY_REGION_PAL) {
+        fps_num = UINT64_C(53203425);
+        fps_den = UINT64_C(1069484);
+    } else {
+        fps_num = UINT64_C(53693175);
+        fps_den = UINT64_C(897619);
+    }
+    frame_cycles = (UINT64_C(33868800) * fps_den + fps_num - 1u) / fps_num;
+    delay_cycles = repeated != 0 ? frame_cycles / 4u : frame_cycles * 3u / 4u;
+    iterations = delay_cycles / (repeated != 0 ? 6u : 3u);
+    if (iterations == 0u || iterations > UINT32_MAX) {
+        return 0;
+    }
+
+    if (repeated != 0) {
+        /* Keep the mailbox beyond the loaded guest body and initialize its state. */
+        recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_RESET_WORD);
+        recovery_emit(code, &count, recovery_i(43u, 8u, 0u, 0));
+        recovery_emit(code, &count, recovery_i(43u, 8u, 0u, 4));
+        recovery_emit(code, &count, recovery_i(43u, 8u, 0u, 8));
+    }
+
+    reset_loop = count;
+    if (repeated != 0) {
+        /* The host releases this loop by writing its owned RAM mailbox flag. */
+        recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_RELEASE_WORD);
+        recovery_emit(code, &count, recovery_i(35u, 8u, 9u, 0));
+        recovery_emit(code, &count, 0u);
+        release_branch = count;
+        recovery_emit(code, &count, 0u);
+        recovery_emit(code, &count, 0u);
+    }
+
+    /* The repeated guest polls its release mailbox in every bounded delay iteration. */
+    if (repeated != 0) {
+        recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_RELEASE_WORD);
+        recovery_emit_li(code, &count, 9u, (uint32_t)iterations);
+        loop = count;
+        recovery_emit(code, &count, recovery_i(9u, 9u, 9u, -1));
+        recovery_emit(code, &count, recovery_i(35u, 8u, 10u, 0));
+        recovery_emit(code, &count, 0u);
+        release_poll_branch = count;
+        recovery_emit(code, &count, 0u);
+        recovery_emit(code, &count, 0u);
+        branch = count;
+        recovery_emit(code, &count, 0u);
+        recovery_emit(code, &count, 0u);
+        recovery_patch_bne(code, branch, loop, 9u, 0u);
+    } else {
+        /* Three one-cycle instructions per countdown iteration: addiu, bne, slot. */
+        recovery_emit_li(code, &count, 9u, (uint32_t)iterations);
+        loop = count;
+        recovery_emit(code, &count, recovery_i(9u, 9u, 9u, -1));
+        branch = count;
+        recovery_emit(code, &count, 0u);
+        recovery_emit(code, &count, 0u);
+        recovery_patch_bne(code, branch, loop, 9u, 0u);
+    }
+
+    /* Count this guest-driven reset and update its progress mailbox. */
+    recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_PROGRESS_WORD);
+    recovery_emit(code, &count, recovery_i(35u, 8u, 9u, 0));
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, recovery_i(9u, 9u, 9u, 1));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0));
+    recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_RESET_WORD);
+    recovery_emit(code, &count, recovery_i(35u, 8u, 9u, 0));
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, recovery_i(9u, 9u, 9u, 1));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0));
+    recovery_emit_li(code, &count, 8u, UINT32_C(0xBF801814));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 0u, 0));
+    if (repeated != 0) {
+        /* A real guest loop issues another reset until the owned release flag is set. */
+        recovery_emit(code, &count, recovery_i(4u, 0u, 0u, (int)reset_loop - (int)(count + 1u)));
+        recovery_emit(code, &count, 0u);
+    }
+    recovery_entry = count;
+    if (repeated != 0) {
+        recovery_patch_bne(code, release_branch, recovery_entry, 9u, 0u);
+        recovery_patch_bne(code, release_poll_branch, recovery_entry, 10u, 0u);
+    }
+
+    /* Configure a 256x240 red GPU fill. Fill and scanout use the guest GP0/GP1 ports. */
+    recovery_emit_li(code, &count, 8u, UINT32_C(0xBF801000));
+    recovery_emit_li(code, &count, 9u, UINT32_C(0x08000000));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0x814));
+    recovery_emit_li(code, &count, 9u, UINT32_C(0x03000000));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0x814));
+    recovery_emit_li(code, &count, 9u, UINT32_C(0x020000FF));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0x810));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 0u, 0x810));
+    recovery_emit_li(code, &count, 9u, UINT32_C(0x00F00100));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0x810));
+
+    /* Upload two owned BRR blocks through the SPU FIFO and start voice 1. */
+    recovery_emit_li(code, &count, 16u, UINT32_C(0xBF801C00));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0xC010));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x1AA));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0x0200));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x1A6));
+    recovery_emit_li(code, &count, 17u, UINT32_C(0x80010400));
+    recovery_emit(code, &count,
+                  recovery_i(9u, 0u, 10u, (int)RECOVERY_BRR_TRANSFER_WORDS));
+    loop = count;
+    recovery_emit(code, &count, recovery_i(37u, 17u, 11u, 0));
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, recovery_i(41u, 16u, 11u, 0x1A8));
+    recovery_emit(code, &count, recovery_i(9u, 17u, 17u, 2));
+    recovery_emit(code, &count, recovery_i(9u, 10u, 10u, -1));
+    branch = count;
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, 0u);
+    recovery_patch_bne(code, branch, loop, 10u, 0u);
+    recovery_emit(code, &count,
+                  recovery_i(9u, 0u, 9u, (int)RECOVERY_TONE_DELAY_ITERATIONS));
+    loop = count;
+    recovery_emit(code, &count, recovery_i(9u, 9u, 9u, -1));
+    branch = count;
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, 0u);
+    recovery_patch_bne(code, branch, loop, 9u, 0u);
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0xC000));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x1AA));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0x3FFF));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x180));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x182));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x000));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x002));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0x1000));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x004));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0x0200));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x006));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 0x000F));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x008));
+    recovery_emit(code, &count, recovery_i(41u, 16u, 0u, 0x00A));
+    recovery_emit(code, &count, recovery_i(9u, 0u, 9u, 1));
+    keyon_index = count;
+    recovery_emit(code, &count, recovery_i(41u, 16u, 9u, 0x188));
+
+    if (repeated != 0) {
+        /* Count the full static prefix from any reset/poll point to the
+           recovery entry, then add the remaining iterations of both loops. */
+        recovery_release_to_keyon_insns = (uint64_t)(keyon_index + 1u - recovery_entry) +
+            (RECOVERY_BRR_TRANSFER_WORDS - 1u) * RECOVERY_BRR_TRANSFER_INSNS +
+            (RECOVERY_TONE_DELAY_ITERATIONS - 1u) * RECOVERY_TONE_DELAY_INSNS +
+            (recovery_entry - reset_loop);
+    }
+
+    recovery_emit_li(code, &count, 8u, UINT32_C(0x80000000) + RECOVERY_PROGRESS_WORD);
+    loop = count;
+    recovery_emit(code, &count, recovery_i(35u, 8u, 9u, 0));
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, recovery_i(9u, 9u, 9u, 1));
+    recovery_emit(code, &count, recovery_i(43u, 8u, 9u, 0));
+    branch = count;
+    recovery_emit(code, &count, 0u);
+    recovery_emit(code, &count, 0u);
+    code[branch] = recovery_i(4u, 0u, 0u, (int)loop - (int)(branch + 1u));
+
+    if (count * sizeof code[0] > 0x300u) {
+        return 0;
+    }
+    for (size_t i = 0u; i < count; i++) {
+        recovery_put_u32(image, RECOVERY_EXE_BODY + 0x100u + i * 4u, code[i]);
+    }
+    memcpy(image + RECOVERY_EXE_BODY + 0x400u, brr, sizeof brr);
+    return 1;
+}
+
+static uint32_t recovery_word(const unsigned char *ram, size_t offset)
+{
+    return (uint32_t)ram[offset] | ((uint32_t)ram[offset + 1u] << 8u) |
+           ((uint32_t)ram[offset + 2u] << 16u) | ((uint32_t)ram[offset + 3u] << 24u);
+}
+
+static uint32_t recovery_check_guest_state(schway *reference, uint32_t expected_resets,
+                                           uint32_t minimum_progress)
+{
+    unsigned char *module_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    uint32_t reset_count = 0u, progress = 0u;
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
+                              &reset_count), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(reset_count, expected_resets);
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_PROGRESS_WORD, 4u,
+                              &progress), SCHWAY_STATUS_OK);
+    CHECK(progress > minimum_progress);
+    CHECK(module_ram != NULL);
+    if (module_ram != NULL) {
+        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_RESET_WORD), reset_count);
+        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_PROGRESS_WORD), progress);
+    }
+    return progress;
+}
+
+static int recovery_check_complete(schway *reference, uint32_t region,
+                                   uint64_t expected_frame, uint32_t expected_resets,
+                                   uint32_t minimum_progress, const char *label,
+                                   int require_nonzero, int expect_logs,
+                                   int expect_delivery_transition,
+                                   uint32_t *progress_out,
+                                   uint32_t *audio_pairs_out,
+                                   uint32_t *first_nonzero_pair_out)
+{
+    schway_info info;
+    schway_run_result result;
+    schway_audio audio;
+    int16_t reference_audio[MAX_PAIRS * 2u];
+    unsigned video_before = video_calls;
+    unsigned bad_before = video_bad;
+    unsigned sample_before = audio_sample_calls;
+    unsigned batch_before = audio_batch_calls;
+    unsigned logs_before = log_calls;
+    int nonzero_pcm = 0;
+    int nonblack = 0;
+
+    memset(&info, 0, sizeof info);
+    info.size = (uint32_t)sizeof info;
+    CHECK_EQ_U64(schway_get_info(reference, &info), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(info.region, region);
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(schway_run_frame(reference, &result), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(result.stop, SCHWAY_STOP_FRAME);
+    CHECK_EQ_U64(result.frame, expected_frame);
+    memset(&audio, 0, sizeof audio);
+    audio.size = (uint32_t)sizeof audio;
+    audio.samples = reference_audio;
+    audio.capacity = info.max_audio_frames;
+    CHECK_EQ_U64(schway_get_audio(reference, &audio), SCHWAY_STATUS_OK);
+    ref_convert(reference);
+
+    run_one();
+    if (expect_logs != 0) {
+        if (expect_delivery_transition != 0) {
+            CHECK_EQ_U64(log_calls, logs_before + 1u);
+            CHECK(strstr(log_message, "state=video-delivered") != NULL);
+        } else {
+            CHECK_EQ_U64(log_calls, logs_before);
+        }
+    } else {
+        CHECK_EQ_U64(log_calls, logs_before);
+    }
+    uint32_t progress = recovery_check_guest_state(reference, expected_resets,
+                                                   minimum_progress);
+    if (progress_out != NULL) {
+        *progress_out = progress;
+    }
+    CHECK_EQ_U64(video_calls, video_before + 1u);
+    CHECK_EQ_U64(video_bad, bad_before);
+    check_frame(label);
+    for (size_t i = 0u; i < (size_t)frame_w * frame_h; i++) {
+        nonblack |= frame[i] != 0u;
+    }
+    CHECK_EQ_U64(nonblack, 1u);
+    CHECK_EQ_U64(got_pairs, audio.written);
+    CHECK_EQ_U64(audio.dropped, 0u);
+    if (got_pairs == audio.written) {
+        CHECK(memcmp(got_audio, reference_audio,
+                     (size_t)audio.written * 2u * sizeof reference_audio[0]) == 0);
+    }
+    CHECK(audio.written != 0u);
+    if (audio_pairs_out != NULL) {
+        *audio_pairs_out = audio.written;
+    }
+    if (first_nonzero_pair_out != NULL) {
+        *first_nonzero_pair_out = 0u;
+    }
+    for (size_t i = 0u; i < audio.written; i++) {
+        if (reference_audio[2u * i] != 0 || reference_audio[2u * i + 1u] != 0) {
+            nonzero_pcm = 1;
+            if (first_nonzero_pair_out != NULL && *first_nonzero_pair_out == 0u) {
+                *first_nonzero_pair_out = (uint32_t)i + 1u;
+            }
+        }
+    }
+    if (require_nonzero != 0) {
+        CHECK_EQ_U64(nonzero_pcm, 1u);
+    }
+    if (single_audio != 0) {
+        CHECK_EQ_U64(audio_sample_calls, sample_before + (unsigned)got_pairs);
+        CHECK_EQ_U64(audio_batch_calls, batch_before);
+    } else {
+        CHECK_EQ_U64(audio_sample_calls, sample_before);
+        CHECK_EQ_U64(audio_batch_calls, batch_before + (audio.written != 0u ? 1u : 0u));
+    }
+    return check_failures == 0;
+}
+
+static uint32_t recovery_tone_drain_bound(uint32_t region, const schway_info *info,
+                                          uint64_t *pair_bound_out)
+{
+    /* A full FIFO can retain silence. The guest's generated path bound covers
+       release through key-on; one native field allows tone to start and one
+       full drain allows the first nonzero pair to reach the host. */
+    uint64_t path_cycles = recovery_release_to_keyon_insns * RECOVERY_MAX_INSN_CYCLES;
+    uint64_t path_pairs = (path_cycles + RECOVERY_CYCLES_PER_AUDIO_PAIR - 1u) /
+                          RECOVERY_CYCLES_PER_AUDIO_PAIR;
+    uint64_t bound_pairs = RECOVERY_FIFO_PAIRS + path_pairs + 2u * info->max_audio_frames;
+    uint32_t min_frame_pairs = region == SCHWAY_REGION_PAL ? 886u : 737u;
+
+    if (pair_bound_out != NULL) {
+        *pair_bound_out = bound_pairs;
+    }
+    return (uint32_t)((bound_pairs + min_frame_pairs - 1u) / min_frame_pairs);
+}
+
+static void recovery_run_case(const char *exe_path, uint32_t region, int use_single_audio,
+                              int expect_logs)
+{
+    unsigned char image[RECOVERY_EXE_SIZE];
+    struct retro_game_info game;
+    schway *reference = NULL;
+    schway_info info;
+    schway_run_result result;
+    schway_audio audio;
+    int16_t reference_audio[MAX_PAIRS * 2u];
+    uint64_t max_field;
+    unsigned char *module_ram;
+    uint32_t reset_count = 0u, progress = 0u;
+    unsigned video_before, bad_before, sample_before, batch_before;
+    unsigned logs_before;
+    int loaded = 0, guest_ok;
+
+    guest_ok = recovery_guest(region, image, 0);
+    CHECK(guest_ok);
+    if (!guest_ok) {
+        goto cleanup;
+    }
+    guest_ok = write_test_file(exe_path, image, sizeof image);
+    CHECK(guest_ok);
+    if (!guest_ok) {
+        goto cleanup;
+    }
+    memset(&game, 0, sizeof game);
+    game.path = exe_path;
+    pal = region == SCHWAY_REGION_PAL;
+    single_audio = use_single_audio;
+    option_value = pal != 0 ? "pal" : "ntsc-u";
+    set_callbacks();
+    loaded = p_load_game(&game) ? 1 : 0;
+    CHECK_EQ_U64(loaded, 1u);
+    if (loaded == 0) {
+        goto cleanup;
+    }
+    reference = ref_create(region);
+    CHECK(reference != NULL);
+    if (reference == NULL) {
+        goto cleanup;
+    }
+    CHECK_EQ_U64(schway_load_exe(reference, image, sizeof image), SCHWAY_STATUS_OK);
+    memset(&info, 0, sizeof info);
+    info.size = (uint32_t)sizeof info;
+    CHECK_EQ_U64(schway_get_info(reference, &info), SCHWAY_STATUS_OK);
+    max_field = (UINT64_C(33868800) * info.fps_den + info.fps_num - 1u) / info.fps_num;
+
+    log_message[0] = '\0';
+    video_before = video_calls;
+    bad_before = video_bad;
+    sample_before = audio_sample_calls;
+    batch_before = audio_batch_calls;
+    logs_before = log_calls;
+    memset(&result, 0, sizeof result);
+    result.size = (uint32_t)sizeof result;
+    CHECK_EQ_U64(schway_run_frame(reference, &result), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(result.stop, SCHWAY_STOP_BUDGET);
+    CHECK_EQ_U64(result.frame, 0u);
+    CHECK(result.ticks >= max_field);
+    CHECK(result.ticks < max_field + 1024u);
+    /* The call ran a field without completing it. The host still receives the
+       scanout and the queued audio, so its frame and input accounting stays
+       one call to one frame; read the reference's audio at the same point. */
+    memset(&audio, 0, sizeof audio);
+    audio.size = (uint32_t)sizeof audio;
+    audio.samples = reference_audio;
+    audio.capacity = info.max_audio_frames;
+    CHECK_EQ_U64(schway_get_audio(reference, &audio), SCHWAY_STATUS_OK);
+    ref_convert(reference);
+    run_one();
+    CHECK_EQ_U64(video_calls, video_before + 1u);
+    CHECK_EQ_U64(video_bad, bad_before);
+    check_frame("incomplete frame after finite guest reset");
+    CHECK_EQ_U64(got_pairs, audio.written);
+    CHECK_EQ_U64(audio.dropped, 0u);
+    if (single_audio != 0) {
+        CHECK_EQ_U64(audio_sample_calls, sample_before + (unsigned)audio.written);
+        CHECK_EQ_U64(audio_batch_calls, batch_before);
+    } else {
+        CHECK_EQ_U64(audio_sample_calls, sample_before);
+        CHECK_EQ_U64(audio_batch_calls, batch_before + (audio.written != 0u ? 1u : 0u));
+    }
+    if (expect_logs != 0) {
+        CHECK_EQ_U64(log_calls, logs_before + 2u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL ||
+              strstr(log_message, "state=display-disabled") != NULL);
+    } else {
+        CHECK_EQ_U64(log_calls, logs_before);
+    }
+
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
+                              &reset_count), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(reset_count, 1u);
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_PROGRESS_WORD, 4u,
+                              &progress), SCHWAY_STATUS_OK);
+    module_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    CHECK(module_ram != NULL);
+    if (module_ram != NULL) {
+        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_RESET_WORD), reset_count);
+        CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_PROGRESS_WORD), progress);
+    }
+    CHECK(progress != 0u);
+
+    CHECK(recovery_check_complete(reference, region, 1u, 1u, 0u,
+                                  "frame after finite guest reset", 1, expect_logs, 0,
+                                  NULL, NULL, NULL));
+    CHECK(recovery_check_complete(reference, region, 2u, 1u, 0u,
+                                  "second frame after finite guest reset", 1, expect_logs, 0,
+                                  NULL, NULL, NULL));
+
+cleanup:
+    schway_destroy(reference);
+    if (loaded != 0) {
+        p_unload_game();
+    }
+    (void)remove(exe_path);
+}
+
+static void recovery_repeated_run_case(const char *exe_path, uint32_t region,
+                                       int use_single_audio, int expect_logs)
+{
+    unsigned char image[RECOVERY_EXE_SIZE];
+    struct retro_game_info game;
+    schway *reference = NULL;
+    schway_info info;
+    schway_run_result result;
+    schway_audio audio;
+    int16_t reference_audio[MAX_PAIRS * 2u];
+    uint64_t max_field;
+    uint64_t previous_ticks = 0u;
+    uint64_t tone_pair_bound = 0u, drained_pairs = 0u;
+    unsigned char *module_ram;
+    size_t module_ram_size;
+    uint32_t reset_count = 0u, progress = 0u;
+    uint32_t previous_reset_count = 0u, previous_progress = 0u;
+    uint32_t tone_drain_bound = 0u, tone_frame = 0u, first_tone_pair = 0u;
+    uint32_t frame_pairs = 0u, frame_first_tone_pair = 0u;
+    unsigned video_before, bad_before, sample_before, batch_before;
+    int loaded = 0, guest_ok;
+
+    guest_ok = recovery_guest(region, image, 1);
+    CHECK(guest_ok);
+    if (!guest_ok) {
+        goto cleanup;
+    }
+    guest_ok = write_test_file(exe_path, image, sizeof image);
+    CHECK(guest_ok);
+    if (!guest_ok) {
+        goto cleanup;
+    }
+    memset(&game, 0, sizeof game);
+    game.path = exe_path;
+    pal = region == SCHWAY_REGION_PAL;
+    single_audio = use_single_audio;
+    option_value = pal != 0 ? "pal" : "ntsc-u";
+    set_callbacks();
+    loaded = p_load_game(&game) ? 1 : 0;
+    CHECK_EQ_U64(loaded, 1u);
+    if (loaded == 0) {
+        goto cleanup;
+    }
+    reference = ref_create(region);
+    CHECK(reference != NULL);
+    if (reference == NULL) {
+        goto cleanup;
+    }
+    CHECK_EQ_U64(schway_load_exe(reference, image, sizeof image), SCHWAY_STATUS_OK);
+    memset(&info, 0, sizeof info);
+    info.size = (uint32_t)sizeof info;
+    CHECK_EQ_U64(schway_get_info(reference, &info), SCHWAY_STATUS_OK);
+    max_field = (UINT64_C(33868800) * info.fps_den + info.fps_num - 1u) / info.fps_num;
+    CHECK_EQ_U64(recovery_release_to_keyon_insns, 12475u);
+    tone_drain_bound = recovery_tone_drain_bound(region, &info, &tone_pair_bound);
+
+    for (uint32_t reset = 1u; reset <= 2u; reset++) {
+        unsigned logs_before = log_calls;
+        video_before = video_calls;
+        bad_before = video_bad;
+        sample_before = audio_sample_calls;
+        batch_before = audio_batch_calls;
+        memset(&result, 0, sizeof result);
+        result.size = (uint32_t)sizeof result;
+        CHECK_EQ_U64(schway_run_frame(reference, &result), SCHWAY_STATUS_OK);
+        CHECK_EQ_U64(result.stop, SCHWAY_STOP_BUDGET);
+        CHECK_EQ_U64(result.frame, 0u);
+        CHECK(result.ticks > previous_ticks);
+        CHECK(result.ticks - previous_ticks >= max_field);
+        CHECK(result.ticks - previous_ticks < max_field + 1024u);
+        memset(&audio, 0, sizeof audio);
+        audio.size = (uint32_t)sizeof audio;
+        audio.samples = reference_audio;
+        audio.capacity = info.max_audio_frames;
+        CHECK_EQ_U64(schway_get_audio(reference, &audio), SCHWAY_STATUS_OK);
+        ref_convert(reference);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 1u);
+        CHECK_EQ_U64(video_bad, bad_before);
+        check_frame("incomplete frame after repeated guest resets");
+        CHECK_EQ_U64(got_pairs, audio.written);
+        CHECK_EQ_U64(audio.dropped, 0u);
+        if (single_audio != 0) {
+            CHECK_EQ_U64(audio_sample_calls, sample_before + (unsigned)audio.written);
+            CHECK_EQ_U64(audio_batch_calls, batch_before);
+        } else {
+            CHECK_EQ_U64(audio_sample_calls, sample_before);
+            CHECK_EQ_U64(audio_batch_calls, batch_before + (audio.written != 0u ? 1u : 0u));
+        }
+        if (expect_logs != 0) {
+            CHECK_EQ_U64(log_calls, logs_before + 2u);
+            CHECK(strstr(log_message, "state=video-delivered") != NULL ||
+                  strstr(log_message, "state=display-disabled") != NULL);
+        } else {
+            CHECK_EQ_U64(log_calls, logs_before);
+        }
+
+        CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RESET_WORD, 4u,
+                                  &reset_count), SCHWAY_STATUS_OK);
+        CHECK(reset_count > previous_reset_count);
+        CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_PROGRESS_WORD, 4u,
+                                  &progress), SCHWAY_STATUS_OK);
+        CHECK(progress > previous_progress);
+        module_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(module_ram != NULL);
+        if (module_ram != NULL) {
+            CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_RESET_WORD), reset_count);
+            CHECK_EQ_U64(recovery_word(module_ram, RECOVERY_PROGRESS_WORD), progress);
+        }
+        previous_reset_count = reset_count;
+        previous_progress = progress;
+        previous_ticks = result.ticks;
+    }
+
+    module_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    module_ram_size = p_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    CHECK(module_ram != NULL);
+    CHECK(module_ram_size >= RECOVERY_RELEASE_WORD + 4u);
+    CHECK_EQ_U64(schway_peek(reference, SCHWAY_SPACE_RAM, RECOVERY_RELEASE_WORD, 4u,
+                              &progress), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(progress, 0u);
+    if (module_ram != NULL && module_ram_size >= RECOVERY_RELEASE_WORD + 4u) {
+        recovery_put_u32(module_ram, RECOVERY_RELEASE_WORD, 1u);
+    }
+    CHECK_EQ_U64(schway_write_ram(reference, RECOVERY_RELEASE_WORD, 2u, 1u), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(schway_write_ram(reference, RECOVERY_RELEASE_WORD + 2u, 2u, 0u), SCHWAY_STATUS_OK);
+    CHECK(recovery_check_complete(reference, region, 1u, reset_count, previous_progress,
+                                  "first frame after repeated guest resets", 0, expect_logs, 1,
+                                  &progress,
+                                  &frame_pairs, &frame_first_tone_pair));
+    drained_pairs += frame_pairs;
+    if (frame_first_tone_pair != 0u) {
+        tone_frame = 1u;
+        first_tone_pair = (uint32_t)drained_pairs - frame_pairs + frame_first_tone_pair;
+    }
+    CHECK(recovery_check_complete(reference, region, 2u, reset_count, progress,
+                                  "second frame after repeated guest resets", 0, expect_logs, 0,
+                                  &progress,
+                                  &frame_pairs, &frame_first_tone_pair));
+    drained_pairs += frame_pairs;
+    if (tone_frame == 0u && frame_first_tone_pair != 0u) {
+        tone_frame = 2u;
+        first_tone_pair = (uint32_t)drained_pairs - frame_pairs + frame_first_tone_pair;
+    }
+    for (uint32_t frame_number = 3u;
+         tone_frame == 0u && frame_number <= tone_drain_bound; frame_number++) {
+        CHECK(recovery_check_complete(reference, region, frame_number, reset_count, progress,
+                                      "continued frame after repeated guest resets", 0,
+                                      expect_logs, 0, &progress, &frame_pairs,
+                                      &frame_first_tone_pair));
+        drained_pairs += frame_pairs;
+        if (frame_first_tone_pair != 0u) {
+            tone_frame = frame_number;
+            first_tone_pair = (uint32_t)drained_pairs - frame_pairs + frame_first_tone_pair;
+        }
+    }
+    CHECK(tone_frame != 0u);
+    CHECK(first_tone_pair != 0u && first_tone_pair <= tone_pair_bound);
+    fprintf(stderr,
+            "repeated FIFO onset: region=%s frame=%u pair=%u drained=%llu bound=%llu pairs/%u drains\n",
+            region == SCHWAY_REGION_PAL ? "pal" : "ntsc-u", tone_frame, first_tone_pair,
+            (unsigned long long)drained_pairs, (unsigned long long)tone_pair_bound,
+            tone_drain_bound);
+
+cleanup:
+    schway_destroy(reference);
+    if (loaded != 0) {
+        p_unload_game();
+    }
+    (void)remove(exe_path);
+}
+
+static void recovery_restart_without_logs(void)
+{
+    p_deinit();
+    log_interface_available = 0;
+    log_calls = 0u;
+    log_message[0] = '\0';
+    p_set_environment(env);
+    p_init();
+    set_callbacks();
+}
+
+static int test_frame_budget_recovery(const char *exe_path)
+{
+    static const uint32_t regions[] = {SCHWAY_REGION_NTSC_U, SCHWAY_REGION_PAL};
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_run_case(exe_path, regions[region], single, 1);
+        }
+    }
+    recovery_restart_without_logs();
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_run_case(exe_path, regions[region], single, 0);
+        }
+    }
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
+static int test_frame_budget_repeated(const char *exe_path)
+{
+    static const uint32_t regions[] = {SCHWAY_REGION_NTSC_U, SCHWAY_REGION_PAL};
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_repeated_run_case(exe_path, regions[region], single, 1);
+        }
+    }
+    recovery_restart_without_logs();
+    for (size_t region = 0u; region < sizeof regions / sizeof regions[0]; region++) {
+        for (int single = 0; single <= 1; single++) {
+            recovery_repeated_run_case(exe_path, regions[region], single, 0);
+        }
     }
     p_deinit();
     module_close();
@@ -4753,24 +5529,56 @@ cleanup:
     return matched;
 }
 
-static void capture_content_trace(struct pbp_frame_trace *trace, unsigned frames)
+/* Indexes traces by completed video fields. A budget stop still delivers the
+   scanout it reached and its queued audio; only a fault leaves a call silent. */
+static void capture_completed_content_trace(struct pbp_frame_trace *trace, unsigned frames)
 {
-    for (unsigned i = 0u; i < frames; i++) {
+    unsigned completed = 0u;
+    unsigned calls = 0u;
+    unsigned incomplete_calls = 0u;
+    unsigned callback_policy_valid = 1u;
+    unsigned saw_budget_stop = 0u;
+
+    memset(trace, 0, (size_t)frames * sizeof *trace);
+    if (log_interface_available != 0) {
+        log_message[0] = '\0';
+    }
+    while (completed < frames && calls < frames * 2u) {
+        unsigned video_before = video_calls;
+        unsigned sample_before = audio_sample_calls;
+        unsigned batch_before = audio_batch_calls;
         run_one();
+        calls++;
+        if (video_calls == video_before) {
+            incomplete_calls++;
+            if (got_pairs != 0u || audio_sample_calls != sample_before ||
+                audio_batch_calls != batch_before) {
+                callback_policy_valid = 0u;
+            }
+            if (log_interface_available != 0 &&
+                strstr(log_message, "state=execution-stop reason=budget") != NULL) {
+                saw_budget_stop = 1u;
+            }
+            continue;
+        }
         int valid_frame = frame_w != 0u && frame_w <= MAX_W &&
                           frame_h != 0u && frame_h <= MAX_H;
         CHECK(valid_frame);
         CHECK(got_pairs <= MAX_PAIRS);
         CHECK_EQ_U64(video_bad, 0u);
-        trace[i].width = frame_w;
-        trace[i].height = frame_h;
-        trace[i].audio_pairs = got_pairs;
-        trace[i].video_hash = valid_frame
+        trace[completed].width = frame_w;
+        trace[completed].height = frame_h;
+        trace[completed].audio_pairs = got_pairs;
+        trace[completed].video_hash = valid_frame
             ? pbp_hash_bytes(UINT64_C(14695981039346656037), frame,
                 (size_t)frame_w * frame_h * sizeof frame[0]) : 0u;
-        trace[i].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
+        trace[completed].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
             got_pairs <= MAX_PAIRS ? got_pairs * 2u * sizeof got_audio[0] : 0u);
+        completed++;
     }
+    CHECK_EQ_U64(completed, frames);
+    CHECK(callback_policy_valid != 0u);
+    CHECK(incomplete_calls == 0u || log_interface_available == 0 || saw_budget_stop != 0u);
 }
 
 static void check_content_trace_equal(const struct pbp_frame_trace *left,
@@ -4967,19 +5775,7 @@ static int test_content_pbp(const char *pbp_path, const char *cue_path,
     CHECK(strcmp(active_path, expected_path) == 0);
     if (check_failures != 0) goto cleanup;
 
-    for (unsigned i = 0u; i < PBP_TRACE_FRAMES; i++) {
-        run_one();
-        CHECK(frame_w != 0u && frame_w <= MAX_W && frame_h != 0u && frame_h <= MAX_H);
-        CHECK(got_pairs <= MAX_PAIRS);
-        CHECK_EQ_U64(video_bad, 0u);
-        pbp_trace[i].width = frame_w;
-        pbp_trace[i].height = frame_h;
-        pbp_trace[i].audio_pairs = got_pairs;
-        pbp_trace[i].video_hash = pbp_hash_bytes(UINT64_C(14695981039346656037),
-            frame, (size_t)frame_w * frame_h * sizeof frame[0]);
-        pbp_trace[i].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
-            got_pairs <= MAX_PAIRS ? got_pairs * 2u * sizeof got_audio[0] : 0u);
-    }
+    capture_completed_content_trace(pbp_trace, PBP_TRACE_FRAMES);
     CHECK_EQ_U64(video_calls, PBP_TRACE_FRAMES);
     CHECK_EQ_U64(video_bad, 0u);
     system_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
@@ -5034,16 +5830,7 @@ static int test_content_pbp(const char *pbp_path, const char *cue_path,
     CHECK_EQ_U64(p_load_game(&game), 1u);
     CHECK_EQ_U64(disk_control.get_num_images(), 1u);
     CHECK_EQ_U64(disk_control.get_image_index(), 0u);
-    for (unsigned i = 0u; i < PBP_TRACE_FRAMES; i++) {
-        run_one();
-        cue_trace[i].width = frame_w;
-        cue_trace[i].height = frame_h;
-        cue_trace[i].audio_pairs = got_pairs;
-        cue_trace[i].video_hash = pbp_hash_bytes(UINT64_C(14695981039346656037),
-            frame, (size_t)frame_w * frame_h * sizeof frame[0]);
-        cue_trace[i].audio_hash = pbp_hash_bytes(UINT64_C(14695981039346656037), got_audio,
-            got_pairs <= MAX_PAIRS ? got_pairs * 2u * sizeof got_audio[0] : 0u);
-    }
+    capture_completed_content_trace(cue_trace, PBP_TRACE_FRAMES);
     CHECK_EQ_U64(video_calls, PBP_TRACE_FRAMES * 2u);
     CHECK_EQ_U64(video_bad, 0u);
     for (unsigned i = 0u; i < PBP_TRACE_FRAMES; i++) {
@@ -5168,7 +5955,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK(disk_control.get_image_path(0u, current_path, sizeof current_path));
     CHECK(strcmp(current_path, ecm_active_path) == 0);
     p_reset();
-    capture_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
     system_ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     CHECK(system_ram != NULL);
     if (system_ram != NULL) memcpy(saved_ram, system_ram, 2u * 1024u * 1024u);
@@ -5188,7 +5975,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK_EQ_U64(loaded, 1u);
     if (!loaded) goto cleanup;
     p_reset();
-    capture_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
     check_content_trace_equal(provider_trace, cue_trace, LEGACY_TRACE_FRAMES);
 
     p_unload_game();
@@ -5205,7 +5992,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK(disk_control.get_image_path(0u, current_path, sizeof current_path));
     CHECK(strcmp(current_path, ccd_active_path) == 0);
     p_reset();
-    capture_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(provider_trace, LEGACY_TRACE_FRAMES);
     p_reset();
     ccd_mailbox_frames = run_disc_to_mailbox(ccd_toc);
     CHECK(ccd_mailbox_frames != 0u);
@@ -5228,7 +6015,7 @@ static int test_content_legacy(const char *ecm_path, const char *ecm_cue_path,
     CHECK_EQ_U64(loaded, 1u);
     if (!loaded) goto cleanup;
     p_reset();
-    capture_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
+    capture_completed_content_trace(cue_trace, LEGACY_TRACE_FRAMES);
     check_content_trace_equal(provider_trace, cue_trace, LEGACY_TRACE_FRAMES);
     p_reset();
     cue_mailbox_frames = run_disc_to_mailbox(cue_toc);
@@ -5535,16 +6322,16 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
     uint8_t first_frame[4u * MAX_PAIRS];
     size_t offset = 0u;
     size_t first_frame_bytes = 0u;
-    uint64_t steady_pairs = 0u;
+    size_t tail_bytes = 0u;
     unsigned frames = 0u;
-    unsigned steady_frames = 0u;
     unsigned nonzero = 0u;
-    unsigned saw_floor = 0u;
-    unsigned saw_ceil = 0u;
-    unsigned pairs_valid = 1u;
     unsigned stream_valid = 1u;
-    const unsigned steady_start_frame = 16u;
-    unsigned floor_pairs = region == SCHWAY_REGION_PAL ? 886u : 737u;
+    unsigned callback_policy_valid = 1u;
+    unsigned saw_budget_stop = 0u;
+    unsigned mailbox_sealed = 0u;
+    unsigned max_callback_pairs = region == SCHWAY_REGION_PAL ? 887u : 738u;
+    unsigned video_frames = 0u;
+    unsigned incomplete_calls = 0u;
     unsigned video_start = video_calls;
     unsigned video_bad_start = video_bad;
 
@@ -5581,96 +6368,103 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
     }
     p_set_controller_port_device(0u, RETRO_DEVICE_JOYPAD);
 
+    /* A budget stop still delivers its scanout and queued audio; a silent call
+       is a fault. Keep running after the mailbox seals until its exact runner
+       PCM prefix drains. */
     while (frames < 1200u) {
+        unsigned video_before = video_calls;
+        unsigned sample_before = audio_sample_calls;
+        unsigned batch_before = audio_batch_calls;
         run_one();
         frames++;
-        if (got_pairs > MAX_PAIRS) {
-            pairs_valid = 0u;
-            continue;
-        }
-        /* BIOS video-mode setup can split a sample frame across early public
-           calls; exact PCM parity above still covers those startup callbacks. */
-        if (frames > steady_start_frame) {
-            if (got_pairs != floor_pairs && got_pairs != floor_pairs + 1u) {
-                fprintf(stderr, "disc steady audio frame %u delivered %lu pairs\n", frames,
-                        (unsigned long)got_pairs);
-                pairs_valid = 0u;
+        if (video_calls == video_before) {
+            incomplete_calls++;
+            if (got_pairs != 0u || audio_sample_calls != sample_before ||
+                audio_batch_calls != batch_before) {
+                callback_policy_valid = 0u;
             }
-            saw_floor |= got_pairs == floor_pairs;
-            saw_ceil |= got_pairs == floor_pairs + 1u;
-            steady_pairs += got_pairs;
-            steady_frames++;
-        }
-        size_t frame_bytes = got_pairs * 4u;
-        if (offset > pcm_size || frame_bytes > pcm_size - offset) {
-            fprintf(stderr, "disc audio frame %u exceeds runner stream at byte %lu\n", frames,
-                    (unsigned long)offset);
-            stream_valid = 0u;
+            if (log_interface_available != 0 &&
+                strstr(log_message, "state=execution-stop reason=budget") != NULL) {
+                saw_budget_stop = 1u;
+            }
         } else {
-            for (size_t pair = 0u; pair < got_pairs; pair++) {
-                uint16_t left = (uint16_t)got_audio[2u * pair];
-                uint16_t right = (uint16_t)got_audio[2u * pair + 1u];
-                callback_bytes[4u * pair] = (uint8_t)left;
-                callback_bytes[4u * pair + 1u] = (uint8_t)(left >> 8);
-                callback_bytes[4u * pair + 2u] = (uint8_t)right;
-                callback_bytes[4u * pair + 3u] = (uint8_t)(right >> 8);
-                nonzero |= left != 0u || right != 0u;
-            }
-            if (frames == 1u && frame_bytes <= sizeof first_frame) {
-                memcpy(first_frame, callback_bytes, frame_bytes);
-                first_frame_bytes = frame_bytes;
-            }
-            if (!pcm_bytes_equal(callback_bytes, frame_bytes, runner_pcm + offset,
-                                 frame_bytes)) {
-                if (stream_valid != 0u) {
-                    size_t byte = 0u;
-                    while (byte < frame_bytes && callback_bytes[byte] == runner_pcm[offset + byte]) {
-                        byte++;
-                    }
-                    printf("# disc audio frame %u differs at stream byte %lu\n", frames,
-                           (unsigned long)(offset + byte));
-                }
-                stream_valid = 0u;
-            }
-            offset += frame_bytes;
+            video_frames++;
         }
+        if (got_pairs > max_callback_pairs) {
+            stream_valid = 0u;
+        }
+        size_t kept_pairs = got_pairs <= MAX_PAIRS ? got_pairs : MAX_PAIRS;
+        size_t frame_bytes = kept_pairs * 4u;
+        for (size_t pair = 0u; pair < kept_pairs; pair++) {
+            uint16_t left = (uint16_t)got_audio[2u * pair];
+            uint16_t right = (uint16_t)got_audio[2u * pair + 1u];
+            callback_bytes[4u * pair] = (uint8_t)left;
+            callback_bytes[4u * pair + 1u] = (uint8_t)(left >> 8);
+            callback_bytes[4u * pair + 2u] = (uint8_t)right;
+            callback_bytes[4u * pair + 3u] = (uint8_t)(right >> 8);
+            nonzero |= left != 0u || right != 0u;
+        }
+        if (frame_bytes != 0u && first_frame_bytes == 0u) {
+            memcpy(first_frame, callback_bytes, frame_bytes);
+            first_frame_bytes = frame_bytes;
+        }
+        size_t compare_bytes = offset < pcm_size ? pcm_size - offset : 0u;
+        if (compare_bytes > frame_bytes) {
+            compare_bytes = frame_bytes;
+        }
+        if (compare_bytes != 0u &&
+            !pcm_bytes_equal(callback_bytes, compare_bytes, runner_pcm + offset,
+                             compare_bytes)) {
+            if (stream_valid != 0u) {
+                size_t byte = 0u;
+                while (byte < compare_bytes && callback_bytes[byte] == runner_pcm[offset + byte]) {
+                    byte++;
+                }
+                printf("# disc audio differs at stream byte %lu\n",
+                       (unsigned long)(offset + byte));
+            }
+            stream_valid = 0u;
+        }
+        offset += compare_bytes;
+        tail_bytes += frame_bytes - compare_bytes;
         unsigned char *ram = (unsigned char *)p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
         if (ram != NULL && memcmp(ram + 0x10000u, "SWMB", 4u) == 0 &&
             ram[0x10008u] == 0u) {
+            mailbox_sealed = 1u;
+        }
+        if (mailbox_sealed != 0u && offset == pcm_size) {
             break;
         }
     }
-    audio_expect(frames < 1200u, "disc guest seals its mailbox within the frame bound");
-    audio_expect(pairs_valid != 0u && steady_frames != 0u,
-                 "steady disc callbacks keep the native region pair count per frame");
-    audio_expect(saw_floor != 0u && saw_ceil != 0u,
-                 "steady disc audio cadence exercises both sides of the region sample remainder");
-    if (audio_reference != NULL && info.fps_num != 0u && info.sample_rate_den != 0u) {
-        uint64_t numerator = (uint64_t)info.sample_rate_num * info.fps_den * steady_frames;
-        uint64_t denominator = (uint64_t)info.sample_rate_den * info.fps_num;
-        uint64_t expected = numerator / denominator;
-        audio_expect(steady_pairs + 1u >= expected && steady_pairs <= expected + 1u,
-                     "steady disc pair total follows native AV cadence without drift");
-    } else {
-        audio_expect(0, "core rates are available for total disc cadence comparison");
-    }
-    audio_expect(video_calls - video_start == frames && video_bad == video_bad_start,
-                 "every disc audio frame has one valid video callback");
+    audio_expect(mailbox_sealed != 0u && frames < 1200u,
+                 "disc guest seals its mailbox within the frame bound");
+    audio_expect(callback_policy_valid != 0u &&
+                     (incomplete_calls == 0u || log_interface_available == 0 ||
+                      saw_budget_stop != 0u),
+                 "incomplete startup calls withhold audio until a completed field");
+    audio_expect(video_frames != 0u && video_frames + incomplete_calls == frames &&
+                     video_calls - video_start == video_frames &&
+                     video_bad == video_bad_start,
+                 "completed disc fields deliver valid video callbacks");
+    audio_expect(offset == pcm_size && tail_bytes <= (size_t)max_callback_pairs * 4u,
+                 "completed callbacks deliver the exact runner PCM through the mailbox");
     audio_expect(stream_valid && offset == pcm_size,
-                 "batch or single callback PCM exactly equals the runner stream");
+                 "disc PCM callback bytes exactly match the runner stream");
     audio_expect(nonzero != 0u, "the XA and CD-DA fixture produces audible PCM");
 
     p_reset();
-    run_one();
+    int reset_completed = run_until_video(16u);
     unsigned reset_nonzero = 0u;
     for (size_t pair = 0u; pair < got_pairs && pair < MAX_PAIRS; pair++) {
         reset_nonzero |= got_audio[2u * pair] != 0 || got_audio[2u * pair + 1u] != 0;
     }
-    audio_expect(reset_nonzero == 0u, "power reset clears queued disc PCM");
+    audio_expect(reset_completed != 0 && got_pairs != 0u && got_pairs <= MAX_PAIRS &&
+                     reset_nonzero == 0u,
+                 "power reset clears queued disc PCM before its first completed field");
 
     p_unload_game();
     audio_expect(p_load_game(&game), "disc content reloads after unload");
-    run_one();
+    int reload_completed = run_until_video(16u);
     size_t reload_bytes = got_pairs <= MAX_PAIRS ? got_pairs * 4u : sizeof callback_bytes + 1u;
     for (size_t pair = 0u; pair < got_pairs && pair < MAX_PAIRS; pair++) {
         uint16_t left = (uint16_t)got_audio[2u * pair];
@@ -5680,18 +6474,27 @@ static int test_disc_audio_equality(const char *playlist_path, const char *pcm_p
         callback_bytes[4u * pair + 2u] = (uint8_t)right;
         callback_bytes[4u * pair + 3u] = (uint8_t)(right >> 8);
     }
-    audio_expect(first_frame_bytes != 0u && reload_bytes == first_frame_bytes &&
+    audio_expect(reload_completed != 0 && first_frame_bytes != 0u &&
+                     reload_bytes == first_frame_bytes &&
                      memcmp(callback_bytes, first_frame, first_frame_bytes) == 0,
-                 "disc reload delivers its first PCM frame intact");
+                 "disc reload delivers its first completed PCM frame intact");
 
+    unsigned muted_video_start = video_calls;
+    unsigned muted_sample_start = audio_sample_calls;
+    unsigned muted_batch_start = audio_batch_calls;
     p_set_audio_sample(NULL);
     p_set_audio_sample_batch(NULL);
-    run_one();
-    audio_expect(got_pairs == 0u, "muted frontend receives no disc sample callbacks");
+    int muted_completed = run_until_video(16u);
+    audio_expect(muted_completed != 0 && got_pairs == 0u &&
+                     video_calls == muted_video_start + 1u &&
+                     audio_sample_calls == muted_sample_start &&
+                     audio_batch_calls == muted_batch_start,
+                 "muted frontend receives no disc sample callbacks");
     p_set_audio_sample(sample);
     p_set_audio_sample_batch(single_audio ? NULL : batch);
-    run_one();
-    audio_expect(got_pairs != 0u && got_pairs <= floor_pairs + 1u,
+    int resumed_completed = run_until_video(16u);
+    audio_expect(resumed_completed != 0 && got_pairs != 0u &&
+                     got_pairs <= max_callback_pairs,
                  "disc sample callbacks resume after mute");
 
     p_unload_game();
@@ -7286,12 +8089,15 @@ int main(int argc, char **argv)
                                          ? audio_region(argv[3])
                                          : SCHWAY_REGION_NTSC_U;
     int content_mode = argc == 4 && strcmp(argv[2], "content-no-bios") == 0;
+    int frame_budget_recovery_mode = argc == 4 && strcmp(argv[2], "frame-budget-recovery") == 0;
+    int frame_budget_repeated_mode = argc == 4 && strcmp(argv[2], "frame-budget-repeated") == 0;
     int disc_control_mode = argc == 7 && strcmp(argv[2], "disc-control") == 0;
     int content_chd_mode = argc == 9 && strcmp(argv[2], "content-chd") == 0;
     int content_pbp_mode = argc == 9 && strcmp(argv[2], "content-pbp") == 0;
     int content_legacy_mode = argc == 12 && strcmp(argv[2], "content-legacy") == 0;
     int content_profile_mode = argc == 6 && strcmp(argv[2], "content-profile") == 0;
     int content_boot_mode = argc == 8 && strcmp(argv[2], "content-boot") == 0;
+    int diagnostics_mode = argc == 4 && strcmp(argv[2], "diagnostics") == 0;
     int options_profile_mode = argc == 3 && strcmp(argv[2], "options-profile") == 0;
     int psexe_mode = argc == 5 && strcmp(argv[2], "content-psexe") == 0;
     int input_descriptors_mode = argc == 3 && strcmp(argv[2], "input-descriptors") == 0;
@@ -7316,7 +8122,7 @@ int main(int argc, char **argv)
     int rumble_guest_mode = argc == 4 && strcmp(argv[2], "rumble-guest") == 0;
     int rumble_controls_mode = argc == 4 && strcmp(argv[2], "rumble-controls") == 0;
 
-    if ((!audio_mode && !disc_audio_mode && !content_mode && !disc_control_mode && !content_chd_mode && !content_pbp_mode && !content_legacy_mode && !psexe_mode && !content_profile_mode && !content_boot_mode && !options_profile_mode && !input_descriptors_mode && !input_multitap_mode &&
+    if ((!audio_mode && !disc_audio_mode && !content_mode && !frame_budget_recovery_mode && !frame_budget_repeated_mode && !disc_control_mode && !content_chd_mode && !content_pbp_mode && !content_legacy_mode && !psexe_mode && !content_profile_mode && !content_boot_mode && !diagnostics_mode && !options_profile_mode && !input_descriptors_mode && !input_multitap_mode &&
          !input_special_mode && !input_lightgun_mode && !input_pointer_mode &&
          !input_gun_unavailable_mode &&
          !video_geometry_mode &&
@@ -7330,7 +8136,7 @@ int main(int argc, char **argv)
                         argv[5][0] == '\0')) ||
         (disc_audio_mode && (!valid_audio_region(argv[3]) || argv[4][0] == '\0' ||
                              argv[5][0] == '\0' || argv[6][0] == '\0')) ||
-        ((content_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || video_geometry_mode || video_edges_mode || lifecycle_mode ||
+        ((content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || video_geometry_mode || video_edges_mode || lifecycle_mode ||
           input_movies_mode || input_controls_mode || rumble_guest_mode || rumble_controls_mode ||
           card_persistence_mode || card_controls_mode || cards_multitap_mode) &&
          argv[3][0] == '\0') ||
@@ -7351,6 +8157,7 @@ int main(int argc, char **argv)
         (content_boot_mode &&
          (argv[3][0] == '\0' || argv[4][0] == '\0' || argv[5][0] == '\0' ||
           argv[6][0] == '\0' || argv[7][0] == '\0')) ||
+        (diagnostics_mode && argv[3][0] == '\0') ||
         ((psexe_mode || lifecycle_mode || card_persistence_mode || card_controls_mode) &&
          argv[4][0] == '\0')) {
         fprintf(stderr,
@@ -7360,7 +8167,8 @@ int main(int argc, char **argv)
                 "content-pbp <chd-enabled:0|1> <pbp> <cue> <invalid-pbp> <bios-directory> <save-directory> | "
                 "content-legacy <chd-enabled:0|1> <ecm> <ecm-cue> <ccd> <ccd-cue> "
                 "<invalid-ecm> <invalid-ccd> <bios-directory> <save-directory> | "
-                "content-profile <m3u> <bios-directory> <save-directory> | "
+                "content-profile <m3u> <bios-directory> <save-directory> | diagnostics <exe> | "
+                "frame-budget-recovery|frame-budget-repeated <exe> | "
                 "content-boot <m3u> <selected-m3u> <selected-iso> "
                 "<bios-directory> <test-directory> | options-profile | "
                 "disc-audio-equality-batch|disc-audio-equality-single <region> <m3u> <pcm> <bios-directory> | "
@@ -7372,7 +8180,7 @@ int main(int argc, char **argv)
                 "cheats-apply | cheats-controls\n");
         return 2;
     }
-    content_test = audio_mode || disc_audio_mode || content_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
+    content_test = audio_mode || disc_audio_mode || content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
                    input_controls_mode || lifecycle_mode || card_persistence_mode ||
                    card_controls_mode;
     rumble_available = rumble_guest_mode || rumble_controls_mode;
@@ -7400,7 +8208,7 @@ int main(int argc, char **argv)
                         card_persistence_mode || input_multitap_mode || input_special_mode ||
                         input_lightgun_mode || input_pointer_mode || input_gun_unavailable_mode ||
                         cards_multitap_mode || cheats_apply_mode || cheats_controls_mode;
-    inspect_card2 = inspect_card2 || cheats_state_mode;
+    inspect_card2 = inspect_card2 || cheats_state_mode || diagnostics_mode;
     resolve_all(inspect_card2);
     if (missing != NULL) {
         fprintf(stderr, "missing entry point %s\n", missing);
@@ -7448,6 +8256,173 @@ int main(int argc, char **argv)
     CHECK_EQ_U64(sys.need_fullpath, 1);
     CHECK_EQ_U64(sys.block_extract, 1);
     set_callbacks();
+
+    if (diagnostics_mode) {
+        log_interface_available = 1;
+        log_message[0] = '\0';
+        log_calls = 0u;
+        option_value = "auto";
+        machine_option_value = "pu18";
+        bios_option_value = "none";
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK(strstr(log_message,
+                     "content profile region=ntsc-u source=fallback probe=not-attempted board=pu18") !=
+              NULL);
+        run_one();
+        CHECK_EQ_U64(video_calls, 1u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+        CHECK(log_calls >= 2u);
+        p_unload_game();
+
+        option_value = "pal";
+        log_message[0] = '\0';
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK(strstr(log_message,
+                     "content profile region=pal source=override probe=not-attempted board=pu18") !=
+              NULL);
+        p_unload_game();
+
+        option_value = "ntsc-u";
+        log_message[0] = '\0';
+        struct retro_game_info diagnostic_game;
+        memset(&diagnostic_game, 0, sizeof diagnostic_game);
+        diagnostic_game.path = argv[3];
+        CHECK_EQ_U64(p_load_game(&diagnostic_game), 1u);
+        CHECK(strstr(log_message, "content profile region=ntsc-u source=") != NULL);
+        unsigned video_before = video_calls;
+        unsigned logs_before = log_calls;
+        CHECK(p_test_diagnostics_mode != NULL);
+        if (p_test_diagnostics_mode == NULL) {
+            p_unload_game();
+            p_deinit();
+            module_close();
+            CHECK_DONE();
+        }
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before);
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-error") != NULL);
+        CHECK(strstr(log_message, "status=") != NULL);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_NORMAL), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 1u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_STOP), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 1u);
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-stop") != NULL);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_DISPLAY_OFF), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 2u);
+        CHECK(strstr(log_message, "state=display-disabled") != NULL);
+        int black_frame = 1;
+        for (size_t pixel = 0u; pixel < (size_t)frame_w * frame_h; pixel++) {
+            if (frame[pixel] != 0u) {
+                black_frame = 0;
+                break;
+            }
+        }
+        CHECK_EQ_U64(black_frame, 1u);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+        CHECK_EQ_U64(video_calls, video_before + 3u);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_DISPLAY_ON), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_VIDEO_GET_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK_EQ_U64(got_pairs, 0u);
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "stage=retrieve") != NULL);
+        logs_before = log_calls;
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_VIDEO_INVALID), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK(strstr(log_message, "stage=validate") != NULL);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_VIDEO_CONVERSION_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 4u);
+        CHECK(strstr(log_message, "stage=convert") != NULL);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_NORMAL), 1u);
+        run_one();
+        CHECK_EQ_U64(video_calls, video_before + 5u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        p_unload_game();
+        log_message[0] = '\0';
+        option_value = "auto";
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK(strstr(log_message, "source=fallback") != NULL);
+        logs_before = log_calls;
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before + 1u);
+        CHECK(strstr(log_message, "state=execution-error") != NULL);
+        p_unload_game();
+
+        log_interface_available = 0;
+        log_calls = 0u;
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, 0u);
+        log_interface_available = 1;
+        run_one();
+        CHECK_EQ_U64(log_calls, 1u);
+        CHECK(strstr(log_message, "state=video-delivered") != NULL);
+
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        logs_before = log_calls;
+        p_deinit();
+        p_set_environment(env);
+        p_init();
+        set_callbacks();
+        CHECK_EQ_U64(p_load_game(NULL), 1u);
+        CHECK_EQ_U64(p_test_diagnostics_mode(DIAGNOSTICS_RUN_ERROR), 1u);
+        run_one();
+        CHECK_EQ_U64(log_calls, logs_before + 2u);
+        CHECK(strstr(log_message, "state=execution-error") != NULL);
+        p_unload_game();
+        p_deinit();
+        module_close();
+        CHECK_DONE();
+    }
+
+    if (frame_budget_recovery_mode) {
+        return test_frame_budget_recovery(argv[3]);
+    }
+
+    if (frame_budget_repeated_mode) {
+        return test_frame_budget_repeated(argv[3]);
+    }
 
     if (cheats_apply_mode) {
         return test_cheats_apply();

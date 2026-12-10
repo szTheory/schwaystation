@@ -157,7 +157,7 @@ static void write_cancels_pending(void)
    traps, or one that leaves an older load pending past the exception. */
 static void failed_load_untouched(void)
 {
-    static const uint32_t bad[] = {DATA + 1u, 0xBF000000u};
+    static const uint32_t bad[] = {DATA + 1u, 0xBF900000u};
     for (size_t i = 0u; i < sizeof bad / sizeof bad[0]; i++) {
         schway *inst = make();
         inst->cpu.r[1] = DATA;

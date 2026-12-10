@@ -1,0 +1,109 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-08T23:10:45.378Z",
+  "session_id": "01a24905-e566-7f62-b368-fd6a531e884c",
+  "role": null,
+  "role_id": null,
+  "phase": 19,
+  "phase_name": "One retail game plays locally",
+  "phase_dir": "phases/19-one-retail-game-plays-locally",
+  "plan": 43,
+  "task": 1,
+  "total_tasks": 3,
+  "status": "paused",
+  "completed_tasks": [],
+  "remaining_tasks": [
+    {
+      "id": 1,
+      "name": "Prove isolated frontend and observation access with owned fixture",
+      "status": "blocked",
+      "progress": "Owned fixture and private config preflight pass; no supported route can bind/control/observe the project-local app."
+    },
+    {
+      "id": 2,
+      "name": "Observe gameplay, causal input, moving picture, and game audio in one retail session",
+      "status": "not_started"
+    },
+    {
+      "id": 3,
+      "name": "Project validated exact-scope compatibility reporting",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [
+    {
+      "description": "The macOS CUA inventory lists the project app but getApp by its exact bundle ID returns Invalid app and CUA exposes no macOS PID/window selector. CUA refuses Terminal control for safety; the shell and Node runners lack the live GUI Launch Services session (osascript returns -10827).",
+      "type": "external",
+      "workaround": "Resume only when the desktop host supplies a supported process/window binding or host-mediated native-control route. Then prove the route with the owned fixture before any retail input access."
+    }
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {
+      "decision": "Keep the Plan 19-43 prelaunch stop in force and do not read or launch retail inputs until the owned fixture proves the observation route.",
+      "rationale": "Input, picture, and audio observations cannot be attributed while the local frontend cannot be controlled or observed.",
+      "phase": 19
+    },
+    {
+      "decision": "Do not use RetroArch 1.22.2 UDP Network Control as a substitute.",
+      "rationale": "Its command surface lacks the needed content-load and gamepad controls, and it cannot be constrained to loopback.",
+      "phase": 19
+    },
+    {
+      "decision": "Do not change macOS permissions or use an indirect Terminal launch.",
+      "rationale": "Relevant permissions were already enabled; the available CUA tool explicitly refuses Terminal control and the shell runner is not in the GUI session.",
+      "phase": 19
+    }
+  ],
+  "uncommitted_files": [
+    " M .planning/AUTONOMOUS.md",
+    " M .planning/ROADMAP.md",
+    " M .planning/STATE.md",
+    " M .planning/config.json",
+    " M .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-REVIEW.md",
+    " M .planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-VERIFICATION.md",
+    " M .planning/phases/18-an-owned-game-plays-in-retroarch-ci/18-VERIFICATION.md",
+    " M .planning/phases/19-one-retail-game-plays-locally/19-07-PLAN.md",
+    " M .planning/phases/19-one-retail-game-plays-locally/19-31-REVIEW.md",
+    " M .planning/phases/19-one-retail-game-plays-locally/19-37-PLAN.md",
+    " M .planning/v3.0-MILESTONE-AUDIT.md",
+    " M docs/hardware/bus.md",
+    " M docs/hardware/cop0.md",
+    " M tests/cmake/quality_controls.cmake",
+    " M tests/core/sched_tests.c",
+    " M tests/core/test_trace.c",
+    " M tests/cpu/cop2_tests.c",
+    " M tests/cpu/delay_tests.c",
+    " M tests/diag/expected.csv",
+    " M tests/fixtures/src/exc_matrix.asm",
+    " M tests/libretro/host.c",
+    " M tests/libretro/tests.cmake",
+    "?? .claude/gsd-executor-prompt-wave-17-14-rv55re.txt",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-31-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-32-REVIEW.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-32-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-32-VALIDATION.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-33-REVIEW.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-33-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-33-VALIDATION.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-34-REVIEW.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-34-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-34-VALIDATION.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-35-REVIEW.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-35-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-35-VALIDATION.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-36-REVIEW.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-36-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-36-VALIDATION.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-37-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-38-PLAN.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-38-REVIEW.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-38-SUMMARY.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-38-VALIDATION.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-43-PLAN.md",
+    "?? .planning/phases/19-one-retail-game-plays-locally/19-43-SUMMARY.md"
+  ],
+  "next_action": "Resume at Plan 19-43 Task 1 when a supported CUA process/window binding or native-control route is available; rerun the owned-fixture preflight and prove launch, input, visual, and audio observation before touching retail inputs.",
+  "context_notes": "Branch is phase/19-one-retail-game-plays-locally. Adaptive profile is configured and verified: light/standard gpt-6-luna xhigh; heavy gpt-6.2-sol high. RetroArch is closed; no app or media was opened in the last recovery attempt. The offline fixture preflight passed with fixture=owned, config=private, audio=coreaudio. The 46 porcelain entries below were measured before these pause files were written."
+}

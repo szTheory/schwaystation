@@ -29,6 +29,27 @@ schway_add_test(NAME cdrom.command
   COMMAND schwaystation-test-cdrom command
   LABELS disc portable TIMEOUT 10)
 
+# Fault prevented: a data read queues INT4 on an EOF/EOR sector, and the retail
+# BIOS CD driver (which acknowledges only INT1-INT3) never clears it, so every
+# later response stalls behind it.
+schway_add_test(NAME cdrom.data_read_int1_only
+  COMMAND schwaystation-test-cdrom data-read-int1-only
+  LABELS disc portable TIMEOUT 10)
+
+# Fault prevented: a new sector delivery leaves the RDDATA cursor in the previous
+# sector's unread tail, so the next header read returns garbage and the retail
+# CD driver re-seeks the same LBA forever.
+schway_add_test(NAME cdrom.sector_buffer_replace
+  COMMAND schwaystation-test-cdrom sector-buffer-replace
+  LABELS disc portable TIMEOUT 10)
+
+# Fault prevented: a command written while BUSYSTS is clear but a second
+# response is pending is dropped, leaving the BIOS polling a completion that
+# never arrives after the post-GetID directory walk.
+schway_add_test(NAME cdrom.post_getid_wait
+  COMMAND schwaystation-test-cdrom post-getid-wait
+  LABELS disc portable TIMEOUT 10)
+
 # Fault prevented: the Nop acknowledge arrives before or after the selected
 # 50,000-cycle deadline.
 schway_add_test(NAME cdrom.timing
@@ -45,6 +66,11 @@ schway_add_test(NAME cdrom.region
 # boards return the documented unsupported response.
 schway_add_test(NAME cdrom.profile.firmware
   COMMAND schwaystation-test-cdrom profile-firmware
+  LABELS disc portable TIMEOUT 10)
+
+# Fault prevented: ReadTOC firmware gating, response ordering, fixed completion and TOC preservation drift.
+schway_add_test(NAME cdrom.readtoc
+  COMMAND schwaystation-test-cdrom readtoc
   LABELS disc portable TIMEOUT 10)
 
 # Fault prevented: parameter writes overflow the 16-byte FIFO, clearing it does

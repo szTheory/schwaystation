@@ -1,6 +1,6 @@
 # Testing
 
-Last updated 2026-12-01.
+Last updated 2026-12-05.
 
 Every check CI runs, a contributor can run with one command. This page covers that command, the lanes, the test
 inventories, how to add a test, the negative controls, the budgets and the performance gate.
@@ -95,31 +95,40 @@ claimed; the complete owned STR integration is verified.
 
 ### SPU audio evidence
 
-The SPU test suite mixes source facts, hardware observations, model regressions and host-delivery checks. Each proves
-a different boundary; none is a complete silicon PCM oracle.
+Audio checks cover named hardware transfer cases, cited noise/reverb facts, authored PCM/BRR regressions, runner
+hashes and batch/single callback parity. The required RetroArch smoke uses generated inputs and isolated frontend
+directories; see [playability-testing.md](playability-testing.md). Model digests are regressions, not a complete
+silicon waveform or retail compatibility claim.
 
-| Evidence | Check or source | What it establishes | What it does not establish |
-|---|---|---|---|
-| Hardware transfer cases | Nightly `spu.reference.memory_transfer` and the seven named pass lines from the pinned `ps1-tests` log | The named manual/DMA transfer, timing and control/status cases pass | SPU voice playback or a complete audio waveform |
-| Pinned noise facts | `spu.noise`; psx-spx update [`3717718f642ce2ca9ff590b65918fb3a46279cc4`](https://github.com/psx-spx/psx-spx.github.io/commit/3717718f642ce2ca9ff590b65918fb3a46279cc4) | The implemented shared LFSR, clock slots and capture signal match the cited source facts | A captured hardware noise waveform |
-| Reverb measurement constraints | `spu.reverb`; psx-spx SCPH-1001 measurement [`a37f2fec163e149f4e3e39599eb43c65c21181a8`](https://github.com/psx-spx/psx-spx.github.io/commit/a37f2fec163e149f4e3e39599eb43c65c21181a8) | Delay, alternating channels and intermediate saturation constraints are checked | Exact per-stage rounding, which remains unresolved, or a complete hardware reverb waveform |
-| Deterministic model regressions | `spu.fixture`, `spu.reverb`, and runner audio-hash checks | Self-authored PCM digests and repeatable integer behavior; `spu.fixture` also compares exact PCM pair counts and a CPU-free authored BRR replay with the guest-produced PCM in each region | Independent hardware correctness; the audio digest is a regression, not a captured waveform |
-| Runner/libretro delivery | `libretro.host` | Batch and single-sample callback streams match the runner's drained PCM for NTSC-J, NTSC-U and PAL | Hardware correctness or RetroArch audio-device output |
-| Real-host smoke | Required hosted `retroarch` job in `.github/workflows/ci.yml` | The existing runner, replay and card checks remain. Two isolated normal-disc game sessions check canonical input-driven play, changing video, nonzero native PCM, repeatability and exact runner parity; see [playability-testing.md](playability-testing.md). | Retail-title or physical-console compatibility |
+`spu.reference.memory_transfer` checks seven named hardware cases. `spu.noise` follows the cited
+[psx-spx noise update](https://github.com/psx-spx/psx-spx.github.io/commit/3717718f642ce2ca9ff590b65918fb3a46279cc4);
+`spu.reverb` checks delay, channel alternation and saturation against the
+[SCPH-1001 measurement](https://github.com/psx-spx/psx-spx.github.io/commit/a37f2fec163e149f4e3e39599eb43c65c21181a8),
+with exact stage rounding unresolved. `spu.fixture` checks pair counts, ENVX and guest frame against an authored
+BRR replay; its digest and the frame-600 lane hashes are deterministic model regressions.
 
-RetroArch runs use isolated home, save, screenshot, system and log directories. The pinned config captures unscaled
-video without an audio device, keeps replay startup synchronous, and disables content/core save subfolders so both
-card files remain in the same save directory across the two frontend processes.
+`libretro.frame_budget.recovery` and `libretro.frame_budget.repeated` use an authored guest with no BIOS or retail
+media. Incomplete calls must advance reset/progress state without advancing the frame or delivering video/audio
+callbacks. After an owned RAM-mailbox release, the same guest restores display and SPU output. Each completed
+reference frame drains `schway_get_audio` with `info.max_audio_frames` on the module's frame schedule and compares
+all pair counts and PCM exactly, including retained silence. The first two recovered callbacks are nonempty but
+may be silent because the 3,548-pair FIFO still contains pre-tone samples. No pair was dropped in these runs.
 
-Every CI lane adds the `spu_tone.exe` frame-600 audio digest and its completed mailbox records to `hashes.txt`.
-The existing eight-file equality step compares those rows along with each lane's fixture identity. `spu.fixture`
-checks the actual PCM pair count independently of the digest, and judges the two ENVX values and guest frame
-record; the lane artifact is not evidence of a captured hardware waveform.
+The fixed tone bound counts the generated release-to-key-on path: 51 static instructions through key-on, 15 extra
+seven-instruction BRR iterations, 4,095 extra three-instruction delay iterations and a conservative 34-instruction
+prefix from any reset/poll point to the recovery entry, or 12,475 total. At 1,024 cycles per instruction that is
+12,774,400 cycles, or 16,634 pairs at 768 cycles per pair. Add the full FIFO, one regional field for tone startup
+and one drain to observe it:
 
-The project has no full silicon PCM waveform. `spu.fixture`'s SHA-256 and the reverb impulse digests are regression
-values from this implementation, not hardware captures. The `retroarch` CI smoke remains a recurring required hosted
-check. Local phase execution can confirm the workflow job and its registration; the run URL, conclusion and tested
-head are confirmed at ship after CI runs on the PR head.
+| Region | Pair bound | Minimum pairs per field | Drain ceiling | Measured first tone |
+|---|---:|---:|---:|---|
+| NTSC | 21,658 | 737 | 30 | Frame 3, cumulative pair 1,492 |
+| PAL | 21,956 | 886 | 25 | Frame 3, cumulative pair 1,790 |
+
+The region/audio matrix reaches tone by frame 3 in batch and single-sample modes, with and without the log interface.
+Logging reports one budget stop, suppresses its duplicate and reports restored video; removing it leaves guest
+progress and delivery unchanged. These controls establish generic guest and host behavior only; same-session retail
+gameplay and compatibility remain unverified.
 
 ### OpenBIOS and media inputs
 
@@ -334,15 +343,9 @@ row to `tests/fixtures/manifest.txt`: path, `own generated bytes`, `-`, `MIT`, i
 
 ## Libretro metadata claims
 
-The generated schwaystation_libretro.info advertises capabilities that have an in-process host test. At configure
-time, libretro/CMakeLists.txt runs tests/cmake/info_claims.cmake; libretro.info.claims repeats the same check
-in CTest. The checker requires every true functional key to map to registered tests in
-tests/libretro/inventory.txt. The host tests exercise the callback or loaded content; an inventory row alone is
-not behavior evidence.
-
-libretro.info.claims.self_test runs all 19 failure-direction controls through tests/cmake/expect_fail.cmake. It
-checks missing and duplicate keys, malformed values, unsupported claims, removed inventory rows, and an
-ungrounded camera=true claim. This confirms that a new true metadata key cannot pass configuration without a test.
+`tests/cmake/info_claims.cmake` checks `libretro.info` at configure and in CTest. Each true functional key must map
+to a behavior test, not just an inventory row. Its 19 self-tests reject missing/duplicate keys,
+malformed/unsupported claims, removed rows and ungrounded `camera=true`.
 
 | Claim | Behavior cases |
 |---|---|
@@ -355,6 +358,18 @@ ungrounded camera=true claim. This confirms that a new true metadata key cannot 
 
 is_experimental stays true until v2.0. Disk control, cheats, save states, frontend save files and subsystems stay
 false because those capabilities are not advertised by this phase.
+
+## Local libretro diagnosis
+
+Read only live `content profile` and `runtime` lines; never retain/share logs or captures or expose paths, serials
+or guest data. Profile fields are region; source (serial/licence/exe/override/fallback); probe
+(not-attempted/ok/failed); and board. Runtime states distinguish execution/video errors,
+disabled scanout (black video; normal audio) and video delivery. NTSC-U fallback with `probe=failed` is consistent
+with ~59.82 FPS, not proof of play; forced PAL leaving black is no region diagnosis. Errors can skip callbacks.
+
+Use session `Region (reload content)`, restore `auto`, and leave app config untouched. Menu: F1 + Right Control;
+check macOS F1/Fn before changing bindings. Use the [local driver](runner.md#local-compatibility-library) for
+asset scans; never read `.env.local`.
 
 ### Libretro movie frame canaries
 

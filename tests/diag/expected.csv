@@ -33,7 +33,7 @@ exc_matrix,reserved_instruction_cause,*,00000028,doc,psx-spx CPU Specifications:
 exc_matrix,reserved_instruction_epc,*,00000000,doc,psx-spx CPU Specifications: COP0 exception handling (EPC is the address of the instruction)
 exc_matrix,cop1_unusable_cause,*,1000002C,doc,psx-spx CPU Specifications: COP0 exception handling (ExcCode 0Bh CpU with CE 1 for COP1 with CU1 clear)
 exc_matrix,cop1_unusable_epc,*,00000000,doc,psx-spx CPU Specifications: COP0 exception handling (EPC is the address of the COP1 instruction)
-exc_matrix,dbe_cause,*,0000001C,doc,psx-spx CPU Specifications: COP0 exception handling (ExcCode 07h DBE for a read of an expansion region 1 address)
+exc_matrix,dbe_cause,*,0000001C,doc,psx-spx CPU Specifications: COP0 exception handling (ExcCode 07h DBE for a read from an unassigned physical address)
 exc_matrix,dbe_epc,*,00000000,doc,psx-spx CPU Specifications: COP0 exception handling (EPC is the address of the load)
 exc_matrix,irq_masked_cause,*,0000041C,doc,psx-spx CPU Specifications: COP0 exception handling (CAUSE bit 10 follows I_STAT AND I_MASK whatever SR masks and ExcCode keeps 07h from the last exception)
 exc_matrix,irq_masked_entries,*,0000000B,doc,psx-spx CPU Specifications: COP0 exception handling (the eleven earlier triggers take one handler entry each and a line SR masks takes none)

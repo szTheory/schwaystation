@@ -154,25 +154,28 @@ static inline schway_disc_image_status schway_disc_image_parse_system_cnf(
     const uint8_t *bytes, size_t size, schway_disc_system_cnf *out)
 {
     schway_disc_system_cnf candidate;
+    size_t text_size;
     size_t line = 0u;
     uint32_t seen = 0u;
     if (bytes == NULL || out == NULL || size == 0u ||
         size > SCHWAY_DISC_SYSTEM_CNF_MAX_BYTES) return SCHWAY_DISC_IMAGE_BAD_SYSCNF;
-    for (size_t i = 0u; i < size; i++) {
+    text_size = size;
+    if (bytes[size - 1u] == 0x1au) text_size--;
+    for (size_t i = 0u; i < text_size; i++) {
         uint8_t c = bytes[i];
         if ((c < 0x20u && c != (uint8_t)'\r' && c != (uint8_t)'\n' &&
              c != (uint8_t)'\t') || c > 0x7eu) return SCHWAY_DISC_IMAGE_BAD_SYSCNF;
     }
     memset(&candidate, 0, sizeof candidate);
     candidate.size = (uint32_t)sizeof candidate;
-    while (line < size) {
+    while (line < text_size) {
         size_t end = line;
         size_t first;
         size_t last;
         size_t key_end;
         size_t value_start;
         uint32_t bit = 0u;
-        while (end < size && bytes[end] != (uint8_t)'\r' && bytes[end] != (uint8_t)'\n') end++;
+        while (end < text_size && bytes[end] != (uint8_t)'\r' && bytes[end] != (uint8_t)'\n') end++;
         first = line;
         last = end;
         while (first < last && (bytes[first] == (uint8_t)' ' || bytes[first] == (uint8_t)'\t')) first++;
@@ -251,7 +254,8 @@ static inline schway_disc_image_status schway_disc_image_parse_system_cnf(
             }
         }
         line = end;
-        while (line < size && (bytes[line] == (uint8_t)'\r' || bytes[line] == (uint8_t)'\n')) line++;
+        while (line < text_size &&
+               (bytes[line] == (uint8_t)'\r' || bytes[line] == (uint8_t)'\n')) line++;
     }
     if ((seen & 8u) == 0u) return SCHWAY_DISC_IMAGE_BAD_SYSCNF;
     *out = candidate;

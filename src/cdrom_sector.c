@@ -292,16 +292,31 @@ static void sector_advance(schway *inst, uint32_t lba, uint32_t bad_q, uint32_t 
     if (lba != UINT32_MAX) inst->cdrom.target_lba = lba + 1u;
 }
 
+/* A delivered sector raises INT1 (data ready). A ReadN/ReadS stream carries
+   only INT1 per sector; the reference command table lists INT4 (data end) for
+   Play at the end of a track or disc, never for a data read
+   (PSX-SPU-CDROM-AND-MDEC section 2.2, command set). The drive status byte is
+   synthesized by a result read while INT1 is current, so nothing is queued
+   here. A Play report INT1 carries the reference's eight time bytes in
+   hardware; this model raises the interrupt without them (SCM.02). */
 static void sector_interrupt(schway *inst)
 {
     struct schway__cdrom *cd = &inst->cdrom;
-    if (cd->interrupt_count == 0u) schway__cdrom_push_interrupt(inst, 1u);
-    else cd->sector_int1_pending = 1u;
+    if (cd->interrupt_count == 0u) {
+        schway__cdrom_push_interrupt(inst, 1u);
+    } else {
+        cd->sector_int1_pending = 1u;
+    }
 }
 
 static void sector_store(struct schway__cdrom *cd, const uint8_t sector[2352], uint32_t lba,
                          uint32_t size)
 {
+    /* The controller's RDDATA buffer holds one sector: a delivery while the host
+       is part-way through the previous sector replaces it, and the unread tail is
+       lost. A sector the host has not started (offset 0) still queues, which is
+       the bounded ring's job (docs/hardware/cdrom.md, RDDATA delivery). */
+    uint32_t was_reading = cd->sector_count != 0u && cd->sector_offset > 0u;
     if (cd->sector_count != 0u && cd->sector_offset >= cd->sector_size[cd->sector_head]) {
         sector_pop_oldest(cd);
     }
@@ -311,6 +326,11 @@ static void sector_store(struct schway__cdrom *cd, const uint8_t sector[2352], u
     cd->sector_lba[tail] = lba;
     cd->sector_size[tail] = size;
     cd->sector_count++;
+    if (was_reading != 0u) {
+        cd->sector_head = tail;
+        cd->sector_offset = 0u;
+        cd->sector_count = 1u;
+    }
 }
 
 void schway__cdrom_sector_seek(schway *inst)

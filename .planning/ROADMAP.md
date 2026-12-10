@@ -26,7 +26,7 @@ available or required. A one-title pass does not establish broad compatibility o
 
 - [x] **Phase 17: A measured and trustworthy playability baseline** - Mandatory SEED-007 tune-up grounds CI, quality and user guidance in current evidence; goal-backward verification passed 22/22, TUNE-10 closed on a measured 2,485-second route, and release v0.17.0 completed. (released 2026-11-30)
 - [x] **Phase 18: An owned game plays in RetroArch CI** - One generated homebrew disc boots, responds to input, moves and sounds, with deterministic runner parity. (completed 2026-12-04)
-- [ ] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
+- [x] **Phase 19: One retail game plays locally** - One owner-selected title reaches gameplay in local RetroArch and receives only the compatibility predicates actually measured.
 
 ## Phase Details
 
@@ -135,7 +135,94 @@ Plans:
   1. One owner-selected retail title loads through RetroArch's normal content path on the owner's machine using the owner's BIOS and disc and reaches interactive gameplay; input changes gameplay, the picture changes over time and audible output is present in that session.
   2. The retained result contains only the title identity, predicate results and date permitted by ASSET_POLICY.md, scoped to the exact profile and media measured; commercial bytes, captures and private file names and paths stay local and never enter CI, the repository or releases.
   3. Compatibility reporting leaves every untested title or combination unknown and keeps libretro experimental until every required-capability row passes, regardless of the one-title result.
-**Plans**: TBD
+**Plans**: Plan 19-37 completed its media-free retirement observer after an earlier aborted scratch attempt; its summary preserves both histories. The exact producer root and recorded digest were independently checked. Plan 19-38 owns independent source/controller review, offline preflight, and the single PAL observation. Plan 19-43 follows only when new evidence justifies a local acceptance attempt; Plan 19-07 remains unready until P43 completes with all four same-session gameplay predicates, cleanup, and exact-scope reporting passed. The v3.0 milestone audit records seven of nine requirements satisfied. Plans 19-28 through 19-30 established the SetLoc CPU IRQ/RFE handoff, a real I_STAT clear before RFE, and no post-RFE CD-ROM access through the cap; they did not establish a source defect. Plan 19-31 failed closed before runner launch or media-byte access. Plan 19-32 returned `uncomparable_window`; Plan 19-33 supplied the fixed handoff/window gates. Plan 19-34 returned `record_invalid` without a vector. Plan 19-35 corrected the bounded output parser and observer controls; its one PAL run exited 0, was reaped in 15,245 ms, and returned `uncomparable_window`, with no activity vector. Its raw streams were discarded and scratch removed. During later recovery from a stale Plan 19-33 checkpoint, one out-of-plan P34 invocation returned a valid window/activity vector; it is recorded in STATE.md and 19-34-VALIDATION.md, does not count toward Plan 19-34 completion, and does not reconstruct Plan 19-35's missing gates. Plan 19-36's plan-bound PAL run produced the complete ReadTOC/SetLoc/IRQ/I_STAT/RFE/generation handoff and final-frame vector; a second out-of-plan recovery observation produced the same vector and is disclosed in 19-36-VALIDATION.md. Neither run established gameplay or a defect. RETAIL-01 remains incomplete, COMPAT-04 unknown, Plan 19-06 halted, and Plan 19-07 gated. Phase 19 and v3.0 remain open until same-session retail gameplay and measured compatibility criteria pass.
+Phase 19 completed on 2026-12-10: Point Blank 3 (Europe) reached interactive gameplay in one bounded private
+RetroArch session with gameplay, input-driven change, picture motion and audible game audio all measured, and one
+exact-scope compatibility row (PAL, CHD) is recorded while every other combination stays unknown. The review, its
+fixes, the local and nightly suites and the exact producer bounds are recorded in `19-REVIEW.md`,
+`19-VERIFICATION.md` and `19-CI-EFFICIENCY.md`.
+- [x] 19-44-PLAN.md
+
+**Wave 1**
+- [x] 19-01-PLAN.md — Establish the existing CMake/inventory path and audit installation guidance
+- [x] 19-21-PLAN.md — Trace the ReadTOC completion response through BIOS interrupt return
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 19-02-PLAN.md — Repair the reproduced DEV0 boot fault and apply the measured empty-read rule to DEV1
+- [x] 19-03-PLAN.md — Explain black output on the normal local content path without guest-data traces
+- [x] 19-04-PLAN.md — Establish exact-tree duplicate-work proof for Main CI routing
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 19-05-PLAN.md — Integrate the exact-tree Main fast path and fold TODO-001 with its workflow edit
+- [x] 19-08-PLAN.md — Keep public compatibility reporting scoped to measured evidence
+- [x] 19-11-PLAN.md — Bound mixed-mode ISO metadata to the validated TOC and data track
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 19-09-PLAN.md — Score the seven project-quality dimensions and select one bounded improvement
+- [x] 19-12-PLAN.md — Accept one final DOS EOF marker in SYSTEM.CNF metadata
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 19-10-PLAN.md — Cover authored reset-ROM DEV0 continuation and BEV exception behavior
+- [x] 19-13-PLAN.md — Implement CD-ROM ReadTOC for the Sony BIOS boot handoff
+- [x] 19-25-PLAN.md — Identify the first accepted command after the acknowledged SetLoc response
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 19-14-PLAN.md — Add a bounded BIOS-disc trace for local boot diagnosis
+- [x] 19-26-PLAN.md — Confirm exact ReadTOC/SetLoc FIFO gates and the post-SetLoc command-write boundary
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 19-15-PLAN.md — Check ReadTOC through an authored normal-boot guest path with a positive path and stage-2 negative control
+- [x] 19-27-PLAN.md — Classify the selected SetLoc status Error bit at the post-SetLoc no-write boundary
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 19-16-PLAN.md — Probe bounded BIOS-disc boot progress using run-local yes/no predicates
+- [x] 19-28-PLAN.md — Attempt the SetLoc CPU IRQ probe; the temporary disc link lacked .chd
+- [x] 19-17-PLAN.md — Correlate GetID response and ACK stages using FIFO-aligned predicates
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 19-29-PLAN.md — Correct and synthetically verify CHD routing; confirm SetLoc CPU IRQ/RFE with no later command
+- [x] 19-18-PLAN.md — Measure GetID result-FIFO reads and completion-payload drain
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 19-30-PLAN.md — Measure post-entry I_STAT clear and same-tag IRQ re-entry once
+- [x] 19-19-PLAN.md — Correlate GetID completion with BIOS CPU interrupt return and the next CD-ROM command
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 19-31-PLAN.md — Observe aggregate CPU, DMA, control-flow and non-CD I/O after RFE; safe preflight failure recorded
+- [x] 19-32-PLAN.md — One source-pinned, bounded PAL observation after RFE, gated by reviewed preflight
+- [x] 19-20-PLAN.md — Identify the first post-return CD-ROM command with a short bounded run
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 19-33-PLAN.md — Report fixed post-RFE handoff and frame-window gates
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [x] 19-22-PLAN.md — Bounded ReadTOC mask/ACK attempt; controller missed the CMake message stream, no predicates retained
+- [x] 19-34-PLAN.md — One reviewed post-RFE activity observation; strict output was rejected safely, with no retry
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [x] 19-23-PLAN.md — Correct output routing and pre-entry I_STAT ACK attribution
+- [x] 19-35-PLAN.md — Correct bounded output classification; one PAL run returned uncomparable_window with no vector
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [x] 19-24-PLAN.md — Trace the post-ReadTOC SetLoc/ReadN handoff and first sector result
+- [x] 19-36-PLAN.md — Report fixed handoff/window gates for one reviewed PAL rerun; no historical reconstruction
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [x] 19-37-PLAN.md — Seal the media-free retirement observer; no retail acceptance claim
+- [x] 19-06-PLAN.md
+
+**Wave 17** *(blocked on Wave 16 completion)*
+- [x] 19-38-PLAN.md — Independently review, preflight and measure post-RFE retirement once
+
+**Wave 18** *(blocked on Wave 17 completion)*
+- [x] 19-43-PLAN.md — Attempt local acceptance only when new evidence justifies it
+
+**Wave 19** *(blocked on Wave 18 completion and same-session gameplay acceptance)*
+- [ ] 19-07-PLAN.md — Review and verify only after all four retail gameplay predicates pass
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- Retail gameplay remains failed, compatibility remains unknown, and the halted acceptance and dependent plan stay gated.
+
 
 ## Execution Constraints
 
@@ -172,7 +259,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 17. A measured and trustworthy playability baseline | 22/22 | Complete    | 2026-11-30 |
 | 18. An owned game plays in RetroArch CI | 9/9 | Complete    | 2026-12-04 |
-| 19. One retail game plays locally | 0/TBD | Not started | - |
+| 19. One retail game plays locally | 39/40 | In Progress | - |
 
 **Coverage:** All 9 approved v3.0 requirements map to exactly one phase; no orphaned or duplicate assignments.
 

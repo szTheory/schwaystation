@@ -182,9 +182,24 @@ schway_add_test(NAME cpu.exception.bev_vectors
   COMMAND schwaystation-test-exception bev_vectors
   LABELS cpu portable TIMEOUT 10)
 
-# Fault prevented: a read from nowhere that returns zero without a trap, or one that writes BadVaddr.
+# Fault prevented: an empty DEV0 byte read that diverts preboot before its first handler is installed.
+schway_add_test(NAME cpu.exception.dev0_preboot
+  COMMAND schwaystation-test-exception dev0_preboot
+  LABELS cpu portable TIMEOUT 10)
+
+# Fault prevented: a true-gap data read that stops raising DBE or updates BadVaddr.
 schway_add_test(NAME cpu.exception.dbe_unmapped_read
   COMMAND schwaystation-test-exception dbe_unmapped_read
+  LABELS cpu portable TIMEOUT 10)
+
+# Fault prevented: reset-ROM DBE provenance or its authored BEV handler is lost.
+schway_add_test(NAME cpu.exception.reset_rom_dbe
+  COMMAND schwaystation-test-exception reset_rom_dbe
+  LABELS cpu portable TIMEOUT 10)
+
+# Fault prevented: reset-ROM DEV0 continuation or its load delay is lost.
+schway_add_test(NAME cpu.exception.reset_rom_dev0
+  COMMAND schwaystation-test-exception reset_rom_dev0
   LABELS cpu portable TIMEOUT 10)
 
 # Fault prevented: a fetch from nowhere that executes zeros, or reports a data error.

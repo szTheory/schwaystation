@@ -1,6 +1,6 @@
 ---
 title: "Port the CI required roll-up check (policy.ci_required)"
-status: pending
+status: complete
 priority: P2
 source: "phase 01, plan 01-15 (a seed gate deferred under D-25 and AGENTS rule 7)"
 created: 2026-10-20
@@ -25,3 +25,10 @@ audit_acknowledged:
 - The check or file lands in the plan named above, with a test that `cmake --workflow --preset ci` or `cmake --workflow --preset hygiene` runs.
 - Port it from the seed with its notice kept as PROVENANCE.md describes, trimmed to a usage line and a "Fault prevented" line, with a `<name>.self_test` negative control through `expect_fail.cmake`, inside the phase's `policy.gate_budget`.
 - It names the fault it prevents, and no planning ID appears in the code it adds.
+
+## Completion
+
+Completed in Phase 19 Plan 05 as `ci.required_rollup`. The test extracts and executes the marked production jq
+expression from `.github/workflows/ci.yml`, supplies the complete expected `needs` set, verifies the allowed PR,
+Main and called Release routes, and mutates each required dependency through failure, cancellation, skip, missing
+and malformed states. This keeps the test bound to the production roll-up rather than a copied program.

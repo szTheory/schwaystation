@@ -113,6 +113,24 @@ static uint8_t lr_toggle_frames[LR_PLAYER_LIMIT];
 static uint8_t lr_multitap_enabled[2];
 static uint8_t lr_lightgun_support_state;
 static unsigned lr_active_player_count = 2u;
+enum {
+    LR_DIAGNOSTIC_EXECUTION_ERROR = 1u,
+    LR_DIAGNOSTIC_EXECUTION_STOP = 2u,
+    LR_DIAGNOSTIC_VIDEO_RETRIEVE = 3u,
+    LR_DIAGNOSTIC_VIDEO_VALIDATE = 4u,
+    LR_DIAGNOSTIC_VIDEO_CONVERT = 5u,
+    LR_DIAGNOSTIC_DISPLAY_DISABLED = 6u,
+    LR_DIAGNOSTIC_VIDEO_DELIVERED = 7u,
+    LR_DIAGNOSTIC_VIDEO_CALLBACK_MISSING = 8u
+};
+static uint32_t lr_frame_diagnostic_state;
+static uint32_t lr_frame_diagnostic_detail;
+
+static void lr_reset_frame_diagnostic(void)
+{
+    lr_frame_diagnostic_state = 0u;
+    lr_frame_diagnostic_detail = 0u;
+}
 
 static uint32_t lr_disc_read_sector(void *user, uint32_t lba, uint8_t raw[2352],
                                    uint8_t subcode[96]);
@@ -136,6 +154,20 @@ static bool RETRO_CALLCONV lr_disk_get_image_label(unsigned index, char *label, 
 #else
 #define SCHWAYSTATION_TEST_EXPORT __attribute__((visibility("default")))
 #endif
+enum {
+    LR_TEST_DIAGNOSTICS_NORMAL = 0u,
+    LR_TEST_DIAGNOSTICS_RUN_ERROR = 1u,
+    LR_TEST_DIAGNOSTICS_RUN_STOP = 2u,
+    LR_TEST_DIAGNOSTICS_DISPLAY_OFF = 3u,
+    LR_TEST_DIAGNOSTICS_VIDEO_GET_ERROR = 4u,
+    LR_TEST_DIAGNOSTICS_VIDEO_INVALID = 5u,
+    LR_TEST_DIAGNOSTICS_VIDEO_CONVERSION_ERROR = 6u,
+    LR_TEST_DIAGNOSTICS_DISPLAY_ON = 7u
+};
+static unsigned lr_test_diagnostics_mode;
+static int lr_test_write(uint32_t address, uint32_t width, uint32_t value);
+SCHWAYSTATION_TEST_EXPORT int RETRO_CALLCONV
+schway__libretro_test_diagnostics_mode(unsigned mode);
 SCHWAYSTATION_TEST_EXPORT const uint8_t *RETRO_CALLCONV
 schway__libretro_test_card2_data(size_t *size);
 SCHWAYSTATION_TEST_EXPORT const char *RETRO_CALLCONV schway__libretro_test_card2_path(void);
@@ -1168,6 +1200,10 @@ static void lr_card_sockets_load(const char *const paths[LR_CARD_ENDPOINT_COUNT]
 /* Destroys the instance and frees the frame buffer. */
 static void lr_unload(void)
 {
+    lr_reset_frame_diagnostic();
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    lr_test_diagnostics_mode = LR_TEST_DIAGNOSTICS_NORMAL;
+#endif
     schway__host_cheats_reset(&lr_cheats);
     lr_cards_flush();
     lr_memory_map_clear();
@@ -1583,9 +1619,12 @@ static void lr_queue_input(unsigned gun_source)
 }
 
 /* The region the frontend's option names; ntsc-u when it names none. */
-static uint32_t lr_option_region(uint32_t automatic_region)
+static uint32_t lr_option_region(uint32_t automatic_region, int *overridden)
 {
     struct retro_variable var = {LR_REGION_KEY, NULL};
+    if (overridden != NULL) {
+        *overridden = 0;
+    }
     if (env_cb == NULL || !env_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) || var.value == NULL) {
         return automatic_region;
     }
@@ -1593,12 +1632,15 @@ static uint32_t lr_option_region(uint32_t automatic_region)
         return automatic_region;
     }
     if (strcmp(var.value, "ntsc-j") == 0) {
+        if (overridden != NULL) *overridden = 1;
         return SCHWAY_REGION_NTSC_J;
     }
     if (strcmp(var.value, "pal") == 0) {
+        if (overridden != NULL) *overridden = 1;
         return SCHWAY_REGION_PAL;
     }
     if (strcmp(var.value, "ntsc-u") == 0) {
+        if (overridden != NULL) *overridden = 1;
         return SCHWAY_REGION_NTSC_U;
     }
     return automatic_region;
@@ -1630,6 +1672,113 @@ static const char *lr_region_name(uint32_t region)
     case SCHWAY_REGION_NTSC_U: return "ntsc-u";
     default: return "unknown";
     }
+}
+
+static const char *lr_board_name(uint32_t board)
+{
+    switch (board) {
+    case SCHWAY_BOARD_PU7: return "pu7";
+    case SCHWAY_BOARD_PU8_EARLY: return "pu8-early";
+    case SCHWAY_BOARD_PU8_LATE: return "pu8-late";
+    case SCHWAY_BOARD_PU18: return "pu18";
+    case SCHWAY_BOARD_PU20: return "pu20";
+    case SCHWAY_BOARD_PU22: return "pu22";
+    case SCHWAY_BOARD_PU23: return "pu23";
+    case SCHWAY_BOARD_PM41: return "pm41";
+    case SCHWAY_BOARD_PM41_2: return "pm41-2";
+    default: return "unknown";
+    }
+}
+
+static const char *lr_region_source(const schway__region_resolution *resolution,
+                                    int overridden)
+{
+    if (overridden != 0) return "override";
+    if (resolution->serial_region != 0u) return "serial";
+    if (resolution->disc_region != 0u) return "licence";
+    if (resolution->exe_region != 0u) return "exe";
+    return "fallback";
+}
+
+static const char *lr_stop_name(uint32_t stop)
+{
+    switch (stop) {
+    case SCHWAY_STOP_FRAME: return "frame";
+    case SCHWAY_STOP_BUDGET: return "budget";
+    case SCHWAY_STOP_HOOK: return "hook";
+    case SCHWAY_STOP_FAULT: return "fault";
+    default: return "unknown";
+    }
+}
+
+static void lr_log_content_profile(uint32_t region, const char *source,
+                                   const char *probe, uint32_t board)
+{
+    struct retro_log_callback callback;
+    if (env_cb == NULL) {
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) || callback.log == NULL) {
+        return;
+    }
+    callback.log(RETRO_LOG_INFO,
+                 "schwaystation: content profile region=%s source=%s probe=%s board=%s\n",
+                 lr_region_name(region), source, probe, lr_board_name(board));
+}
+
+static void lr_log_frame_diagnostic(uint32_t state, uint32_t detail)
+{
+    struct retro_log_callback callback;
+    if ((lr_frame_diagnostic_state == state && lr_frame_diagnostic_detail == detail) ||
+        env_cb == NULL) {
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) || callback.log == NULL) {
+        return;
+    }
+    switch (state) {
+    case LR_DIAGNOSTIC_EXECUTION_ERROR:
+        callback.log(RETRO_LOG_WARN,
+                     "schwaystation: runtime state=execution-error status=%s\n",
+                     schway_status_string((schway_status)detail));
+        break;
+    case LR_DIAGNOSTIC_EXECUTION_STOP:
+        callback.log(RETRO_LOG_WARN,
+                     "schwaystation: runtime state=execution-stop reason=%s\n",
+                     lr_stop_name(detail));
+        break;
+    case LR_DIAGNOSTIC_VIDEO_RETRIEVE:
+        callback.log(RETRO_LOG_WARN,
+                     "schwaystation: runtime state=video-error stage=retrieve status=%s\n",
+                     schway_status_string((schway_status)detail));
+        break;
+    case LR_DIAGNOSTIC_VIDEO_VALIDATE:
+        callback.log(RETRO_LOG_WARN,
+                     "schwaystation: runtime state=video-error stage=validate\n");
+        break;
+    case LR_DIAGNOSTIC_VIDEO_CONVERT:
+        callback.log(RETRO_LOG_WARN,
+                     "schwaystation: runtime state=video-error stage=convert\n");
+        break;
+    case LR_DIAGNOSTIC_DISPLAY_DISABLED:
+        callback.log(RETRO_LOG_INFO,
+                     "schwaystation: runtime state=display-disabled output=black-frame\n");
+        break;
+    case LR_DIAGNOSTIC_VIDEO_DELIVERED:
+        callback.log(RETRO_LOG_INFO,
+                     "schwaystation: runtime state=video-delivered\n");
+        break;
+    case LR_DIAGNOSTIC_VIDEO_CALLBACK_MISSING:
+        callback.log(RETRO_LOG_WARN,
+                     "schwaystation: runtime state=video-callback-missing\n");
+        break;
+    default:
+        return;
+    }
+    lr_frame_diagnostic_state = state;
+    lr_frame_diagnostic_detail = detail;
 }
 
 static void lr_log_region_disagreement(const schway__region_resolution *resolution,
@@ -2021,6 +2170,9 @@ void retro_run(void)
     schway_video video;
     schway_run_result result;
     unsigned gun_source;
+    schway_status run_status;
+    schway_status video_status;
+    int converted;
 
     if (input_poll_cb != NULL) {
         input_poll_cb();
@@ -2036,8 +2188,38 @@ void retro_run(void)
     }
     memset(&result, 0, sizeof result);
     result.size = (uint32_t)sizeof result;
-    if (schway_run_frame(inst, &result) != SCHWAY_STATUS_OK) {
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_RUN_ERROR) {
+        run_status = SCHWAY_STATUS_ERR_ARGUMENT;
+    } else {
+        run_status = schway_run_frame(inst, &result);
+    }
+    if (run_status == SCHWAY_STATUS_OK &&
+        lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_RUN_STOP) {
+        result.stop = SCHWAY_STOP_FAULT;
+    }
+    /* Apply test-only scanout controls after the guest frame so the retrieved frame observes them. */
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_DISPLAY_OFF) {
+        (void)lr_test_write(0x1F801814u, 4u, 0x03000001u);
+    } else if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_DISPLAY_ON) {
+        (void)lr_test_write(0x1F801814u, 4u, 0x03000000u);
+    }
+#else
+    run_status = schway_run_frame(inst, &result);
+#endif
+    if (run_status != SCHWAY_STATUS_OK) {
+        lr_log_frame_diagnostic(LR_DIAGNOSTIC_EXECUTION_ERROR, (uint32_t)run_status);
         return;
+    }
+    if (result.stop != SCHWAY_STOP_FRAME && result.stop != SCHWAY_STOP_HOOK) {
+        /* The host is told the call stopped early. A budget stop still shows
+           the scanout it reached and the audio it queued, so the host's frame
+           and input accounting stays one call to one frame; a fault leaves
+           nothing to deliver. */
+        lr_log_frame_diagnostic(LR_DIAGNOSTIC_EXECUTION_STOP, result.stop);
+        if (result.stop == SCHWAY_STOP_FAULT) {
+            return;
+        }
     }
     for (unsigned port = 0u; port < 2u; port++) {
         uint8_t small = (uint8_t)(result.rumble[port] & 0xFFu);
@@ -2047,10 +2229,40 @@ void retro_run(void)
     }
     memset(&video, 0, sizeof video);
     video.size = (uint32_t)sizeof video;
-    if (schway_get_video(inst, &video) != SCHWAY_STATUS_OK ||
-        !schway_host_video_valid(&video) || video.width > LR_MAX_W ||
-        video.height > LR_MAX_H_PAL ||
-        !schway_host_xrgb8888_frame(&video, pixels, video.width)) {
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_VIDEO_GET_ERROR) {
+        video_status = SCHWAY_STATUS_ERR_ARGUMENT;
+    } else {
+        video_status = schway_get_video(inst, &video);
+    }
+#else
+    video_status = schway_get_video(inst, &video);
+#endif
+    if (video_status != SCHWAY_STATUS_OK) {
+        lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_RETRIEVE, (uint32_t)video_status);
+        return;
+    }
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_VIDEO_INVALID) {
+        video.width = 0u;
+    }
+#endif
+    if (!schway_host_video_valid(&video) || video.width > LR_MAX_W ||
+        video.height > LR_MAX_H_PAL) {
+        lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_VALIDATE, 0u);
+        return;
+    }
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    if (lr_test_diagnostics_mode == LR_TEST_DIAGNOSTICS_VIDEO_CONVERSION_ERROR) {
+        converted = 0;
+    } else {
+        converted = schway_host_xrgb8888_frame(&video, pixels, video.width);
+    }
+#else
+    converted = schway_host_xrgb8888_frame(&video, pixels, video.width);
+#endif
+    if (!converted) {
+        lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_CONVERT, 0u);
         return;
     }
     if ((video.width != geometry_width || video.height != geometry_height) && env_cb != NULL) {
@@ -2069,6 +2281,13 @@ void retro_run(void)
         video_cb(pixels, video.width, video.height, (size_t)video.width * sizeof pixels[0]);
     }
     lr_audio();
+    if (video_cb != NULL) {
+        lr_log_frame_diagnostic(video.enabled == 0u ? LR_DIAGNOSTIC_DISPLAY_DISABLED
+                                                    : LR_DIAGNOSTIC_VIDEO_DELIVERED,
+                                0u);
+    } else {
+        lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_CALLBACK_MISSING, 0u);
+    }
 }
 
 static void lr_state_put_u16(uint8_t *bytes, uint16_t value)
@@ -2326,12 +2545,17 @@ bool retro_load_game(const struct retro_game_info *game)
     char card_paths[LR_CARD_ENDPOINT_COUNT][LR_CARD_PATH_CAP];
     int have_card_paths = 0;
     int disc_mode = 0;
+    int region_overridden = 0;
+    int disc_probe_attempted = 0;
+    schway_host_disc_probe_status disc_probe_status = SCHWAY_HOST_DISC_PROBE_UNSUPPORTED;
     int fast_boot = lr_option_fast_boot();
     int disc_boot_exe_eligible = 0;
     uint32_t exe_licence_area = SCHWAY_LICENCE_NONE;
     uint32_t disc_licence_area = SCHWAY_LICENCE_NONE;
+    uint32_t selected_board;
     char identity_serial[16] = "";
 
+    lr_reset_frame_diagnostic();
     memset(card_paths, 0, sizeof card_paths);
 
     lr_acquire_rumble();
@@ -2395,8 +2619,12 @@ bool retro_load_game(const struct retro_game_info *game)
                                            prepared_discs[initial_disc_index], 0u)
                                      : game->path;
         memset(&identity, 0, sizeof identity);
-        if (probe_path != NULL && schway__disc_probe_region(probe_path, &identity) ==
-            SCHWAY_HOST_DISC_PROBE_OK) {
+        if (probe_path != NULL) {
+            disc_probe_attempted = 1;
+            disc_probe_status = schway__disc_probe_region(probe_path, &identity);
+        }
+        if (disc_probe_attempted != 0 &&
+            disc_probe_status == SCHWAY_HOST_DISC_PROBE_OK) {
             memcpy(identity_serial, identity.serial, sizeof identity_serial);
             identity_serial[sizeof identity_serial - 1u] = '\0';
             disc_licence_area = identity.licence_area;
@@ -2424,7 +2652,9 @@ bool retro_load_game(const struct retro_game_info *game)
     }
     schway__region_resolution region_resolution = schway__region_resolve(
         identity_serial, disc_licence_area, exe_licence_area);
-    uint32_t selected_region = lr_option_region(region_resolution.region);
+    uint32_t selected_region = lr_option_region(region_resolution.region,
+                                                &region_overridden);
+    selected_board = lr_option_board();
     lr_log_region_disagreement(&region_resolution, selected_region);
     if (env_cb == NULL || !env_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
         free(exe);
@@ -2432,7 +2662,7 @@ bool retro_load_game(const struct retro_game_info *game)
         lr_disc_close_set(prepared_discs, prepared_count);
         return false;
     }
-    if (!lr_create(selected_region, lr_option_board(),
+    if (!lr_create(selected_region, selected_board,
                    disc_mode != 0 ? SCHWAY_PROFILE_CD_LICENSED : 0u,
                    fast_boot && disc_mode)) {
         free(exe);
@@ -2488,6 +2718,11 @@ bool retro_load_game(const struct retro_game_info *game)
     }
     lr_apply_multitap_options();
     lr_memory_map_register();
+    lr_log_content_profile(selected_region,
+                           lr_region_source(&region_resolution, region_overridden),
+                           disc_probe_attempted == 0 ? "not-attempted" :
+                               disc_probe_status == SCHWAY_HOST_DISC_PROBE_OK ? "ok" : "failed",
+                           selected_board);
     return true;
 }
 
@@ -2633,6 +2868,16 @@ static int lr_test_write(uint32_t address, uint32_t width, uint32_t value)
 {
     uint32_t cycles = 0u;
     return inst != NULL && schway__bus_write(inst, address, width, value, &cycles) == 0u;
+}
+
+SCHWAYSTATION_TEST_EXPORT int RETRO_CALLCONV
+schway__libretro_test_diagnostics_mode(unsigned mode)
+{
+    if (mode > LR_TEST_DIAGNOSTICS_DISPLAY_ON || inst == NULL) {
+        return 0;
+    }
+    lr_test_diagnostics_mode = mode;
+    return 1;
 }
 
 static int lr_test_read(uint32_t address, uint32_t width, uint32_t *value)

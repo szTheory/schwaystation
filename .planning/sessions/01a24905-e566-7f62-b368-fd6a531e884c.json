@@ -1,0 +1,8 @@
+{
+  "session_id": "01a24905-e566-7f62-b368-fd6a531e884c",
+  "role": null,
+  "role_id": null,
+  "stopped_at": "Paused at Phase 19 Plan 43 Task 1 of 3: resume after the CUA host exposes a supported project-app process/window binding; run the owned fixture first.",
+  "last_session": "2026-12-08T23:13:54.049Z",
+  "resume_file": null
+}

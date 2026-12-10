@@ -230,7 +230,7 @@ static void moves(void)
     /* The read is real: an address no device answers is a bus error (ExcCode
        7) that carries no BadVaddr, and the data register keeps its value. */
     inst = make(SR_CU2);
-    inst->cpu.r[1] = 0xBF000000u;
+    inst->cpu.r[1] = 0xBF900000u;
     schway__gte_write(&inst->gte, 0u, 0x1234u);
     run_word(inst, CODE, LWC2_WORD(1u, 0u, 0u));
     CHECK_EQ_U64(exc_code(inst), 0x07u);

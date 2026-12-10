@@ -340,9 +340,9 @@ static void case_short_run(void)
     schway_destroy(inst);
 }
 
-/* A load from 1F000000h, the first expansion region, which answers nothing. */
+/* A load from 1F900000h, an unassigned physical region. */
 static const uint32_t program_unmapped[] = {
-    0x3C081F00u, /* lui t0, 1F00h */
+    0x3C081F90u, /* lui t0, 1F90h */
     0x8D090000u, /* lw  t1, 0(t0) */
     0x00000000u, /* nop */
 };
@@ -388,8 +388,8 @@ static void case_last_is_fault(void)
     CHECK_EQ_HEX(t.pc, TEXT + 4u);
     schway_trace rd = get(inst, n - 2u);
     CHECK_EQ_U64(rd.event, SCHWAY_TRACE_RD);
-    CHECK_EQ_HEX(rd.addr, 0x1F000000u);
-    CHECK_EQ_U64(rd.device, SCHWAY_DEVICE_EXP1);
+    CHECK_EQ_HEX(rd.addr, 0x1F900000u);
+    CHECK_EQ_U64(rd.device, SCHWAY_DEVICE_UNMAPPED);
     schway_trace last = get(inst, n - 1u);
     CHECK_EQ_U64(last.event, SCHWAY_TRACE_FAULT);
     CHECK_EQ_U64(last.value, f.kind);
@@ -509,7 +509,7 @@ static const uint32_t program_mixed[] = {
     0xAD090000u, /* sw    t1, 0(t0) */
     0x8D0A0000u, /* lw    t2, 0(t0) */
     0x00000000u, /* nop */
-    0x3C0B1F00u, /* lui   t3, 1F00h */
+    0x3C0B1F90u, /* lui   t3, 1F90h */
     0x8D6C0000u, /* lw    t4, 0(t3) */
     0x00000000u, /* nop */
     0x08004008u, /* j     80010020h */

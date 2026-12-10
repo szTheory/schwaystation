@@ -78,10 +78,15 @@ Release added 24 minutes 25 seconds to the observed release duration. The eviden
 the completed [artifact-reuse review](../.planning/todos/completed/050-release-ci-artifact-reuse.md). Do not
 repeat a green full suite for bookkeeping when exact-head evidence already covers the unchanged checks.
 
-When Release Please pushes generated metadata to `main`, Main CI skips its heavy matrix only for the App actor and
-an exact diff containing modifications to `.release-please-manifest.json`, `CHANGELOG.md` and `version.txt`.
-The lightweight checks and required roll-up still run. Release CI keeps the full build, test and artifact matrix on
-that same commit; any other actor or changed path keeps Main CI on its full route.
+For a direct push to `main`, Main CI skips duplicate matrix jobs only when the `changes` job has successfully
+classified the exact commit and `main-ci-proof.sh` verifies a successful full PR run for that same tree. The proof
+is tied to the PR head, merge base and merge tree, run and attempt, successful conclusion, and complete required
+job set. Main still runs its classifier/preflight, hygiene and required roll-up. Every other Main push, including
+documentation-only and release-metadata changes, runs the full matrix. Missing, failed or ambiguous classifier,
+artifact or API evidence also selects the full matrix. A called Release workflow retains its own full matrix and
+does not consume the Main shortcut. Duplicate Main runs therefore are not comparable to full PR matrices and do
+not establish a speedup. The hosted artifact and permission handoff can only be confirmed by GitHub Actions; an
+`act --dryrun` checks routing without populating proof outputs.
 
 Before pushing a changed head, run the relevant local configure/build/test paths and the cheapest consistency
 checks for selectors, inventories, workflow/artifact wiring and budget totals. Use `act` when it exercises a
