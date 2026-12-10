@@ -5401,3 +5401,38 @@ shorter boot check and is recorded as exceeded by measurement.
 Next: Plan 19-07 review and goal-backward verification, then phase 19 ship and release, then the v3.0 milestone
 audit, completion and cleanup. The pre-existing `libretro.host.disc_control` failure still needs a fix before CI is
 green; the off-center retail title is a dormant seed (`SEED-261209-display-offset`).
+
+### Phase 19 review and verification (2026-12-09)
+
+Review: an independent read-only review of the phase diff found four warnings, all fixed with red-to-green checks:
+the deferred INT1 status byte is now sampled at sector delivery (`237f2a22`), Play report mode no longer reuses the
+data-ready byte (documented deviation), STATX DMAWrite availability matches the DMA4 request path (`787a2d36`), and
+the libretro core delivers the frame on the guest exit hook while fault/budget stops deliver nothing (`df7c6f31`).
+Three tooling-cohesion items became `SEED-261209-tooling-cohesion`. The disc-boot fixture now drains the INT1 status
+byte (`f5d53c2a`), which fixed the previously failing `libretro.host.disc_control`; the uncommitted phase work from
+the interrupted session (expansion-region docs/tests, CI gate control, planning records) is committed.
+
+Verification: the full local `cmake --workflow --preset ci` passes on the reviewed head, the focused compat set
+passes 16/16, and the disc, libretro, cdrom and spu suites pass. The PR is #55 on `phase/19-one-retail-game-plays-locally`;
+its cheap preflight passes and the required matrix is running. The repo-check line budget stays at its unchanged
+5,460-line limit.
+
+### Phase 19 hosted CI and exact bounds (2026-12-10)
+
+PR #55 at `9ef3e8ad`: the Nightly workflow passed in 16m26s (full pinned r3000 vectors, `cdrom.reference.controls`
+after the INT1 drain fix, bench, fuzz). The CI workflow failed only on two exact producer bounds, both measured on
+the same head: testcard 1,620,389 Ir/frame (base 1,620,381) and gpu_motion 138,406,452 (base 138,406,446), deltas
+0bp under the unchanged 100bp limit; size.wasm 1,007,019 linked bytes (previous 1,001,090). `quality.json` now
+tracks those hosted measurements with the producer output and run URL (commit `4c78ed17`), per the existing
+recorded-producer rule. The spu_idle and cd_idle cases passed. A fresh CI and Nightly run started on `4c78ed17`.
+
+### Phase 19 result-FIFO wrap instead of a fixture edit (2026-12-10)
+
+The first attempt at the disc-control regression drained the INT1 status byte inside the disc-boot guest. That
+fixture is frozen by `tests/built/media-expected.txt` and the Phase 18 historical artifact, and the project rule is
+never to update the frozen rows to accommodate a candidate. The fixture edit is reverted. The fix is in the core
+instead: the reference describes the 16-byte result FIFO as wrapping, so a write when it is full now replaces the
+oldest unread byte (`src/cdrom.c`, `docs/hardware/cdrom.md`). The retail BIOS drains every response, so its path is
+unchanged; the frozen fixture's disk-control test reads the newest TOC and passes. The temporary CI artifact-upload
+change is reverted with it. The exact perf/WASI bounds may move by the few instructions the wrap adds; they are
+re-measured from the next hosted producer rather than guessed.

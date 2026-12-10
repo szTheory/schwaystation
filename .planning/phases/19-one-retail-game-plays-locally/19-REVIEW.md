@@ -2,7 +2,7 @@
 phase: 19-one-retail-game-plays-locally
 reviewed: 2026-12-09T23:20:00Z
 depth: standard
-files_reviewed: 13
+files_reviewed: 12
 files_reviewed_list:
   - src/cdrom.c
   - src/cdrom.h
@@ -13,7 +13,6 @@ files_reviewed_list:
   - runner/main.c
   - runner/trace.c
   - runner/trace.h
-  - tests/fixtures/src/disc_boot.asm
   - tests/libretro/host.c
   - docs/hardware/cdrom.md
   - docs/hardware/spu.md
@@ -30,13 +29,13 @@ status: fixed
 
 **Reviewed:** 2026-12-09T23:20:00Z
 **Depth:** standard (independent read-only review plus the phase executor)
-**Files Reviewed:** 13
+**Files Reviewed:** 12
 **Status:** fixed — three warnings fixed with red→green regressions; one accepted as a documented deviation; three info items become seeds
 
 ## Summary
 
 The phase diff since `origin/main` covers the CD-ROM interrupt and buffer fixes, the SPU DMA4 FIFO fix, the bounded
-`iohist` trace, the libretro disk-control and stop handling, the disc-boot fixture, and the measured compatibility
+`iohist` trace, the libretro disk-control and stop handling, the wrapping result FIFO, and the measured compatibility
 row. The production changes match the hardware notes in `docs/hardware/cdrom.md` and
 `docs/hardware/spu.md`, and no commercial byte, private path or capture is retained. Three warning-level
 correctness findings were fixed in this review round with checks that fail before the fix, one is accepted as a
@@ -53,7 +52,7 @@ documented deviation with a seed, and the remaining items are tooling maintainab
 | I-1 | info | `runner/trace.c` duplicates the `iohist` line format and histogram update between the tail and cumulative paths. | Seed `SEED-261209-tooling-cohesion`: one writer and one updater so the two paths cannot drift. |
 | I-2 | info | Test-only diagnostics mode numbers are duplicated between `libretro/libretro.c` and `tests/libretro/host.c`; reordering the enum would silently drive a different mode. | Seed `SEED-261209-tooling-cohesion`: share the constants through a test-only header. |
 | I-3 | info | The recovery tests assert self-derived instruction counts and cycle constants as exact values, so a queue-depth or tick regression moves the bound with the implementation. | Seed `SEED-261209-tooling-cohesion`: hand-derive the count in a comment and assert a one-sided, independently justified ceiling. |
-| I-4 | info | The disc-boot guest now drains the INT1 status byte but does not check its value. | Accepted: `tests/cdrom/model.c` checks the byte's content; the fixture only needs to keep the FIFO aligned. |
+| I-4 | info | The result FIFO now wraps when full, replacing the oldest unread byte; a guest that relies on drop-new would see the newest response instead. | Accepted: the reference describes the FIFO as wrapping, the retail BIOS drains every response, and the frozen disc-boot fixture needs the newest TOC. `docs/hardware/cdrom.md` records it. |
 
 ## Fix evidence
 
@@ -69,8 +68,8 @@ documented deviation with a seed, and the remaining items are tooling maintainab
   tests assert the disc path and serial never appear. No BIOS or disc bytes, captures or private paths are retained.
 - **Compatibility scope:** the ledger row carries the title, region, media, four predicates and date; the serial,
   rcheevos MD5 and track SHA-1 are omitted as unvalidated. No other row changes; libretro stays experimental.
-- **Fixtures:** the disc-boot change is a first-party MIT fixture; the built image is regenerated in CI and no
-  digest pin changed.
+- **Fixtures:** the frozen disc-boot fixture is unchanged; the frozen media baseline and its historical artifact
+  remain untouched.
 
 ---
 

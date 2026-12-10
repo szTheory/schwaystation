@@ -53,12 +53,18 @@ static void update_irq(schway *inst)
     }
 }
 
+/* The result FIFO is circular: a write when it is full replaces the oldest
+   unread byte, so a guest that does not drain it still sees the newest
+   response rather than a stale one (docs/hardware/cdrom.md, result FIFO;
+   SCM.02 "padded with 00h then wrapping"). */
 static void push_result(struct schway__cdrom *cd, uint8_t value)
 {
+    uint32_t tail = (cd->result_head + cd->result_count) % SCHWAY__CDROM_FIFO_CAP;
+    cd->result[tail] = value;
     if (cd->result_count < SCHWAY__CDROM_FIFO_CAP) {
-        uint32_t tail = (cd->result_head + cd->result_count) % SCHWAY__CDROM_FIFO_CAP;
-        cd->result[tail] = value;
         cd->result_count++;
+    } else {
+        cd->result_head = (cd->result_head + 1u) % SCHWAY__CDROM_FIFO_CAP;
     }
 }
 

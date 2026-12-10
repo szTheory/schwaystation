@@ -572,9 +572,6 @@ jobs:
             build/${{ matrix.preset }}/commit.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        # The hashes document what this leg produced even when a fixture test
-        # fails, so a baseline re-pin can use this run's own artifact.
-        if: always()
         with:
           name: hashes-${{ matrix.os }}-${{ matrix.arch }}
           path: build/${{ matrix.preset }}/hashes.txt
