@@ -223,10 +223,6 @@ dma_wait:
   and t0, t0, t1
   bne t0, zero, dma_wait
   nop
-  ; INT1 carries the drive-status byte; read it before acknowledging, as a
-  ; real driver does, so the result FIFO does not fill and drop later answers.
-  sb zero, 0(s0)
-  lbu t0, 1(s0)
   jal cd_ack1
   nop
   addiu s7, s7, 1
@@ -454,9 +450,6 @@ str_dma_wait:
   and t0, t0, t1
   bne t0, zero, str_dma_wait
   nop
-  ; INT1 carries the drive-status byte; read it before acknowledging.
-  sb zero, 0(s0)
-  lbu t0, 1(s0)
   jal cd_ack1
   nop
   addiu s7, s7, 1
