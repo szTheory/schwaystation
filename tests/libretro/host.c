@@ -5284,7 +5284,9 @@ static void test_content_boot(const char *playlist_path,
     bios_option_value = "missing.bin";
     game.path = playlist_path;
     video_before = video_calls;
+    log_message[0] = '\0';
     CHECK_EQ_U64(p_load_game(&game), 0u);
+    CHECK(strstr(log_message, "schwaystation: content load failed: BIOS image could not be read") != NULL);
     CHECK_EQ_U64(p_serialize_size(), 0u);
     CHECK_EQ_U64(video_calls, video_before);
 
@@ -5690,7 +5692,14 @@ static int test_pbp_rejection_unchanged(const char *path, uint32_t want_status,
     char current_path[4096];
     memset(&game, 0, sizeof game);
     game.path = path;
+    log_message[0] = '\0';
     CHECK_EQ_U64(p_load_game(&game), 0u);
+    /* The refusal names the reader's own reason, so an unsupported layout can
+       be told apart from a malformed file from the frontend log alone. */
+    CHECK(strstr(log_message, "schwaystation: content load failed: ") != NULL);
+    CHECK(strstr(log_message, want_status == SCHWAY_DISC_IMAGE_UNSUPPORTED
+                                 ? "PBP layout is unsupported"
+                                 : "PBP metadata is invalid") != NULL);
     memset(&error, 0, sizeof error);
     error.size = (uint32_t)sizeof error;
     CHECK_EQ_U64(schway_disc_image_open(path, &image, &error), want_status);
