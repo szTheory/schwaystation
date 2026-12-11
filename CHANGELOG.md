@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/szTheory/schwaystation/compare/v0.19.0...v0.19.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **libretro:** name the reason a content load fails ([#58](https://github.com/szTheory/schwaystation/issues/58)) ([242f0a3](https://github.com/szTheory/schwaystation/commit/242f0a390a7bc7b8b4726806f5e644106e35a792))
+
 ## [0.19.0](https://github.com/szTheory/schwaystation/compare/v0.18.0...v0.19.0) (2026-12-10)
 
 
