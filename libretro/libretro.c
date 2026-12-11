@@ -421,6 +421,23 @@ static int lr_disc_path_supported(const char *path)
            ;
 }
 
+/* A refused content load reaches the frontend with the reader's own reason, so
+   an unsupported layout can be told apart from a malformed file. The message
+   is a fixed reason from the reader, never a path or content byte. */
+static void lr_log_load_failure(const char *reason)
+{
+    struct retro_log_callback callback;
+    if (env_cb == NULL) {
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) || callback.log == NULL) {
+        return;
+    }
+    callback.log(RETRO_LOG_ERROR, "schwaystation: content load failed: %s\n",
+                 reason != NULL && reason[0] != '\0' ? reason : "unknown reason");
+}
+
 static schway_disc_image *lr_disc_open_one(const char *path)
 {
     schway_disc_image *image = NULL;
@@ -429,6 +446,7 @@ static schway_disc_image *lr_disc_open_one(const char *path)
     error.size = (uint32_t)sizeof error;
     if (path == NULL || schway_disc_image_open(path, &image, &error) != SCHWAY_DISC_IMAGE_OK ||
         image == NULL || schway_disc_image_count(image) != 1u) {
+        lr_log_load_failure(error.message);
         schway_disc_image_close(image);
         return NULL;
     }
@@ -450,6 +468,7 @@ static int lr_disc_open_set(const char *path, schway_disc_image **images, unsign
     memset(&error, 0, sizeof error);
     error.size = (uint32_t)sizeof error;
     if (schway_disc_image_open(path, &root, &error) != SCHWAY_DISC_IMAGE_OK || root == NULL) {
+        lr_log_load_failure(error.message);
         goto done;
     }
     unsigned image_count = schway_disc_image_count(root);
@@ -2565,11 +2584,13 @@ bool retro_load_game(const struct retro_game_info *game)
         if (lr_is_exe_path(game->path)) {
             exe = lr_read_exe(game->path, &exe_size);
             if (exe == NULL) {
+                lr_log_load_failure("PS-X EXE could not be read");
                 return false;
             }
             memset(&exe_info, 0, sizeof exe_info);
             exe_info.size = (uint32_t)sizeof exe_info;
             if (schway_probe_exe(exe, exe_size, &exe_info) != SCHWAY_STATUS_OK) {
+                lr_log_load_failure("PS-X EXE is invalid");
                 free(exe);
                 return false;
             }
@@ -2581,8 +2602,11 @@ bool retro_load_game(const struct retro_game_info *game)
                 bios_name = "openbios-fast.bin";
             }
             bios = lr_read_bios(bios_name, &bios_size);
-            if (bios == NULL || !lr_disc_open_set(game->path, prepared_discs,
-                                                   &prepared_count)) {
+            if (bios == NULL) {
+                lr_log_load_failure("BIOS image could not be read");
+                return false;
+            }
+            if (!lr_disc_open_set(game->path, prepared_discs, &prepared_count)) {
                 free(bios);
                 lr_disc_close_set(prepared_discs, prepared_count);
                 return false;
@@ -2607,6 +2631,7 @@ bool retro_load_game(const struct retro_game_info *game)
         if (strcmp(bios_name, "none") != 0) {
             bios = lr_read_bios(bios_name, &bios_size);
             if (bios == NULL) {
+                lr_log_load_failure("BIOS image could not be read");
                 return false;
             }
         }
