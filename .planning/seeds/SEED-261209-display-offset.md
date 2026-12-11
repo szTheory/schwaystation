@@ -31,6 +31,14 @@ exactly the kind of human-visible seam the milestone exists to surface.
 - The owner also noted the FMV playing very fast; that pass was intentionally unthrottled (vsync and audio sync
   off), so it is not evidence of a timing defect.
 
+## Steam Deck smoke evidence (2026-12-11, v0.19.0)
+
+The owner's Deck pass widened the pattern. The **BIOS itself** is clipped at the bottom and off-center on Point
+Blank 3, Pool Hustler, Revolution X, Ridge Racer and Actua Pool, and Actua Pool's Mirage logo is cut off at the
+bottom. Point Blank 3's title screen is clipped and flashes black; Pool Hustler's title and menu are clipped while
+its table is centered; Revolution X's title is off-center. A clipped BIOS across unrelated titles points at the
+core's display-area crop (or the vertical range) rather than per-game behavior.
+
 ## What This Does Not Establish
 
 Whether the shift comes from the display-start offset, the horizontal range, the host's integer scaling, or a
