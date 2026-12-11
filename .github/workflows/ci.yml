@@ -580,7 +580,7 @@ jobs:
       - name: RetroArch host integration
         if: matrix.os == 'macos' && matrix.arch == 'arm64'
         uses: ./tests/retroarch
-        timeout-minutes: 5  # 5-minute floor; 2 x 101 s = 4 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
+        timeout-minutes: 9  # 2 x 250 s = 8.3 min; slowest measured step 4m10s (Phase 18), 3m38s on run 48636104729
 
   asan:
     needs: [changes, openbios]
@@ -695,7 +695,7 @@ jobs:
       github.event_name != 'push' || github.ref != 'refs/heads/main')
     name: be32 (${{ matrix.shard }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 109 # 2 x 3243 s = 109 min (2 samples), slowest be32; [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
+    timeout-minutes: 157 # 2 x 4695 s = 156.5 min; slowest measured be32 (broad) 78m15s on run 48636104729
     strategy:
       fail-fast: false
       matrix:
