@@ -1,5 +1,17 @@
 # Project Milestones: schwaystation
 
+## v3.0 Prove a game plays (Shipped: 2026-12-10)
+
+**Phases completed:** 3 phases, 73 plans, 73 tasks
+
+**Key accomplishments:**
+- An owned homebrew disc boots, responds to input, moves and sounds in hosted RetroArch, with exact runner A/V parity (PLAY-01/02).
+- One retail title, Point Blank 3 (Europe), reached interactive gameplay in a local RetroArch session; the result is one exact-scope compatibility row and libretro remains experimental (RETAIL-01/COMPAT-04).
+- The CD-ROM fixes that unblocked the retail boot: the drive-status byte with INT1/INT4, the command latch during a pending interrupt, INT1-only data reads, the one-sector RDDATA replacement, the on-demand status byte and the wrapping result FIFO.
+- A measured CI and quality baseline with one proven compatibility improvement and current maintainer guidance (TUNE-07–11).
+- The frozen media baseline was re-pinned from a successful producer after the bus fix changed `exc_matrix.exe`; only that row changed.
+- Released as v0.19.0; the audit found no blocker and seeded the critical-path gate refresh and the retail-evidence cross-check.
+
 ## v2.0 The whole library (Shipped: 2026-11-26)
 
 **Phases completed:** 10 phases, 125 plans, 221 tasks

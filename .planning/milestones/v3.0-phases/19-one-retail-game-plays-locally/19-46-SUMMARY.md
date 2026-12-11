@@ -7,8 +7,8 @@ requires:
   - phase: 19-45
     provides: "The cumulative trace and GPU probe that localised the retail wait to the ReadN EOF sector"
 provides:
-  - "INT4 (data end) queued after a Mode 2 EOF/EOR sector's INT1, immediate and deferred"
-  - "Owned cdrom.int4_data_end regression covering EOF/EOR, a non-EOF control and the deferral case"
+  - "Superseded: the INT4 data-end queueing this plan added was reverted by cb07a8c9; a data read raises INT1 only"
+  - "Superseded: cdrom.int4_data_end no longer exists; the shipped contract is covered by cdrom.data_read_int1_only"
 affects: [RETAIL-01, COMPAT-04]
 actuals:
   tokens: 2653
@@ -29,19 +29,19 @@ key-files:
 requirements-completed: []
 coverage:
   - id: P46-int4-data-end
-    description: "A Mode 2 data sector whose submode sets EOF (bit 0) or EOR (bit 7) delivers INT4 data end after its INT1, in both the immediate and the one-pending deferred paths; a sector without either bit delivers only INT1."
+    description: "Superseded by cb07a8c9: a data read raises INT1 only and never INT4, matching the reference control; the shipped contract is covered by cdrom.data_read_int1_only."
     requirement: RETAIL-01
     verification:
       kind: unit
-      ref: "ctest --test-dir build/ci -R '^cdrom[.](int4_data_end|command|readtoc|post_getid_wait)$' exit 0"
+      ref: "ctest --test-dir build/ci -R '^cdrom[.](data_read_int1_only|command|readtoc|post_getid_wait)$' exit 0"
       status: pass
     human_judgment: false
   - id: P46-existing-cdrom-unchanged
-    description: "The other cdrom cases that share the same binary still pass after the sector interrupt change."
+    description: "The other cdrom cases that share the same binary still pass after the shipped sector interrupt change."
     requirement: COMPAT-04
     verification:
       kind: unit
-      ref: "ctest --test-dir build/ci -R '^cdrom[.](bounds|command|delivery|int4_data_end|post_getid_wait|profile[.]firmware|readtoc|region|sectors|timing)$' exit 0 (10/10)"
+      ref: "ctest --test-dir build/ci -R '^cdrom[.](bounds|command|data_read_int1_only|delivery|post_getid_wait|profile[.]firmware|readtoc|region|sectors|timing)$' exit 0"
       status: pass
     human_judgment: false
 duration: 2min
@@ -50,6 +50,11 @@ status: complete
 ---
 
 # Phase 19 Plan 46: CD-ROM INT4 data end Summary
+
+> **Superseded within the phase.** The INT4 queueing this plan added was reverted by `cb07a8c9` ("a data read
+> raises INT1 only, never INT4") after the reference control showed the shipped behavior was wrong. The record
+> below is the plan's historical account; the coverage rows point at the test that covers the shipped contract,
+> `cdrom.data_read_int1_only`. RETAIL-01's acceptance rests on the retail session, not on this plan.
 
 **Mode 2 EOF/EOR sectors now queue INT4 (data end) behind their INT1, immediate or deferred, so a ReadN stream can leave a file's final sector instead of re-seeking it forever**
 

@@ -42,7 +42,7 @@ precede this verification.
 | Nightly suite | `ctest --preset nightly` | exit 0 (includes the full pinned r3000 vectors and `cdrom.reference.controls`) |
 | Focused compatibility | `sh scripts/compat-doc.sh tests/compat/ledger.csv docs/compatibility.md --check` and the focused ctest set | 16/16 pass; docs fresh |
 | Diff hygiene | `git diff --check origin/main` | clean |
-| Hosted PR matrix | PR #55, run [48473851707](https://github.com/szTheory/schwaystation/actions/runs/48473851707) | pending at write time; see `19-CI-EFFICIENCY.md` for the final status |
+| Hosted PR matrix | PR #55, final head `b48e675a`: CI run [48636104729](https://github.com/szTheory/schwaystation/actions/runs/48636104729) and Nightly run [48635940393](https://github.com/szTheory/schwaystation/actions/runs/48635940393) | both success; every required job green, including `fixtures.disc.media_reproducible` on ubuntu-26.04 |
 
 ## Cleanup
 

@@ -5,6 +5,10 @@ planted: 2026-11-30
 planted_during: v3.0 phase 17
 trigger_when: before the next plan that relies on tools/gen_disc.py to prove XA source coverage
 scope: Correct XA output-frame accounting and add a truncation control without changing media payloads or hashes.
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261130-xaf: Count decoded XA audio frames in media coverage

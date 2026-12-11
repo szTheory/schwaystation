@@ -5,6 +5,10 @@ planted: 2026-12-01
 planted_during: v3.0 phase 18 plan 02
 trigger_when: before the next plan that changes the playable input oracle across direct and normal-disc runs
 scope: Share the schedule-derived gameplay expectation calculation without merging boot-specific checks.
+audit_acknowledged:
+  milestone: v3.0
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261201-ply: Keep playable runner expectations aligned

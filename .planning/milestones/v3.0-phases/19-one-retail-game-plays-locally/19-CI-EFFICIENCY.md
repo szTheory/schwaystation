@@ -37,8 +37,10 @@ assertion was removed, and the 100bp relative limit is unchanged.
 
 Run [48492576054](https://github.com/szTheory/schwaystation/actions/runs/48492576054) also confirmed the media
 reproducibility test still failed only because the fixture revert had not taken; the proper revert (`ec43722e`) keeps
-the frozen fixture and its historical baseline untouched. The final head is `f7ce0941`; its CI and Nightly runs are
-recorded in `19-VERIFICATION.md`.
+the frozen fixture and its historical baseline untouched. The final phase head is `b48e675a` (after the host frame-accounting fix and the media re-pin); its CI run
+[48636104729](https://github.com/szTheory/schwaystation/actions/runs/48636104729) and Nightly run
+[48635940393](https://github.com/szTheory/schwaystation/actions/runs/48635940393) both passed. The critical path was
+`be32 (broad)` at 78m15s; the media and build lanes were not the longest.
 
 ## Observations
 

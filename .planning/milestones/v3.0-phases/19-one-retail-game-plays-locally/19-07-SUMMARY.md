@@ -26,10 +26,8 @@ key-files:
     - src/cdrom_sector.c
     - src/cdrom.c
     - src/cdrom.h
-    - src/cdrom_state.c
     - src/spu.c
     - libretro/libretro.c
-    - tests/fixtures/src/disc_boot.asm
     - tests/cdrom/reference.c
     - tests/cdrom/model.c
     - tests/spu/model.c
@@ -64,8 +62,8 @@ coverage:
     requirement: RETAIL-01
     verification:
       kind: e2e
-      ref: "PR #55; Nightly run 48481194078 success; CI run 48481194092 (see 19-VERIFICATION.md)"
-      status: pending
+      ref: "PR #55 final head b48e675a: CI run 48636104729 and Nightly run 48635940393 both success (see 19-VERIFICATION.md)"
+      status: pass
     human_judgment: false
   - id: P07-compat-scope
     description: "One exact-scope row is recorded and every other combination stays unknown; libretro stays experimental."
