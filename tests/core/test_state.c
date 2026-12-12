@@ -16,6 +16,7 @@
 
 #define MAX_FIELDS 1024u
 #define H_FORMAT 8u
+#define H_BEHAVIOUR 12u
 #define H_TOTAL 16u
 #define H_BODY_CRC 20u
 #define JOY_DATA 0x1F801040u
@@ -736,6 +737,16 @@ static void test_rejects(void)
     put_le(bad + H_FORMAT, 5u, 4u);
     expect_refused("released revision-5 state", target, bad, n,
                    SCHWAY_STATUS_ERR_STATE_VERSION);
+
+    /* The behaviour word is compared exactly before any body byte is read. */
+    memcpy(bad, good, n);
+    put_le(bad + H_BEHAVIOUR, 20u, 4u);
+    expect_refused("behaviour revision 20", target, bad, n,
+                   SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
+    memcpy(bad, good, n);
+    put_le(bad + H_BEHAVIOUR, 22u, 4u);
+    expect_refused("behaviour revision 22", target, bad, n,
+                   SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
 
     memcpy(bad, good, n);
     bad[H_TOTAL] ^= 0x01u;

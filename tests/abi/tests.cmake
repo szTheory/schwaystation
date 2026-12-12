@@ -174,6 +174,16 @@ schway_warnings(schwaystation-test-api-v11)
 schway_add_test(NAME abi.api_v11 COMMAND schwaystation-test-api-v11
   LABELS abi portable TIMEOUT 10)
 
+# Fault prevented: the append-only behaviour status and the state options entry
+# points are added without a frozen caller that touches every new name.
+add_executable(schwaystation-test-api-v12 ${PROJECT_SOURCE_DIR}/tests/api/v12.c)
+target_link_libraries(schwaystation-test-api-v12 PRIVATE schwaystation::schwaystation)
+set_target_properties(schwaystation-test-api-v12 PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+schway_warnings(schwaystation-test-api-v12)
+schway_add_test(NAME abi.api_v12 COMMAND schwaystation-test-api-v12
+  LABELS abi portable TIMEOUT 10)
+
 # The public header compiles alone as C17 and as C++17 with warnings fatal.
 # Fault prevented: a header that only the core's own build, with its own
 # flags and language, can compile. C++ is enabled here only; an embedding

@@ -665,8 +665,8 @@ schway_save_state(inst, buf, n);
 schway_load_state(inst, buf, n);
 ```
 
-A state is the same bytes on every platform: a 20-byte header (magic, state format, total size, CRC-32 of the
-rest) and then every field, little-endian. Format 18 includes the CD-ROM controller, validated Q record, pending
+A state is the same bytes on every platform: a 24-byte header (magic, state format, behaviour
+revision, total size, CRC-32 of the rest) and then every field, little-endian. Format 18 includes the CD-ROM controller, validated Q record, pending
 and applied ATV matrices, XA-ADPCM predictor history, resampler history, both bounded CD input queues, the MDEC
 input halfword cursor, resumable coefficient scan, decoded color planes and staged color output alongside the SPU state.
 It also stores each card slot's PocketStation selection, flags and in-flight command parameters, plus bounded reserved
@@ -681,8 +681,11 @@ not the card image or its generation: those remain with the receiving instance, 
 write changes them. Older state formats return `SCHWAY_STATUS_ERR_STATE_VERSION`.
 
 The API version, state format and behavior revision are separate compatibility values. The current values are API
-v11, state format 21 and behavior revision 21: API versions track public header changes, state formats track the
-serialized layout, and behavior revisions track deterministic behavior and hash changes. API v6 introduced the
+v12, state format 22 and behavior revision 21: API versions track public header changes, state formats track the
+serialized layout, and behavior revisions track deterministic behavior and hash changes. A state is accepted only
+when its behavior revision matches exactly, so a state written by a different behavior revision returns
+`SCHWAY_STATUS_ERR_STATE_BEHAVIOUR` before any field applies; an older or unknown state format returns
+`SCHWAY_STATUS_ERR_STATE_VERSION`. API v6 introduced the
 host-supplied disc identity in the size-tagged descriptor.
 `schway_save_state` returns `SCHWAY_STATUS_ERR_BUFFER_TOO_SMALL` if `size` is below `schway_state_size`.
 `schway_load_state` checks the whole state before it changes anything:
@@ -691,6 +694,7 @@ host-supplied disc identity in the size-tagged descriptor.
 |--------|---------|
 | `SCHWAY_STATUS_ERR_STATE_MAGIC` | not a state |
 | `SCHWAY_STATUS_ERR_STATE_VERSION` | another state format |
+| `SCHWAY_STATUS_ERR_STATE_BEHAVIOUR` | the state was written by another behavior revision |
 | `SCHWAY_STATUS_ERR_STATE_CRC` | the bytes were changed |
 | `SCHWAY_STATUS_ERR_STATE_FIELD` | wrong size, a field out of range, or another region's state |
 | `SCHWAY_STATUS_ERR_STATE_DISC` | the state and currently attached disc have different or unavailable identities |
@@ -726,13 +730,14 @@ an unknown one included, and never `NULL`.
 built with), `abi`, `behaviour_revision` (raised when the same inputs give different frames, audio or states) and
 `state_format`.
 
-`SCHWAY_API_VERSION` is 11. A version only appends names or size-tagged fields, so a program built against an earlier header runs unchanged.
+`SCHWAY_API_VERSION` is 12. A version only appends names or size-tagged fields, so a program built against an earlier header runs unchanged.
 Version 3 added `SCHWAY_FAULT_DMA`; version 4 added read-only `schway_span` memory views, card loading and card
 generation queries, plus copied BIOS loading and SHA-256 reporting. Version 5 added the host-supplied disc and TOC
 callbacks, lid control, and disc swapping; version 6 appended disc identity; version 7 appended `disc_flags` to
 `schway_profile`; version 8 appended the board selection; version 9 adds the size-bounded multitap and
 controller-endpoint input fields; version 10 appends direct-port GunCon and Justifier input after the complete
-v9 prefix; version 11 appends `schway_write_ram` for host-written guest memory. A program that switches on the fault kind should treat a value it does not
+v9 prefix; version 11 appends `schway_write_ram` for host-written guest memory; version 12 appends
+`SCHWAY_STATUS_ERR_STATE_BEHAVIOUR`. A program that switches on the fault kind should treat a value it does not
 know as a fault it cannot name.
 
 ## The test card
