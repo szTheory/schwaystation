@@ -2499,7 +2499,7 @@ bool retro_unserialize(const void *data, size_t len)
         return false;
     }
     schway_status status = schway__state_load_diagnostic(
-        inst, bytes + core_offset, core_size, &core_diagnostic);
+        inst, bytes + core_offset, core_size, &core_diagnostic, 0u);
     if (status != SCHWAY_STATUS_OK) {
         lr_log_state_detail_rejection("load state", schway_status_string(status),
                                       &core_diagnostic);
