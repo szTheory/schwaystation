@@ -58,7 +58,8 @@ static void fixed_named(struct schway__state_io *io, const char *name, uint64_t 
 
 static void header_io(struct schway__state_io *io, uint32_t total)
 {
-    uint32_t format = SCHWAY__STATE_FORMAT;
+    uint32_t format = SCHWAY__STATE_FORMAT |
+                      (((io->flags & SCHWAY_STATE_INCLUDE_CARDS) != 0u) ? 0x80000000u : 0u);
     uint32_t behaviour = SCHWAY__BEHAVIOUR_REVISION;
     /* WRITE stores zero here; a host recomputes the CRC from the body. */
     uint32_t crc = 0u;
@@ -97,6 +98,34 @@ static void fault_io(struct schway__state_io *io, struct schway__fault *f)
     (void)schway__state_u32(io, name_fault_pc, &f->pc, 0u, UINT32_MAX);
     (void)schway__state_u32(io, name_fault_opcode, &f->opcode, 0u, UINT32_MAX);
     (void)schway__state_u32(io, name_fault_addr, &f->addr, 0u, UINT32_MAX);
+}
+
+/* The cards-included mode: the two primary memory cards' raw bytes and fresh
+   bits (bit 3 of the slot flags). Multitap sockets B-D and the generation
+   counters stay outside the bytes. APPLY sets bit 3 with an explicit mask so
+   every other flag bit stays with the receiver, then bumps both generations
+   so a host that persists cards writes the restored image. */
+static void cards_io(struct schway__state_io *io, schway *inst)
+{
+    if ((io->flags & SCHWAY_STATE_INCLUDE_CARDS) == 0u) {
+        return;
+    }
+    static const char bytes_name[2][18] = {
+        "card.slot1.bytes", "card.slot2.bytes"
+    };
+    static const char fresh_name[2][18] = {
+        "card.slot1.fresh", "card.slot2.fresh"
+    };
+    struct schway__card_slot *slot[2] = {&inst->card.slot[0], &inst->card.slot[4]};
+    for (uint32_t k = 0u; k < 2u; k++) {
+        uint32_t fresh = (slot[k]->flags >> 3) & 1u;
+        schway__state_block(io, bytes_name[k], slot[k]->bytes, SCHWAY__CARD_SIZE);
+        (void)schway__state_u32(io, fresh_name[k], &fresh, 0u, 1u);
+        if (io->mode == SCHWAY__STATE_APPLY) {
+            slot[k]->flags = (slot[k]->flags & ~0x08u) | (fresh << 3);
+            slot[k]->generation++;
+        }
+    }
 }
 
 static void body_io(struct schway__state_io *io, schway *inst)
@@ -152,6 +181,7 @@ static void body_io(struct schway__state_io *io, schway *inst)
     schway__pad_state_io(io, inst);
     schway__sio_state_io(io, inst, ticks);
     schway__card_state_io(io, inst);
+    cards_io(io, inst);
     schway__spu_state_io(io, inst, ticks);
     schway__cdrom_state_io(io, inst, ticks);
     schway__mdec_state_io(io, inst, ticks);
@@ -312,7 +342,9 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
     if (size < SCHWAY__STATE_HEADER_SIZE) {
         return SCHWAY_STATUS_ERR_STATE_FIELD;
     }
-    if (get_u32(b + H_FORMAT) != SCHWAY__STATE_FORMAT) {
+    if (get_u32(b + H_FORMAT) !=
+        (SCHWAY__STATE_FORMAT |
+         (((flags & SCHWAY_STATE_INCLUDE_CARDS) != 0u) ? 0x80000000u : 0u))) {
         return SCHWAY_STATUS_ERR_STATE_VERSION;
     }
     if (get_u32(b + H_BEHAVIOUR) != SCHWAY__BEHAVIOUR_REVISION) {

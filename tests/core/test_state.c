@@ -33,6 +33,13 @@ static uint8_t *before;
 static uint8_t *after;
 static uint8_t *stream; /* the visitor's own serialisation */
 static size_t state_cap;
+/* The cards-included mode is larger; these buffers follow its own size. */
+static uint8_t *cards_good;
+static uint8_t *cards_bad;
+static uint8_t *cards_before;
+static uint8_t *cards_after;
+static uint8_t *cards_stream;
+static size_t cards_cap;
 static struct schway__state_field fields[MAX_FIELDS];
 static uint32_t offset_of(const schway *inst, const char *name);
 static int field_record_matches(const schway *inst, const char *name, uint32_t width,
@@ -86,20 +93,40 @@ static schway *make_board(uint32_t region, uint32_t board, uint32_t gpu_v0)
     return inst;
 }
 
+/* The cards-included options the tests use for the larger buffers and walks. */
+static schway_state_options cards_options(void)
+{
+    schway_state_options options;
+    memset(&options, 0, sizeof options);
+    options.size = (uint32_t)sizeof options;
+    options.flags = SCHWAY_STATE_INCLUDE_CARDS;
+    return options;
+}
+
 /* Sizes the five buffers from a fresh instance. */
 static void bufs_init(void)
 {
     schway *probe = make(SCHWAY_REGION_NTSC_U);
+    schway_state_options options = cards_options();
     state_cap = schway_state_size(probe);
+    cards_cap = schway_state_size_with(probe, &options);
     schway_destroy(probe);
     CHECK(state_cap > SCHWAY__STATE_HEADER_SIZE);
+    CHECK(cards_cap > state_cap);
     good = (uint8_t *)malloc(state_cap);
     bad = (uint8_t *)malloc(state_cap);
     before = (uint8_t *)malloc(state_cap);
     after = (uint8_t *)malloc(state_cap);
     stream = (uint8_t *)malloc(state_cap);
+    cards_good = (uint8_t *)malloc(cards_cap);
+    cards_bad = (uint8_t *)malloc(cards_cap);
+    cards_before = (uint8_t *)malloc(cards_cap);
+    cards_after = (uint8_t *)malloc(cards_cap);
+    cards_stream = (uint8_t *)malloc(cards_cap);
     if (state_cap <= SCHWAY__STATE_HEADER_SIZE || good == NULL || bad == NULL ||
-        before == NULL || after == NULL || stream == NULL) {
+        before == NULL || after == NULL || stream == NULL || cards_good == NULL ||
+        cards_bad == NULL || cards_before == NULL || cards_after == NULL ||
+        cards_stream == NULL) {
         exit(1);
     }
 }
@@ -111,6 +138,11 @@ static void bufs_free(void)
     free(before);
     free(after);
     free(stream);
+    free(cards_good);
+    free(cards_bad);
+    free(cards_before);
+    free(cards_after);
+    free(cards_stream);
 }
 
 static void run_to(schway *inst, uint64_t frame)
@@ -172,6 +204,20 @@ static size_t save(const schway *inst, uint8_t *buf)
         exit(1);
     }
     CHECK_EQ_U64(schway_save_state(inst, buf, n), SCHWAY_STATUS_OK);
+    return n;
+}
+
+/* Saves with options into a buffer whose capacity came from the same options;
+   a cards-mode save is never written into the ordinary state_cap buffer. */
+static size_t save_with(const schway *inst, const schway_state_options *options,
+                        uint8_t *buf, size_t cap)
+{
+    size_t n = schway_state_size_with(inst, options);
+    CHECK(n > SCHWAY__STATE_HEADER_SIZE && n <= cap);
+    if (n <= SCHWAY__STATE_HEADER_SIZE || n > cap) {
+        exit(1);
+    }
+    CHECK_EQ_U64(schway_save_state_with(inst, options, buf, n), SCHWAY_STATUS_OK);
     return n;
 }
 
@@ -585,6 +631,79 @@ static void test_round_trip(void)
         CHECK_EQ_U64(reset->pad.data_index[endpoint], 0u);
     }
     schway_destroy(reset);
+
+    /* Cards-included mode: both primary cards' raw bytes and fresh bits
+       round-trip, both generations bump on load, the size delta is exactly
+       two 131,072-byte blocks plus two 4-byte fresh words, and an ordinary
+       state still excludes card bytes. */
+    {
+        static uint8_t image1[SCHWAY_MEMCARD_SIZE];
+        static uint8_t image2[SCHWAY_MEMCARD_SIZE];
+        static uint8_t untouched[SCHWAY_MEMCARD_SIZE];
+        for (size_t i = 0; i < SCHWAY_MEMCARD_SIZE; i++) {
+            image1[i] = (uint8_t)(i * 7u + 0x11u);
+            image2[i] = (uint8_t)(i * 13u + 0x80u);
+        }
+        memset(untouched, 0x3C, sizeof untouched);
+        schway_state_options options = cards_options();
+
+        schway *csrc = make(SCHWAY_REGION_NTSC_U);
+        CHECK_EQ_U64(schway_load_memcard(csrc, SCHWAY_CARD_SLOT_1, image1,
+                                         SCHWAY_MEMCARD_SIZE), SCHWAY_STATUS_OK);
+        CHECK_EQ_U64(schway_load_memcard(csrc, SCHWAY_CARD_SLOT_2, image2,
+                                         SCHWAY_MEMCARD_SIZE), SCHWAY_STATUS_OK);
+        run_to(csrc, 7u);
+        size_t ordinary = schway_state_size(csrc);
+        size_t cards = schway_state_size_with(csrc, &options);
+        CHECK_EQ_U64(cards, ordinary + 262152u);
+        CHECK(cards <= 4u * 1024u * 1024u);
+        size_t cn = save_with(csrc, &options, cards_good, cards_cap);
+        CHECK_EQ_U64(cn, cards);
+        uint32_t fresh1 = (csrc->card.slot[0].flags >> 3) & 1u;
+        uint32_t fresh2 = (csrc->card.slot[4].flags >> 3) & 1u;
+
+        schway *cdst = make(SCHWAY_REGION_NTSC_U);
+        run_to(cdst, 3u);
+        memset(cdst->card.slot[0].bytes, 0xAA, SCHWAY_MEMCARD_SIZE);
+        memset(cdst->card.slot[4].bytes, 0x55, SCHWAY_MEMCARD_SIZE);
+        cdst->card.slot[0].flags &= ~0x08u;
+        cdst->card.slot[4].flags &= ~0x08u;
+        uint64_t gen1 = cdst->card.slot[0].generation;
+        uint64_t gen2 = cdst->card.slot[4].generation;
+        CHECK_EQ_U64(schway_load_state_with(cdst, &options, cards_good, cn),
+                     SCHWAY_STATUS_OK);
+        CHECK(memcmp(cdst->card.slot[0].bytes, image1, SCHWAY_MEMCARD_SIZE) == 0);
+        CHECK(memcmp(cdst->card.slot[4].bytes, image2, SCHWAY_MEMCARD_SIZE) == 0);
+        CHECK_EQ_U64((cdst->card.slot[0].flags >> 3) & 1u, fresh1);
+        CHECK_EQ_U64((cdst->card.slot[4].flags >> 3) & 1u, fresh2);
+        CHECK_EQ_U64(cdst->card.slot[0].generation, gen1 + 1u);
+        CHECK_EQ_U64(cdst->card.slot[4].generation, gen2 + 1u);
+
+        for (uint32_t i = 0u; i < 10u; i++) {
+            CHECK_EQ_U64(schway_run_frame(csrc, NULL), SCHWAY_STATUS_OK);
+            CHECK_EQ_U64(schway_run_frame(cdst, NULL), SCHWAY_STATUS_OK);
+            size_t na = save_with(csrc, &options, cards_good, cards_cap);
+            size_t nb = save_with(cdst, &options, cards_after, cards_cap);
+            CHECK_EQ_U64(na, nb);
+            CHECK(na == nb && memcmp(cards_good, cards_after, na) == 0);
+        }
+
+        /* The ordinary save excludes card bytes: an ordinary load leaves the
+           receiver's card bytes and generations with the receiver. */
+        schway *orecv = make(SCHWAY_REGION_NTSC_U);
+        run_to(orecv, 2u);
+        memset(orecv->card.slot[0].bytes, 0x3C, SCHWAY_MEMCARD_SIZE);
+        orecv->card.slot[0].generation = 42u;
+        uint64_t recv_gen = orecv->card.slot[0].generation;
+        size_t on = save(csrc, good);
+        CHECK_EQ_U64(schway_load_state(orecv, good, on), SCHWAY_STATUS_OK);
+        CHECK(memcmp(orecv->card.slot[0].bytes, untouched, SCHWAY_MEMCARD_SIZE) == 0);
+        CHECK_EQ_U64(orecv->card.slot[0].generation, recv_gen);
+
+        schway_destroy(orecv);
+        schway_destroy(cdst);
+        schway_destroy(csrc);
+    }
 }
 
 /* Save, load, save: the same bytes. */
@@ -1034,6 +1153,11 @@ struct visit_ctx {
     size_t calls;
     int bad_width, bad_name, overflow;
     int saw_frame, saw_vram;
+    uint8_t *out;        /* serialisation target; NULL means stream */
+    size_t cap;          /* capacity of out */
+    const char *watch;   /* one field whose offset/count/width is captured */
+    size_t watch_offset;
+    uint32_t watch_count, watch_width;
     const char *names[MAX_FIELDS];
 };
 
@@ -1041,6 +1165,8 @@ static void on_field(void *user, const char *name, const void *data, uint32_t co
                      uint32_t width)
 {
     struct visit_ctx *c = (struct visit_ctx *)user;
+    uint8_t *out = c->out != NULL ? c->out : stream;
+    size_t cap = c->out != NULL ? c->cap : state_cap;
     if (c->calls < MAX_FIELDS) {
         c->names[c->calls] = name;
     }
@@ -1049,13 +1175,18 @@ static void on_field(void *user, const char *name, const void *data, uint32_t co
         c->bad_name = 1;
         return;
     }
+    if (c->watch != NULL && strcmp(name, c->watch) == 0) {
+        c->watch_offset = c->n;
+        c->watch_count = count;
+        c->watch_width = width;
+    }
     c->saw_frame |= strcmp(name, "instance.frame") == 0;
     c->saw_vram |= strcmp(name, "gpu.vram") == 0;
     if (width != 1u && width != 2u && width != 4u && width != 8u) {
         c->bad_width = 1;
         return;
     }
-    if ((size_t)count * width > state_cap - c->n) {
+    if ((size_t)count * width > cap - c->n) {
         c->overflow = 1;
         return;
     }
@@ -1075,7 +1206,7 @@ static void on_field(void *user, const char *name, const void *data, uint32_t co
         } else {
             memcpy(&v, p + 8u * (size_t)i, 8u);
         }
-        put_le(stream + c->n, v, width);
+        put_le(out + c->n, v, width);
         c->n += width;
     }
 }
