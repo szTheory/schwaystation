@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 20
 current_phase_name: Deterministic save state format and visitor
 status: executing
-stopped_at: Completed 20-01-PLAN.md
-last_updated: "2026-12-12T05:08:26.358Z"
+stopped_at: Completed 20-02-PLAN.md
+last_updated: "2026-12-12T05:13:40.118Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 20 execution started
-state_head: 86a3fa89be4c21e698d62ba6783ebcd7388f5c4d
+state_head: 04c477b68a59601c9f25f3d5079fc006bf0dba1f
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 20 (Deterministic save state format and visitor) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 20 execution started
 
@@ -74,6 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 20 P01 | 22min | 1 tasks | 10 files |
+| Phase 20 P02 | 15 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -86,6 +87,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - v4.0: BK2 and PJM are imports; the own text movie format is native. No speed-changing option enters the hashed path.
 - [Phase 20]: Behaviour-revision mismatch returns ERR_STATE_VERSION for now; plan 03 introduces ERR_STATE_BEHAVIOUR
 - [Phase 20]: VISIT passes header format, behaviour, total and a zero CRC as uint32_t locals; visitor offsets become absolute
+- [Phase 20]: Fork tests drain one 887-pair buffer per frame, asserting dropped == 0, so both instances start every compared frame with an empty audio ring
+- [Phase 20]: PCM is hashed as four little-endian bytes per pair, never a host-endian integer
 
 ### Pending Todos
 
@@ -106,6 +109,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T05:08:26.340Z
-Stopped at: Completed 20-01-PLAN.md
+Last session: 2026-12-12T05:13:40.102Z
+Stopped at: Completed 20-02-PLAN.md
 Resume file: None
