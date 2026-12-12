@@ -23,11 +23,14 @@
    covers every byte after it. */
 #define SCHWAY__STATE_HEADER_SIZE 24u
 
-/* The public options struct the _with entry points accept; its size tag must
-   cover every named field. */
+/* The public options struct the _with entry points accept. A released caller
+   passes the minimum size tag; a later field append grows the struct without
+   moving that minimum, so older callers keep working. */
 #define SCHWAY__STATE_OPTIONS_SIZE_FIRST 16u
-_Static_assert(sizeof(struct schway_state_options) == SCHWAY__STATE_OPTIONS_SIZE_FIRST,
-               "schway_state_options has the fixed size the validator checks");
+_Static_assert(SCHWAY__STATE_OPTIONS_SIZE_FIRST == 16u,
+               "the released options size tag stays 16 bytes across appends");
+_Static_assert(sizeof(struct schway_state_options) >= SCHWAY__STATE_OPTIONS_SIZE_FIRST,
+               "schway_state_options covers the released size tag");
 
 /* One field as RECORD reports it: offset from the start of the state, width
    of one value in bytes, number of values, and the inclusive range VALIDATE
