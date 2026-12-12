@@ -23,7 +23,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
   restores both 128 KB cards for TAS use.
 - [x] **STATE-05**: The public `schway_state_visit` walk exposes every field with a dotted path, and the core's
   save, load, size and hash paths use the same walk, so a field cannot exist in one and not the other.
-- [ ] **STATE-06**: The state stays under the 4,194,304-byte ceiling, and its measured size is recorded in
+- [x] **STATE-06**: The state stays under the 4,194,304-byte ceiling, and its measured size is recorded in
   `quality.json` from the hosted producer.
 
 ### libretro serialization
@@ -86,7 +86,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | STATE-03 | Phase 20 | Complete |
 | STATE-04 | Phase 20 | Complete |
 | STATE-05 | Phase 20 | Complete |
-| STATE-06 | Phase 20 | Pending |
+| STATE-06 | Phase 20 | Complete |
 | SERIAL-01 | Phase 21 | Pending |
 | SERIAL-02 | Phase 21 | Pending |
 | REWIND-01 | Phase 21 | Pending |

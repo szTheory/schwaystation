@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
-current_phase: 20
-current_phase_name: Deterministic save state format and visitor
-status: verifying
-stopped_at: Completed 20-05-PLAN.md; hosted quality.json reasons and phase verification pending
-last_updated: "2026-12-12T05:34:43.066Z"
+current_phase: 21
+current_phase_name: Hosts save, rewind and continue
+status: planning
+stopped_at: Phase 20 complete, ready to plan Phase 21
+last_updated: "2026-12-12T07:10:03.283Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 20 execution started
-state_head: b4736c57d797399e7485de2b3028d782af63131d
+last_activity_desc: Phase 20 complete, transitioned to Phase 21
+state_head: b8575a8dae0437a2e9f85a167de9109e02dff3ca
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 5
   completed_plans: 5
-  percent: 0
+  percent: 25
 ---
 
 # Project State
@@ -43,17 +43,17 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 20 (Deterministic save state format and visitor) — EXECUTING
-Plan: 5 of 5
-Status: Phase complete — ready for verification
-Last activity: 2026-12-12 — Phase 20 execution started
+Phase: 21 — Hosts save, rewind and continue
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-12 — Phase 20 complete, transitioned to Phase 21
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0 in this milestone
+- Total plans completed: 10 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -65,6 +65,7 @@ Progress: [░░░░░░░░░░] 0%
 | 21. Hosts save, rewind and continue | 0 | TBD | — |
 | 22. Movies record, replay and runner display | 0 | TBD | — |
 | 23. BK2 and PJM import | 0 | TBD | — |
+| 20 | 5 | - | - |
 
 **Recent Trend:** — (new milestone)
 
@@ -122,5 +123,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-12T05:34:43.050Z
-Stopped at: Completed 20-05-PLAN.md; hosted quality.json reasons and phase verification pending
+Stopped at: Phase 20 complete, ready to plan Phase 21
 Resume file: None
