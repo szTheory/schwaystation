@@ -4,10 +4,10 @@
     "gpu_motion": {"floor": 138406452, "ceiling": 138406452}
   },
   "size": {
-    "wasm": {"floor": 1006803, "ceiling": 1006803}
+    "wasm": {"floor": 1008332, "ceiling": 1008332}
   },
   "state": {
-    "bytes": {"floor": 3757754, "ceiling": 3757754}
+    "bytes": {"floor": 3757758, "ceiling": 3757758}
   },
   "ci": {
     "critical_path_s": {
@@ -49,6 +49,7 @@
     "2026-12-04: Exact changed-head PR run 47292362417, WASI job 144903775479, producer `cmake \"-DQUALITY=${QUALITY_FILE:-quality.json}\" -DMETRIC=size.wasm \"-DARTIFACT=${WASM_MODULE:-build/wasm32/schwaystation-run}\" -P tests/cmake/quality.cmake` measured 1001090 linked bytes and exited 1 because the previous ceiling was 1001030. The run used the required ubuntu-26.04 Clang/LLD 21.1.8, wasi-libc 0.0~git20250726.3f7eb4c-4 and libclang-rt 1:21.1.8-6ubuntu1 packages. The exact changed-head measurement sets the floor and ceiling to 1001090. https://github.com/szTheory/schwaystation/actions/runs/47292362417/job/144903775479",
     "2026-12-10: Exact changed-head PR run 48473851710 measured the phase's CD-ROM, SPU and libretro fixes. The hosted Cachegrind producer (job 148904811955) measured testcard 1620389 and gpu_motion 138406452 Ir/frame; the same-run base was 1620381 and 138406446, both deltas round to 0bp under the unchanged 100bp limit, and the spu_idle (extra 1622290 of 4000000) and cd_idle (3213 of 250000) cases passed. The WASI producer (job 148904965836) measured size.wasm 1007019 linked bytes. The exact bounds track these hosted measurements. https://github.com/szTheory/schwaystation/actions/runs/48473851710",
     "2026-12-10: Exact changed-head PR run 48492576054, WASI job 148967402558, measured size.wasm 1007580 linked bytes after the result FIFO began wrapping; the previous 1007019 bound came from the drop model on run 48473851710. The perf fixtures were unchanged and passed under the same-run bounds. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48492576054/job/148967402558",
-    "2026-12-10: Exact changed-head PR run 48500397717, WASI job 148993696032, measured size.wasm 1006803 linked bytes after the INT1 status byte became an on-demand read instead of a queued byte; the prior 1007580 bound came from the wrap model. The perf fixtures were unchanged and passed. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48500397717/job/148993696032"
+    "2026-12-10: Exact changed-head PR run 48500397717, WASI job 148993696032, measured size.wasm 1006803 linked bytes after the INT1 status byte became an on-demand read instead of a queued byte; the prior 1007580 bound came from the wrap model. The perf fixtures were unchanged and passed. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48500397717/job/148993696032",
+    "2026-12-12: Exact changed-head run 48937087646, wasm32 job 150513052880, measured size.wasm 1008332 linked bytes after the state options struct, the _with entry points and the cards section entered the runner and library; the previous 1006803 bound came from the 2026-12-10 INT1 read. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48937087646/job/150513052880"
   ]
 }

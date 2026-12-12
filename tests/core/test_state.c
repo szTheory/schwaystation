@@ -286,7 +286,9 @@ static uint32_t run_frame_drain(schway *inst, int16_t (*pcm)[2])
 
 /* FNV-1a 64 over the drained pairs, four little-endian bytes each, never a
    host-endian integer. */
-static uint64_t pcm_hash(const int16_t (*pcm)[2], uint32_t pairs)
+/* Non-const parameter: a pointer to an array cannot gain a qualifier
+   implicitly before C23, and -Wpedantic rejects that conversion. */
+static uint64_t pcm_hash(int16_t (*pcm)[2], uint32_t pairs)
 {
     uint64_t hash = UINT64_C(14695981039346656037);
     for (uint32_t i = 0u; i < pairs; i++) {
