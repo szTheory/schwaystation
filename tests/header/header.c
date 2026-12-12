@@ -14,6 +14,7 @@ SIZE_FIRST(schway_run_result);
 SIZE_FIRST(schway_video);
 SIZE_FIRST(schway_audio);
 SIZE_FIRST(schway_exe_info);
+SIZE_FIRST(schway_state_options);
 _Static_assert(sizeof(schway_allocator) >= 3 * sizeof(void *), "allocator holds three pointers");
 _Static_assert(sizeof(schway_status) == 4, "status is 32 bits");
 _Static_assert(SCHWAY_API_VERSION >= 1, "API version");
@@ -33,6 +34,15 @@ static schway_status (*const save_state_fn)(const schway *, void *, size_t) = sc
 static schway_status (*const load_state_fn)(schway *, const void *, size_t) = schway_load_state;
 static schway_status (*const state_visit_fn)(const schway *, schway_state_visitor,
                                              void *) = schway_state_visit;
+static size_t (*const state_size_with_fn)(const schway *, const schway_state_options *) =
+    schway_state_size_with;
+static schway_status (*const save_state_with_fn)(const schway *, const schway_state_options *,
+                                                 void *, size_t) = schway_save_state_with;
+static schway_status (*const load_state_with_fn)(schway *, const schway_state_options *,
+                                                 const void *, size_t) = schway_load_state_with;
+static schway_status (*const state_visit_with_fn)(const schway *, const schway_state_options *,
+                                                  schway_state_visitor, void *) =
+    schway_state_visit_with;
 static schway_status (*const probe_exe_fn)(const void *, size_t, schway_exe_info *) =
     schway_probe_exe;
 static const char *(*const status_string_fn)(schway_status) = schway_status_string;
@@ -58,6 +68,10 @@ int header_check(schway_status st)
     (void)save_state_fn;
     (void)load_state_fn;
     (void)state_visit_fn;
+    (void)state_size_with_fn;
+    (void)save_state_with_fn;
+    (void)load_state_with_fn;
+    (void)state_visit_with_fn;
     (void)probe_exe_fn;
     (void)status_string_fn;
     /* A status compares against the constants without a sign or enum warning. */

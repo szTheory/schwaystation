@@ -18,9 +18,19 @@
 
 #include "internal.h"
 
-/* The header ahead of the body: magic (8 bytes), state format, total size
-   and body CRC-32 (u32 each). The body CRC covers every byte after it. */
-#define SCHWAY__STATE_HEADER_SIZE 20u
+/* The header ahead of the body: magic (8 bytes), state format,
+   behaviour revision, total size and body CRC-32 (u32 each). The body CRC
+   covers every byte after it. */
+#define SCHWAY__STATE_HEADER_SIZE 24u
+
+/* The public options struct the _with entry points accept. A released caller
+   passes the minimum size tag; a later field append grows the struct without
+   moving that minimum, so older callers keep working. */
+#define SCHWAY__STATE_OPTIONS_SIZE_FIRST 16u
+_Static_assert(SCHWAY__STATE_OPTIONS_SIZE_FIRST == 16u,
+               "the released options size tag stays 16 bytes across appends");
+_Static_assert(sizeof(struct schway_state_options) >= SCHWAY__STATE_OPTIONS_SIZE_FIRST,
+               "schway_state_options covers the released size tag");
 
 /* One field as RECORD reports it: offset from the start of the state, width
    of one value in bytes, number of values, and the inclusive range VALIDATE
@@ -52,6 +62,7 @@ enum {
 
 struct schway__state_io {
     int mode;
+    uint32_t flags;                   /* SCHWAY_STATE_* selected for this walk */
     uint8_t *w;                       /* WRITE cursor */
     const uint8_t *r;                 /* VALIDATE and APPLY cursor */
     size_t n;                         /* SIZE and RECORD: bytes counted so far */
@@ -298,6 +309,37 @@ static inline void schway__state_u8_array(struct schway__state_io *io, const cha
                 schway__state_mark_bad(io, name);
             }
         }
+        io->r += count;
+        return;
+    }
+}
+
+/* A raw block of count bytes, one field. Every byte value is legal (card
+   images), so VALIDATE only advances the cursor and the body CRC covers
+   corruption; no per-byte check and no allocation. */
+static inline void schway__state_block(struct schway__state_io *io, const char *name,
+                                       uint8_t *a, uint32_t count)
+{
+    switch (io->mode) {
+    case SCHWAY__STATE_RECORD:
+        schway__state_record_one(io, name, 1u, count, 0u, UINT8_MAX);
+        io->n += count;
+        return;
+    case SCHWAY__STATE_SIZE:
+        io->n += count;
+        return;
+    case SCHWAY__STATE_VISIT:
+        io->visitor(io->user, name, a, count, 1u);
+        return;
+    case SCHWAY__STATE_WRITE:
+        memcpy(io->w, a, count);
+        io->w += count;
+        return;
+    case SCHWAY__STATE_VALIDATE:
+        io->r += count;
+        return;
+    default: /* SCHWAY__STATE_APPLY */
+        memcpy(a, io->r, count);
         io->r += count;
         return;
     }

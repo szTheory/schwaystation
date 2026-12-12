@@ -1,8 +1,8 @@
 /* Save states and the field visitor through the public header:
    schwaystation-test-state <case>. The layout is ARCHITECTURE section 5: a
-   header (magic, state format, total size, body CRC-32), then every field
-   little-endian in visit order. The test also sees src/, for the header
-   size, the field record and the CRC. */
+   header (magic, state format, behaviour revision, total size, body CRC-32),
+   then every field little-endian in visit order. The test also sees src/, for
+   the header size, the field record and the CRC. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,8 +16,9 @@
 
 #define MAX_FIELDS 1024u
 #define H_FORMAT 8u
-#define H_TOTAL 12u
-#define H_BODY_CRC 16u
+#define H_BEHAVIOUR 12u
+#define H_TOTAL 16u
+#define H_BODY_CRC 20u
 #define JOY_DATA 0x1F801040u
 #define JOY_MODE 0x1F801048u
 #define JOY_CTRL 0x1F80104Au
@@ -32,11 +33,20 @@ static uint8_t *before;
 static uint8_t *after;
 static uint8_t *stream; /* the visitor's own serialisation */
 static size_t state_cap;
+/* The cards-included mode is larger; these buffers follow its own size. */
+static uint8_t *cards_good;
+static uint8_t *cards_bad;
+static uint8_t *cards_before;
+static uint8_t *cards_after;
+static uint8_t *cards_stream;
+static size_t cards_cap;
 static struct schway__state_field fields[MAX_FIELDS];
 static uint32_t offset_of(const schway *inst, const char *name);
 static int field_record_matches(const schway *inst, const char *name, uint32_t width,
                                 uint32_t count);
 static void put_le(uint8_t *p, uint64_t v, uint32_t width);
+static void disc_override_policy(void);
+static void cards_negative_controls(void);
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -84,20 +94,40 @@ static schway *make_board(uint32_t region, uint32_t board, uint32_t gpu_v0)
     return inst;
 }
 
+/* The cards-included options the tests use for the larger buffers and walks. */
+static schway_state_options cards_options(void)
+{
+    schway_state_options options;
+    memset(&options, 0, sizeof options);
+    options.size = (uint32_t)sizeof options;
+    options.flags = SCHWAY_STATE_INCLUDE_CARDS;
+    return options;
+}
+
 /* Sizes the five buffers from a fresh instance. */
 static void bufs_init(void)
 {
     schway *probe = make(SCHWAY_REGION_NTSC_U);
+    schway_state_options options = cards_options();
     state_cap = schway_state_size(probe);
+    cards_cap = schway_state_size_with(probe, &options);
     schway_destroy(probe);
     CHECK(state_cap > SCHWAY__STATE_HEADER_SIZE);
+    CHECK(cards_cap > state_cap);
     good = (uint8_t *)malloc(state_cap);
     bad = (uint8_t *)malloc(state_cap);
     before = (uint8_t *)malloc(state_cap);
     after = (uint8_t *)malloc(state_cap);
     stream = (uint8_t *)malloc(state_cap);
+    cards_good = (uint8_t *)malloc(cards_cap);
+    cards_bad = (uint8_t *)malloc(cards_cap);
+    cards_before = (uint8_t *)malloc(cards_cap);
+    cards_after = (uint8_t *)malloc(cards_cap);
+    cards_stream = (uint8_t *)malloc(cards_cap);
     if (state_cap <= SCHWAY__STATE_HEADER_SIZE || good == NULL || bad == NULL ||
-        before == NULL || after == NULL || stream == NULL) {
+        before == NULL || after == NULL || stream == NULL || cards_good == NULL ||
+        cards_bad == NULL || cards_before == NULL || cards_after == NULL ||
+        cards_stream == NULL) {
         exit(1);
     }
 }
@@ -109,6 +139,11 @@ static void bufs_free(void)
     free(before);
     free(after);
     free(stream);
+    free(cards_good);
+    free(cards_bad);
+    free(cards_before);
+    free(cards_after);
+    free(cards_stream);
 }
 
 static void run_to(schway *inst, uint64_t frame)
@@ -173,6 +208,20 @@ static size_t save(const schway *inst, uint8_t *buf)
     return n;
 }
 
+/* Saves with options into a buffer whose capacity came from the same options;
+   a cards-mode save is never written into the ordinary state_cap buffer. */
+static size_t save_with(const schway *inst, const schway_state_options *options,
+                        uint8_t *buf, size_t cap)
+{
+    size_t n = schway_state_size_with(inst, options);
+    CHECK(n > SCHWAY__STATE_HEADER_SIZE && n <= cap);
+    if (n <= SCHWAY__STATE_HEADER_SIZE || n > cap) {
+        exit(1);
+    }
+    CHECK_EQ_U64(schway_save_state_with(inst, options, buf, n), SCHWAY_STATUS_OK);
+    return n;
+}
+
 /* FNV-1a 64 over the display words, low byte first. */
 static uint64_t frame_hash(const schway *inst)
 {
@@ -204,6 +253,53 @@ static void put_le(uint8_t *p, uint64_t v, uint32_t width)
     for (uint32_t i = 0; i < width; i++) {
         p[i] = (uint8_t)(v >> (8u * i));
     }
+}
+
+/* Drains the host audio ring into pcm with the ring's per-frame capacity,
+   SCHWAY__PAL_MAX_PAIRS (887). One frame holds at most that many pairs, so a
+   single drain empties the ring; a warm-up that did not drain every frame
+   would overflow the four-frame ring. Sets *dropped and returns the pairs
+   written. */
+static uint32_t drain_audio(schway *inst, int16_t (*pcm)[2], uint32_t *dropped)
+{
+    schway_audio audio;
+    memset(&audio, 0, sizeof audio);
+    audio.size = (uint32_t)sizeof audio;
+    audio.samples = &pcm[0][0];
+    audio.capacity = SCHWAY__PAL_MAX_PAIRS;
+    CHECK_EQ_U64(schway_get_audio(inst, &audio), SCHWAY_STATUS_OK);
+    *dropped = audio.dropped;
+    return audio.written;
+}
+
+/* Runs one frame and drains its audio, so every frame starts with an empty
+   ring. Returns the pairs written. */
+static uint32_t run_frame_drain(schway *inst, int16_t (*pcm)[2])
+{
+    CHECK_EQ_U64(schway_run_frame(inst, NULL), SCHWAY_STATUS_OK);
+    uint32_t dropped = 1u;
+    uint32_t written = drain_audio(inst, pcm, &dropped);
+    CHECK_EQ_U64(dropped, 0u);
+    CHECK(written <= SCHWAY__PAL_MAX_PAIRS);
+    return written;
+}
+
+/* FNV-1a 64 over the drained pairs, four little-endian bytes each, never a
+   host-endian integer. */
+/* Non-const parameter: a pointer to an array cannot gain a qualifier
+   implicitly before C23, and -Wpedantic rejects that conversion. */
+static uint64_t pcm_hash(int16_t (*pcm)[2], uint32_t pairs)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (uint32_t i = 0u; i < pairs; i++) {
+        uint8_t bytes[4];
+        put_le(bytes, (uint16_t)pcm[i][0], 2u);
+        put_le(bytes + 2u, (uint16_t)pcm[i][1], 2u);
+        for (uint32_t b = 0u; b < 4u; b++) {
+            hash = (hash ^ bytes[b]) * UINT64_C(1099511628211);
+        }
+    }
+    return hash;
 }
 
 /* Recomputes the body CRC-32 after an edit, so a load gets past the CRC
@@ -538,6 +634,79 @@ static void test_round_trip(void)
         CHECK_EQ_U64(reset->pad.data_index[endpoint], 0u);
     }
     schway_destroy(reset);
+
+    /* Cards-included mode: both primary cards' raw bytes and fresh bits
+       round-trip, both generations bump on load, the size delta is exactly
+       two 131,072-byte blocks plus two 4-byte fresh words, and an ordinary
+       state still excludes card bytes. */
+    {
+        static uint8_t image1[SCHWAY_MEMCARD_SIZE];
+        static uint8_t image2[SCHWAY_MEMCARD_SIZE];
+        static uint8_t untouched[SCHWAY_MEMCARD_SIZE];
+        for (size_t i = 0; i < SCHWAY_MEMCARD_SIZE; i++) {
+            image1[i] = (uint8_t)(i * 7u + 0x11u);
+            image2[i] = (uint8_t)(i * 13u + 0x80u);
+        }
+        memset(untouched, 0x3C, sizeof untouched);
+        schway_state_options options = cards_options();
+
+        schway *csrc = make(SCHWAY_REGION_NTSC_U);
+        CHECK_EQ_U64(schway_load_memcard(csrc, SCHWAY_CARD_SLOT_1, image1,
+                                         SCHWAY_MEMCARD_SIZE), SCHWAY_STATUS_OK);
+        CHECK_EQ_U64(schway_load_memcard(csrc, SCHWAY_CARD_SLOT_2, image2,
+                                         SCHWAY_MEMCARD_SIZE), SCHWAY_STATUS_OK);
+        run_to(csrc, 7u);
+        size_t ordinary = schway_state_size(csrc);
+        size_t cards = schway_state_size_with(csrc, &options);
+        CHECK_EQ_U64(cards, ordinary + 262152u);
+        CHECK(cards <= 4u * 1024u * 1024u);
+        size_t cn = save_with(csrc, &options, cards_good, cards_cap);
+        CHECK_EQ_U64(cn, cards);
+        uint32_t fresh1 = (csrc->card.slot[0].flags >> 3) & 1u;
+        uint32_t fresh2 = (csrc->card.slot[4].flags >> 3) & 1u;
+
+        schway *cdst = make(SCHWAY_REGION_NTSC_U);
+        run_to(cdst, 3u);
+        memset(cdst->card.slot[0].bytes, 0xAA, SCHWAY_MEMCARD_SIZE);
+        memset(cdst->card.slot[4].bytes, 0x55, SCHWAY_MEMCARD_SIZE);
+        cdst->card.slot[0].flags &= ~0x08u;
+        cdst->card.slot[4].flags &= ~0x08u;
+        uint64_t gen1 = cdst->card.slot[0].generation;
+        uint64_t gen2 = cdst->card.slot[4].generation;
+        CHECK_EQ_U64(schway_load_state_with(cdst, &options, cards_good, cn),
+                     SCHWAY_STATUS_OK);
+        CHECK(memcmp(cdst->card.slot[0].bytes, image1, SCHWAY_MEMCARD_SIZE) == 0);
+        CHECK(memcmp(cdst->card.slot[4].bytes, image2, SCHWAY_MEMCARD_SIZE) == 0);
+        CHECK_EQ_U64((cdst->card.slot[0].flags >> 3) & 1u, fresh1);
+        CHECK_EQ_U64((cdst->card.slot[4].flags >> 3) & 1u, fresh2);
+        CHECK_EQ_U64(cdst->card.slot[0].generation, gen1 + 1u);
+        CHECK_EQ_U64(cdst->card.slot[4].generation, gen2 + 1u);
+
+        for (uint32_t i = 0u; i < 10u; i++) {
+            CHECK_EQ_U64(schway_run_frame(csrc, NULL), SCHWAY_STATUS_OK);
+            CHECK_EQ_U64(schway_run_frame(cdst, NULL), SCHWAY_STATUS_OK);
+            size_t na = save_with(csrc, &options, cards_good, cards_cap);
+            size_t nb = save_with(cdst, &options, cards_after, cards_cap);
+            CHECK_EQ_U64(na, nb);
+            CHECK(na == nb && memcmp(cards_good, cards_after, na) == 0);
+        }
+
+        /* The ordinary save excludes card bytes: an ordinary load leaves the
+           receiver's card bytes and generations with the receiver. */
+        schway *orecv = make(SCHWAY_REGION_NTSC_U);
+        run_to(orecv, 2u);
+        memset(orecv->card.slot[0].bytes, 0x3C, SCHWAY_MEMCARD_SIZE);
+        orecv->card.slot[0].generation = 42u;
+        uint64_t recv_gen = orecv->card.slot[0].generation;
+        size_t on = save(csrc, good);
+        CHECK_EQ_U64(schway_load_state(orecv, good, on), SCHWAY_STATUS_OK);
+        CHECK(memcmp(orecv->card.slot[0].bytes, untouched, SCHWAY_MEMCARD_SIZE) == 0);
+        CHECK_EQ_U64(orecv->card.slot[0].generation, recv_gen);
+
+        schway_destroy(orecv);
+        schway_destroy(cdst);
+        schway_destroy(csrc);
+    }
 }
 
 /* Save, load, save: the same bytes. */
@@ -680,6 +849,10 @@ static void test_rejects(void)
     expect_refused("previous format", target, bad, n, SCHWAY_STATUS_ERR_STATE_VERSION);
 
     memcpy(bad, good, n);
+    put_le(bad + H_FORMAT, 21u, 4u);
+    expect_refused("format 21", target, bad, n, SCHWAY_STATUS_ERR_STATE_VERSION);
+
+    memcpy(bad, good, n);
     put_le(bad + H_FORMAT, 17u, 4u);
     expect_refused("format 17", target, bad, n, SCHWAY_STATUS_ERR_STATE_VERSION);
 
@@ -687,6 +860,16 @@ static void test_rejects(void)
     put_le(bad + H_FORMAT, 5u, 4u);
     expect_refused("released revision-5 state", target, bad, n,
                    SCHWAY_STATUS_ERR_STATE_VERSION);
+
+    /* The behaviour word is compared exactly before any body byte is read. */
+    memcpy(bad, good, n);
+    put_le(bad + H_BEHAVIOUR, 20u, 4u);
+    expect_refused("behaviour revision 20", target, bad, n,
+                   SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
+    memcpy(bad, good, n);
+    put_le(bad + H_BEHAVIOUR, 22u, 4u);
+    expect_refused("behaviour revision 22", target, bad, n,
+                   SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
 
     memcpy(bad, good, n);
     bad[H_TOTAL] ^= 0x01u;
@@ -962,6 +1145,8 @@ static void test_rejects(void)
     CHECK(memcmp(bad, good, n) == 0);
     CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_OK);
     test_short_terminal_round_trip();
+    disc_override_policy();
+    cards_negative_controls();
     schway_destroy(target);
     schway_destroy(src);
 }
@@ -972,6 +1157,11 @@ struct visit_ctx {
     size_t calls;
     int bad_width, bad_name, overflow;
     int saw_frame, saw_vram;
+    uint8_t *out;        /* serialisation target; NULL means stream */
+    size_t cap;          /* capacity of out */
+    const char *watch;   /* one field whose offset/count/width is captured */
+    size_t watch_offset;
+    uint32_t watch_count, watch_width;
     const char *names[MAX_FIELDS];
 };
 
@@ -979,6 +1169,8 @@ static void on_field(void *user, const char *name, const void *data, uint32_t co
                      uint32_t width)
 {
     struct visit_ctx *c = (struct visit_ctx *)user;
+    uint8_t *out = c->out != NULL ? c->out : stream;
+    size_t cap = c->out != NULL ? c->cap : state_cap;
     if (c->calls < MAX_FIELDS) {
         c->names[c->calls] = name;
     }
@@ -987,13 +1179,18 @@ static void on_field(void *user, const char *name, const void *data, uint32_t co
         c->bad_name = 1;
         return;
     }
+    if (c->watch != NULL && strcmp(name, c->watch) == 0) {
+        c->watch_offset = c->n;
+        c->watch_count = count;
+        c->watch_width = width;
+    }
     c->saw_frame |= strcmp(name, "instance.frame") == 0;
     c->saw_vram |= strcmp(name, "gpu.vram") == 0;
     if (width != 1u && width != 2u && width != 4u && width != 8u) {
         c->bad_width = 1;
         return;
     }
-    if ((size_t)count * width > state_cap - c->n) {
+    if ((size_t)count * width > cap - c->n) {
         c->overflow = 1;
         return;
     }
@@ -1013,9 +1210,81 @@ static void on_field(void *user, const char *name, const void *data, uint32_t co
         } else {
             memcpy(&v, p + 8u * (size_t)i, 8u);
         }
-        put_le(stream + c->n, v, width);
+        put_le(out + c->n, v, width);
         c->n += width;
     }
+}
+
+/* Asserts one cards field reaches the visitor with the expected count and
+   width, serialized into the cards-sized stream. */
+static void check_cards_field(const schway *inst, const schway_state_options *options,
+                              const char *name, uint32_t want_count, uint32_t want_width)
+{
+    struct visit_ctx c;
+    memset(&c, 0, sizeof c);
+    c.out = cards_stream;
+    c.cap = cards_cap;
+    c.watch = name;
+    CHECK_EQ_U64(schway_state_visit_with(inst, options, on_field, &c), SCHWAY_STATUS_OK);
+    CHECK(!c.bad_name && !c.bad_width && !c.overflow);
+    CHECK(c.watch_offset >= SCHWAY__STATE_HEADER_SIZE);
+    CHECK_EQ_U64(c.watch_count, want_count);
+    CHECK_EQ_U64(c.watch_width, want_width);
+}
+
+/* Cards mode refuses a cross-mode load in both directions and the body CRC
+   still covers a corrupted card byte; the receiver is unchanged each time. */
+static void cards_negative_controls(void)
+{
+    static uint8_t image1[SCHWAY_MEMCARD_SIZE];
+    static uint8_t image2[SCHWAY_MEMCARD_SIZE];
+    for (size_t i = 0; i < SCHWAY_MEMCARD_SIZE; i++) {
+        image1[i] = (uint8_t)(i * 5u + 0x23u);
+        image2[i] = (uint8_t)(i * 11u + 0x47u);
+    }
+    schway_state_options options = cards_options();
+    schway *src = make(SCHWAY_REGION_NTSC_U);
+    CHECK_EQ_U64(schway_load_memcard(src, SCHWAY_CARD_SLOT_1, image1, SCHWAY_MEMCARD_SIZE),
+                 SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(schway_load_memcard(src, SCHWAY_CARD_SLOT_2, image2, SCHWAY_MEMCARD_SIZE),
+                 SCHWAY_STATUS_OK);
+    run_to(src, 6u);
+    size_t cn = save_with(src, &options, cards_good, cards_cap);
+
+    schway *target = make(SCHWAY_REGION_NTSC_U);
+    run_to(target, 4u);
+
+    /* A cards state under an ordinary load is the version mismatch. */
+    expect_refused("cards state under ordinary load", target, cards_good, cn,
+                   SCHWAY_STATUS_ERR_STATE_VERSION);
+
+    /* An ordinary state under a cards load is the same version mismatch. */
+    size_t on = save(target, good);
+    size_t tn = save(target, before);
+    CHECK_EQ_U64(schway_load_state_with(target, &options, good, on),
+                 SCHWAY_STATUS_ERR_STATE_VERSION);
+    CHECK_EQ_U64(save(target, after), tn);
+    CHECK(memcmp(before, after, tn) == 0);
+
+    /* A flipped byte inside the card block is caught by the body CRC. */
+    struct visit_ctx locator;
+    memset(&locator, 0, sizeof locator);
+    locator.out = cards_stream;
+    locator.cap = cards_cap;
+    locator.watch = "card.slot1.bytes";
+    CHECK_EQ_U64(schway_state_visit_with(src, &options, on_field, &locator),
+                 SCHWAY_STATUS_OK);
+    CHECK(locator.watch_offset >= SCHWAY__STATE_HEADER_SIZE);
+    memcpy(cards_bad, cards_good, cn);
+    cards_bad[locator.watch_offset] ^= 0xFFu;
+    size_t tn2 = save(target, before);
+    CHECK_EQ_U64(schway_load_state_with(target, &options, cards_bad, cn),
+                 SCHWAY_STATUS_ERR_STATE_CRC);
+    CHECK_EQ_U64(save(target, after), tn2);
+    CHECK(memcmp(before, after, tn2) == 0);
+
+    schway_destroy(target);
+    schway_destroy(src);
 }
 
 /* The visitor hands over every field of the body: written little-endian in
@@ -1034,6 +1303,13 @@ static void test_visit(void)
         CHECK(!c.bad_name && !c.bad_width && !c.overflow);
         CHECK(c.saw_frame && c.saw_vram);
         CHECK(c.calls >= 2u && c.calls <= MAX_FIELDS);
+        /* The walk starts with the header, in WRITE order. */
+        CHECK(c.calls >= 5u &&
+              strcmp(c.names[0], "header.magic") == 0 &&
+              strcmp(c.names[1], "header.format") == 0 &&
+              strcmp(c.names[2], "header.behaviour_revision") == 0 &&
+              strcmp(c.names[3], "header.total") == 0 &&
+              strcmp(c.names[4], "header.crc") == 0);
         static const struct {
             const char *name;
             uint32_t width, count;
@@ -1071,9 +1347,14 @@ static void test_visit(void)
             CHECK(field_record_matches(inst, gun_fields[i].name, gun_fields[i].width,
                                        gun_fields[i].count));
         }
-        CHECK_EQ_U64(c.n, n - SCHWAY__STATE_HEADER_SIZE);
-        CHECK(c.n == n - SCHWAY__STATE_HEADER_SIZE &&
-              memcmp(stream, good + SCHWAY__STATE_HEADER_SIZE, c.n) == 0);
+        CHECK_EQ_U64(c.n, n);
+        /* The whole header and body reproduce the saved bytes except the CRC
+           slot, which the visitor emits as zero. */
+        CHECK(c.n == n && memcmp(stream, good, 20u) == 0 &&
+              memcmp(stream + 24u, good + 24u, c.n - 24u) == 0);
+        for (size_t i = 20u; i < 24u; i++) {
+            CHECK_EQ_U64(stream[i], 0u);
+        }
         /* The names are the same strings on every call. */
         memset(&again, 0, sizeof again);
         CHECK_EQ_U64(schway_state_visit(inst, on_field, &again), SCHWAY_STATUS_OK);
@@ -1083,6 +1364,56 @@ static void test_visit(void)
         }
         schway_destroy(inst);
     }
+
+    /* Cards mode: the four card fields are publicly visitable through a
+       cards-sized stream, and the plain walk emits no card byte or fresh
+       field; a card-only edit does not change the ordinary state bytes. */
+    static uint8_t image1[SCHWAY_MEMCARD_SIZE];
+    static uint8_t image2[SCHWAY_MEMCARD_SIZE];
+    for (size_t i = 0; i < SCHWAY_MEMCARD_SIZE; i++) {
+        image1[i] = (uint8_t)(i * 3u + 0x19u);
+        image2[i] = (uint8_t)(i * 17u + 0x61u);
+    }
+    schway_state_options options = cards_options();
+    schway *cards = make(SCHWAY_REGION_NTSC_U);
+    CHECK_EQ_U64(schway_load_memcard(cards, SCHWAY_CARD_SLOT_1, image1,
+                                     SCHWAY_MEMCARD_SIZE), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(schway_load_memcard(cards, SCHWAY_CARD_SLOT_2, image2,
+                                     SCHWAY_MEMCARD_SIZE), SCHWAY_STATUS_OK);
+    run_to(cards, 9u);
+    size_t cn = save_with(cards, &options, cards_good, cards_cap);
+    struct visit_ctx cc;
+    memset(&cc, 0, sizeof cc);
+    cc.out = cards_stream;
+    cc.cap = cards_cap;
+    CHECK_EQ_U64(schway_state_visit_with(cards, &options, on_field, &cc), SCHWAY_STATUS_OK);
+    CHECK(!cc.bad_name && !cc.bad_width && !cc.overflow);
+    CHECK_EQ_U64(cc.n, cn);
+    CHECK(cc.n == cn && memcmp(cards_stream, cards_good, 20u) == 0 &&
+          memcmp(cards_stream + 24u, cards_good + 24u, cc.n - 24u) == 0);
+    for (size_t i = 20u; i < 24u; i++) {
+        CHECK_EQ_U64(cards_stream[i], 0u);
+    }
+    check_cards_field(cards, &options, "card.slot1.bytes", 131072u, 1u);
+    check_cards_field(cards, &options, "card.slot1.fresh", 1u, 4u);
+    check_cards_field(cards, &options, "card.slot2.bytes", 131072u, 1u);
+    check_cards_field(cards, &options, "card.slot2.fresh", 1u, 4u);
+
+    struct visit_ctx plain;
+    memset(&plain, 0, sizeof plain);
+    CHECK_EQ_U64(schway_state_visit(cards, on_field, &plain), SCHWAY_STATUS_OK);
+    for (size_t i = 0; i < plain.calls && i < MAX_FIELDS; i++) {
+        CHECK(strcmp(plain.names[i], "card.slot1.bytes") != 0);
+        CHECK(strcmp(plain.names[i], "card.slot1.fresh") != 0);
+        CHECK(strcmp(plain.names[i], "card.slot2.bytes") != 0);
+        CHECK(strcmp(plain.names[i], "card.slot2.fresh") != 0);
+    }
+    size_t plain_n = save(cards, good);
+    cards->card.slot[0].bytes[0] ^= 0xC3u;
+    CHECK_EQ_U64(save(cards, after), plain_n);
+    CHECK(memcmp(good, after, plain_n) == 0);
+    schway_destroy(cards);
+
     CHECK_EQ_U64(schway_state_visit(NULL, on_field, NULL), SCHWAY_STATUS_ERR_ARGUMENT);
 }
 
@@ -1130,7 +1461,7 @@ static void test_record_sweep(void)
                 if (diagnostic_checked == 0) {
                     struct schway__state_diagnostic diagnostic;
                     CHECK_EQ_U64(schway__state_load_diagnostic(
-                                     target, bad, n, &diagnostic),
+                                     target, bad, n, &diagnostic, 0u),
                                  SCHWAY_STATUS_ERR_STATE_FIELD);
                     CHECK(diagnostic.detail != NULL &&
                           strcmp(diagnostic.detail, fd->name) == 0);
@@ -1156,7 +1487,7 @@ static void test_record_sweep(void)
     reseal(bad, n);
     expect_refused("instance.frame_bounds", target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
     struct schway__state_diagnostic frame_diagnostic;
-    CHECK_EQ_U64(schway__state_load_diagnostic(target, bad, n, &frame_diagnostic),
+    CHECK_EQ_U64(schway__state_load_diagnostic(target, bad, n, &frame_diagnostic, 0u),
                  SCHWAY_STATUS_ERR_STATE_FIELD);
     CHECK(frame_diagnostic.detail != NULL &&
           strcmp(frame_diagnostic.detail, "instance.frame_bounds") == 0);
@@ -1242,6 +1573,71 @@ static void test_loaded_frame_overshoot(void)
     schway_destroy(src);
 }
 
+/* The no-content fork: an instance restored from a saved state continues the
+   uninterrupted run exactly. Frames K+1..K+30 compare the frame hash, the
+   per-frame PCM bytes and the saved body bytes, and both rings are empty at
+   every compared frame.
+   Fault prevented: a state that restores the machine but not the frame
+   continuation, or a comparison that reads a ring one instance has drained. */
+static void test_fork_no_content(void)
+{
+    enum { K = 30, N = 30 };
+    static int16_t pcm_a[SCHWAY__PAL_MAX_PAIRS][2];
+    static int16_t pcm_b[SCHWAY__PAL_MAX_PAIRS][2];
+    schway *a = make(SCHWAY_REGION_NTSC_U);
+    schway *b = make(SCHWAY_REGION_NTSC_U);
+
+    /* Warm up one frame at a time, draining each so the ring never overflows;
+       a frame is at most 887 pairs, so one drain empties it. */
+    for (uint32_t i = 0u; i < (uint32_t)K; i++) {
+        (void)run_frame_drain(a, pcm_a);
+    }
+    CHECK_EQ_U64(a->audio_count, 0u);
+    uint32_t dropped = 1u;
+    CHECK_EQ_U64(drain_audio(a, pcm_a, &dropped), 0u);
+    CHECK_EQ_U64(dropped, 0u);
+
+    size_t n = save(a, good);
+    CHECK_EQ_U64(schway_load_state(b, good, n), SCHWAY_STATUS_OK);
+    /* Loading clears the receiver's host ring. */
+    CHECK_EQ_U64(b->audio_count, 0u);
+    CHECK_EQ_U64(save(b, after), n);
+    CHECK(memcmp(good, after, n) == 0);
+
+    for (uint32_t i = 0u; i < (uint32_t)N; i++) {
+        CHECK_EQ_U64(a->audio_count, 0u);
+        CHECK_EQ_U64(b->audio_count, 0u);
+        uint32_t wa = run_frame_drain(a, pcm_a);
+        uint64_t fa = frame_hash(a);
+        uint64_t pa = pcm_hash(pcm_a, wa);
+        size_t na = save(a, before);
+        uint64_t ha = state_bytes_hash(before + SCHWAY__STATE_HEADER_SIZE,
+                                       na - SCHWAY__STATE_HEADER_SIZE);
+
+        uint32_t wb = run_frame_drain(b, pcm_b);
+        uint64_t fb = frame_hash(b);
+        uint64_t pb = pcm_hash(pcm_b, wb);
+        size_t nb = save(b, after);
+        uint64_t hb = state_bytes_hash(after + SCHWAY__STATE_HEADER_SIZE,
+                                       nb - SCHWAY__STATE_HEADER_SIZE);
+
+        if (fa != fb || wa != wb || pa != pb || na != nb || ha != hb ||
+            memcmp(before + SCHWAY__STATE_HEADER_SIZE, after + SCHWAY__STATE_HEADER_SIZE,
+                   na - SCHWAY__STATE_HEADER_SIZE) != 0) {
+            fprintf(stderr,
+                    "fork frame %u differs: A frame=%016llx pcm=%016llx pairs=%u size=%zu "
+                    "B frame=%016llx pcm=%016llx pairs=%u size=%zu\n",
+                    (unsigned)(i + 1u), (unsigned long long)fa, (unsigned long long)pa,
+                    (unsigned)wa, na, (unsigned long long)fb, (unsigned long long)pb,
+                    (unsigned)wb, nb);
+            check_failures++;
+            break;
+        }
+    }
+    schway_destroy(b);
+    schway_destroy(a);
+}
+
 /* The offset of the first field called name in a saved state, or 0. */
 static uint32_t offset_of(const schway *inst, const char *name)
 {
@@ -1289,6 +1685,75 @@ static uint32_t disc_read_b(void *user, uint32_t lba, uint8_t sector[2352], uint
     return 0u;
 }
 
+/* The load override skips both disc refusals but never adopts the saved
+   identity: the receiver keeps its own and its next save writes that. */
+static void disc_override_policy(void)
+{
+    uint8_t source_identity[32];
+    uint8_t receiver_identity[32];
+    memset(source_identity, 0x4Du, sizeof source_identity);
+    memset(receiver_identity, 0xA5u, sizeof receiver_identity);
+
+    schway *src = make(SCHWAY_REGION_NTSC_U);
+    schway *dst = make(SCHWAY_REGION_NTSC_U);
+    src->disc_host.callbacks.user = src;
+    src->disc_host.callbacks.read_sector = disc_read_a;
+    src->disc_host.attached = 1u;
+    src->disc_host.identity_valid = 1u;
+    memcpy(src->disc_host.identity_sha256, source_identity, sizeof source_identity);
+    dst->disc_host.callbacks.user = dst;
+    dst->disc_host.callbacks.read_sector = disc_read_b;
+    dst->disc_host.attached = 1u;
+    dst->disc_host.identity_valid = 1u;
+    memcpy(dst->disc_host.identity_sha256, receiver_identity, sizeof receiver_identity);
+
+    run_to(src, 5);
+    run_to(dst, 5);
+    size_t n = save(src, good);
+    uint32_t identity_at = offset_of(src, "disc.identity_sha256");
+    CHECK(identity_at != 0u);
+
+    /* A genuine mismatch is refused and leaves the receiver unchanged. */
+    expect_refused("disc identity mismatch", dst, good, n, SCHWAY_STATUS_ERR_STATE_DISC);
+
+    schway_state_options ignore;
+    memset(&ignore, 0, sizeof ignore);
+    ignore.size = (uint32_t)sizeof ignore;
+    ignore.flags = SCHWAY_STATE_LOAD_IGNORE_DISC;
+    CHECK_EQ_U64(ignore.flags, SCHWAY_STATE_LOAD_IGNORE_DISC);
+    CHECK_EQ_U64(schway_state_size_with(dst, &ignore), 0u);
+    CHECK_EQ_U64(schway_load_state_with(dst, &ignore, good, n), SCHWAY_STATUS_OK);
+    CHECK(memcmp(dst->disc_host.identity_sha256, receiver_identity, sizeof receiver_identity) == 0);
+    CHECK(memcmp(dst->disc_host.identity_sha256, source_identity, sizeof source_identity) != 0);
+    CHECK_EQ_U64(save(dst, after), n);
+    CHECK(memcmp(after + identity_at, receiver_identity, sizeof receiver_identity) == 0);
+    CHECK(memcmp(after + identity_at, source_identity, sizeof source_identity) != 0);
+
+    /* An attached disc with no identity is refused too; the override loads. */
+    schway *blank = make(SCHWAY_REGION_NTSC_U);
+    blank->disc_host.callbacks.user = blank;
+    blank->disc_host.callbacks.read_sector = disc_read_b;
+    blank->disc_host.attached = 1u;
+    blank->disc_host.identity_valid = 0u;
+    run_to(blank, 3);
+    /* A receiver with attached media but no identity cannot even save, so
+       check the refusal directly rather than through expect_refused. */
+    uint64_t blank_frame = blank->frame;
+    CHECK_EQ_U64(schway_load_state(blank, good, n), SCHWAY_STATUS_ERR_STATE_DISC);
+    CHECK_EQ_U64(blank->frame, blank_frame);
+    CHECK_EQ_U64(schway_load_state_with(blank, &ignore, good, n), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(blank->disc_host.identity_valid, 0u);
+
+    const char *behaviour = schway_status_string(SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
+    const char *unknown = schway_status_string((schway_status)0xFFFFu);
+    CHECK(behaviour != NULL);
+    CHECK(unknown != NULL);
+    CHECK(behaviour != unknown);
+
+    schway_destroy(blank);
+    schway_destroy(dst);
+    schway_destroy(src);
+}
 static void seed_cdrom(schway *inst)
 {
     inst->profile_flags = SCHWAY_PROFILE_CD_LICENSED | SCHWAY_PROFILE_CD_UNLOCK;
@@ -1694,9 +2159,12 @@ static void test_spu_state_continuation(void)
     memset(&c, 0, sizeof c);
     CHECK_EQ_U64(schway_state_visit(src, on_field, &c), SCHWAY_STATUS_OK);
     CHECK(!c.bad_name && !c.bad_width && !c.overflow);
-    CHECK_EQ_U64(c.n, n - SCHWAY__STATE_HEADER_SIZE);
-    CHECK(c.n == n - SCHWAY__STATE_HEADER_SIZE &&
-          memcmp(stream, good + SCHWAY__STATE_HEADER_SIZE, c.n) == 0);
+    CHECK_EQ_U64(c.n, n);
+    CHECK(c.n == n && memcmp(stream, good, 20u) == 0 &&
+          memcmp(stream + 24u, good + 24u, c.n - 24u) == 0);
+    for (size_t i = 20u; i < 24u; i++) {
+        CHECK_EQ_U64(stream[i], 0u);
+    }
 
     schway__spu_event(src, src->spu.next_tick);
     schway__spu_event(dst, dst->spu.next_tick);
@@ -2047,7 +2515,7 @@ static void check_public_versions(void)
     CHECK_EQ_U64(schway_get_versions(&v), SCHWAY_STATUS_OK);
     CHECK_EQ_U64(v.api, SCHWAY_API_VERSION);
     CHECK_EQ_U64(v.abi, SCHWAY__ABI_VERSION);
-    CHECK_EQ_U64(v.state_format, 21u);
+    CHECK_EQ_U64(v.state_format, 22u);
     CHECK_EQ_U64(v.behaviour_revision, 21u);
 }
 
@@ -2177,6 +2645,7 @@ static const struct {
 } cases[] = {
     {"state.cpu_fields", test_cpu_fields},
     {"state.device_fields", test_device_fields},
+    {"state.fork_no_content", test_fork_no_content},
     {"state.profile", test_profile},
     {"profile.fast_boot", test_fast_boot_profile},
     {"state.record_sweep", test_record_sweep},

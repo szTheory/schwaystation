@@ -34,6 +34,7 @@ core.sched.stall_freeze	core,portable
 core.sched.state_next_derived	core,portable
 core.state.cpu_fields	core,portable
 core.state.device_fields	core,portable
+core.state.fork_no_content	core,portable
 core.state.loaded_frame_overshoot	core,portable
 core.state.profile	core,portable
 core.state.record_sweep	core,portable

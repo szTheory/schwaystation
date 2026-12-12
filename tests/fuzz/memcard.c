@@ -187,7 +187,7 @@ static void refuse_invalid_pending_state(schway *inst)
         free(invalid);
         broken("could not snapshot pending card state");
     }
-    store_le32(invalid + SCHWAY__STATE_HEADER_SIZE + field.offset, UINT32_MAX);
+    store_le32(invalid + field.offset, UINT32_MAX);
     schway__state_seal(invalid, size);
     if (schway_load_state(inst, invalid, size) != SCHWAY_STATUS_ERR_STATE_FIELD ||
         schway_save_state(inst, after, size) != SCHWAY_STATUS_OK ||
