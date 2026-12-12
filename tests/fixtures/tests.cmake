@@ -1178,6 +1178,12 @@ schway_add_test(NAME fixtures.boot.split_with_exe
   COMMAND schwaystation-test-boot split_with_exe ${SCHWAYSTATION_FIXTURES_DIR}
   LABELS fixtures portable TIMEOUT 30)
 
+# Fault prevented: state that drops the SPU voice or the frame continuation
+# after a save, or a comparison whose warm-up overflowed the shared audio ring.
+schway_add_test(NAME fixtures.boot.spu_fork
+  COMMAND schwaystation-test-boot spu_fork ${SCHWAYSTATION_FIXTURES_DIR}
+  LABELS fixtures portable TIMEOUT 60)
+
 # Fault prevented: a real GP0/DMA primitive that fails to change visible
 # frames, or GPU VRAM and serialized state lost across a frame-150 resume.
 schway_add_test(NAME fixtures.gpu_motion

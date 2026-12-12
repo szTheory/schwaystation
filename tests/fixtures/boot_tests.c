@@ -10,6 +10,7 @@
 
 #include "schwaystation.h"
 #include "internal.h"
+#include "state.h"
 #include "../check.h"
 
 static void *test_alloc(void *user, size_t size)
@@ -212,6 +213,78 @@ static schway_run_result run(schway *inst, uint64_t max_cycles, uint32_t flags)
 static void load(schway *inst, const uint8_t *exe, size_t n)
 {
     CHECK_EQ_U64(schway_load_exe(inst, exe, n), SCHWAY_STATUS_OK);
+}
+
+/* Drains one frame's audio with the ring's per-frame capacity,
+   SCHWAY__PAL_MAX_PAIRS (887). A frame holds at most that many pairs, so a
+   single drain empties the ring; a warm-up that did not drain every frame
+   would overflow the four-frame ring. */
+static uint32_t fork_drain(schway *inst, int16_t (*pcm)[2], uint32_t *dropped)
+{
+    schway_audio a;
+    memset(&a, 0, sizeof a);
+    a.size = (uint32_t)sizeof a;
+    a.samples = &pcm[0][0];
+    a.capacity = SCHWAY__PAL_MAX_PAIRS;
+    CHECK_EQ_U64(schway_get_audio(inst, &a), SCHWAY_STATUS_OK);
+    *dropped = a.dropped;
+    return a.written;
+}
+
+/* Runs one frame and drains its audio, so every frame starts with an empty
+   ring. Returns the pairs written. */
+static uint32_t fork_run_frame(schway *inst, int16_t (*pcm)[2])
+{
+    schway_run_result r = run_frame(inst);
+    CHECK_EQ_U64(r.stop, SCHWAY_STOP_FRAME);
+    uint32_t dropped = 1u;
+    uint32_t written = fork_drain(inst, pcm, &dropped);
+    CHECK_EQ_U64(dropped, 0u);
+    CHECK(written <= SCHWAY__PAL_MAX_PAIRS);
+    return written;
+}
+
+/* FNV-1a 64 over the display words, low byte first, as test_state.c does. */
+static uint64_t fork_frame_hash(const schway *inst)
+{
+    schway_video v;
+    memset(&v, 0, sizeof v);
+    v.size = (uint32_t)sizeof v;
+    CHECK_EQ_U64(schway_get_video(inst, &v), SCHWAY_STATUS_OK);
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (uint32_t y = 0; y < v.height; y++) {
+        const uint8_t *row = (const uint8_t *)v.pixels + (size_t)y * v.pitch_bytes;
+        for (uint32_t i = 0; i < 2u * v.width; i++) {
+            hash = (hash ^ row[i]) * UINT64_C(1099511628211);
+        }
+    }
+    return hash;
+}
+
+/* FNV-1a 64 over drained PCM pairs, four little-endian bytes each, never a
+   host-endian integer. */
+static uint64_t fork_pcm_hash(const int16_t (*pcm)[2], uint32_t pairs)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (uint32_t i = 0u; i < pairs; i++) {
+        uint16_t lo = (uint16_t)pcm[i][0];
+        uint16_t hi = (uint16_t)pcm[i][1];
+        const uint8_t bytes[4] = {
+            (uint8_t)lo, (uint8_t)(lo >> 8), (uint8_t)hi, (uint8_t)(hi >> 8)
+        };
+        for (uint32_t b = 0u; b < 4u; b++) {
+            hash = (hash ^ bytes[b]) * UINT64_C(1099511628211);
+        }
+    }
+    return hash;
+}
+
+static size_t fork_save(schway *inst, uint8_t *buf, size_t cap)
+{
+    size_t n = schway_state_size(inst);
+    CHECK(n > 0u && n <= cap);
+    CHECK_EQ_U64(schway_save_state(inst, buf, n), SCHWAY_STATUS_OK);
+    return n;
 }
 
 /* The instance with the profile's debug-port flag set, so the exit port acts. */
@@ -1345,6 +1418,81 @@ static void split_with_exe(const char *dir)
     schway_destroy(inst);
 }
 
+/* The SPU-voice fork: spu_tone.exe is forked after its tone has started (60
+   frames), and the restored instance matches the uninterrupted one on frame
+   hash, PCM bytes and saved body bytes for 30 frames, both rings empty at
+   every compared frame.
+   Fault prevented: state that drops the SPU voice or the frame continuation,
+   or a comparison whose warm-up overflowed the shared audio ring. */
+static void spu_fork(const char *dir)
+{
+    enum { WARMUP = 60, COMPARE = 30 };
+    static int16_t pcm_a[SCHWAY__PAL_MAX_PAIRS][2];
+    static int16_t pcm_b[SCHWAY__PAL_MAX_PAIRS][2];
+    size_t exe_n = 0u;
+    uint8_t *exe = read_file(dir, "spu_tone.exe", &exe_n);
+    schway *straight = make();
+    schway *restored = make();
+    load(straight, exe, exe_n);
+    free(exe);
+
+    size_t cap = schway_state_size(straight);
+    uint8_t *state = (uint8_t *)malloc(cap);
+    uint8_t *sa = (uint8_t *)malloc(cap);
+    uint8_t *sb = (uint8_t *)malloc(cap);
+    if (state == NULL || sa == NULL || sb == NULL) {
+        exit(1);
+    }
+
+    int tone_started = 0;
+    for (uint32_t i = 0u; i < (uint32_t)WARMUP; i++) {
+        if (fork_run_frame(straight, pcm_a) > 0u) {
+            tone_started = 1;
+        }
+    }
+    CHECK_EQ_U64(tone_started, 1u);
+    CHECK_EQ_U64(straight->audio_count, 0u);
+
+    size_t n = fork_save(straight, state, cap);
+    CHECK_EQ_U64(schway_load_state(restored, state, n), SCHWAY_STATUS_OK);
+    /* Loading clears the receiver's host ring. */
+    CHECK_EQ_U64(restored->audio_count, 0u);
+    CHECK_EQ_U64(fork_save(restored, sb, cap), n);
+    CHECK(memcmp(state, sb, n) == 0);
+
+    for (uint32_t i = 0u; i < (uint32_t)COMPARE; i++) {
+        CHECK_EQ_U64(straight->audio_count, 0u);
+        CHECK_EQ_U64(restored->audio_count, 0u);
+        uint32_t wa = fork_run_frame(straight, pcm_a);
+        uint64_t fa = fork_frame_hash(straight);
+        uint64_t pa = fork_pcm_hash(pcm_a, wa);
+        size_t na = fork_save(straight, sa, cap);
+
+        uint32_t wb = fork_run_frame(restored, pcm_b);
+        uint64_t fb = fork_frame_hash(restored);
+        uint64_t pb = fork_pcm_hash(pcm_b, wb);
+        size_t nb = fork_save(restored, sb, cap);
+
+        if (fa != fb || wa != wb || pa != pb || na != nb ||
+            memcmp(sa + SCHWAY__STATE_HEADER_SIZE, sb + SCHWAY__STATE_HEADER_SIZE,
+                   na - SCHWAY__STATE_HEADER_SIZE) != 0) {
+            fprintf(stderr,
+                    "spu fork frame %u differs: straight frame=%016llx pcm=%016llx pairs=%u "
+                    "restored frame=%016llx pcm=%016llx pairs=%u\n",
+                    (unsigned)(i + 1u), (unsigned long long)fa, (unsigned long long)pa,
+                    (unsigned)wa, (unsigned long long)fb, (unsigned long long)pb,
+                    (unsigned)wb);
+            check_failures++;
+            break;
+        }
+    }
+    free(sb);
+    free(sa);
+    free(state);
+    schway_destroy(restored);
+    schway_destroy(straight);
+}
+
 /* Copies the public frame view so later runs cannot change the saved image. */
 static size_t copy_motion_video(const schway *inst, uint32_t frame, uint8_t **copy)
 {
@@ -1593,6 +1741,8 @@ int main(int argc, char **argv)
         bounded();
     } else if (strcmp(c, "split_with_exe") == 0 && argc == 3) {
         split_with_exe(argv[2]);
+    } else if (strcmp(c, "spu_fork") == 0 && argc == 3) {
+        spu_fork(argv[2]);
     } else if (strcmp(c, "gpu_motion") == 0 && argc == 3) {
         gpu_motion(argv[2]);
     } else if (strcmp(c, "gte_vectors_guard") == 0 && argc == 4) {
