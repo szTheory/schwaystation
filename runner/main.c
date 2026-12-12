@@ -25,7 +25,7 @@
  * padding (ARCHITECTURE section 7), so it does not depend on host byte order.
  *
  * --hash-state prints, after the frame line and every other line, the SHA-256 of the saved state
- * without its 20-byte header:
+ * without its 24-byte header:
  *
  *   state sha256 <64 lowercase hex digits>
  *
@@ -1670,9 +1670,10 @@ static int print_audio_hash(schway__sha256 *state)
     return SCHWAY__EXIT_OK;
 }
 
-/* The state's header: magic, format, total size and body CRC-32, 20 bytes (docs/embedding.md). The
-   hash covers the body only, so it does not depend on the format number or the checksum. */
-#define STATE_HEADER_SIZE 20u
+/* The state's header: magic, format, behaviour revision, total size and body CRC-32, 24 bytes
+   (docs/embedding.md). The hash covers the body only, so it does not depend on the format number,
+   the behaviour revision or the checksum. */
+#define STATE_HEADER_SIZE 24u
 
 /* Prints the state hash line: the SHA-256 of the saved state after its header. The runner may
    allocate; the core does not. Returns the exit status. */

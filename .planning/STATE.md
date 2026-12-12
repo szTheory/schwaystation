@@ -2,31 +2,37 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
+current_phase: 21
+current_phase_name: Hosts save, rewind and continue
 status: planning
-last_updated: "2026-12-11T00:00:00.000Z"
-last_activity: 2026-12-11
+stopped_at: Phase 20 complete, ready to plan Phase 21
+last_updated: "2026-12-12T15:10:03.228Z"
+last_activity: 2026-12-12
+last_activity_desc: "Phase 20 shipped as PR #61"
+state_head: 633531f7c2d90653edd97c5ef04585ab75f0cc66
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 5
+  completed_plans: 5
+  percent: 25
 ---
 
 # Project State
 
 ## Resume here (fresh context)
 
-**v4.0 “States and movies” is defined and ready for Phase 20 planning.** The roadmap maps all 16 v4.0
-requirements to four phases: the deterministic save state format and visitor (20), the host integrations for
-serialization, rewind, run-ahead and Playstead continuation (21), the own movie format and runner display (22),
-and BK2/PJM import (23). Phase 20 is the foundation: its fixed-size state and public visitor gate every later
-phase.
+**Phase 20 context is gathered and ready for planning.** The discuss step confirmed that a six-pass state walk,
+public visitor, disc-identity matching, profile carry and hosted `state.bytes` producer already ship; Phase 20
+is a delta: a 24-byte header with a distinct behaviour revision and format 22, a size-tagged `schway_state_options`
+with a `_with` family, a cards-included mode for the two primary cards, a disc-mismatch override, full visitor
+coverage of the header, and a per-frame fork test. Decisions are in
+`.planning/phases/20-deterministic-save-state-format-and-visitor/20-CONTEXT.md`.
 
-Runtime/model for this step: Claude Code / `@preset/ivs-flash-sail`.
+Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
-Next: `/gsd-plan-phase 20` after the roadmap is approved. Phase 20 must land the CMake skeleton and
-per-directory test inventories in plan 1, and it ends in one automated release.
+Next: `/gsd-plan-phase 20`. Plan 1 must land the CMake skeleton and the per-directory test inventories; the
+phase ends in one automated release.
 
 ## Project Reference
 
@@ -37,17 +43,17 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 20 of 23 (Deterministic save state format and visitor)
-Plan: — of TBD
+Phase: 21 — Hosts save, rewind and continue
+Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-11 — Roadmap created for milestone v4.0
+Last activity: 2026-12-12 -- Phase 20 shipped as PR #61
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0 in this milestone
+- Total plans completed: 10 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -55,14 +61,24 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 20. Deterministic save state format and visitor | 0 | TBD | — |
+| 20. Deterministic save state format and visitor | 5 | TBD | — |
 | 21. Hosts save, rewind and continue | 0 | TBD | — |
 | 22. Movies record, replay and runner display | 0 | TBD | — |
 | 23. BK2 and PJM import | 0 | TBD | — |
+| 20 | 5 | - | - |
 
 **Recent Trend:** — (new milestone)
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 20 P01 | 22min | 1 tasks | 10 files |
+| Phase 20 P02 | 15 | 2 tasks | 6 files |
+| Phase 20 P03 | 7min | 3 tasks | 13 files |
+| Phase 20 P04 | 5min | 2 tasks | 3 files |
+| Phase 20 P05 | 15min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -73,6 +89,19 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - v4.0: One fixed-size integer-only state under 4 MiB, validated in full before apply, with cards outside by default and `WITH_CARDS` for TAS.
 - v4.0: libretro serialization, rewind and run-ahead, movies and Playstead continuation all consume the same state walk and behaviour revision.
 - v4.0: BK2 and PJM are imports; the own text movie format is native. No speed-changing option enters the hashed path.
+- [Phase 20]: Behaviour-revision mismatch returns ERR_STATE_VERSION for now; plan 03 introduces ERR_STATE_BEHAVIOUR
+- [Phase 20]: VISIT passes header format, behaviour, total and a zero CRC as uint32_t locals; visitor offsets become absolute
+- [Phase 20]: Fork tests drain one 887-pair buffer per frame, asserting dropped == 0, so both instances start every compared frame with an empty audio ring
+- [Phase 20]: PCM is hashed as four little-endian bytes per pair, never a host-endian integer
+- [Phase 20]: A behaviour-revision mismatch returns SCHWAY_STATUS_ERR_STATE_BEHAVIOUR (15) before the total and CRC; format mismatches stay ERR_STATE_VERSION
+- [Phase 20]: schway_state_size_with returns 0 for NULL instance, NULL options or any invalid options, while save/load/visit treat NULL options as default flags
+- [Phase 20]: SCHWAY_STATE_LOAD_IGNORE_DISC skips both disc refusals but APPLY never writes the saved identity, so the receiver keeps its own identity
+- [Phase 20]: Cards mode is one additive section gated by SCHWAY_STATE_INCLUDE_CARDS and selected by SCHWAY__STATE_FORMAT | 0x80000000u, compared exactly; a cross-mode load returns ERR_STATE_VERSION before any byte applies
+- [Phase 20]: cards APPLY sets fresh bit 3 with an explicit mask and bumps both primary generation counters; ordinary APPLY leaves generations with the receiver
+- [Phase 20]: Plan 20-05 recorded the local state.stable_bytes producer at 3,757,758 (exit 0) but left quality.json to the orchestrator's hosted run, because the hosted preflight overrides a local value.
+- [Phase 20]: The embedding guide names body CRC-32 20-23 and states that a corrupted format or behaviour word reports version or behaviour, not CRC.
+- [Phase 20]: The visitor walk is documented as header-first with header.crc emitted as zero and the host recomputing it from the body.
+- [Phase 20]: DEC.62 and DEC.67 keep ordinary states free of card bytes and generations while naming the explicit SCHWAY_STATE_INCLUDE_CARDS mode.
 
 ### Pending Todos
 
@@ -93,6 +122,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11 — Roadmap creation for v4.0
-Stopped at: ROADMAP.md, STATE.md and REQUIREMENTS.md traceability written; awaiting roadmap approval
+Last session: 2026-12-12T05:34:43.050Z
+Stopped at: Phase 20 complete and verified; run stopped at the ship boundary (rule 10). Next: /gsd-ship 20
 Resume file: None
+Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
