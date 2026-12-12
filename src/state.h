@@ -311,6 +311,37 @@ static inline void schway__state_u8_array(struct schway__state_io *io, const cha
     }
 }
 
+/* A raw block of count bytes, one field. Every byte value is legal (card
+   images), so VALIDATE only advances the cursor and the body CRC covers
+   corruption; no per-byte check and no allocation. */
+static inline void schway__state_block(struct schway__state_io *io, const char *name,
+                                       uint8_t *a, uint32_t count)
+{
+    switch (io->mode) {
+    case SCHWAY__STATE_RECORD:
+        schway__state_record_one(io, name, 1u, count, 0u, UINT8_MAX);
+        io->n += count;
+        return;
+    case SCHWAY__STATE_SIZE:
+        io->n += count;
+        return;
+    case SCHWAY__STATE_VISIT:
+        io->visitor(io->user, name, a, count, 1u);
+        return;
+    case SCHWAY__STATE_WRITE:
+        memcpy(io->w, a, count);
+        io->w += count;
+        return;
+    case SCHWAY__STATE_VALIDATE:
+        io->r += count;
+        return;
+    default: /* SCHWAY__STATE_APPLY */
+        memcpy(a, io->r, count);
+        io->r += count;
+        return;
+    }
+}
+
 /* A fixed byte identity is serialized and validated against the current
    instance, but APPLY never replaces the receiver's identity. */
 static inline void schway__state_match_u8_array(struct schway__state_io *io, const char *name,
