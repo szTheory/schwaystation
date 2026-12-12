@@ -563,7 +563,7 @@ at frame 150 prints:
 state sha256 <64 lowercase hexadecimal digits>
 ```
 
-It is the SHA-256 of the serialized machine state without its 20-byte header. It covers the fields needed to resume
+It is the SHA-256 of the serialized machine state without its 24-byte header. It covers the fields needed to resume
 emulated execution, including the loaded BIOS identity, but excludes BIOS payload bytes, persistent card bytes and
 generations, output queues and the trace ring. The state bytes are the same on every platform. A save that fails
 exits 1.

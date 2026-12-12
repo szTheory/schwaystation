@@ -26,8 +26,16 @@ file. The core itself never opens card files.
 
 ## Save states
 
-State format 21 includes machine-owned light-gun state: the selected device, latched aim and button flags,
+State format 22 includes machine-owned light-gun state: the selected device, latched aim and button flags,
 Justifier enable state, the last sampled coordinates, and any pending GPU beam-sensor deadline. This lets a load
 resume an in-flight serial poll or scheduled sensor event at the same point. Input waiting for the next frame is
 host-owned and is not saved; the host supplies it again through the normal input API. Memory-card image bytes and
-generations remain outside save states. States from earlier formats are rejected instead of partially restored.
+generations remain outside ordinary save states. States from earlier formats are rejected instead of partially
+restored.
+
+Ordinary states still exclude card bytes and generations. The explicit `SCHWAY_STATE_INCLUDE_CARDS` mode includes
+the two primary cards' 131,072-byte images and their fresh bits; it bumps both primary cards' generations on load
+so a host that persists cards writes the restored image. Multitap sockets B-D and every generation counter itself
+stay outside. A cards state and an ordinary state refuse each other with `SCHWAY_STATUS_ERR_STATE_VERSION` before
+any byte applies. Loading an ordinary state does not roll back the receiving instance's card bytes, which is the
+documented rollback hazard; a cards state is the way to restore them.

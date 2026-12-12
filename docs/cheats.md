@@ -49,7 +49,7 @@ enabled state; it does not include or change RAM contents.
 ## Runner state hashes
 
 With `--hash-state` and no `--cheat` options, `schwaystation-run` keeps the existing hash: SHA-256 of the saved
-machine-state body after its 20-byte state header. When one or more `--cheat CODE` options are configured, the
+machine-state body after its 24-byte header. When one or more `--cheat CODE` options are configured, the
 runner hashes that same body followed by the ASCII domain `schwaystation-run/cheat-state`, a one-byte domain
 version (`01`), and the 16,656-byte canonical table above. The table records enabled entries in command-line
 order, so normalized equivalent spellings produce the same hash, while different entry order or future writes
