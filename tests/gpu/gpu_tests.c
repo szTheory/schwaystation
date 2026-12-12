@@ -110,10 +110,8 @@ static int corrupt_and_refuse(schway *target, schway *source, const char *name, 
         free(after);
         return 0;
     }
-    put_le32(candidate + SCHWAY__STATE_HEADER_SIZE + field.offset, value);
-    put_le32(candidate + 16u,
-             schway__crc32_update(0u, candidate + SCHWAY__STATE_HEADER_SIZE,
-                                  size - SCHWAY__STATE_HEADER_SIZE));
+    put_le32(candidate + field.offset, value);
+    schway__state_seal(candidate, size);
     CHECK(schway_save_state(target, before, size) == SCHWAY_STATUS_OK);
     CHECK(schway_load_state(target, candidate, size) == SCHWAY_STATUS_ERR_STATE_FIELD);
     CHECK(schway_save_state(target, after, size) == SCHWAY_STATUS_OK);
