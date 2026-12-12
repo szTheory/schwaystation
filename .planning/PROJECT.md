@@ -37,6 +37,20 @@ and the [v3.0 audit](milestones/v3.0-MILESTONE-AUDIT.md) records the quality-gat
 game does not imply broad library compatibility; the required-capability matrix still governs public compatibility
 claims and libretro remains experimental.
 
+## Current Milestone: v4.0 States and movies
+
+**Goal:** A player or TAS author can save, restore, rewind and replay a session deterministically, and Playstead can
+continue a session from a saved state.
+
+**Target features:**
+- A fixed-size, fully validated save state (64-byte header, CRC-32, disc identity and behaviour revision, under
+  4 MiB) with memory cards outside it by default and a TAS mode that includes them.
+- libretro serialization with the `deterministic` claim staged behind its tests.
+- Measured rewind and run-ahead in RetroArch, within the existing end-to-end line budget.
+- An own frame-exact text movie format with lag frames, plus BK2 and PJM import; emulated-time and input display in
+  the runner.
+- The Playstead continuation adapter (`qualify`, `initial-run`, `continue`).
+
 ## Completed Milestone: v3.0 Prove a game plays
 
 **Goal (met):** Demonstrate a title reaches input-driven gameplay in RetroArch with visible and audible output,
@@ -77,7 +91,12 @@ v0.19.0; no next milestone is planned yet.
 
 ### Active
 
-(None — v3.0 shipped; the next milestone's requirements are not planned yet.)
+- [ ] v4.0: A fixed-size, validated save state round-trips every device deterministically and survives a fresh
+  process, with cards outside it by default.
+- [ ] v4.0: libretro serialization carries the state and the `deterministic` claim is staged behind its tests.
+- [ ] v4.0: Rewind and run-ahead work in RetroArch within the e2e budget, with measured claims.
+- [ ] v4.0: A frame-exact movie format records and replays input with lag frames, with BK2 and PJM import.
+- [ ] v4.0: Playstead can continue a session from a saved state.
 
 ### Out of Scope
 
@@ -169,4 +188,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-12-10 after v3.0 milestone completion*
+*Last updated: 2026-12-11 after v4.0 milestone start*
