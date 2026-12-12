@@ -38,6 +38,7 @@ static uint32_t offset_of(const schway *inst, const char *name);
 static int field_record_matches(const schway *inst, const char *name, uint32_t width,
                                 uint32_t count);
 static void put_le(uint8_t *p, uint64_t v, uint32_t width);
+static void disc_override_policy(void);
 
 static void *test_alloc(void *user, size_t size)
 {
@@ -1022,6 +1023,7 @@ static void test_rejects(void)
     CHECK(memcmp(bad, good, n) == 0);
     CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_OK);
     test_short_terminal_round_trip();
+    disc_override_policy();
     schway_destroy(target);
     schway_destroy(src);
 }
@@ -1426,6 +1428,75 @@ static uint32_t disc_read_b(void *user, uint32_t lba, uint8_t sector[2352], uint
     return 0u;
 }
 
+/* The load override skips both disc refusals but never adopts the saved
+   identity: the receiver keeps its own and its next save writes that. */
+static void disc_override_policy(void)
+{
+    uint8_t source_identity[32];
+    uint8_t receiver_identity[32];
+    memset(source_identity, 0x4Du, sizeof source_identity);
+    memset(receiver_identity, 0xA5u, sizeof receiver_identity);
+
+    schway *src = make(SCHWAY_REGION_NTSC_U);
+    schway *dst = make(SCHWAY_REGION_NTSC_U);
+    src->disc_host.callbacks.user = src;
+    src->disc_host.callbacks.read_sector = disc_read_a;
+    src->disc_host.attached = 1u;
+    src->disc_host.identity_valid = 1u;
+    memcpy(src->disc_host.identity_sha256, source_identity, sizeof source_identity);
+    dst->disc_host.callbacks.user = dst;
+    dst->disc_host.callbacks.read_sector = disc_read_b;
+    dst->disc_host.attached = 1u;
+    dst->disc_host.identity_valid = 1u;
+    memcpy(dst->disc_host.identity_sha256, receiver_identity, sizeof receiver_identity);
+
+    run_to(src, 5);
+    run_to(dst, 5);
+    size_t n = save(src, good);
+    uint32_t identity_at = offset_of(src, "disc.identity_sha256");
+    CHECK(identity_at != 0u);
+
+    /* A genuine mismatch is refused and leaves the receiver unchanged. */
+    expect_refused("disc identity mismatch", dst, good, n, SCHWAY_STATUS_ERR_STATE_DISC);
+
+    schway_state_options ignore;
+    memset(&ignore, 0, sizeof ignore);
+    ignore.size = (uint32_t)sizeof ignore;
+    ignore.flags = SCHWAY_STATE_LOAD_IGNORE_DISC;
+    CHECK_EQ_U64(ignore.flags, SCHWAY_STATE_LOAD_IGNORE_DISC);
+    CHECK_EQ_U64(schway_state_size_with(dst, &ignore), 0u);
+    CHECK_EQ_U64(schway_load_state_with(dst, &ignore, good, n), SCHWAY_STATUS_OK);
+    CHECK(memcmp(dst->disc_host.identity_sha256, receiver_identity, sizeof receiver_identity) == 0);
+    CHECK(memcmp(dst->disc_host.identity_sha256, source_identity, sizeof source_identity) != 0);
+    CHECK_EQ_U64(save(dst, after), n);
+    CHECK(memcmp(after + identity_at, receiver_identity, sizeof receiver_identity) == 0);
+    CHECK(memcmp(after + identity_at, source_identity, sizeof source_identity) != 0);
+
+    /* An attached disc with no identity is refused too; the override loads. */
+    schway *blank = make(SCHWAY_REGION_NTSC_U);
+    blank->disc_host.callbacks.user = blank;
+    blank->disc_host.callbacks.read_sector = disc_read_b;
+    blank->disc_host.attached = 1u;
+    blank->disc_host.identity_valid = 0u;
+    run_to(blank, 3);
+    /* A receiver with attached media but no identity cannot even save, so
+       check the refusal directly rather than through expect_refused. */
+    uint64_t blank_frame = blank->frame;
+    CHECK_EQ_U64(schway_load_state(blank, good, n), SCHWAY_STATUS_ERR_STATE_DISC);
+    CHECK_EQ_U64(blank->frame, blank_frame);
+    CHECK_EQ_U64(schway_load_state_with(blank, &ignore, good, n), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(blank->disc_host.identity_valid, 0u);
+
+    const char *behaviour = schway_status_string(SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
+    const char *unknown = schway_status_string((schway_status)0xFFFFu);
+    CHECK(behaviour != NULL);
+    CHECK(unknown != NULL);
+    CHECK(behaviour != unknown);
+
+    schway_destroy(blank);
+    schway_destroy(dst);
+    schway_destroy(src);
+}
 static void seed_cdrom(schway *inst)
 {
     inst->profile_flags = SCHWAY_PROFILE_CD_LICENSED | SCHWAY_PROFILE_CD_UNLOCK;
