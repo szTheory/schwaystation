@@ -186,16 +186,48 @@ static uint32_t body_crc(const uint8_t *b, size_t size)
                                 size - SCHWAY__STATE_HEADER_SIZE);
 }
 
+/* SIZE for one options mask. The four _with entry points share it so the size
+   always matches the bytes their write, load and visit walks move. */
+static size_t state_size_flags(const schway *inst, uint32_t flags)
+{
+    struct schway__state_io io;
+    memset(&io, 0, sizeof io);
+    io.mode = SCHWAY__STATE_SIZE;
+    io.flags = flags;
+    state_io(&io, walkable(inst), 0u);
+    return io.n;
+}
+
+/* Validates a size-tagged options struct before any instance field is read:
+   NULL means default flags, a short tag is ERR_STRUCT_SIZE, and a nonzero
+   reserved word or a flag outside allowed is ERR_ARGUMENT. */
+static schway_status state_options(const schway_state_options *options, uint32_t allowed,
+                                   uint32_t *flags)
+{
+    *flags = 0u;
+    if (options == NULL) {
+        return SCHWAY_STATUS_OK;
+    }
+    if (schway__instance_check_size(options, SCHWAY__STATE_OPTIONS_SIZE_FIRST,
+                                    (uint32_t)sizeof *options) != SCHWAY_STATUS_OK) {
+        return SCHWAY_STATUS_ERR_STRUCT_SIZE;
+    }
+    if (options->reserved0 != 0u || options->reserved1 != 0u) {
+        return SCHWAY_STATUS_ERR_ARGUMENT;
+    }
+    if ((options->flags & ~allowed) != 0u) {
+        return SCHWAY_STATUS_ERR_ARGUMENT;
+    }
+    *flags = options->flags;
+    return SCHWAY_STATUS_OK;
+}
+
 size_t schway_state_size(const schway *inst)
 {
     if (inst == NULL) {
         return 0u;
     }
-    struct schway__state_io io;
-    memset(&io, 0, sizeof io);
-    io.mode = SCHWAY__STATE_SIZE;
-    state_io(&io, walkable(inst), 0u);
-    return io.n;
+    return state_size_flags(inst, 0u);
 }
 
 size_t schway__state_record(const schway *inst, struct schway__state_field *out, size_t cap)
@@ -225,7 +257,7 @@ void schway__state_seal(void *buf, size_t size)
     }
 }
 
-schway_status schway_save_state(const schway *inst, void *buf, size_t size)
+static schway_status save_state_flags(const schway *inst, uint32_t flags, void *buf, size_t size)
 {
     if (inst == NULL || buf == NULL) {
         return SCHWAY_STATUS_ERR_ARGUMENT;
@@ -233,21 +265,39 @@ schway_status schway_save_state(const schway *inst, void *buf, size_t size)
     if (inst->disc_host.attached != 0u && inst->disc_host.identity_valid == 0u) {
         return SCHWAY_STATUS_ERR_STATE_DISC;
     }
-    size_t need = schway_state_size(inst);
+    size_t need = state_size_flags(inst, flags);
     if (size < need) {
         return SCHWAY_STATUS_ERR_BUFFER_TOO_SMALL;
     }
     struct schway__state_io io;
     memset(&io, 0, sizeof io);
     io.mode = SCHWAY__STATE_WRITE;
+    io.flags = flags;
     io.w = (uint8_t *)buf;
     state_io(&io, walkable(inst), (uint32_t)need);
     schway__state_seal(buf, need);
     return SCHWAY_STATUS_OK;
 }
 
+schway_status schway_save_state(const schway *inst, void *buf, size_t size)
+{
+    return save_state_flags(inst, 0u, buf, size);
+}
+
+schway_status schway_save_state_with(const schway *inst, const schway_state_options *options,
+                                     void *buf, size_t size)
+{
+    uint32_t flags;
+    schway_status status = state_options(options, SCHWAY_STATE_INCLUDE_CARDS, &flags);
+    if (status != SCHWAY_STATUS_OK) {
+        return status;
+    }
+    return save_state_flags(inst, flags, buf, size);
+}
+
 schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_t size,
-                                            struct schway__state_diagnostic *diagnostic)
+                                            struct schway__state_diagnostic *diagnostic,
+                                            uint32_t flags)
 {
     const uint8_t *b = (const uint8_t *)buf;
     if (diagnostic != NULL) {
@@ -268,14 +318,15 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
     if (get_u32(b + H_BEHAVIOUR) != SCHWAY__BEHAVIOUR_REVISION) {
         return SCHWAY_STATUS_ERR_STATE_BEHAVIOUR;
     }
-    size_t need = schway_state_size(inst);
+    size_t need = state_size_flags(inst, flags);
     if (size != need || get_u32(b + H_TOTAL) != (uint32_t)need) {
         return SCHWAY_STATUS_ERR_STATE_FIELD;
     }
     if (get_u32(b + H_BODY_CRC) != body_crc(b, size)) {
         return SCHWAY_STATUS_ERR_STATE_CRC;
     }
-    if (inst->disc_host.attached != 0u && inst->disc_host.identity_valid == 0u) {
+    if ((flags & SCHWAY_STATE_LOAD_IGNORE_DISC) == 0u &&
+        inst->disc_host.attached != 0u && inst->disc_host.identity_valid == 0u) {
         return SCHWAY_STATUS_ERR_STATE_DISC;
     }
     /* VALIDATE walks the same fields over the same bytes that APPLY reads
@@ -283,6 +334,7 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
     struct schway__state_io io;
     memset(&io, 0, sizeof io);
     io.mode = SCHWAY__STATE_VALIDATE;
+    io.flags = flags;
     io.r = b;
     state_io(&io, inst, (uint32_t)need);
     if (io.bad) {
@@ -295,7 +347,7 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
         }
         return SCHWAY_STATUS_ERR_STATE_FIELD;
     }
-    if (io.disc_mismatch != 0) {
+    if (io.disc_mismatch != 0 && (flags & SCHWAY_STATE_LOAD_IGNORE_DISC) == 0u) {
         return SCHWAY_STATUS_ERR_STATE_DISC;
     }
     /* APPLY cannot fail. */
@@ -311,10 +363,23 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
 
 schway_status schway_load_state(schway *inst, const void *buf, size_t size)
 {
-    return schway__state_load_diagnostic(inst, buf, size, NULL);
+    return schway__state_load_diagnostic(inst, buf, size, NULL, 0u);
 }
 
-schway_status schway_state_visit(const schway *inst, schway_state_visitor visitor, void *user)
+schway_status schway_load_state_with(schway *inst, const schway_state_options *options,
+                                     const void *buf, size_t size)
+{
+    uint32_t flags;
+    schway_status status = state_options(
+        options, SCHWAY_STATE_INCLUDE_CARDS | SCHWAY_STATE_LOAD_IGNORE_DISC, &flags);
+    if (status != SCHWAY_STATUS_OK) {
+        return status;
+    }
+    return schway__state_load_diagnostic(inst, buf, size, NULL, flags);
+}
+
+static schway_status visit_state_flags(const schway *inst, uint32_t flags,
+                                       schway_state_visitor visitor, void *user)
 {
     if (inst == NULL || visitor == NULL) {
         return SCHWAY_STATUS_ERR_ARGUMENT;
@@ -322,8 +387,40 @@ schway_status schway_state_visit(const schway *inst, schway_state_visitor visito
     struct schway__state_io io;
     memset(&io, 0, sizeof io);
     io.mode = SCHWAY__STATE_VISIT;
+    io.flags = flags;
     io.visitor = visitor;
     io.user = user;
-    state_io(&io, walkable(inst), (uint32_t)schway_state_size(inst));
+    state_io(&io, walkable(inst), (uint32_t)state_size_flags(inst, flags));
     return SCHWAY_STATUS_OK;
+}
+
+schway_status schway_state_visit(const schway *inst, schway_state_visitor visitor, void *user)
+{
+    return visit_state_flags(inst, 0u, visitor, user);
+}
+
+schway_status schway_state_visit_with(const schway *inst, const schway_state_options *options,
+                                      schway_state_visitor visitor, void *user)
+{
+    uint32_t flags;
+    schway_status status = state_options(options, SCHWAY_STATE_INCLUDE_CARDS, &flags);
+    if (status != SCHWAY_STATUS_OK) {
+        return status;
+    }
+    return visit_state_flags(inst, flags, visitor, user);
+}
+
+size_t schway_state_size_with(const schway *inst, const schway_state_options *options)
+{
+    uint32_t flags;
+    /* Unlike save, load and visit, a NULL options pointer is not "default
+       flags" here: the release convention is 0 for any unusable input, since
+       the return type carries no status. */
+    if (inst == NULL || options == NULL) {
+        return 0u;
+    }
+    if (state_options(options, SCHWAY_STATE_INCLUDE_CARDS, &flags) != SCHWAY_STATUS_OK) {
+        return 0u;
+    }
+    return state_size_flags(inst, flags);
 }

@@ -1202,7 +1202,7 @@ static void test_record_sweep(void)
                 if (diagnostic_checked == 0) {
                     struct schway__state_diagnostic diagnostic;
                     CHECK_EQ_U64(schway__state_load_diagnostic(
-                                     target, bad, n, &diagnostic),
+                                     target, bad, n, &diagnostic, 0u),
                                  SCHWAY_STATUS_ERR_STATE_FIELD);
                     CHECK(diagnostic.detail != NULL &&
                           strcmp(diagnostic.detail, fd->name) == 0);
@@ -1228,7 +1228,7 @@ static void test_record_sweep(void)
     reseal(bad, n);
     expect_refused("instance.frame_bounds", target, bad, n, SCHWAY_STATUS_ERR_STATE_FIELD);
     struct schway__state_diagnostic frame_diagnostic;
-    CHECK_EQ_U64(schway__state_load_diagnostic(target, bad, n, &frame_diagnostic),
+    CHECK_EQ_U64(schway__state_load_diagnostic(target, bad, n, &frame_diagnostic, 0u),
                  SCHWAY_STATUS_ERR_STATE_FIELD);
     CHECK(frame_diagnostic.detail != NULL &&
           strcmp(frame_diagnostic.detail, "instance.frame_bounds") == 0);

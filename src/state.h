@@ -23,6 +23,12 @@
    covers every byte after it. */
 #define SCHWAY__STATE_HEADER_SIZE 24u
 
+/* The public options struct the _with entry points accept; its size tag must
+   cover every named field. */
+#define SCHWAY__STATE_OPTIONS_SIZE_FIRST 16u
+_Static_assert(sizeof(struct schway_state_options) == SCHWAY__STATE_OPTIONS_SIZE_FIRST,
+               "schway_state_options has the fixed size the validator checks");
+
 /* One field as RECORD reports it: offset from the start of the state, width
    of one value in bytes, number of values, and the inclusive range VALIDATE
    accepts for each. */
@@ -53,6 +59,7 @@ enum {
 
 struct schway__state_io {
     int mode;
+    uint32_t flags;                   /* SCHWAY_STATE_* selected for this walk */
     uint8_t *w;                       /* WRITE cursor */
     const uint8_t *r;                 /* VALIDATE and APPLY cursor */
     size_t n;                         /* SIZE and RECORD: bytes counted so far */

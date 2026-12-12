@@ -665,6 +665,19 @@ schway_save_state(inst, buf, n);
 schway_load_state(inst, buf, n);
 ```
 
+Every state entry point has a size-tagged struct schway_state_options twin that takes the options pointer
+immediately after the instance: `schway_state_size_with`, `schway_save_state_with`, `schway_load_state_with`
+and `schway_state_visit_with`. Set `size` to `sizeof` the struct, `flags` to a mask of
+`SCHWAY_STATE_INCLUDE_CARDS` and `SCHWAY_STATE_LOAD_IGNORE_DISC`, and both reserved words to zero.
+For save, load and visit a `NULL` options pointer means default flags. `schway_state_size_with` returns 0
+for a `NULL` instance, `NULL` options or any invalid options, because its return type is `size_t`; the other
+three return `SCHWAY_STATUS_ERR_STRUCT_SIZE` for a short size
+tag and `SCHWAY_STATUS_ERR_ARGUMENT` for a nonzero reserved word, an unknown flag or a flag the call does not
+accept. `SCHWAY_STATE_INCLUDE_CARDS` is accepted on size, save, load and visit; `SCHWAY_STATE_LOAD_IGNORE_DISC`
+is accepted on load only, where it skips both disc-identity refusals so the receiving instance keeps its own
+disc identity and a later save writes that identity. Passing a valid default options struct to save, load and
+visit reproduces the released four functions exactly.
+
 A state is the same bytes on every platform: a 24-byte header (magic, state format, behaviour
 revision, total size, CRC-32 of the rest) and then every field, little-endian. Format 18 includes the CD-ROM controller, validated Q record, pending
 and applied ATV matrices, XA-ADPCM predictor history, resampler history, both bounded CD input queues, the MDEC
