@@ -342,6 +342,18 @@ typedef struct schway_trace {
     uint32_t count; /* records held; every record carries it */
 } schway_trace;
 
+/* State options for the _with entry points. flags is a mask of SCHWAY_STATE_*;
+   the reserved words must be zero. */
+#define SCHWAY_STATE_INCLUDE_CARDS 1u
+#define SCHWAY_STATE_LOAD_IGNORE_DISC 2u
+
+typedef struct schway_state_options {
+    uint32_t size;
+    uint32_t flags; /* SCHWAY_STATE_* */
+    uint32_t reserved0;
+    uint32_t reserved1;
+} schway_state_options;
+
 /* Called once per state field: count values of width bytes (1, 2, 4 or 8) in host order. */
 typedef void (*schway_state_visitor)(void *user, const char *name, const void *data,
                                      uint32_t count, uint32_t width);
@@ -382,6 +394,13 @@ size_t schway_state_size(const schway *inst);
 schway_status schway_save_state(const schway *inst, void *buf, size_t size);
 schway_status schway_load_state(schway *inst, const void *buf, size_t size);
 schway_status schway_state_visit(const schway *inst, schway_state_visitor visitor, void *user);
+size_t schway_state_size_with(const schway *inst, const schway_state_options *options);
+schway_status schway_save_state_with(const schway *inst, const schway_state_options *options,
+                                     void *buf, size_t size);
+schway_status schway_load_state_with(schway *inst, const schway_state_options *options,
+                                     const void *buf, size_t size);
+schway_status schway_state_visit_with(const schway *inst, const schway_state_options *options,
+                                      schway_state_visitor visitor, void *user);
 schway_status schway_probe_exe(const void *bytes, size_t n, schway_exe_info *out);
 schway_status schway_load_exe(schway *inst, const void *bytes, size_t n);
 const char *schway_status_string(schway_status status); /* never NULL */

@@ -18,6 +18,7 @@ struct schway__state_diagnostic {
    name or failed validation expression; frame-bound failures also include
    the compared values. */
 schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_t size,
-                                            struct schway__state_diagnostic *diagnostic);
+                                            struct schway__state_diagnostic *diagnostic,
+                                            uint32_t flags);
 
 #endif /* SCHWAYSTATION_STATE_DIAGNOSTIC_H */
