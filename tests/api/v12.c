@@ -92,7 +92,8 @@ int main(void)
     CHECK_EQ_U64(schway_create(&config, &inst), SCHWAY_STATUS_OK);
     if (inst == NULL) CHECK_DONE();
 
-    /* NULL options mean default flags for size, save, load and visit. */
+    /* Save, load and visit treat NULL as default flags; size returns 0 because
+       its size_t result cannot carry a status. */
     CHECK_EQ_U64(schway_state_size_with(inst, NULL), 0u);
 
     /* A short size tag is refused before any flag or reserved word is read. */

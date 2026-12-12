@@ -583,8 +583,11 @@ disabled, only the existing direct `81h` card address responds.
 
 Ordinary save states include the pending SIO/card protocol but exclude card bytes and generations. Before applying
 a state, the core validates card phase and address progression, checks checksum consistency where the saved fields
-allow it, and verifies the staged write payload. A refused state leaves the instance untouched. Loading a state
-therefore never rewinds persistent card data, including after a completed write. A completed successful `47h`
+allow it, and verifies the staged write payload. A refused state leaves the instance untouched. Loading an ordinary
+state therefore never rewinds persistent card data, including after a completed write. A state saved with
+`SCHWAY_STATE_INCLUDE_CARDS` restores the two primary cards' 131,072-byte images and fresh bits and bumps both
+generations on load, so a host that persists cards writes the restored image; multitap sockets B-D stay outside.
+A completed successful `47h`
 write updates one sector and increments that slot's generation once; reads, rejected writes and interrupted writes
 do not increment it.
 
@@ -690,14 +693,15 @@ and applied ATV matrices, XA-ADPCM predictor history, resampler history, both bo
 input halfword cursor, resumable coefficient scan, decoded color planes and staged color output alongside the SPU state.
 It also stores each card slot's PocketStation selection, flags and in-flight command parameters, plus bounded reserved
 storage-transfer fields (a 32-bit address, length and progress capped at 128 bytes, and a 128-byte payload). Storage
-transfer fields remain zero until their first caller is implemented; card bytes and generation counters stay with the
-receiving instance across state loads.
+transfer fields remain zero until their first caller is implemented; in ordinary states card bytes and generation
+counters stay with the receiving instance across state loads.
 It also records the host-supplied disc identity for validation; callback pointers and file handles stay outside the
 state. The cursor preserves a contiguous block stream when an EOB occupies the low half of a word. Format 20 stores
 the frame-latched inputs and serial protocol state for eight controller endpoints, including multitap selection and
-special-controller controls; pending host input remains outside the state. Loading restores card protocol progress,
-not the card image or its generation: those remain with the receiving instance, and only a newly completed valid
-write changes them. Older state formats return `SCHWAY_STATUS_ERR_STATE_VERSION`.
+special-controller controls; pending host input remains outside the state. Loading an ordinary state restores card
+protocol progress, not the card image or its generation: those remain with the receiving instance, and only a newly
+completed valid write changes them; a `SCHWAY_STATE_INCLUDE_CARDS` state is the explicit exception described above.
+Older state formats return `SCHWAY_STATUS_ERR_STATE_VERSION`.
 
 The API version, state format and behavior revision are separate compatibility values. The current values are
 API 12, state format 22 and behavior revision 21: API versions track public header changes, state formats track the
@@ -762,7 +766,10 @@ callbacks, lid control, and disc swapping; version 6 appended disc identity; ver
 `schway_profile`; version 8 appended the board selection; version 9 adds the size-bounded multitap and
 controller-endpoint input fields; version 10 appends direct-port GunCon and Justifier input after the complete
 v9 prefix; version 11 appends `schway_write_ram` for host-written guest memory; version 12 appends
-`SCHWAY_STATUS_ERR_STATE_BEHAVIOUR`. A program that switches on the fault kind should treat a value it does not
+`SCHWAY_STATUS_ERR_STATE_BEHAVIOUR`, the size-tagged `schway_state_options` with `SCHWAY_STATE_INCLUDE_CARDS` and
+`SCHWAY_STATE_LOAD_IGNORE_DISC`, and the `schway_state_size_with`, `schway_save_state_with`,
+`schway_load_state_with` and `schway_state_visit_with` entry points. A program that switches on the fault kind
+should treat a value it does not
 know as a fault it cannot name.
 
 ## The test card
