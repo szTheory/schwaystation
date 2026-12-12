@@ -24,7 +24,7 @@ command and exit status.
 
 ## Phases
 
-- [ ] **Phase 20: Deterministic save state format and visitor** - A fixed-size, fully validated state round-trips the whole machine, with cards outside by default and a public field walk.
+- [x] **Phase 20: Deterministic save state format and visitor** - A fixed-size, fully validated state round-trips the whole machine, with cards outside by default and a public field walk. (completed 2026-12-12)
 - [ ] **Phase 21: Hosts save, rewind and continue** - libretro serialization, measured RetroArch rewind and run-ahead, and Playstead continuation from a saved state.
 - [ ] **Phase 22: Movies record, replay and runner display** - An own frame-exact text movie with lag frames, exact replay hashes, and emulated time and input display.
 - [ ] **Phase 23: BK2 and PJM import** - BizHawk BK2 and PSXjin PJM movies re-timed against our frame boundaries and synced.
@@ -42,7 +42,7 @@ command and exit status.
   3. A state carries the loaded profile and the host-supplied disc identity; loading it with a different disc returns `ERR_STATE_DISC` before any byte applies unless the host explicitly overrides.
   4. Ordinary states exclude both 128 KiB cards while an explicit cards-included mode saves and restores both for TAS use, and the state stays under the 4,194,304-byte ceiling with its measured size recorded in `quality.json` by the hosted producer.
   5. The public `schway_state_visit` walk exposes every field with a dotted path in WRITE order, and the core's save, load, size and hash paths use that same walk, so a field cannot exist in one path and not another.
-**Plans**: 5/5 plans executed
+**Plans**: 5/5 plans complete
 **Wave 1**
 - [x] 20-01-PLAN.md — 24-byte header and full-state visitor
 
@@ -96,7 +96,7 @@ command and exit status.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 20. Deterministic save state format and visitor | 5/5 | In Progress | - |
+| 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
 | 21. Hosts save, rewind and continue | 0/TBD | Not started | - |
 | 22. Movies record, replay and runner display | 0/TBD | Not started | - |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |
