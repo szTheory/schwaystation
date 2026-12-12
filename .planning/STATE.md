@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 20
 current_phase_name: Deterministic save state format and visitor
 status: executing
-stopped_at: Completed 20-03-PLAN.md
-last_updated: "2026-12-12T05:22:32.639Z"
+stopped_at: Completed 20-04-PLAN.md
+last_updated: "2026-12-12T05:27:59.396Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 20 execution started
-state_head: d50d8fc4a92c66f4b5954da0caa18f636dc2c083
+state_head: 7a6c43e176efbdae8ae8798b99102d9644cee75b
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 20 (Deterministic save state format and visitor) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 20 execution started
 
@@ -76,6 +76,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 20 P01 | 22min | 1 tasks | 10 files |
 | Phase 20 P02 | 15 | 2 tasks | 6 files |
 | Phase 20 P03 | 7min | 3 tasks | 13 files |
+| Phase 20 P04 | 5min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 20]: A behaviour-revision mismatch returns SCHWAY_STATUS_ERR_STATE_BEHAVIOUR (15) before the total and CRC; format mismatches stay ERR_STATE_VERSION
 - [Phase 20]: schway_state_size_with returns 0 for NULL instance, NULL options or any invalid options, while save/load/visit treat NULL options as default flags
 - [Phase 20]: SCHWAY_STATE_LOAD_IGNORE_DISC skips both disc refusals but APPLY never writes the saved identity, so the receiver keeps its own identity
+- [Phase 20]: Cards mode is one additive section gated by SCHWAY_STATE_INCLUDE_CARDS and selected by SCHWAY__STATE_FORMAT | 0x80000000u, compared exactly; a cross-mode load returns ERR_STATE_VERSION before any byte applies
+- [Phase 20]: cards APPLY sets fresh bit 3 with an explicit mask and bumps both primary generation counters; ordinary APPLY leaves generations with the receiver
 
 ### Pending Todos
 
@@ -113,6 +116,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T05:22:32.611Z
-Stopped at: Completed 20-03-PLAN.md
+Last session: 2026-12-12T05:27:59.372Z
+Stopped at: Completed 20-04-PLAN.md
 Resume file: None

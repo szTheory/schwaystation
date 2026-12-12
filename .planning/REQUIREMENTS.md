@@ -19,7 +19,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
   applies, and loading validates without allocating.
 - [x] **STATE-03**: A state carries the loaded profile and the host-supplied disc identity; loading it with a
   different disc returns `ERR_STATE_DISC` before any byte applies unless the host overrides.
-- [ ] **STATE-04**: Memory cards stay outside the ordinary state; an explicit cards-included mode saves and
+- [x] **STATE-04**: Memory cards stay outside the ordinary state; an explicit cards-included mode saves and
   restores both 128 KB cards for TAS use.
 - [x] **STATE-05**: The public `schway_state_visit` walk exposes every field with a dotted path, and the core's
   save, load, size and hash paths use the same walk, so a field cannot exist in one and not the other.
@@ -84,7 +84,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | STATE-01 | Phase 20 | Complete |
 | STATE-02 | Phase 20 | Complete |
 | STATE-03 | Phase 20 | Complete |
-| STATE-04 | Phase 20 | Pending |
+| STATE-04 | Phase 20 | Complete |
 | STATE-05 | Phase 20 | Complete |
 | STATE-06 | Phase 20 | Pending |
 | SERIAL-01 | Phase 21 | Pending |
