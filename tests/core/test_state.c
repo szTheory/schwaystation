@@ -206,6 +206,51 @@ static void put_le(uint8_t *p, uint64_t v, uint32_t width)
     }
 }
 
+/* Drains the host audio ring into pcm with the ring's per-frame capacity,
+   SCHWAY__PAL_MAX_PAIRS (887). One frame holds at most that many pairs, so a
+   single drain empties the ring; a warm-up that did not drain every frame
+   would overflow the four-frame ring. Sets *dropped and returns the pairs
+   written. */
+static uint32_t drain_audio(schway *inst, int16_t (*pcm)[2], uint32_t *dropped)
+{
+    schway_audio audio;
+    memset(&audio, 0, sizeof audio);
+    audio.size = (uint32_t)sizeof audio;
+    audio.samples = &pcm[0][0];
+    audio.capacity = SCHWAY__PAL_MAX_PAIRS;
+    CHECK_EQ_U64(schway_get_audio(inst, &audio), SCHWAY_STATUS_OK);
+    *dropped = audio.dropped;
+    return audio.written;
+}
+
+/* Runs one frame and drains its audio, so every frame starts with an empty
+   ring. Returns the pairs written. */
+static uint32_t run_frame_drain(schway *inst, int16_t (*pcm)[2])
+{
+    CHECK_EQ_U64(schway_run_frame(inst, NULL), SCHWAY_STATUS_OK);
+    uint32_t dropped = 1u;
+    uint32_t written = drain_audio(inst, pcm, &dropped);
+    CHECK_EQ_U64(dropped, 0u);
+    CHECK(written <= SCHWAY__PAL_MAX_PAIRS);
+    return written;
+}
+
+/* FNV-1a 64 over the drained pairs, four little-endian bytes each, never a
+   host-endian integer. */
+static uint64_t pcm_hash(const int16_t (*pcm)[2], uint32_t pairs)
+{
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (uint32_t i = 0u; i < pairs; i++) {
+        uint8_t bytes[4];
+        put_le(bytes, (uint16_t)pcm[i][0], 2u);
+        put_le(bytes + 2u, (uint16_t)pcm[i][1], 2u);
+        for (uint32_t b = 0u; b < 4u; b++) {
+            hash = (hash ^ bytes[b]) * UINT64_C(1099511628211);
+        }
+    }
+    return hash;
+}
+
 /* Recomputes the body CRC-32 after an edit, so a load gets past the CRC
    check to the step a case names. */
 static void reseal(uint8_t *b, size_t size)
@@ -1258,6 +1303,71 @@ static void test_loaded_frame_overshoot(void)
     schway_destroy(src);
 }
 
+/* The no-content fork: an instance restored from a saved state continues the
+   uninterrupted run exactly. Frames K+1..K+30 compare the frame hash, the
+   per-frame PCM bytes and the saved body bytes, and both rings are empty at
+   every compared frame.
+   Fault prevented: a state that restores the machine but not the frame
+   continuation, or a comparison that reads a ring one instance has drained. */
+static void test_fork_no_content(void)
+{
+    enum { K = 30, N = 30 };
+    static int16_t pcm_a[SCHWAY__PAL_MAX_PAIRS][2];
+    static int16_t pcm_b[SCHWAY__PAL_MAX_PAIRS][2];
+    schway *a = make(SCHWAY_REGION_NTSC_U);
+    schway *b = make(SCHWAY_REGION_NTSC_U);
+
+    /* Warm up one frame at a time, draining each so the ring never overflows;
+       a frame is at most 887 pairs, so one drain empties it. */
+    for (uint32_t i = 0u; i < (uint32_t)K; i++) {
+        (void)run_frame_drain(a, pcm_a);
+    }
+    CHECK_EQ_U64(a->audio_count, 0u);
+    uint32_t dropped = 1u;
+    CHECK_EQ_U64(drain_audio(a, pcm_a, &dropped), 0u);
+    CHECK_EQ_U64(dropped, 0u);
+
+    size_t n = save(a, good);
+    CHECK_EQ_U64(schway_load_state(b, good, n), SCHWAY_STATUS_OK);
+    /* Loading clears the receiver's host ring. */
+    CHECK_EQ_U64(b->audio_count, 0u);
+    CHECK_EQ_U64(save(b, after), n);
+    CHECK(memcmp(good, after, n) == 0);
+
+    for (uint32_t i = 0u; i < (uint32_t)N; i++) {
+        CHECK_EQ_U64(a->audio_count, 0u);
+        CHECK_EQ_U64(b->audio_count, 0u);
+        uint32_t wa = run_frame_drain(a, pcm_a);
+        uint64_t fa = frame_hash(a);
+        uint64_t pa = pcm_hash(pcm_a, wa);
+        size_t na = save(a, before);
+        uint64_t ha = state_bytes_hash(before + SCHWAY__STATE_HEADER_SIZE,
+                                       na - SCHWAY__STATE_HEADER_SIZE);
+
+        uint32_t wb = run_frame_drain(b, pcm_b);
+        uint64_t fb = frame_hash(b);
+        uint64_t pb = pcm_hash(pcm_b, wb);
+        size_t nb = save(b, after);
+        uint64_t hb = state_bytes_hash(after + SCHWAY__STATE_HEADER_SIZE,
+                                       nb - SCHWAY__STATE_HEADER_SIZE);
+
+        if (fa != fb || wa != wb || pa != pb || na != nb || ha != hb ||
+            memcmp(before + SCHWAY__STATE_HEADER_SIZE, after + SCHWAY__STATE_HEADER_SIZE,
+                   na - SCHWAY__STATE_HEADER_SIZE) != 0) {
+            fprintf(stderr,
+                    "fork frame %u differs: A frame=%016llx pcm=%016llx pairs=%u size=%zu "
+                    "B frame=%016llx pcm=%016llx pairs=%u size=%zu\n",
+                    (unsigned)(i + 1u), (unsigned long long)fa, (unsigned long long)pa,
+                    (unsigned)wa, na, (unsigned long long)fb, (unsigned long long)pb,
+                    (unsigned)wb, nb);
+            check_failures++;
+            break;
+        }
+    }
+    schway_destroy(b);
+    schway_destroy(a);
+}
+
 /* The offset of the first field called name in a saved state, or 0. */
 static uint32_t offset_of(const schway *inst, const char *name)
 {
@@ -2196,6 +2306,7 @@ static const struct {
 } cases[] = {
     {"state.cpu_fields", test_cpu_fields},
     {"state.device_fields", test_device_fields},
+    {"state.fork_no_content", test_fork_no_content},
     {"state.profile", test_profile},
     {"profile.fast_boot", test_fast_boot_profile},
     {"state.record_sweep", test_record_sweep},
