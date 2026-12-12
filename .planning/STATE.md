@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 20
 current_phase_name: Deterministic save state format and visitor
 status: executing
-stopped_at: Completed 20-02-PLAN.md
-last_updated: "2026-12-12T05:13:40.118Z"
+stopped_at: Completed 20-03-PLAN.md
+last_updated: "2026-12-12T05:22:32.639Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 20 execution started
-state_head: 04c477b68a59601c9f25f3d5079fc006bf0dba1f
+state_head: d50d8fc4a92c66f4b5954da0caa18f636dc2c083
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 20 (Deterministic save state format and visitor) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 20 execution started
 
@@ -75,6 +75,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 20 P01 | 22min | 1 tasks | 10 files |
 | Phase 20 P02 | 15 | 2 tasks | 6 files |
+| Phase 20 P03 | 7min | 3 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,9 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 20]: VISIT passes header format, behaviour, total and a zero CRC as uint32_t locals; visitor offsets become absolute
 - [Phase 20]: Fork tests drain one 887-pair buffer per frame, asserting dropped == 0, so both instances start every compared frame with an empty audio ring
 - [Phase 20]: PCM is hashed as four little-endian bytes per pair, never a host-endian integer
+- [Phase 20]: A behaviour-revision mismatch returns SCHWAY_STATUS_ERR_STATE_BEHAVIOUR (15) before the total and CRC; format mismatches stay ERR_STATE_VERSION
+- [Phase 20]: schway_state_size_with returns 0 for NULL instance, NULL options or any invalid options, while save/load/visit treat NULL options as default flags
+- [Phase 20]: SCHWAY_STATE_LOAD_IGNORE_DISC skips both disc refusals but APPLY never writes the saved identity, so the receiver keeps its own identity
 
 ### Pending Todos
 
@@ -109,6 +113,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T05:13:40.102Z
-Stopped at: Completed 20-02-PLAN.md
+Last session: 2026-12-12T05:22:32.611Z
+Stopped at: Completed 20-03-PLAN.md
 Resume file: None
