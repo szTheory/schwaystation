@@ -17,7 +17,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 - [x] **STATE-02**: The state is a fixed-size format with a versioned header (magic, format version, total size,
   CRC-32) and a behaviour revision; a truncated, corrupted or out-of-range state is refused before any byte
   applies, and loading validates without allocating.
-- [ ] **STATE-03**: A state carries the loaded profile and the host-supplied disc identity; loading it with a
+- [x] **STATE-03**: A state carries the loaded profile and the host-supplied disc identity; loading it with a
   different disc returns `ERR_STATE_DISC` before any byte applies unless the host overrides.
 - [ ] **STATE-04**: Memory cards stay outside the ordinary state; an explicit cards-included mode saves and
   restores both 128 KB cards for TAS use.
@@ -83,7 +83,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 |-------------|-------|--------|
 | STATE-01 | Phase 20 | Complete |
 | STATE-02 | Phase 20 | Complete |
-| STATE-03 | Phase 20 | Pending |
+| STATE-03 | Phase 20 | Complete |
 | STATE-04 | Phase 20 | Pending |
 | STATE-05 | Phase 20 | Complete |
 | STATE-06 | Phase 20 | Pending |
