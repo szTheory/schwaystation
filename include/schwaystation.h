@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-#define SCHWAY_API_VERSION 11
+#define SCHWAY_API_VERSION 12
 
 typedef uint32_t schway_status;
 #define SCHWAY_STATUS_OK 0u
@@ -29,6 +29,7 @@ typedef uint32_t schway_status;
 #define SCHWAY_STATUS_ERR_EXE_RANGE 12u
 #define SCHWAY_STATUS_ERR_LID_CLOSED 13u
 #define SCHWAY_STATUS_ERR_STATE_DISC 14u
+#define SCHWAY_STATUS_ERR_STATE_BEHAVIOUR 15u
 
 #define SCHWAY_REGION_NTSC_J 1u
 #define SCHWAY_REGION_NTSC_U 2u

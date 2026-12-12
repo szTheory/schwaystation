@@ -266,7 +266,7 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
         return SCHWAY_STATUS_ERR_STATE_VERSION;
     }
     if (get_u32(b + H_BEHAVIOUR) != SCHWAY__BEHAVIOUR_REVISION) {
-        return SCHWAY_STATUS_ERR_STATE_VERSION;
+        return SCHWAY_STATUS_ERR_STATE_BEHAVIOUR;
     }
     size_t need = schway_state_size(inst);
     if (size != need || get_u32(b + H_TOTAL) != (uint32_t)need) {
