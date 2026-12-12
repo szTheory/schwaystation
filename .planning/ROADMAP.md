@@ -42,11 +42,12 @@ command and exit status.
   3. A state carries the loaded profile and the host-supplied disc identity; loading it with a different disc returns `ERR_STATE_DISC` before any byte applies unless the host explicitly overrides.
   4. Ordinary states exclude both 128 KiB cards while an explicit cards-included mode saves and restores both for TAS use, and the state stays under the 4,194,304-byte ceiling with its measured size recorded in `quality.json` by the hosted producer.
   5. The public `schway_state_visit` walk exposes every field with a dotted path in WRITE order, and the core's save, load, size and hash paths use that same walk, so a field cannot exist in one path and not another.
-**Plans**: 4 plans
-- [ ] 20-01-PLAN.md — 24-byte header, full-state visitor, fork tests and inventories
-- [ ] 20-02-PLAN.md — behaviour status, API 12, options API and disc override
-- [ ] 20-03-PLAN.md — cards-included mode, cross-mode refusal and cards fork
-- [ ] 20-04-PLAN.md — measured ratchets, guide and decision records, phase gate
+**Plans**: 5 plans
+- [ ] 20-01-PLAN.md — 24-byte header and full-state visitor
+- [ ] 20-02-PLAN.md — fork continuation cases and inventories
+- [ ] 20-03-PLAN.md — behaviour status, API 12, options API and disc override
+- [ ] 20-04-PLAN.md — cards-included mode, cross-mode refusal and cards fork
+- [ ] 20-05-PLAN.md — measured ratchets, guide and decision records, phase gate
 
 ### Phase 21: Hosts save, rewind and continue
 
@@ -86,7 +87,7 @@ command and exit status.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 20. Deterministic save state format and visitor | 0/4 | Planned | - |
+| 20. Deterministic save state format and visitor | 0/5 | Planned | - |
 | 21. Hosts save, rewind and continue | 0/TBD | Not started | - |
 | 22. Movies record, replay and runner display | 0/TBD | Not started | - |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |

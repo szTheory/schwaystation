@@ -499,7 +499,7 @@ states are rejected).
 | A2 | The cards absolute size is 3,757,758 + 262,152 = 4,019,910 | Cards section | The test must derive it from `schway_state_size`, not hardcode; only the ceiling assertion uses 4,194,304 |
 | A3 | Body bytes and therefore `hashes.txt` state hashes are unchanged by the header growth | Fork/ratchet | If a body field is accidentally moved, hashes change and every lane disagrees; the fork/visit tests catch it |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Will the hosted `size.wasm` value be known before the change is pushed?**
    - What we know: the hosted WASI producer is authoritative and runs before fixtures
@@ -507,6 +507,8 @@ states are rejected).
    - What's unclear: the exact new byte count.
    - Recommendation: push with the old bound, read the measured value from the failed producer job,
      then update floor/ceiling and the dated reason with that run URL.
+   - **Resolved:** plan 20-05 records the hosted WASI measurement from the producer run; the old bound
+     is pushed first and the measured value replaces it with the run URL in the reason.
 
 2. **Should the fork tests be new cases or assertions inside existing cases?**
    - What we know: CONTEXT says the no-content fork lives in `tests/core/test_state.c` and the SPU
@@ -514,11 +516,17 @@ states are rejected).
    - What's unclear: whether per-plan CI is run (a registered case with no body exits 2).
    - Recommendation: write the two new cases in the same plan that registers them; extend
      `state.round_trip` for the cards fork to avoid a third inventory line.
+   - **Resolved:** plan 20-02 adds `core.state.fork_no_content` and `fixtures.boot.spu_fork` with
+     their bodies, registrations and inventory lines in the same change; the cards fork extends
+     `state.round_trip` in plan 20-04.
 
 3. **Does the `_with` family need NULL-options tests beyond `size_with` returning 0?**
    - What we know: CONTEXT fixes `size_with(NULL) == 0`; the other three delegate.
    - Recommendation: cover NULL, short size, unknown flag and not-allowed flag for all four in
      `tests/api/v12.c`.
+   - **Resolved:** plan 20-03 extends `tests/api/v12.c` with NULL, short-size, unknown-flag and
+     not-allowed-flag coverage for all four entry points, including the locked convention that
+     `schway_state_size_with` returns 0 for every invalid option.
 
 ## Environment Availability
 
