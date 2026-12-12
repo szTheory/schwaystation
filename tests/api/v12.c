@@ -147,13 +147,31 @@ int main(void)
     CHECK_EQ_U64(schway_state_visit_with(inst, &defaults, NULL, NULL),
                  SCHWAY_STATUS_ERR_ARGUMENT);
 
-    /* Valid options round-trip and match the released API byte for byte. */
-    schway_state_options cards = options_with(16u, SCHWAY_STATE_INCLUDE_CARDS);
-    CHECK_EQ_U64(schway_state_size_with(inst, &cards), state_size);
-    CHECK_EQ_U64(schway_save_state_with(inst, &cards, before, state_size), SCHWAY_STATUS_OK);
+    /* Default options round-trip and match the released API byte for byte. */
+    CHECK_EQ_U64(schway_state_size_with(inst, &defaults), state_size);
+    CHECK_EQ_U64(schway_save_state_with(inst, &defaults, before, state_size), SCHWAY_STATUS_OK);
     CHECK_EQ_U64(schway_save_state(inst, after, state_size), SCHWAY_STATUS_OK);
     CHECK(memcmp(before, after, state_size) == 0);
-    CHECK_EQ_U64(schway_load_state_with(inst, &cards, before, state_size), SCHWAY_STATUS_OK);
+    CHECK_EQ_U64(schway_load_state_with(inst, &defaults, before, state_size), SCHWAY_STATUS_OK);
+
+    /* INCLUDE_CARDS selects the larger cards format and round-trips. */
+    schway_state_options cards = options_with(16u, SCHWAY_STATE_INCLUDE_CARDS);
+    size_t cards_size = schway_state_size_with(inst, &cards);
+    CHECK_EQ_U64(cards_size, state_size + 262152u);
+    uint8_t *cards_before = (uint8_t *)malloc(cards_size);
+    uint8_t *cards_after = (uint8_t *)malloc(cards_size);
+    CHECK(cards_before != NULL && cards_after != NULL);
+    if (cards_before != NULL && cards_after != NULL) {
+        CHECK_EQ_U64(schway_save_state_with(inst, &cards, cards_before, cards_size),
+                     SCHWAY_STATUS_OK);
+        CHECK_EQ_U64(schway_save_state_with(inst, &cards, cards_after, cards_size),
+                     SCHWAY_STATUS_OK);
+        CHECK(memcmp(cards_before, cards_after, cards_size) == 0);
+        CHECK_EQ_U64(schway_load_state_with(inst, &cards, cards_before, cards_size),
+                     SCHWAY_STATUS_OK);
+    }
+    free(cards_before);
+    free(cards_after);
 
     /* NULL options are default flags and reproduce the released calls. */
     CHECK_EQ_U64(schway_save_state_with(inst, NULL, before, state_size), SCHWAY_STATUS_OK);
