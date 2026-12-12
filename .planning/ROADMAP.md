@@ -43,10 +43,19 @@ command and exit status.
   4. Ordinary states exclude both 128 KiB cards while an explicit cards-included mode saves and restores both for TAS use, and the state stays under the 4,194,304-byte ceiling with its measured size recorded in `quality.json` by the hosted producer.
   5. The public `schway_state_visit` walk exposes every field with a dotted path in WRITE order, and the core's save, load, size and hash paths use that same walk, so a field cannot exist in one path and not another.
 **Plans**: 5 plans
+**Wave 1**
 - [ ] 20-01-PLAN.md — 24-byte header and full-state visitor
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 20-02-PLAN.md — fork continuation cases and inventories
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 20-03-PLAN.md — behaviour status, API 12, options API and disc override
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 20-04-PLAN.md — cards-included mode, cross-mode refusal and cards fork
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 20-05-PLAN.md — measured ratchets, guide and decision records, phase gate
 
 ### Phase 21: Hosts save, rewind and continue
