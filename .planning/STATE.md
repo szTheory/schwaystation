@@ -123,5 +123,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-12T05:34:43.050Z
-Stopped at: Phase 20 complete, ready to plan Phase 21
+Stopped at: Phase 20 complete and verified; run stopped at the ship boundary (rule 10). Next: /gsd-ship 20
 Resume file: None
+Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
