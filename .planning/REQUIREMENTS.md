@@ -12,7 +12,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 ### Save states
 
-- [ ] **STATE-01**: A player can save the whole machine state to a byte buffer and restore it, and the restored
+- [x] **STATE-01**: A player can save the whole machine state to a byte buffer and restore it, and the restored
   instance continues exactly as an uninterrupted run: frame, audio and state hashes match at every frame.
 - [x] **STATE-02**: The state is a fixed-size format with a versioned header (magic, format version, total size,
   CRC-32) and a behaviour revision; a truncated, corrupted or out-of-range state is refused before any byte
@@ -81,7 +81,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| STATE-01 | Phase 20 | Pending |
+| STATE-01 | Phase 20 | Complete |
 | STATE-02 | Phase 20 | Complete |
 | STATE-03 | Phase 20 | Pending |
 | STATE-04 | Phase 20 | Pending |
