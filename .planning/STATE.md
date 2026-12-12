@@ -39,9 +39,9 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 20 of 23 (Deterministic save state format and visitor)
-Plan: 0 of 4
+Plan: 0 of 5
 Status: Plans ready — ready to execute
-Last activity: 2026-12-11 — Phase 20 plan set written (4 sequential plans)
+Last activity: 2026-12-11 — Phase 20 plan set written (5 sequential plans)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -56,7 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 20. Deterministic save state format and visitor | 4 | TBD | — |
+| 20. Deterministic save state format and visitor | 5 | TBD | — |
 | 21. Hosts save, rewind and continue | 0 | TBD | — |
 | 22. Movies record, replay and runner display | 0 | TBD | — |
 | 23. BK2 and PJM import | 0 | TBD | — |
