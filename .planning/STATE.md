@@ -17,16 +17,17 @@ progress:
 
 ## Resume here (fresh context)
 
-**v4.0 “States and movies” is defined and ready for Phase 20 planning.** The roadmap maps all 16 v4.0
-requirements to four phases: the deterministic save state format and visitor (20), the host integrations for
-serialization, rewind, run-ahead and Playstead continuation (21), the own movie format and runner display (22),
-and BK2/PJM import (23). Phase 20 is the foundation: its fixed-size state and public visitor gate every later
-phase.
+**Phase 20 context is gathered and ready for planning.** The discuss step confirmed that a six-pass state walk,
+public visitor, disc-identity matching, profile carry and hosted `state.bytes` producer already ship; Phase 20
+is a delta: a 24-byte header with a distinct behaviour revision and format 22, a size-tagged `schway_state_options`
+with a `_with` family, a cards-included mode for the two primary cards, a disc-mismatch override, full visitor
+coverage of the header, and a per-frame fork test. Decisions are in
+`.planning/phases/20-deterministic-save-state-format-and-visitor/20-CONTEXT.md`.
 
-Runtime/model for this step: Claude Code / `@preset/ivs-flash-sail`.
+Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
-Next: `/gsd-plan-phase 20` after the roadmap is approved. Phase 20 must land the CMake skeleton and
-per-directory test inventories in plan 1, and it ends in one automated release.
+Next: `/gsd-plan-phase 20`. Plan 1 must land the CMake skeleton and the per-directory test inventories; the
+phase ends in one automated release.
 
 ## Project Reference
 
@@ -39,8 +40,8 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 Phase: 20 of 23 (Deterministic save state format and visitor)
 Plan: — of TBD
-Status: Ready to plan
-Last activity: 2026-12-11 — Roadmap created for milestone v4.0
+Status: Context ready — ready to plan
+Last activity: 2026-12-11 — Phase 20 smart discuss (5 advisors + adversarial pass)
 
 Progress: [░░░░░░░░░░] 0%
 
