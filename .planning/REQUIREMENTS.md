@@ -14,14 +14,14 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 - [ ] **STATE-01**: A player can save the whole machine state to a byte buffer and restore it, and the restored
   instance continues exactly as an uninterrupted run: frame, audio and state hashes match at every frame.
-- [ ] **STATE-02**: The state is a fixed-size format with a versioned header (magic, format version, total size,
+- [x] **STATE-02**: The state is a fixed-size format with a versioned header (magic, format version, total size,
   CRC-32) and a behaviour revision; a truncated, corrupted or out-of-range state is refused before any byte
   applies, and loading validates without allocating.
 - [ ] **STATE-03**: A state carries the loaded profile and the host-supplied disc identity; loading it with a
   different disc returns `ERR_STATE_DISC` before any byte applies unless the host overrides.
 - [ ] **STATE-04**: Memory cards stay outside the ordinary state; an explicit cards-included mode saves and
   restores both 128 KB cards for TAS use.
-- [ ] **STATE-05**: The public `schway_state_visit` walk exposes every field with a dotted path, and the core's
+- [x] **STATE-05**: The public `schway_state_visit` walk exposes every field with a dotted path, and the core's
   save, load, size and hash paths use the same walk, so a field cannot exist in one and not the other.
 - [ ] **STATE-06**: The state stays under the 4,194,304-byte ceiling, and its measured size is recorded in
   `quality.json` from the hosted producer.
@@ -82,10 +82,10 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | STATE-01 | Phase 20 | Pending |
-| STATE-02 | Phase 20 | Pending |
+| STATE-02 | Phase 20 | Complete |
 | STATE-03 | Phase 20 | Pending |
 | STATE-04 | Phase 20 | Pending |
-| STATE-05 | Phase 20 | Pending |
+| STATE-05 | Phase 20 | Complete |
 | STATE-06 | Phase 20 | Pending |
 | SERIAL-01 | Phase 21 | Pending |
 | SERIAL-02 | Phase 21 | Pending |

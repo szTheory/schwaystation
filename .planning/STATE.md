@@ -4,17 +4,17 @@ milestone: v4.0
 milestone_name: States and movies
 current_phase: 20
 current_phase_name: Deterministic save state format and visitor
-status: planning
-stopped_at: ROADMAP.md, STATE.md and REQUIREMENTS.md traceability written; awaiting roadmap approval
-last_updated: "2026-12-12T04:59:51.557Z"
-last_activity: 2026-12-11
-last_activity_desc: Phase 20 plan set written (5 sequential plans)
-state_head: "0bd8211101ad4cfed5e32010a4dbb4004f589e29"
+status: executing
+stopped_at: Completed 20-01-PLAN.md
+last_updated: "2026-12-12T05:08:26.358Z"
+last_activity: 2026-12-12
+last_activity_desc: Phase 20 execution started
+state_head: 86a3fa89be4c21e698d62ba6783ebcd7388f5c4d
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -43,10 +43,10 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 20 (Deterministic save state format and visitor) — READY TO EXECUTE
-Plan: 0 of 5
-Status: Plans ready — ready to execute
-Last activity: 2026-12-11 — Phase 20 plan set written (5 sequential plans)
+Phase: 20 (Deterministic save state format and visitor) — EXECUTING
+Plan: 2 of 5
+Status: Ready to execute
+Last activity: 2026-12-12 — Phase 20 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -69,6 +69,11 @@ Progress: [░░░░░░░░░░] 0%
 **Recent Trend:** — (new milestone)
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 20 P01 | 22min | 1 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -79,6 +84,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - v4.0: One fixed-size integer-only state under 4 MiB, validated in full before apply, with cards outside by default and `WITH_CARDS` for TAS.
 - v4.0: libretro serialization, rewind and run-ahead, movies and Playstead continuation all consume the same state walk and behaviour revision.
 - v4.0: BK2 and PJM are imports; the own text movie format is native. No speed-changing option enters the hashed path.
+- [Phase 20]: Behaviour-revision mismatch returns ERR_STATE_VERSION for now; plan 03 introduces ERR_STATE_BEHAVIOUR
+- [Phase 20]: VISIT passes header format, behaviour, total and a zero CRC as uint32_t locals; visitor offsets become absolute
 
 ### Pending Todos
 
@@ -99,6 +106,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11 — Roadmap creation for v4.0
-Stopped at: ROADMAP.md, STATE.md and REQUIREMENTS.md traceability written; awaiting roadmap approval
+Last session: 2026-12-12T05:08:26.340Z
+Stopped at: Completed 20-01-PLAN.md
 Resume file: None
