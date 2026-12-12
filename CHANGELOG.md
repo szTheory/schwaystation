@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/szTheory/schwaystation/compare/v0.19.1...v0.20.0) (2026-12-12)
+
+
+### Features
+
+* **state:** deterministic save state format and visitor ([#61](https://github.com/szTheory/schwaystation/issues/61)) ([60080b8](https://github.com/szTheory/schwaystation/commit/60080b8b43928a907c13be29f035853a1079c8eb))
+
 ## [0.19.1](https://github.com/szTheory/schwaystation/compare/v0.19.0...v0.19.1) (2026-12-11)
 
 
