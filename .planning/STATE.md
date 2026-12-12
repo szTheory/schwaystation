@@ -6,10 +6,10 @@ current_phase: 21
 current_phase_name: Hosts save, rewind and continue
 status: planning
 stopped_at: Phase 20 complete, ready to plan Phase 21
-last_updated: "2026-12-12T07:10:03.283Z"
+last_updated: "2026-12-12T15:10:03.228Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 20 complete, transitioned to Phase 21
-state_head: b8575a8dae0437a2e9f85a167de9109e02dff3ca
+last_activity_desc: "Phase 20 shipped as PR #61"
+state_head: 633531f7c2d90653edd97c5ef04585ab75f0cc66
 progress:
   total_phases: 4
   completed_phases: 1
@@ -46,7 +46,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Phase: 21 — Hosts save, rewind and continue
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-12 — Phase 20 complete, transitioned to Phase 21
+Last activity: 2026-12-12 -- Phase 20 shipped as PR #61
 
 Progress: [███░░░░░░░] 25%
 
