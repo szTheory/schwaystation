@@ -263,7 +263,9 @@ static uint64_t fork_frame_hash(const schway *inst)
 
 /* FNV-1a 64 over drained PCM pairs, four little-endian bytes each, never a
    host-endian integer. */
-static uint64_t fork_pcm_hash(const int16_t (*pcm)[2], uint32_t pairs)
+/* Non-const parameter: a pointer to an array cannot gain a qualifier
+   implicitly before C23, and -Wpedantic rejects that conversion. */
+static uint64_t fork_pcm_hash(int16_t (*pcm)[2], uint32_t pairs)
 {
     uint64_t hash = UINT64_C(14695981039346656037);
     for (uint32_t i = 0u; i < pairs; i++) {
