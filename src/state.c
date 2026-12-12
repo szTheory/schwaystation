@@ -1,8 +1,8 @@
 /* Save states and the public field visitor (ARCHITECTURE section 5).
 
-   Layout. A 20-byte header, then the body:
-     header  magic (8 bytes), state format (u32), total size (u32), body
-             CRC-32 (u32)
+   Layout. A 24-byte header, then the body:
+     header  magic (8 bytes), state format (u32), behaviour revision (u32),
+             total size (u32), body CRC-32 (u32)
      body    instance.frame, instance.region, instance.board, instance.ticks,
              instance.tick_acc, instance.frame_end, GPU and VRAM, CPU and cop0
              registers, the geometry engine, instance.profile_flags,
@@ -20,8 +20,9 @@
 #include "state_diagnostic.h"
 
 #define H_FORMAT 8u
-#define H_TOTAL 12u
-#define H_BODY_CRC 16u
+#define H_BEHAVIOUR 12u
+#define H_TOTAL 16u
+#define H_BODY_CRC 20u
 
 /* PNG-style magic: a high-bit byte, "PSX", CR LF, DOS end of file, LF. A
    text-mode transfer that strips the high bit or rewrites line ends breaks
@@ -48,23 +49,37 @@ static const char name_fault_dot[] = "fault.dot";
 static const char name_fault_pc[] = "fault.pc";
 static const char name_fault_opcode[] = "fault.opcode";
 static const char name_fault_addr[] = "fault.addr";
-static const char name_header[] = "header";
 
-/* One header field whose only valid value is v. */
-static void fixed(struct schway__state_io *io, uint64_t v, uint32_t width)
+/* One header field whose only valid value is v, named for the visitor record. */
+static void fixed_named(struct schway__state_io *io, const char *name, uint64_t v, uint32_t width)
 {
-    (void)schway__state_field_io(io, name_header, v, width, v, v);
+    (void)schway__state_field_io(io, name, v, width, v, v);
 }
 
 static void header_io(struct schway__state_io *io, uint32_t total)
 {
-    for (uint32_t i = 0; i < sizeof state_magic; i++) {
-        fixed(io, state_magic[i], 1u);
+    uint32_t format = SCHWAY__STATE_FORMAT;
+    uint32_t behaviour = SCHWAY__BEHAVIOUR_REVISION;
+    /* WRITE stores zero here; a host recomputes the CRC from the body. */
+    uint32_t crc = 0u;
+    /* schway__state_field_io does not call the visitor, so VISIT is explicit.
+       The four-word locals are uint32_t so each is handed over as four bytes. */
+    if (io->mode == SCHWAY__STATE_VISIT) {
+        io->visitor(io->user, "header.magic", state_magic, 8u, 1u);
+        io->visitor(io->user, "header.format", &format, 1u, 4u);
+        io->visitor(io->user, "header.behaviour_revision", &behaviour, 1u, 4u);
+        io->visitor(io->user, "header.total", &total, 1u, 4u);
+        io->visitor(io->user, "header.crc", &crc, 1u, 4u);
+        return;
     }
-    fixed(io, SCHWAY__STATE_FORMAT, 4u);
-    fixed(io, total, 4u);
+    for (uint32_t i = 0; i < sizeof state_magic; i++) {
+        fixed_named(io, "header.magic", state_magic[i], 1u);
+    }
+    fixed_named(io, "header.format", format, 4u);
+    fixed_named(io, "header.behaviour_revision", behaviour, 4u);
+    fixed_named(io, "header.total", total, 4u);
     /* Checked against the body before VALIDATE runs; any value passes here. */
-    (void)schway__state_field_io(io, name_header, 0u, 4u, 0u, UINT32_MAX);
+    (void)schway__state_field_io(io, "header.crc", 0u, 4u, 0u, UINT32_MAX);
 }
 
 /* The first-fault record: the kind and device are the known ones. */
@@ -250,6 +265,9 @@ schway_status schway__state_load_diagnostic(schway *inst, const void *buf, size_
     if (get_u32(b + H_FORMAT) != SCHWAY__STATE_FORMAT) {
         return SCHWAY_STATUS_ERR_STATE_VERSION;
     }
+    if (get_u32(b + H_BEHAVIOUR) != SCHWAY__BEHAVIOUR_REVISION) {
+        return SCHWAY_STATUS_ERR_STATE_VERSION;
+    }
     size_t need = schway_state_size(inst);
     if (size != need || get_u32(b + H_TOTAL) != (uint32_t)need) {
         return SCHWAY_STATUS_ERR_STATE_FIELD;
@@ -306,6 +324,6 @@ schway_status schway_state_visit(const schway *inst, schway_state_visitor visito
     io.mode = SCHWAY__STATE_VISIT;
     io.visitor = visitor;
     io.user = user;
-    body_io(&io, walkable(inst));
+    state_io(&io, walkable(inst), (uint32_t)schway_state_size(inst));
     return SCHWAY_STATUS_OK;
 }

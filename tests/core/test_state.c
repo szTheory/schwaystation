@@ -1,8 +1,8 @@
 /* Save states and the field visitor through the public header:
    schwaystation-test-state <case>. The layout is ARCHITECTURE section 5: a
-   header (magic, state format, total size, body CRC-32), then every field
-   little-endian in visit order. The test also sees src/, for the header
-   size, the field record and the CRC. */
+   header (magic, state format, behaviour revision, total size, body CRC-32),
+   then every field little-endian in visit order. The test also sees src/, for
+   the header size, the field record and the CRC. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,8 +16,8 @@
 
 #define MAX_FIELDS 1024u
 #define H_FORMAT 8u
-#define H_TOTAL 12u
-#define H_BODY_CRC 16u
+#define H_TOTAL 16u
+#define H_BODY_CRC 20u
 #define JOY_DATA 0x1F801040u
 #define JOY_MODE 0x1F801048u
 #define JOY_CTRL 0x1F80104Au
@@ -680,6 +680,10 @@ static void test_rejects(void)
     expect_refused("previous format", target, bad, n, SCHWAY_STATUS_ERR_STATE_VERSION);
 
     memcpy(bad, good, n);
+    put_le(bad + H_FORMAT, 21u, 4u);
+    expect_refused("format 21", target, bad, n, SCHWAY_STATUS_ERR_STATE_VERSION);
+
+    memcpy(bad, good, n);
     put_le(bad + H_FORMAT, 17u, 4u);
     expect_refused("format 17", target, bad, n, SCHWAY_STATUS_ERR_STATE_VERSION);
 
@@ -1034,6 +1038,13 @@ static void test_visit(void)
         CHECK(!c.bad_name && !c.bad_width && !c.overflow);
         CHECK(c.saw_frame && c.saw_vram);
         CHECK(c.calls >= 2u && c.calls <= MAX_FIELDS);
+        /* The walk starts with the header, in WRITE order. */
+        CHECK(c.calls >= 5u &&
+              strcmp(c.names[0], "header.magic") == 0 &&
+              strcmp(c.names[1], "header.format") == 0 &&
+              strcmp(c.names[2], "header.behaviour_revision") == 0 &&
+              strcmp(c.names[3], "header.total") == 0 &&
+              strcmp(c.names[4], "header.crc") == 0);
         static const struct {
             const char *name;
             uint32_t width, count;
@@ -1071,9 +1082,14 @@ static void test_visit(void)
             CHECK(field_record_matches(inst, gun_fields[i].name, gun_fields[i].width,
                                        gun_fields[i].count));
         }
-        CHECK_EQ_U64(c.n, n - SCHWAY__STATE_HEADER_SIZE);
-        CHECK(c.n == n - SCHWAY__STATE_HEADER_SIZE &&
-              memcmp(stream, good + SCHWAY__STATE_HEADER_SIZE, c.n) == 0);
+        CHECK_EQ_U64(c.n, n);
+        /* The whole header and body reproduce the saved bytes except the CRC
+           slot, which the visitor emits as zero. */
+        CHECK(c.n == n && memcmp(stream, good, 20u) == 0 &&
+              memcmp(stream + 24u, good + 24u, c.n - 24u) == 0);
+        for (size_t i = 20u; i < 24u; i++) {
+            CHECK_EQ_U64(stream[i], 0u);
+        }
         /* The names are the same strings on every call. */
         memset(&again, 0, sizeof again);
         CHECK_EQ_U64(schway_state_visit(inst, on_field, &again), SCHWAY_STATUS_OK);
@@ -1694,9 +1710,12 @@ static void test_spu_state_continuation(void)
     memset(&c, 0, sizeof c);
     CHECK_EQ_U64(schway_state_visit(src, on_field, &c), SCHWAY_STATUS_OK);
     CHECK(!c.bad_name && !c.bad_width && !c.overflow);
-    CHECK_EQ_U64(c.n, n - SCHWAY__STATE_HEADER_SIZE);
-    CHECK(c.n == n - SCHWAY__STATE_HEADER_SIZE &&
-          memcmp(stream, good + SCHWAY__STATE_HEADER_SIZE, c.n) == 0);
+    CHECK_EQ_U64(c.n, n);
+    CHECK(c.n == n && memcmp(stream, good, 20u) == 0 &&
+          memcmp(stream + 24u, good + 24u, c.n - 24u) == 0);
+    for (size_t i = 20u; i < 24u; i++) {
+        CHECK_EQ_U64(stream[i], 0u);
+    }
 
     schway__spu_event(src, src->spu.next_tick);
     schway__spu_event(dst, dst->spu.next_tick);
@@ -2047,7 +2066,7 @@ static void check_public_versions(void)
     CHECK_EQ_U64(schway_get_versions(&v), SCHWAY_STATUS_OK);
     CHECK_EQ_U64(v.api, SCHWAY_API_VERSION);
     CHECK_EQ_U64(v.abi, SCHWAY__ABI_VERSION);
-    CHECK_EQ_U64(v.state_format, 21u);
+    CHECK_EQ_U64(v.state_format, 22u);
     CHECK_EQ_U64(v.behaviour_revision, 21u);
 }
 
