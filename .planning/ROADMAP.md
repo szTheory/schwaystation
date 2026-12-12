@@ -5,8 +5,89 @@
 - ✅ **v1.0 — PlayStation games play with sound in RetroArch** — Phases 1–6; shipped 2026-11-18. [Archived roadmap](milestones/v1.0-ROADMAP.md) · [requirements](milestones/v1.0-REQUIREMENTS.md) · [audit](milestones/v1.0-MILESTONE-AUDIT.md)
 - ✅ **v2.0 — The whole library** — Phases 7–16; shipped 2026-11-26 as package v0.16.0. [Archived roadmap](milestones/v2.0-ROADMAP.md) · [requirements](milestones/v2.0-REQUIREMENTS.md) · [audit](milestones/v2.0-MILESTONE-AUDIT.md)
 - ✅ **v3.0 — Prove a game plays** — Phases 17–19; shipped 2026-12-10 as package v0.19.0. [Archived roadmap](milestones/v3.0-ROADMAP.md) · [requirements](milestones/v3.0-REQUIREMENTS.md) · [audit](milestones/v3.0-MILESTONE-AUDIT.md)
+- 🚧 **v4.0 — States and movies** — Phases 20–23; requirements defined, roadmap ready for planning.
+
+## v4.0 — States and movies
+
+A player or TAS author can save, restore, rewind and replay a session deterministically, and Playstead can
+continue a session from a saved state. The state is one fixed-size, fully validated, integer-only walk of the
+whole machine under the 4,194,304-byte ceiling, with memory cards outside it by default and an explicit
+cards-included mode for TAS use. libretro serialization, RetroArch rewind and run-ahead, the runner's movie
+record/replay and imports, and the Playstead continuation adapter all consume that same state and the same
+behaviour revision. Nothing speed-changing enters the hashed path; the native frame remains the product.
+
+Each phase is one branch, one pull request and one automated release. Plan 1 of every phase lands the CMake
+skeleton and the per-directory test inventories; later plans run in parallel waves where they share no
+inventory or header. Real-host checks stay under `tests/retroarch/`, integration and end-to-end checks shift
+left into CI only where they catch a recurring regression, and every remaining check runs once as a recorded
+command and exit status.
 
 ## Phases
+
+- [ ] **Phase 20: Deterministic save state format and visitor** - A fixed-size, fully validated state round-trips the whole machine, with cards outside by default and a public field walk.
+- [ ] **Phase 21: Hosts save, rewind and continue** - libretro serialization, measured RetroArch rewind and run-ahead, and Playstead continuation from a saved state.
+- [ ] **Phase 22: Movies record, replay and runner display** - An own frame-exact text movie with lag frames, exact replay hashes, and emulated time and input display.
+- [ ] **Phase 23: BK2 and PJM import** - BizHawk BK2 and PSXjin PJM movies re-timed against our frame boundaries and synced.
+
+## Phase Details
+
+### Phase 20: Deterministic save state format and visitor
+
+**Goal**: A player or host can save the whole machine to a fixed-size, validated byte buffer and restore it so the run continues exactly as an uninterrupted run, with memory cards outside the ordinary state.
+**Depends on**: Phase 19 (v3.0 shipped); first phase of v4.0
+**Requirements**: STATE-01, STATE-02, STATE-03, STATE-04, STATE-05, STATE-06
+**Success Criteria** (what must be TRUE):
+  1. A player can save the whole machine state to a byte buffer and restore it, and the restored instance continues exactly as an uninterrupted run: frame, audio and state hashes match at every frame of the fork test.
+  2. A truncated, corrupted, wrong-format or out-of-range state is refused before any byte applies, with the failing field named; loading validates every field without allocating.
+  3. A state carries the loaded profile and the host-supplied disc identity; loading it with a different disc returns `ERR_STATE_DISC` before any byte applies unless the host explicitly overrides.
+  4. Ordinary states exclude both 128 KiB cards while an explicit cards-included mode saves and restores both for TAS use, and the state stays under the 4,194,304-byte ceiling with its measured size recorded in `quality.json` by the hosted producer.
+  5. The public `schway_state_visit` walk exposes every field with a dotted path in WRITE order, and the core's save, load, size and hash paths use that same walk, so a field cannot exist in one path and not another.
+**Plans**: TBD
+
+### Phase 21: Hosts save, rewind and continue
+
+**Goal**: RetroArch can serialize, rewind and run ahead with the core, and Playstead can continue a session from a saved state.
+**Depends on**: Phase 20
+**Requirements**: SERIAL-01, SERIAL-02, REWIND-01, REWIND-02, CONTINUE-01
+**Success Criteria** (what must be TRUE):
+  1. `retro_serialize`, `retro_unserialize` and `retro_serialize_size` round-trip the state with a constant size for a session, and a rejected state leaves the running instance and its media unchanged.
+  2. The `.info` `deterministic` serialization claim is enabled only behind tests that prove byte-identical states across the native lanes and a load path that validates without allocating.
+  3. A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost and state size are recorded as the supported claim.
+  4. A player can use RetroArch's run-ahead with the core under the same measured claim, with the real-host checks kept under `tests/retroarch/` within the existing end-to-end budget.
+  5. A host can qualify a session, run the initial segment and continue from a saved state through the runner, with the visible-state hash as the oracle and the save directory holding the two card files.
+**Plans**: TBD
+
+### Phase 22: Movies record, replay and runner display
+
+**Goal**: A TAS author can record a frame-exact movie in an own text format, replay it to the same hashes, and see emulated time and input.
+**Depends on**: Phase 20
+**Requirements**: MOVIE-01, MOVIE-02, MOVIE-05
+**Success Criteria** (what must be TRUE):
+  1. The runner records a frame-exact movie in an own versioned text format that carries the input schedule, lag frames, BIOS identity, disc identity, profile and behaviour revision.
+  2. The runner replays a recorded movie and reaches the same frame, audio and state hashes as the original run; a mismatched BIOS, disc or behaviour revision is refused with a specific reason.
+  3. The runner prints emulated time and an input display for a recorded or replayed session and reports the lag-frame count.
+**Plans**: TBD
+
+### Phase 23: BK2 and PJM import
+
+**Goal**: A TAS author can import a BizHawk BK2 or PSXjin PJM movie, re-time its inputs against our frame boundaries, and sync a reference run.
+**Depends on**: Phase 22
+**Requirements**: MOVIE-03, MOVIE-04
+**Success Criteria** (what must be TRUE):
+  1. The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a whole-game reference run.
+  2. The runner imports a PJM movie with the same re-timing, refuses a movie that starts from a savestate, and names the reason.
+**Plans**: TBD
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 20. Deterministic save state format and visitor | 0/TBD | Not started | - |
+| 21. Hosts save, rewind and continue | 0/TBD | Not started | - |
+| 22. Movies record, replay and runner display | 0/TBD | Not started | - |
+| 23. BK2 and PJM import | 0/TBD | Not started | - |
+
+## Completed milestones
 
 <details>
 <summary>✅ v1.0 — Phases 1–6 (shipped 2026-11-18)</summary>

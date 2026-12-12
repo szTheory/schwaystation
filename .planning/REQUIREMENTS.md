@@ -81,27 +81,27 @@ Deferred to a later milestone; tracked but not in this roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| STATE-01 | TBD | Pending |
-| STATE-02 | TBD | Pending |
-| STATE-03 | TBD | Pending |
-| STATE-04 | TBD | Pending |
-| STATE-05 | TBD | Pending |
-| STATE-06 | TBD | Pending |
-| SERIAL-01 | TBD | Pending |
-| SERIAL-02 | TBD | Pending |
-| REWIND-01 | TBD | Pending |
-| REWIND-02 | TBD | Pending |
-| MOVIE-01 | TBD | Pending |
-| MOVIE-02 | TBD | Pending |
-| MOVIE-03 | TBD | Pending |
-| MOVIE-04 | TBD | Pending |
-| MOVIE-05 | TBD | Pending |
-| CONTINUE-01 | TBD | Pending |
+| STATE-01 | Phase 20 | Pending |
+| STATE-02 | Phase 20 | Pending |
+| STATE-03 | Phase 20 | Pending |
+| STATE-04 | Phase 20 | Pending |
+| STATE-05 | Phase 20 | Pending |
+| STATE-06 | Phase 20 | Pending |
+| SERIAL-01 | Phase 21 | Pending |
+| SERIAL-02 | Phase 21 | Pending |
+| REWIND-01 | Phase 21 | Pending |
+| REWIND-02 | Phase 21 | Pending |
+| MOVIE-01 | Phase 22 | Pending |
+| MOVIE-02 | Phase 22 | Pending |
+| MOVIE-03 | Phase 23 | Pending |
+| MOVIE-04 | Phase 23 | Pending |
+| MOVIE-05 | Phase 22 | Pending |
+| CONTINUE-01 | Phase 21 | Pending |
 
 **Coverage:**
 - v4.0 requirements: 16 total
-- Mapped to phases: 0 (roadmap creation fills this)
-- Unmapped: 16
+- Mapped to phases: 16
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-11*
