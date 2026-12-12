@@ -1,19 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.0
-milestone_name: Prove a game plays
-status: Awaiting next milestone
-stopped_at: "Phase 19 complete — all phases complete; v3.0 archived"
-last_updated: "2026-12-10T23:00:28.149Z"
-last_activity: 2026-12-10
-last_activity_desc: Milestone v3.0 completed and archived
-state_head: 4c9974f416154c3ad4a1268f29c1dfb2127fc16a
+milestone: v4.0
+milestone_name: States and movies
+status: planning
+last_updated: "2026-12-12T02:36:15.145Z"
+last_activity: 2026-12-11
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 73
-  completed_plans: 72
-  percent: 99
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -41,10 +38,11 @@ See: .planning/PROJECT.md (updated 2026-11-30)
 
 ## Current Position
 
-Phase: Milestone v3.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-10 — Milestone v3.0 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-11 — Milestone v4.0 started
+
 
 ### Phase 19 Plan 44 completed: post-GetID drive-status poll (2026-12-08)
 
