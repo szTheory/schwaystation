@@ -140,6 +140,7 @@
 #define FRAMES_MAX 1000000u
 #define EXE_FRAMES_DEFAULT 600u /* an --exe run that gives no frame count */
 #define TTY_LINE_MAX 4096u      /* a longer line is printed in pieces */
+#define RUNNER_STATE_MAX_BYTES (4u * 1024u * 1024u) /* the largest state file a load reads */
 
 /* The allocator the runner hands the core: the C library's malloc and free. */
 static void *run_alloc(void *user, size_t size)
@@ -156,8 +157,8 @@ static void run_free(void *user, void *ptr, size_t size)
 }
 
 static const char synopsis[] =
-    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE]\n"
-    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE]\n";
+    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]\n"
+    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
 
 static const char synopsis_rest[] =
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty]\n"
@@ -172,9 +173,14 @@ static const char synopsis_rest[] =
     "                         [--inputs FILE] [--save-dir DIR] [--memcard-names basename|serial]\n"
     "                         [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled]\n"
     "                         [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]\n"
+    "                         [--state-at-frame N:FILE] [--load-state FILE]\n"
     "       schwaystation-run --probe FILE [--metadata-ledger CSV --metadata-dat DAT]\n"
     "       schwaystation-run --library-inventory DAT [--library-inventory-output FILE] [--library-evidence FILE]\n"
-    "       schwaystation-run --help | --version\n"
+    "       schwaystation-run --help | --version\n";
+
+/* The option descriptions are a second constant so neither literal exceeds the
+   smallest ISO C99 translation limit. */
+static const char synopsis_options[] =
     "  --machine NAME     pu7, pu8-early, pu8-late, pu18, pu20, pu22, pu23, pm41 or pm41-2\n"
     "  --region NAME      auto (default), ntsc-u, ntsc-j or pal\n"
     "  --frames N         run N frames (1 <= N <= 1000000)\n"
@@ -191,6 +197,9 @@ static const char synopsis_rest[] =
     "  --serial SERIAL   preserve this literal card basename as a compatibility override\n"
     "  --cheat CODE      apply one bounded GameShark write at each frame start; may be repeated\n"
     "  --png N:FILE       write frame N to FILE as a PNG (1 <= N <= --frames)\n"
+    "  --state-at-frame N:FILE  write one ordinary state after frame N (needs --save-dir)\n"
+    "  --load-state FILE  load one state before frame 1 and continue after its saved frame\n"
+    "                    (needs an explicit --frames and --save-dir; not with --bench or --probe)\n"
     "  --bios FILE        load an exactly 524288-byte BIOS image and report its identity\n"
     "  --disc FILE        attach a cue sheet, ISO image or m3u playlist (needs --bios)\n"
     "  --boot MODE        full (default) or fast for eligible BIOS-backed discs\n"
@@ -213,6 +222,7 @@ static void runner_print_synopsis(FILE *stream)
 {
     fputs(synopsis, stream);
     fputs(synopsis_rest, stream);
+    fputs(synopsis_options, stream);
 }
 
 static int usage(const char *why)
@@ -373,7 +383,7 @@ static int parse_frames(const char *text, uint32_t *out)
 
 /* Parses "N:FILE" with N a frame count as parse_frames reads it and FILE
    not empty. Returns 0 on any other text. */
-static int parse_png(const char *text, uint32_t *frame, const char **path)
+static int parse_frame_spec(const char *text, uint32_t *frame, const char **path)
 {
     const char *colon = text != NULL ? strchr(text, ':') : NULL;
     char number[8];
@@ -401,6 +411,10 @@ typedef struct options {
     schway__host_cheats cheats;
     uint32_t png_frame; /* 0 when no --png was given */
     const char *png_path;
+    uint32_t state_frame; /* 0 when no --state-at-frame was given */
+    const char *state_path;
+    const char *load_state; /* --load-state FILE, else NULL */
+    int frames_set;         /* --frames or --bench was supplied */
     const char *inputs; /* --inputs FILE, else NULL */
     const char *save_dir; /* --save-dir DIR, else NULL */
     uint32_t multitap[2];
@@ -690,6 +704,7 @@ static int parse_options(int argc, char **argv, options *o)
             if (!parse_frames(value, &o->frames) || schway__bench_bytes(o->frames) == 0u) {
                 return usage("--frames and --bench need a whole number from 1 to 1000000");
             }
+            o->frames_set = 1;
             i++;
         } else if (strcmp(arg, "--hash") == 0) {
             o->hash = 1;
@@ -863,9 +878,26 @@ static int parse_options(int argc, char **argv, options *o)
             if (o->png_frame != 0u) {
                 return usage("give --png once");
             }
-            if (!parse_png(value, &o->png_frame, &o->png_path)) {
+            if (!parse_frame_spec(value, &o->png_frame, &o->png_path)) {
                 return usage("--png needs N:FILE with N from 1 to 1000000");
             }
+            i++;
+        } else if (strcmp(arg, "--state-at-frame") == 0) {
+            if (o->state_frame != 0u) {
+                return usage("give --state-at-frame once");
+            }
+            if (!parse_frame_spec(value, &o->state_frame, &o->state_path)) {
+                return usage("--state-at-frame needs N:FILE with N from 1 to 1000000");
+            }
+            i++;
+        } else if (strcmp(arg, "--load-state") == 0) {
+            if (o->load_state != NULL) {
+                return usage("give --load-state once");
+            }
+            if (value == NULL || value[0] == '\0' || value[0] == '-') {
+                return usage("--load-state needs a file");
+            }
+            o->load_state = value;
             i++;
         } else if (strcmp(arg, "--machine") == 0) {
             if (o->machine_set || value == NULL) {
@@ -1050,7 +1082,8 @@ static int parse_options(int argc, char **argv, options *o)
             o->machine_set || o->probe != NULL || o->metadata_ledger != NULL ||
             o->metadata_dat != NULL || o->bios != NULL || o->disc != NULL ||
             o->patch != NULL || o->exe != NULL || o->boot_set || o->tty ||
-            o->stop_mailbox || o->trace || o->keep_going;
+            o->stop_mailbox || o->trace || o->keep_going ||
+            o->state_path != NULL || o->load_state != NULL;
 #ifdef SCHWAY_RUN_TEST_HOOKS
         other_options = other_options || o->test_ledger != NULL || o->test_dat != NULL ||
             o->test_root != NULL || o->test_config != NULL || o->test_audio_file != NULL ||
@@ -1084,6 +1117,21 @@ static int parse_options(int argc, char **argv, options *o)
     if (o->patch != NULL && o->bench) {
         return usage("--patch is unavailable with --bench");
     }
+    if (o->state_path != NULL && o->save_dir == NULL) {
+        return usage("--state-at-frame needs --save-dir");
+    }
+    if (o->load_state != NULL && o->save_dir == NULL) {
+        return usage("--load-state needs --save-dir");
+    }
+    if (o->state_frame != 0u && o->load_state != NULL) {
+        return usage("--state-at-frame and --load-state cannot be used together");
+    }
+    if (o->load_state != NULL && !o->frames_set) {
+        return usage("--load-state needs an explicit --frames");
+    }
+    if (o->load_state != NULL && o->bench) {
+        return usage("--load-state is unavailable with --bench");
+    }
 #ifdef SCHWAY_RUN_TEST_HOOKS
     if (o->probe != NULL) {
         int any_test_input = o->test_ledger != NULL || o->test_dat != NULL ||
@@ -1098,7 +1146,7 @@ static int parse_options(int argc, char **argv, options *o)
             o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty || o->stop_mailbox || o->trace ||
             o->keep_going || o->png_path != NULL || o->memcard_names_set || o->serial != NULL ||
             o->region_set || o->machine_set || o->boot_set || o->test_audio_failure ||
-            o->test_patch_sector_zero ||
+            o->test_patch_sector_zero || o->state_path != NULL || o->load_state != NULL ||
             o->multitap_set[0] || o->multitap_set[1]) {
             return usage("--probe cannot be combined with run options or partial test metadata");
         }
@@ -1117,7 +1165,8 @@ static int parse_options(int argc, char **argv, options *o)
             o->save_dir != NULL || o->hash || o->hash_audio || o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty ||
             o->stop_mailbox || o->trace || o->keep_going || o->png_path != NULL ||
             o->memcard_names_set || o->serial != NULL || o->region_set || o->machine_set ||
-            o->boot_set || o->multitap_set[0] || o->multitap_set[1]) {
+            o->boot_set || o->state_path != NULL || o->load_state != NULL ||
+            o->multitap_set[0] || o->multitap_set[1]) {
             return usage("--probe takes no other option");
         }
         return SCHWAY__EXIT_OK;
@@ -1183,6 +1232,9 @@ static int parse_options(int argc, char **argv, options *o)
     }
     if (o->png_frame > o->frames) {
         return usage("--png N must not exceed --frames");
+    }
+    if (o->state_frame > o->frames) {
+        return usage("--state-at-frame N must not exceed --frames");
     }
     return SCHWAY__EXIT_OK;
 }
@@ -1716,6 +1768,101 @@ static int print_state_hash(const schway *inst, const schway__host_cheats *cheat
     schway__sha256_hex(digest, hex);
     printf("state sha256 %s\n", hex);
     free(buf);
+    return SCHWAY__EXIT_OK;
+}
+
+/* The saved frame number, read through the state visitor's instance.frame field (8 bytes). */
+static void state_frame_field(void *user, const char *name, const void *data, uint32_t count,
+                              uint32_t width)
+{
+    if (strcmp(name, "instance.frame") == 0 && count == 1u && width == 8u) {
+        memcpy(user, data, 8u);
+    }
+}
+
+/* Loads one ordinary state before frame 1 and reports the frame to start after.
+   Returns the exit status: 1 for a missing or unreadable file, 5 for a rejected
+   state or one above RUNNER_STATE_MAX_BYTES, and 2 when the saved frame is not
+   before the run's frame count. The runner may allocate; the core does not. */
+static int runner_load_state(schway *inst, const char *path, uint32_t frames,
+                             uint32_t *start_frame)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        fprintf(stderr, "schwaystation-run: cannot read state %s\n", path);
+        return SCHWAY__EXIT_FAILURE;
+    }
+    long file_size;
+    if (fseek(file, 0L, SEEK_END) != 0 || (file_size = ftell(file)) < 0L ||
+        fseek(file, 0L, SEEK_SET) != 0) {
+        (void)fclose(file);
+        fprintf(stderr, "schwaystation-run: cannot read state %s\n", path);
+        return SCHWAY__EXIT_FAILURE;
+    }
+    if ((unsigned long)file_size > (unsigned long)RUNNER_STATE_MAX_BYTES) {
+        (void)fclose(file);
+        fprintf(stderr, "schwaystation-run: state %s exceeds 4194304 bytes\n", path);
+        return SCHWAY__EXIT_STATE;
+    }
+    size_t size = (size_t)file_size;
+    uint8_t *bytes = size != 0u ? (uint8_t *)malloc(size) : NULL;
+    if (bytes == NULL) {
+        (void)fclose(file);
+        fprintf(stderr, "schwaystation-run: state %s is empty or memory ran out\n", path);
+        return SCHWAY__EXIT_STATE;
+    }
+    size_t count = fread(bytes, 1u, size, file);
+    int read_error = ferror(file);
+    int close_error = fclose(file);
+    if (count != size || read_error || close_error != 0) {
+        free(bytes);
+        fprintf(stderr, "schwaystation-run: cannot read state %s\n", path);
+        return SCHWAY__EXIT_STATE;
+    }
+    schway_status st = schway_load_state(inst, bytes, size);
+    if (st != SCHWAY_STATUS_OK) {
+        free(bytes);
+        fprintf(stderr, "schwaystation-run: rejected state %s: %s\n", path,
+                schway_status_string(st));
+        return SCHWAY__EXIT_STATE;
+    }
+    uint64_t saved_frame = 0u;
+    if (schway_state_visit(inst, state_frame_field, &saved_frame) != SCHWAY_STATUS_OK) {
+        free(bytes);
+        fprintf(stderr, "schwaystation-run: cannot read the saved frame of %s\n", path);
+        return SCHWAY__EXIT_STATE;
+    }
+    free(bytes);
+    if (saved_frame >= (uint64_t)frames) {
+        return usage("--load-state frame is not before --frames");
+    }
+    *start_frame = (uint32_t)(saved_frame + 1u);
+    return SCHWAY__EXIT_OK;
+}
+
+/* Writes one ordinary state to path through the atomic card writer. Returns the
+   exit status: 0 on success, 1 on any failure. */
+static int runner_write_state(schway *inst, const char *path)
+{
+    size_t size = schway_state_size(inst);
+    uint8_t *bytes = size != 0u ? (uint8_t *)malloc(size) : NULL;
+    if (bytes == NULL) {
+        fprintf(stderr, "schwaystation-run: cannot size the state\n");
+        return SCHWAY__EXIT_FAILURE;
+    }
+    schway_status st = schway_save_state(inst, bytes, size);
+    if (st != SCHWAY_STATUS_OK) {
+        free(bytes);
+        fprintf(stderr, "schwaystation-run: schway_save_state failed: %s\n",
+                schway_status_string(st));
+        return SCHWAY__EXIT_FAILURE;
+    }
+    schway_host_card_status save_status = schway_host_file_save_atomic(path, bytes, size);
+    free(bytes);
+    if (save_status != SCHWAY_HOST_CARD_OK) {
+        fprintf(stderr, "schwaystation-run: cannot write state %s\n", path);
+        return SCHWAY__EXIT_FAILURE;
+    }
     return SCHWAY__EXIT_OK;
 }
 
@@ -2253,6 +2400,10 @@ static int run(const options *opt)
 #endif
     free(bios);
     free(exe);
+    uint32_t start_frame = 1u;
+    if (status == SCHWAY__EXIT_OK && opt->load_state != NULL) {
+        status = runner_load_state(inst, opt->load_state, opt->frames, &start_frame);
+    }
     tty_lines tty;
     tty.len = 0u;
     /* Only schway_run_frame is timed, not hashing or writing files. */
@@ -2289,7 +2440,7 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
     }
-    for (uint32_t n = 1; n <= opt->frames && status == SCHWAY__EXIT_OK; n++) {
+    for (uint32_t n = start_frame; n <= opt->frames && status == SCHWAY__EXIT_OK; n++) {
         if (opt->inputs != NULL) {
             st = schway__inputs_apply_frame(inst, &movie, &input_cursor, &input_snapshot, n,
                                             disc_image);
@@ -2370,6 +2521,9 @@ static int run(const options *opt)
         }
         if (status == SCHWAY__EXIT_OK && n == opt->png_frame) {
             status = write_png(inst, opt->png_path);
+        }
+        if (status == SCHWAY__EXIT_OK && opt->state_frame != 0u && n == opt->state_frame) {
+            status = runner_write_state(inst, opt->state_path);
         }
         /* The guest reported through the exit port: the run ends here. The
            text it printed first is flushed below, then the code is reported. */

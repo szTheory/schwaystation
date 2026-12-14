@@ -58,6 +58,10 @@ schway_host_card_status schway__host_card_identity_path_for_socket(
     char *out, size_t out_size);
 schway_host_card_status schway_host_card_save_atomic(const char *path, const void *bytes,
                                                       size_t size);
+/* Writes any bytes through the card temp-to-fsync-to-rename pattern, with no
+   card-size or format check, so a non-card file is never left partial. */
+schway_host_card_status schway_host_file_save_atomic(const char *path, const void *bytes,
+                                                      size_t size);
 schway_host_card_status schway_host_card_export_atomic(const char *path, const void *bytes,
                                                         size_t size,
                                                         schway_host_card_format format);
