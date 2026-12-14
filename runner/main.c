@@ -1981,6 +1981,29 @@ cleanup:
     return ok;
 }
 
+/* Appends one lag marker to the movie being recorded. Returns 0 on memory failure. */
+static int runner_movie_add_lag(schway__movie *movie, uint32_t frame)
+{
+    if (movie->lag_count == movie->lag_capacity) {
+        size_t next = movie->lag_capacity == 0u ? 16u : movie->lag_capacity * 2u;
+        if (next > FRAMES_MAX) {
+            next = FRAMES_MAX;
+        }
+        if (next > SIZE_MAX / sizeof *movie->lag_frames) {
+            return 0;
+        }
+        uint32_t *grown =
+            (uint32_t *)realloc(movie->lag_frames, next * sizeof *movie->lag_frames);
+        if (grown == NULL) {
+            return 0;
+        }
+        movie->lag_frames = grown;
+        movie->lag_capacity = next;
+    }
+    movie->lag_frames[movie->lag_count++] = frame;
+    return 1;
+}
+
 /* Fills the trailer, formats the recorded movie and writes it through the atomic card writer.
    Returns the run status, changed to 1 only while it is still 0. */
 static int runner_record_movie(schway *inst, const options *opt, schway__movie *movie,
@@ -2673,11 +2696,19 @@ static int run(const options *opt)
     }
     for (uint32_t n = start_frame; n <= opt->frames && status == SCHWAY__EXIT_OK; n++) {
         if (opt->inputs != NULL) {
+            /* The applied events are exactly the range the cursor advances over; the recording
+               borrows the contiguous consumed prefix instead of synthesising a snapshot. */
+            size_t input_cursor_before = input_cursor;
             st = schway__inputs_apply_frame(inst, &movie, &input_cursor, &input_snapshot, n,
                                             disc_image);
             if (st != SCHWAY_STATUS_OK) {
                 fprintf(stderr, "schwaystation-run: applying input event failed: %s\n",
                         schway_status_string(st));
+                status = SCHWAY__EXIT_FAILURE;
+                break;
+            }
+            if (opt->record_movie != NULL && input_cursor < input_cursor_before) {
+                fprintf(stderr, "schwaystation-run: movie input cursor went backwards\n");
                 status = SCHWAY__EXIT_FAILURE;
                 break;
             }
@@ -2726,8 +2757,16 @@ static int run(const options *opt)
         } else if (res.stop == SCHWAY_STOP_HOOK) {
             stop_reason = "hook";
         }
-        if (st == SCHWAY_STATUS_OK && opt->inputs != NULL && res.lag != 0u) {
-            lag_frames++;
+        if (st == SCHWAY_STATUS_OK && res.lag != 0u &&
+            (opt->inputs != NULL || opt->record_movie != NULL)) {
+            /* A recording carries one marker per lagged frame even without --inputs; the count
+               and the markers stay equal so the trailer's total agrees. */
+            if (opt->record_movie != NULL && !runner_movie_add_lag(&movie_header, n)) {
+                fprintf(stderr, "schwaystation-run: out of memory\n");
+                status = SCHWAY__EXIT_FAILURE;
+            } else {
+                lag_frames++;
+            }
         }
 #ifdef SCHWAY_RUN_RAISE_AT
         if (n == SCHWAY_RUN_RAISE_AT) {
@@ -2735,7 +2774,7 @@ static int run(const options *opt)
         }
 #endif
         ran = n;
-        if (st == SCHWAY_STATUS_OK && opt->hash_audio) {
+        if (st == SCHWAY_STATUS_OK && (opt->hash_audio || opt->record_movie != NULL)) {
 #ifdef SCHWAY_RUN_TEST_HOOKS
             status = hash_audio_frame(inst, &audio_digest, opt->test_audio_failure,
                                       audio_capture);
