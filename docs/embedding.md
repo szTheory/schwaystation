@@ -685,6 +685,10 @@ generation counter itself stay outside both modes, and a cards state and an ordi
 `SCHWAY_STATUS_ERR_STATE_VERSION`. Passing a valid default options struct to save, load and
 visit reproduces the released four functions exactly.
 
+`schway_load_state` and `schway_load_state_with` validate every header and body field before applying any byte, and
+each allocates nothing on either the valid or the refused path; a counting allocator observes no alloc or free
+during either call.
+
 A state is the same bytes on every platform: a 24-byte header and then every field, little-endian. The header is
 magic bytes 0-7, format 8-11, behaviour revision 12-15, total 16-19 and body CRC-32 20-23. The CRC covers only the
 body, so a corrupted format or behaviour word reports

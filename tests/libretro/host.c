@@ -154,6 +154,8 @@ static int(RETRO_CALLCONV *p_test_gun_input)(unsigned, schway_gun_input *);
 static int(RETRO_CALLCONV *p_test_gun_sensor)(unsigned, unsigned *, unsigned *);
 static int(RETRO_CALLCONV *p_test_fill_gun_frame)(void);
 static int(RETRO_CALLCONV *p_test_diagnostics_mode)(unsigned);
+static void (RETRO_CALLCONV *p_test_alloc_reset)(void);
+static void (RETRO_CALLCONV *p_test_alloc_counts)(uint32_t *, uint32_t *);
 
 enum {
     DIAGNOSTICS_NORMAL = 0u,
@@ -438,6 +440,8 @@ static void resolve_all(int inspect_card2)
         RESOLVE(p_test_gun_input, "schway__libretro_test_gun_input");
         RESOLVE(p_test_gun_sensor, "schway__libretro_test_gun_sensor");
         RESOLVE(p_test_fill_gun_frame, "schway__libretro_test_fill_gun_frame");
+        RESOLVE(p_test_alloc_reset, "schway__libretro_test_alloc_reset");
+        RESOLVE(p_test_alloc_counts, "schway__libretro_test_alloc_counts");
     }
     void *diagnostics = module_sym("schway__libretro_test_diagnostics_mode");
     if (diagnostics != NULL) {
@@ -8244,6 +8248,46 @@ cleanup:
     return check_failures != 0 ? 1 : 0;
 }
 
+/* A valid envelope and a rejected one both leave the module's test-only
+   allocation counters at zero, because the load validates every field before
+   applying any byte and allocates nothing on either path. */
+static int test_state_no_alloc(void)
+{
+    unsigned char *state = NULL;
+    size_t state_size = 0u;
+    uint32_t allocs = 1u, frees = 1u;
+    int loaded = p_load_game(NULL) ? 1 : 0;
+
+    CHECK(loaded);
+    if (!loaded) goto cleanup;
+    CHECK(p_test_alloc_reset != NULL && p_test_alloc_counts != NULL);
+    if (p_test_alloc_reset == NULL || p_test_alloc_counts == NULL) goto cleanup;
+    run_one();
+    state = save_libretro_state(&state_size);
+    CHECK(state != NULL);
+    if (state == NULL) goto cleanup;
+
+    p_test_alloc_reset();
+    CHECK_EQ_U64(p_unserialize(state, state_size), true);
+    p_test_alloc_counts(&allocs, &frees);
+    CHECK_EQ_U64(allocs, 0u);
+    CHECK_EQ_U64(frees, 0u);
+
+    p_test_alloc_reset();
+    state[LR_TEST_STATE_CHECKSUM_OFFSET] ^= 1u;
+    CHECK_EQ_U64(p_unserialize(state, state_size), false);
+    p_test_alloc_counts(&allocs, &frees);
+    CHECK_EQ_U64(allocs, 0u);
+    CHECK_EQ_U64(frees, 0u);
+
+cleanup:
+    free(state);
+    if (loaded) p_unload_game();
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     struct retro_system_info sys;
@@ -8293,6 +8337,7 @@ int main(int argc, char **argv)
     int cheats_controls_mode = argc == 3 && strcmp(argv[2], "cheats-controls") == 0;
     int cheats_state_mode = argc == 3 && strcmp(argv[2], "cheats-state") == 0;
     int state_deterministic_mode = argc == 4 && strcmp(argv[2], "state-deterministic") == 0;
+    int state_no_alloc_mode = argc == 3 && strcmp(argv[2], "state-no-alloc") == 0;
     int lifecycle_mode = argc == 5 && strcmp(argv[2], "content-lifecycle") == 0;
     int card_persistence_mode = argc == 5 && strcmp(argv[2], "card-persistence") == 0;
     int card_controls_mode = argc == 5 && strcmp(argv[2], "card-controls") == 0;
@@ -8311,7 +8356,7 @@ int main(int argc, char **argv)
          !card_controls_mode && !cards_multitap_mode && !memory_aliases_mode && !memory_boundaries_mode &&
          !rumble_guest_mode && !rumble_controls_mode &&
          !cheats_apply_mode && !cheats_controls_mode && !cheats_state_mode &&
-         !state_deterministic_mode &&
+         !state_deterministic_mode && !state_no_alloc_mode &&
          (argc != 3 || (strcmp(argv[2], "ntsc-u") != 0 && strcmp(argv[2], "pal") != 0))) ||
         (audio_mode && (!valid_audio_region(argv[3]) || argv[4][0] == '\0' ||
                         argv[5][0] == '\0')) ||
@@ -8359,7 +8404,8 @@ int main(int argc, char **argv)
                 "card-controls <exe> <save-dir> | cards-multitap <save-dir> | memory-aliases | memory-boundaries | "
                 "video-geometry <exe> | video-geometry-edges <exe> | input-movies <exe> | "
                 "input-controls <exe> | rumble-guest <exe> | rumble-controls <exe> | "
-                "cheats-apply | cheats-controls | state-deterministic <exe>\n");
+                "cheats-apply | cheats-controls | state-deterministic <exe> | "
+                "state-no-alloc\n");
         return 2;
     }
     content_test = audio_mode || disc_audio_mode || content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
@@ -8391,6 +8437,7 @@ int main(int argc, char **argv)
                         input_lightgun_mode || input_pointer_mode || input_gun_unavailable_mode ||
                         cards_multitap_mode || cheats_apply_mode || cheats_controls_mode;
     inspect_card2 = inspect_card2 || cheats_state_mode || diagnostics_mode;
+    inspect_card2 = inspect_card2 || state_no_alloc_mode;
     resolve_all(inspect_card2);
     if (missing != NULL) {
         fprintf(stderr, "missing entry point %s\n", missing);
@@ -8407,7 +8454,9 @@ int main(int argc, char **argv)
          module_sym("schway__libretro_test_poll_bytes") != NULL ||
          module_sym("schway__libretro_test_gun_input") != NULL ||
          module_sym("schway__libretro_test_gun_sensor") != NULL ||
-         module_sym("schway__libretro_test_fill_gun_frame") != NULL)) {
+         module_sym("schway__libretro_test_fill_gun_frame") != NULL ||
+         module_sym("schway__libretro_test_alloc_reset") != NULL ||
+         module_sym("schway__libretro_test_alloc_counts") != NULL)) {
         fprintf(stderr, "production libretro module exports card test accessors\n");
         module_close();
         return 1;
@@ -8620,6 +8669,10 @@ int main(int argc, char **argv)
 
     if (state_deterministic_mode) {
         return test_state_deterministic(argv[3], lo);
+    }
+
+    if (state_no_alloc_mode) {
+        return test_state_no_alloc();
     }
 
     if (audio_mode) {

@@ -165,7 +165,14 @@ enum {
     LR_TEST_DIAGNOSTICS_DISPLAY_ON = 7u
 };
 static unsigned lr_test_diagnostics_mode;
+/* Test-only counters around the module allocator, so a host can prove a load
+   allocates nothing; they are compiled out of every release build. */
+static uint32_t lr_test_alloc_count;
+static uint32_t lr_test_free_count;
 static int lr_test_write(uint32_t address, uint32_t width, uint32_t value);
+SCHWAYSTATION_TEST_EXPORT void RETRO_CALLCONV schway__libretro_test_alloc_reset(void);
+SCHWAYSTATION_TEST_EXPORT void RETRO_CALLCONV
+schway__libretro_test_alloc_counts(uint32_t *allocs, uint32_t *frees);
 SCHWAYSTATION_TEST_EXPORT int RETRO_CALLCONV
 schway__libretro_test_diagnostics_mode(unsigned mode);
 SCHWAYSTATION_TEST_EXPORT const uint8_t *RETRO_CALLCONV
@@ -1001,6 +1008,9 @@ static int lr_lightgun_pixel(int16_t coordinate, unsigned extent, int32_t *pixel
 static void *lr_alloc(void *user, size_t size)
 {
     (void)user;
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    lr_test_alloc_count++;
+#endif
     return malloc(size);
 }
 
@@ -1008,6 +1018,9 @@ static void lr_free(void *user, void *ptr, size_t size)
 {
     (void)user;
     (void)size;
+#if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+    lr_test_free_count++;
+#endif
     free(ptr);
 }
 
@@ -2801,6 +2814,23 @@ size_t retro_get_memory_size(unsigned id)
 }
 
 #if defined(SCHWAYSTATION_LIBRETRO_TESTING)
+SCHWAYSTATION_TEST_EXPORT void RETRO_CALLCONV schway__libretro_test_alloc_reset(void)
+{
+    lr_test_alloc_count = 0u;
+    lr_test_free_count = 0u;
+}
+
+SCHWAYSTATION_TEST_EXPORT void RETRO_CALLCONV
+schway__libretro_test_alloc_counts(uint32_t *allocs, uint32_t *frees)
+{
+    if (allocs != NULL) {
+        *allocs = lr_test_alloc_count;
+    }
+    if (frees != NULL) {
+        *frees = lr_test_free_count;
+    }
+}
+
 SCHWAYSTATION_TEST_EXPORT const uint8_t *RETRO_CALLCONV
 schway__libretro_test_card2_data(size_t *size)
 {
