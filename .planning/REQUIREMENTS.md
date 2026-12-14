@@ -58,6 +58,11 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 - [ ] **CONTINUE-01**: A host can qualify a session, run the initial segment, and continue from a saved state,
   with the visible-state hash as the oracle and the save directory holding the two card files.
 
+The repository-check inventory (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) is 5,460 lines at
+Phase 21 planning start. Phase 21's absolute ceiling is 5,500 lines, allowing the claim-gate and
+workflow-assertion additions, and it ratchets to the measured total at ship. Any later phase that needs a
+repository-check change declares its absolute per-phase ceiling here before Plan 1.
+
 ## Future Requirements
 
 Deferred to a later milestone; tracked but not in this roadmap.

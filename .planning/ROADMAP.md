@@ -75,14 +75,16 @@ command and exit status.
 - [ ] 21-01-PLAN.md — deterministic in-process proof, test skeleton and stale claim comment
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 21-02-PLAN.md — deterministic .info claim, gate and docs
 - [ ] 21-03-PLAN.md — load validates without allocating
 - [ ] 21-04-PLAN.md — runner save-at-frame and continuation
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 21-05-PLAN.md — run-ahead and measured save/load cost
+- [ ] 21-02-PLAN.md — deterministic .info claim, gate, docs and repository-check ceiling
 
 **Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 21-05-PLAN.md — run-ahead and measured save/load cost
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 21-06-PLAN.md — rewind evidence, fingerprint and phase gate
 
 ### Phase 22: Movies record, replay and runner display
