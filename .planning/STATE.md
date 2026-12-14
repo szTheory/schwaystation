@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 21
 current_phase_name: Hosts save, rewind and continue
 status: executing
-stopped_at: Completed 21-03-PLAN.md
-last_updated: "2026-12-14T06:57:26.346Z"
+stopped_at: Completed 21-04-PLAN.md
+last_updated: "2026-12-14T07:14:44.986Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 21 execution started
-state_head: e2822a39a57a77b5682bc8df79b4673a50db352e
+state_head: d94c814c02662436aba22da941149ed6075673a3
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 11
-  completed_plans: 7
+  completed_plans: 8
   percent: 25
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 21 (Hosts save, rewind and continue) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 21 execution started
 
@@ -81,6 +81,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 20 P05 | 15min | 3 tasks | 8 files |
 | Phase 21 P01 | 30min | 3 tasks | 8 files |
 | Phase 21 P03 | 13min | 2 tasks | 4 files |
+| Phase 21 P04 | 16min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -106,6 +107,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 20]: DEC.62 and DEC.67 keep ordinary states free of card bytes and generations while naming the explicit SCHWAY_STATE_INCLUDE_CARDS mode.
 - [Phase 21]: The deterministic host proof feeds the reference instance the module's default two-dualshock snapshot each frame, so the serialized core bodies compare byte for byte
 - [Phase 21]: The no-allocation load proof uses only the receiving instance's counting allocator and keeps the module counters inside SCHWAYSTATION_LIBRETRO_TESTING.
+- [Phase 21]: The runner reads the saved frame only from the public visitor instance.frame and starts the continuation at that frame plus one.
+- [Phase 21]: A runner disc-backed state gets a bounded 16-sector plus boot-name identity before schway_open_disc, computed only when a state option is present.
 
 ### Pending Todos
 
@@ -126,7 +129,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T06:57:26.306Z
-Stopped at: Completed 21-03-PLAN.md
+Last session: 2026-12-14T07:14:44.941Z
+Stopped at: Completed 21-04-PLAN.md
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).

@@ -55,7 +55,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 ### Playstead continuation
 
-- [ ] **CONTINUE-01**: A host can qualify a session, run the initial segment, and continue from a saved state,
+- [x] **CONTINUE-01**: A host can qualify a session, run the initial segment, and continue from a saved state,
   with the visible-state hash as the oracle and the save directory holding the two card files.
 
 The repository-check inventory (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) is 5,460 lines at
@@ -101,7 +101,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | MOVIE-03 | Phase 23 | Pending |
 | MOVIE-04 | Phase 23 | Pending |
 | MOVIE-05 | Phase 22 | Pending |
-| CONTINUE-01 | Phase 21 | Pending |
+| CONTINUE-01 | Phase 21 | Complete |
 
 **Coverage:**
 - v4.0 requirements: 16 total
