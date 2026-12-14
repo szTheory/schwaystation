@@ -113,6 +113,7 @@
 #include "frame_hash.h"
 #include "inputs.h"
 #include "mailbox.h"
+#include "movie.h"
 #include "png.h"
 #include "probe.h"
 #include "region.h"
@@ -157,8 +158,8 @@ static void run_free(void *user, void *ptr, size_t size)
 }
 
 static const char synopsis[] =
-    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]\n"
-    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
+    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]\n"
+    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--record-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
 
 static const char synopsis_rest[] =
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty]\n"
@@ -191,6 +192,7 @@ static const char synopsis_options[] =
     "  --hash-state       print the SHA-256 of the saved machine state\n"
     "  --inputs FILE     apply a validated controller script before each frame latch\n"
     "                    records may also use 'N lid=open', 'N disc=INDEX', 'N lid=closed'\n"
+    "  --record-movie FILE  write this run's input schedule, identities and hashes as a movie\n"
     "  --multitap-portN MODE  enable or disable the four-device tap on physical port N (default disabled)\n"
     "  --save-dir DIR    import and save memory cards in this existing directory\n"
     "  --memcard-names MODE  basename (default) or serial; serial derives from an EXE or first disc member\n"
@@ -416,6 +418,7 @@ typedef struct options {
     const char *load_state; /* --load-state FILE, else NULL */
     int frames_set;         /* --frames or --bench was supplied */
     const char *inputs; /* --inputs FILE, else NULL */
+    const char *record_movie; /* --record-movie FILE, else NULL */
     const char *save_dir; /* --save-dir DIR, else NULL */
     uint32_t multitap[2];
     int multitap_set[2];
@@ -741,6 +744,15 @@ static int parse_options(int argc, char **argv, options *o)
                 return usage("--inputs needs a file");
             }
             o->inputs = value;
+            i++;
+        } else if (strcmp(arg, "--record-movie") == 0) {
+            if (o->record_movie != NULL) {
+                return usage("give --record-movie once");
+            }
+            if (value == NULL || value[0] == '\0' || value[0] == '-') {
+                return usage("--record-movie needs a file");
+            }
+            o->record_movie = value;
             i++;
         } else if (strcmp(arg, "--multitap-port1") == 0 ||
                    strcmp(arg, "--multitap-port2") == 0) {
@@ -1077,6 +1089,7 @@ static int parse_options(int argc, char **argv, options *o)
         int other_options = o->library_inventory == NULL || o->frames != 0u ||
             o->bench || o->hash || o->hash_audio || o->hash_vram || o->hash_state ||
             o->cheat_count != 0u || o->png_path != NULL || o->inputs != NULL ||
+            o->record_movie != NULL ||
             o->save_dir != NULL || o->multitap_set[0] || o->multitap_set[1] ||
             o->serial != NULL || o->memcard_names_set || o->region_set ||
             o->machine_set || o->probe != NULL || o->metadata_ledger != NULL ||
@@ -1142,7 +1155,8 @@ static int parse_options(int argc, char **argv, options *o)
         int all_metadata = o->metadata_ledger != NULL && o->metadata_dat != NULL;
         if ((any_test_input && !all_test_inputs) || (any_metadata && !all_metadata) ||
             (any_test_input && any_metadata) || o->frames != 0u || o->bios != NULL ||
-            o->exe != NULL || o->disc != NULL || o->inputs != NULL || o->save_dir != NULL || o->hash || o->hash_audio ||
+            o->exe != NULL || o->disc != NULL || o->inputs != NULL || o->record_movie != NULL ||
+            o->save_dir != NULL || o->hash || o->hash_audio ||
             o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty || o->stop_mailbox || o->trace ||
             o->keep_going || o->png_path != NULL || o->memcard_names_set || o->serial != NULL ||
             o->region_set || o->machine_set || o->boot_set || o->test_audio_failure ||
@@ -1162,6 +1176,7 @@ static int parse_options(int argc, char **argv, options *o)
     if (o->probe != NULL) {
         if ((o->metadata_ledger == NULL) != (o->metadata_dat == NULL) ||
             o->frames != 0u || o->bios != NULL || o->exe != NULL || o->disc != NULL || o->inputs != NULL ||
+            o->record_movie != NULL ||
             o->save_dir != NULL || o->hash || o->hash_audio || o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty ||
             o->stop_mailbox || o->trace || o->keep_going || o->png_path != NULL ||
             o->memcard_names_set || o->serial != NULL || o->region_set || o->machine_set ||
@@ -1175,6 +1190,10 @@ static int parse_options(int argc, char **argv, options *o)
         return usage("--metadata-* needs --probe");
     }
 #endif
+    if (o->record_movie != NULL &&
+        (o->cheat_count != 0u || o->load_state != NULL || o->patch != NULL)) {
+        return usage("--record-movie is unavailable with --cheat, --load-state or --patch");
+    }
     if (o->tty && o->exe == NULL && o->bios == NULL) {
         return usage("--tty needs --exe or --bios");
     }
@@ -1641,8 +1660,10 @@ static int runner_test_card_mode(schway *inst, int mode)
 }
 #endif
 
-/* Prints the hash line for the frame just run. Returns the exit status. */
-static int print_hash(const schway *inst, uint32_t frames)
+/* Fills a 65-byte lowercase hex string with the digest of the last frame. Returns the exit
+   status. The printers and the movie writer both consume it, so every hash line stays one
+   definition. */
+static int runner_frame_hash_hex(const schway *inst, char hex[65])
 {
     schway_video v;
     memset(&v, 0, sizeof v);
@@ -1653,10 +1674,20 @@ static int print_hash(const schway *inst, uint32_t frames)
                 schway_status_string(st));
         return SCHWAY__EXIT_FAILURE;
     }
-    char hex[65];
     if (!schway__runner_frame_hash(&v, hex)) {
         fprintf(stderr, "schwaystation-run: unexpected video format\n");
         return SCHWAY__EXIT_FAILURE;
+    }
+    return SCHWAY__EXIT_OK;
+}
+
+/* Prints the hash line for the frame just run. Returns the exit status. */
+static int print_hash(const schway *inst, uint32_t frames)
+{
+    char hex[65];
+    int status = runner_frame_hash_hex(inst, hex);
+    if (status != SCHWAY__EXIT_OK) {
+        return status;
     }
     printf("frame %lu sha256 %s\n", (unsigned long)frames, hex);
     return SCHWAY__EXIT_OK;
@@ -1712,12 +1743,17 @@ static int hash_audio_frame(schway *inst, schway__sha256 *state
     return SCHWAY__EXIT_OK;
 }
 
-static int print_audio_hash(schway__sha256 *state)
+/* schway__sha256_final mutates its accumulator, so the audio digest is finalised once into a
+   65-byte lowercase hex string. The printed line and the movie trailer consume the same local. */
+static void runner_audio_hash_hex(schway__sha256 *state, char hex[65])
 {
     uint8_t digest[32];
-    char hex[65];
     schway__sha256_final(state, digest);
     schway__sha256_hex(digest, hex);
+}
+
+static int print_audio_hash(const char *hex)
+{
     printf("audio sha256 %s\n", hex);
     return SCHWAY__EXIT_OK;
 }
@@ -1727,10 +1763,10 @@ static int print_audio_hash(schway__sha256 *state)
    the behaviour revision or the checksum. */
 #define STATE_HEADER_SIZE 24u
 
-/* Prints the state hash line: the SHA-256 of the saved state after its header. The runner may
-   allocate; the core does not. Returns the exit status. */
-static int print_state_hash(const schway *inst, const schway__host_cheats *cheats,
-                            int include_cheats)
+/* Fills a 65-byte lowercase hex string with the SHA-256 of the saved state after its header.
+   The runner may allocate; the core does not. Returns the exit status. */
+static int runner_state_hash_hex(const schway *inst, const schway__host_cheats *cheats,
+                                 int include_cheats, char hex[65])
 {
     size_t size = schway_state_size(inst);
     uint8_t *buf = size > STATE_HEADER_SIZE ? (uint8_t *)malloc(size) : NULL;
@@ -1754,7 +1790,6 @@ static int print_state_hash(const schway *inst, const schway__host_cheats *cheat
     }
     schway__sha256 s;
     uint8_t digest[32];
-    char hex[65];
     schway__sha256_init(&s);
     schway__sha256_update(&s, buf + STATE_HEADER_SIZE, size - STATE_HEADER_SIZE);
     if (include_cheats) {
@@ -1766,8 +1801,19 @@ static int print_state_hash(const schway *inst, const schway__host_cheats *cheat
     }
     schway__sha256_final(&s, digest);
     schway__sha256_hex(digest, hex);
-    printf("state sha256 %s\n", hex);
     free(buf);
+    return SCHWAY__EXIT_OK;
+}
+
+static int print_state_hash(const schway *inst, const schway__host_cheats *cheats,
+                            int include_cheats)
+{
+    char hex[65];
+    int status = runner_state_hash_hex(inst, cheats, include_cheats, hex);
+    if (status != SCHWAY__EXIT_OK) {
+        return status;
+    }
+    printf("state sha256 %s\n", hex);
     return SCHWAY__EXIT_OK;
 }
 
@@ -1933,6 +1979,42 @@ static int runner_disc_identity(const schway_disc *source, const char *path,
 cleanup:
     schway__disc_probe_dispose(&probe);
     return ok;
+}
+
+/* Fills the trailer, formats the recorded movie and writes it through the atomic card writer.
+   Returns the run status, changed to 1 only while it is still 0. */
+static int runner_record_movie(schway *inst, const options *opt, schway__movie *movie,
+                               uint32_t ran, const char *stop, uint32_t lag_total,
+                               const char *audio_hex, int status)
+{
+    movie->frames = ran;
+    strncpy(movie->stop, stop, sizeof movie->stop - 1u);
+    movie->stop[sizeof movie->stop - 1u] = '\0';
+    movie->lag_total = lag_total;
+    movie->has_state_hash = movie->identity.disc_count == 0u ? 1 : 0;
+    memcpy(movie->hash_audio, audio_hex, SCHWAY__MOVIE_HEX_BYTES);
+    int movie_status = runner_frame_hash_hex(inst, movie->hash_frame);
+    if (movie_status == SCHWAY__EXIT_OK && movie->has_state_hash != 0) {
+        movie_status = runner_state_hash_hex(inst, &opt->cheats, opt->cheat_count != 0u,
+                                             movie->hash_state);
+    }
+    if (movie_status == SCHWAY__EXIT_OK) {
+        size_t size = 0u;
+        char *bytes = schway__movie_format(movie, &size);
+        if (bytes == NULL) {
+            fprintf(stderr, "schwaystation-run: cannot format movie %s\n", opt->record_movie);
+            movie_status = SCHWAY__EXIT_FAILURE;
+        } else {
+            schway_host_card_status save_status =
+                schway_host_file_save_atomic(opt->record_movie, bytes, size);
+            free(bytes);
+            if (save_status != SCHWAY_HOST_CARD_OK) {
+                fprintf(stderr, "schwaystation-run: cannot write movie %s\n", opt->record_movie);
+                movie_status = SCHWAY__EXIT_FAILURE;
+            }
+        }
+    }
+    return status == SCHWAY__EXIT_OK ? movie_status : status;
 }
 
 /* Hashes all native VRAM as row-major little-endian RGB555 words. Bit 15 is
@@ -2455,6 +2537,74 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
     }
+    /* The recording header carries the resolved profile and the identities of everything that can
+       change the frame stream, built once before the loop. The board token maps zero to the PU18
+       create default, and the flags are read after the fast-boot re-application. */
+    schway__movie movie_header;
+    memset(&movie_header, 0, sizeof movie_header);
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL) {
+        schway_versions versions;
+        memset(&versions, 0, sizeof versions);
+        versions.size = (uint32_t)sizeof versions;
+        if (schway_get_versions(&versions) != SCHWAY_STATUS_OK) {
+            fprintf(stderr, "schwaystation-run: cannot read the library versions for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            movie_header.behaviour_revision = versions.behaviour_revision;
+            movie_header.state_format = versions.state_format;
+            movie_header.library_major = versions.library_major;
+            movie_header.library_minor = versions.library_minor;
+            movie_header.library_patch = versions.library_patch;
+            movie_header.profile.board = profile.board != 0u ? profile.board : SCHWAY_BOARD_PU18;
+            movie_header.profile.region = selected_region;
+            movie_header.profile.flags = profile.flags;
+            movie_header.profile.disc_flags = profile.disc_flags;
+            movie_header.profile.multitap[0] = opt->multitap[0];
+            movie_header.profile.multitap[1] = opt->multitap[1];
+        }
+    }
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && opt->bios != NULL) {
+        schway_bios_info info;
+        memset(&info, 0, sizeof info);
+        info.size = (uint32_t)sizeof info;
+        if (schway_get_bios_info(inst, &info) != SCHWAY_STATUS_OK) {
+            fprintf(stderr, "schwaystation-run: cannot read the BIOS identity for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            movie_header.identity.bios_present = 1;
+            memcpy(movie_header.identity.bios, info.sha256, SCHWAY__MOVIE_DIGEST_BYTES);
+        }
+    }
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && disc_image != NULL) {
+        uint32_t count = schway_disc_image_count(disc_image);
+        if (count == 0u || count > SCHWAY__MOVIE_MAX_DISCS) {
+            fprintf(stderr, "schwaystation-run: cannot read the disc playlist for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            movie_header.identity.disc_count = count;
+            for (uint32_t i = 0u; status == SCHWAY__EXIT_OK && i < count; i++) {
+                const schway_disc *member = NULL;
+                const char *path = NULL;
+                if (i == 0u) {
+                    member = schway_disc_image_disc(disc_image);
+                    path = opt->disc;
+                } else {
+                    if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
+                        member = NULL;
+                    }
+                    path = schway_disc_image_path(disc_image, i);
+                }
+                if (!runner_disc_identity(member, path, movie_header.identity.disc[i])) {
+                    fprintf(stderr,
+                            "schwaystation-run: cannot compute disc identity for the movie\n");
+                    status = SCHWAY__EXIT_FAILURE;
+                }
+            }
+            /* Leave the playlist where the run starts. */
+            const schway_disc *restored = NULL;
+            (void)schway_disc_image_select(disc_image, 0u, &restored);
+        }
+    }
     if (status == SCHWAY__EXIT_OK) {
         status = runner_cards_load(opt, inst, &card_files, exe, exe_size, disc_image);
     }
@@ -2503,11 +2653,12 @@ static int run(const options *opt)
                    ((opt->keep_going ? 0u : SCHWAY_RUN_STOP_ON_FAULT) |
                     (opt->trace ? SCHWAY_RUN_TRACE : 0u));
     size_t input_cursor = 0u;
+    const char *stop_reason = "frame"; /* the closed movie vocabulary, set at each loop exit */
     schway_input input_snapshot;
     memset(&input_snapshot, 0, sizeof input_snapshot);
     input_snapshot.size = (uint32_t)sizeof input_snapshot;
     schway__sha256 audio_digest;
-    if (opt->hash_audio) {
+    if (opt->hash_audio || opt->record_movie != NULL) {
         schway__sha256_init(&audio_digest);
     }
     /* The whole-run accumulator is fed one frame at a time; it is NULL unless the cumulative mode
@@ -2568,6 +2719,13 @@ static int run(const options *opt)
         if (opt->bench) {
             samples[ran] = schway__bench_us(schway__clock_ns() - start_ns);
         }
+        if (res.stop == SCHWAY_STOP_FAULT) {
+            stop_reason = "fault";
+        } else if (res.stop == SCHWAY_STOP_BUDGET) {
+            stop_reason = "budget";
+        } else if (res.stop == SCHWAY_STOP_HOOK) {
+            stop_reason = "hook";
+        }
         if (st == SCHWAY_STATUS_OK && opt->inputs != NULL && res.lag != 0u) {
             lag_frames++;
         }
@@ -2617,21 +2775,25 @@ static int run(const options *opt)
             int mb = schway__mailbox_check(inst, stdout);
             if (mb == SCHWAY__MAILBOX_DONE) {
                 ended = 1;
+                stop_reason = "mailbox";
                 break;
             }
             if (mb != SCHWAY__MAILBOX_PENDING) {
+                stop_reason = "mailbox";
                 status = SCHWAY__EXIT_FIXTURE;
                 break;
             }
         }
         if (hooked) {
             ended = 1;
+            stop_reason = "hook";
             break;
         }
         /* A stop request ends the run only between whole frames, after the
            frame's outputs are written. */
         if (schway__stop_requested()) {
             ended = 1;
+            stop_reason = "signal";
             break;
         }
     }
@@ -2644,6 +2806,12 @@ static int run(const options *opt)
         audio_capture = NULL;
     }
 #endif
+    /* The audio digest is finalised once here; the printed line and the movie trailer share it. */
+    char audio_hex[65];
+    memset(audio_hex, 0, sizeof audio_hex);
+    if (opt->hash_audio || opt->record_movie != NULL) {
+        runner_audio_hash_hex(&audio_digest, audio_hex);
+    }
     /* No done or fault status by the frame cap is a hang. */
     if (status == SCHWAY__EXIT_OK && opt->stop_mailbox && !ended) {
         printf("hang frames=%lu pc=0x%08lx\n", (unsigned long)ran, (unsigned long)guest_pc(inst));
@@ -2651,6 +2819,7 @@ static int run(const options *opt)
             print_tail(inst);
             trace_printed = 1;
         }
+        stop_reason = "hang";
         status = SCHWAY__EXIT_HANG;
     }
     if (tty.len != 0u) {
@@ -2694,7 +2863,7 @@ static int run(const options *opt)
         status = print_hash(inst, ran);
     }
     if (status == SCHWAY__EXIT_OK && opt->hash_audio) {
-        status = print_audio_hash(&audio_digest);
+        status = print_audio_hash(audio_hex);
     }
     if (status == SCHWAY__EXIT_OK && opt->hash_state) {
         status = print_state_hash(inst, &opt->cheats, opt->cheat_count != 0u);
@@ -2704,6 +2873,15 @@ static int run(const options *opt)
     }
     if (status == SCHWAY__EXIT_OK && opt->inputs != NULL) {
         printf("lag frames=%lu\n", (unsigned long)lag_frames);
+    }
+    if (opt->record_movie != NULL && ran != 0u) {
+        /* The body is the consumed prefix of the loaded script: the cursor only advances, and
+           apply_frame only consumes events at or before the last completed frame. An idle run
+           borrows nothing and writes an empty body, never a synthesised snapshot. */
+        movie_header.events.events = movie.events;
+        movie_header.events.count = input_cursor;
+        status = runner_record_movie(inst, opt, &movie_header, ran, stop_reason, lag_frames,
+                                     audio_hex, status);
     }
     if (status == SCHWAY__EXIT_OK && opt->bench) {
         char report[512];
@@ -2716,6 +2894,7 @@ static int run(const options *opt)
     schway_destroy(inst);
     schway_disc_image_close(disc_image);
     free(samples);
+    free(movie_header.lag_frames);
     schway__inputs_release(&movie);
     return status;
 }
