@@ -26,7 +26,7 @@ command and exit status.
 
 - [x] **Phase 20: Deterministic save state format and visitor** - A fixed-size, fully validated state round-trips the whole machine, with cards outside by default and a public field walk. (completed 2026-12-12)
 - [x] **Phase 21: Hosts save, rewind and continue** - libretro serialization, measured RetroArch rewind and run-ahead, and Playstead continuation from a saved state. (completed 2026-12-14)
-- [ ] **Phase 22: Movies record, replay and runner display** - An own frame-exact text movie with lag frames, exact replay hashes, and emulated time and input display.
+- [x] **Phase 22: Movies record, replay and runner display** - An own frame-exact text movie with lag frames, exact replay hashes, and emulated time and input display. (completed 2026-12-14)
 - [ ] **Phase 23: BK2 and PJM import** - BizHawk BK2 and PSXjin PJM movies re-timed against our frame boundaries and synced.
 
 ## Phase Details
@@ -98,7 +98,7 @@ command and exit status.
   1. The runner records a frame-exact movie in an own versioned text format that carries the input schedule, lag frames, BIOS identity, disc identity, profile and behaviour revision.
   2. The runner replays a recorded movie and reaches the same frame, audio and state hashes as the original run; a mismatched BIOS, disc or behaviour revision is refused with a specific reason.
   3. The runner prints emulated time and an input display for a recorded or replayed session and reports the lag-frame count.
-**Plans:** 6/6 plans executed
+**Plans:** 6/6 plans complete
 
 **Wave 1**
 - [x] 22-01-PLAN.md — Movie text module, shared input grammar, test skeleton and exit status 9
@@ -132,7 +132,7 @@ command and exit status.
 |-------|----------------|--------|-----------|
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
 | 21. Hosts save, rewind and continue | 7/7 | Complete    | 2026-12-14 |
-| 22. Movies record, replay and runner display | 6/6 | In Progress | - |
+| 22. Movies record, replay and runner display | 6/6 | Complete    | 2026-12-14 |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |
 
 ## Completed milestones

@@ -42,15 +42,15 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 ### Movies
 
-- [ ] **MOVIE-01**: The runner records a frame-exact movie in an own text format that carries the input schedule,
+- [x] **MOVIE-01**: The runner records a frame-exact movie in an own text format that carries the input schedule,
   lag frames, BIOS identity, disc identity, profile and behaviour revision.
-- [ ] **MOVIE-02**: The runner replays a movie and reaches the same frame, audio and state hashes as the original
+- [x] **MOVIE-02**: The runner replays a movie and reaches the same frame, audio and state hashes as the original
   run; a mismatched BIOS, disc or behaviour revision is refused with a specific reason.
 - [ ] **MOVIE-03**: The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a
   whole-game reference run.
 - [ ] **MOVIE-04**: The runner imports a PJM movie with the same re-timing, refuses a movie that starts from a
   savestate, and names the reason.
-- [ ] **MOVIE-05**: The runner prints emulated time and an input display for a recorded or replayed session, and
+- [x] **MOVIE-05**: The runner prints emulated time and an input display for a recorded or replayed session, and
   reports the lag-frame count.
 
 ### Playstead continuation
@@ -96,11 +96,11 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | SERIAL-02 | Phase 21 | Complete |
 | REWIND-01 | Phase 21 | Complete |
 | REWIND-02 | Phase 21 | Complete |
-| MOVIE-01 | Phase 22 | Pending |
-| MOVIE-02 | Phase 22 | Pending |
+| MOVIE-01 | Phase 22 | Complete |
+| MOVIE-02 | Phase 22 | Complete |
 | MOVIE-03 | Phase 23 | Pending |
 | MOVIE-04 | Phase 23 | Pending |
-| MOVIE-05 | Phase 22 | Pending |
+| MOVIE-05 | Phase 22 | Complete |
 | CONTINUE-01 | Phase 21 | Complete |
 
 **Coverage:**

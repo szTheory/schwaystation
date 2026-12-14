@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
-current_phase: 22
-current_phase_name: Movies record, replay and runner display
+current_phase: 23
+current_phase_name: BK2 and PJM import
 status: planning
-stopped_at: Phase 21 complete, ready to plan Phase 22
-last_updated: "2026-12-14T21:13:42.697Z"
+stopped_at: Phase 22 complete, ready to plan Phase 23
+last_updated: "2026-12-14T22:03:08.925Z"
 last_activity: 2026-12-14
-last_activity_desc: "Phase 22 executed: 6/6 plans, local CI workflow green (789 tests)"
-state_head: 8a7e4745adace6bbb8006cf08a7d815a394e5fd9
+last_activity_desc: Phase 22 complete, transitioned to Phase 23
+state_head: 5e671b906aea59aa54add8a8d4862734b17cd46a
 progress:
   total_phases: 4
-  completed_phases: 2
-  total_plans: 12
-  completed_plans: 12
-  percent: 50
+  completed_phases: 3
+  total_plans: 18
+  completed_plans: 18
+  percent: 75
 ---
 
 # Project State
@@ -43,17 +43,17 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 22 — Movies record, replay and runner display
+Phase: 23 — BK2 and PJM import
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-14 -- Phase 22 executed: 6/6 plans, local CI workflow green (789 tests)
+Last activity: 2026-12-14 — Phase 22 complete, transitioned to Phase 23
 
-Progress: [█████░░░░░] 50%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 24 in this milestone
+- Total plans completed: 30 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -67,6 +67,7 @@ Progress: [█████░░░░░] 50%
 | 23. BK2 and PJM import | 0 | TBD | — |
 | 20 | 5 | - | - |
 | 21 | 7 | - | - |
+| 22 | 6 | - | - |
 
 **Recent Trend:** — (new milestone)
 
@@ -145,6 +146,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-14T09:52:44.532Z
-Stopped at: Phase 21 complete, ready to plan Phase 22
+Stopped at: Phase 22 complete, ready to plan Phase 23
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
