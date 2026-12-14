@@ -70,7 +70,6 @@ command and exit status.
   4. A player can use RetroArch's run-ahead with the core under the same measured claim, with the real-host checks kept under `tests/retroarch/` within the existing end-to-end budget.
   5. A host can qualify a session, run the initial segment and continue from a saved state through the runner, with the visible-state hash as the oracle and the save directory holding the two card files.
 **Plans**: 6 plans
-
 **Wave 1**
 - [ ] 21-01-PLAN.md — deterministic in-process proof, test skeleton and stale claim comment
 

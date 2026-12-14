@@ -4,16 +4,16 @@ milestone: v4.0
 milestone_name: States and movies
 current_phase: 21
 current_phase_name: Hosts save, rewind and continue
-status: planning
+status: executing
 stopped_at: Phase 20 complete, ready to plan Phase 21
-last_updated: "2026-12-12T15:10:03.228Z"
+last_updated: "2026-12-14T06:25:36.742Z"
 last_activity: 2026-12-12
 last_activity_desc: "Phase 20 shipped as PR #61"
-state_head: 633531f7c2d90653edd97c5ef04585ab75f0cc66
+state_head: a3df13a30979f409c15685255bb35f0ab54ef0e5
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 5
+  total_plans: 11
   completed_plans: 5
   percent: 25
 ---
@@ -43,9 +43,9 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 21 — Hosts save, rewind and continue
+Phase: 21 (Hosts save, rewind and continue) — READY TO EXECUTE
 Plan: Not started
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-12-12 -- Phase 20 shipped as PR #61
 
 Progress: [███░░░░░░░] 25%
