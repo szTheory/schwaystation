@@ -2433,8 +2433,7 @@ static const char *lr_state_envelope_rejection(const uint8_t *bytes, size_t len,
 }
 
 /* L8953-9007: a fixed-size little-endian host envelope saves the canonical
-   cheat table beside the unchanged, validated library state. The .info
-   savestate claim remains disabled until release evidence covers RetroArch. */
+   cheat table beside the unchanged, validated library state. */
 size_t retro_serialize_size(void)
 {
     return lr_state_serialized_size();
