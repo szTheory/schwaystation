@@ -66,7 +66,7 @@ static void base_movie(schway__movie *movie)
     movie->profile.multitap[0] = 0u;
     movie->profile.multitap[1] = 0u;
     movie->frames = 20u;
-    strcpy(movie->stop, "frame");
+    schway__movie_set_stop(movie, "frame");
     movie->identity.bios_present = 1;
     fill_digest(movie->identity.bios, 0x10u);
     movie->identity.content_present = 1;
@@ -678,12 +678,12 @@ static void strict_refusals(void)
                 const char *newline = strchr(trailer + 1, '\n');
                 size_t at = (size_t)(newline - disc);
                 memcpy(state_line, disc, at);
-                state_line[at] = '\0';
-                strcat(state_line, " state=");
-                for (size_t i = 0u; i < 64u; i++) {
-                    strcat(state_line, "d");
-                }
-                strcat(state_line, "\n");
+                size_t used = at;
+                memcpy(state_line + used, " state=", sizeof " state=" - 1u);
+                used += sizeof " state=" - 1u;
+                memset(state_line + used, 'd', 64u);
+                used += 64u;
+                memcpy(state_line + used, "\n", sizeof "\n"); /* includes the NUL */
                 expect_invalid(state_line, "state", "none");
                 free(state_line);
             }

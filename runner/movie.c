@@ -922,7 +922,7 @@ static void describe_bios(int present, const uint8_t digest[32], char out[65])
     if (present != 0) {
         hex32(digest, out);
     } else {
-        strcpy(out, "none");
+        memcpy(out, "none", sizeof "none"); /* includes the NUL */
     }
 }
 
