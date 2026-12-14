@@ -158,9 +158,8 @@ Four facts shape the plan more than anything else:
    the trailer, so the drain must also happen for a movie even when the flag is absent. Draining the
    host-delivery ring does not change the frame or state hash.
 4. `--multitap-port1`/`--multitap-port2` are applied to the effective snapshot every frame and are a serialized
-   state field (`pad.multitap`), but the movie grammar and the CONTEXT key list carry no multitap. This is the
-   one real format gap; it must be recorded (a header key) or refused, and it is only cheap to add while version
-   1 is unpublished.
+   state field (`pad.multitap`). The plan records them as the mandatory header key
+   `multitap port1=<0|1> port2=<0|1>` in version 1, applies them on replay, and refuses an explicit disagreement.
 
 **Primary recommendation:** Build `runner/movie.c` as a pure text module with no core access, feed it from the
 existing frame loop (applied-event range plus the per-frame lag flag), and let `main.c` own every identity and
@@ -891,23 +890,23 @@ already works unchanged.
 | A10 | The writer caps its output at 64 MiB so the reader always accepts it. | Implementation approach | A very long dense movie is refused rather than written unreadable |
 | A11 | The Phase 22 repository-check change is zero counted lines, so no new ceiling is declared. Measured 5,469 against the enforced 5,500. | Findings 9 | A counted edit would need a REQUIREMENTS declaration before Plan 1 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Multitap in the movie format.** CONTEXT's key set is closed and does not include multitap, but multitap is a
-   serialized state field and changes the frame stream.
-   - What we know: `pad.multitap` is a state field (`src/pad.c:24,374`); the effective snapshot carries it
-     (`runner/main.c:2534-2544`); the grammar cannot express it.
-   - What's unclear: whether to add a header key now or refuse the option.
-   - Recommendation: add `multitap port1=<0|1> port2=<0|1>` now (version 1 is unpublished) and apply it on replay;
-     surface this to the discuss/plan step as a format addition.
-2. **Prefix-replay pass criterion.** Recommendation: compare the trailer only at the full length; a prefix replay
-   prints its own hashes and the summary and exits 0 unless the run itself failed.
-3. **`stop` vocabulary.** Recommendation: `frame`, `signal`, `mailbox`, `hook`, `fault`, `hang`, `budget`, assigned
-   at each break, validated on read, never compared.
-4. **Malformed vs unreadable movie status.** Recommendation: 9 for structurally invalid, 1 for I/O and memory.
-5. **`--state-at-frame` on a prefix replay.** It writes a state at frame N regardless; harmless, but the bound must
-   be checked against the resolved frame count.
-6. **Movie status on a run that already failed.** Recommendation: keep 7/8/6 and report the mismatch on stderr.
+1. **Multitap in the movie format.** RESOLVED: add the mandatory header key
+   `multitap port1=<0|1> port2=<0|1>` while version 1 is unpublished, carry it in
+   `schway__movie_profile.multitap[2]`, apply the recorded values on replay, and treat an explicit
+   `--multitap-portN` disagreement as a usage error. The writer emits it and the strict reader requires it.
+2. **Prefix-replay pass criterion.** RESOLVED: compare the trailer only when the full movie length ran; a prefix
+   replay prints its own hashes and the summary and exits 0 unless the run itself failed. A separate
+   `runner.movie.disc_prefix` case keeps the disc prefix replay inside its own timeout.
+3. **`stop` vocabulary.** RESOLVED: the closed set is `frame`, `signal`, `mailbox`, `hook`, `fault`, `hang`,
+   `budget`; it is validated on read and never compared on replay.
+4. **Malformed vs unreadable movie status.** RESOLVED: exit 9 for a structurally invalid movie, exit 1 for I/O
+   or memory failure.
+5. **`--state-at-frame` on a prefix replay.** RESOLVED: the bound is checked against the resolved frame count in
+   `run()` after the movie loads; the state is still written at the requested frame.
+6. **Movie status on a run that already failed.** RESOLVED: keep the fault (7), hang (8) or fixture (6) status and
+   report the mismatch on standard error; a movie status is set only while the run status is still 0.
 
 ## Environment Availability
 
