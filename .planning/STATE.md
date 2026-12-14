@@ -6,10 +6,10 @@ current_phase: 23
 current_phase_name: BK2 and PJM import
 status: planning
 stopped_at: Phase 22 complete, ready to plan Phase 23
-last_updated: "2026-12-14T22:03:08.925Z"
+last_updated: "2026-12-14T22:07:18.702Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 22 complete, transitioned to Phase 23
-state_head: 5e671b906aea59aa54add8a8d4862734b17cd46a
+last_activity_desc: "Phase 22 shipped as PR #65"
+state_head: d291ed09d3494667a2ae7d550fcec1e905453550
 progress:
   total_phases: 4
   completed_phases: 3
@@ -46,7 +46,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Phase: 23 — BK2 and PJM import
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-14 — Phase 22 complete, transitioned to Phase 23
+Last activity: 2026-12-14 -- Phase 22 shipped as PR #65
 
 Progress: [████████░░] 75%
 
