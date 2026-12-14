@@ -26,8 +26,11 @@ of scope here, but the format is their canonical target, so it is designed as a 
 - Mandatory header keys, one per line: `schway-movie 1`; `core behaviour=<n> state-format=<n>`; `profile
   board=<name> region=<name> flags=<hex> disc-flags=<hex>` (the resolved profile after auto-region, not the CLI
   defaults); `frames <n> stop=<reason>`; `bios sha256=<hex>|none`; `disc count=<n>` with one `disc <index>
-  sha256=<hex>` line per playlist member; `lag total=<n>`. A `library <major>.<minor>.<patch>` line is written
-  but informational and never compared. — **Reversibility:** one-way — the same published contract.
+  sha256=<hex>` line per playlist member; `lag total=<n>`; `multitap port1=<0|1> port2=<0|1>`. A
+  `library <major>.<minor>.<patch>` line is written but informational and never compared, and `stop=` is
+  informational too. The multitap key is mandatory because the option is applied to the effective snapshot every
+  frame and `pad.multitap` is a serialized state field, so a replay without it would silently take a different
+  state path. — **Reversibility:** one-way — the same published contract.
 - The key set is closed within a version: an unknown, missing or duplicated key is refused, and any addition
   needs a new `schway-movie <n>` version line. — **Reversibility:** one-way — the rule decides whether old
   readers keep working, and it is only cheap to choose while version 1 is unpublished, which is now.
@@ -53,9 +56,10 @@ of scope here, but the format is their canonical target, so it is designed as a 
   makes the meaning depend on option order. — **Reversibility:** costly — the CLI, `--help`, `docs/runner.md` and
   the tests all publish it.
 - Recording captures what the run actually saw, so `--inputs` is optional and an idle movie is valid. Replay is
-  the only input source: `--inputs` is refused, and so are `--bench`, `--load-state` and `--cheat`. `--frames`
-  is optional on replay (absent means the movie's own length, a smaller value replays a prefix, a larger value is
-  a usage error). `--hash*`, `--png`, `--state-at-frame`, `--save-dir`, `--tty`, `--trace` and `--stop-on` are
+  the only input source: `--inputs` is refused, and so are `--bench`, `--load-state`, `--patch` and `--cheat`.
+  `--frames` is optional on replay (absent means the movie's own length, a smaller value replays a prefix, a
+  larger value is a usage error). A prefix replay compares the identities and the lag markers up to its last
+  frame but skips the trailer comparison, because the trailer describes the whole recorded run. `--hash*`, `--png`, `--state-at-frame`, `--save-dir`, `--tty`, `--trace` and `--stop-on` are
   allowed because they change output or stop policy, never input. — **Reversibility:** costly — same public
   surface, and the refusal set is what keeps a replay deterministic.
 - A replay applies the movie's recorded profile. An explicit `--machine` or `--region` that disagrees with it is
@@ -86,7 +90,10 @@ of scope here, but the format is their canonical target, so it is designed as a 
 
 ### Recording and replay semantics
 - A recording samples the effective controller and disc-control snapshot on change, the per-frame lag flag, the
-  real frame count and the stop reason. It records the resolved profile and the identities of everything that
+  real frame count and the stop reason. It records only the events the run actually consumed: an idle run is an
+  empty body, not a synthesised `.` snapshot, because the runner's initial snapshot has zeroed axes while the
+  script grammar's `.` means centre 128, and substituting one for the other would change `pad.axes` and the
+  state hash. It records the resolved profile and the identities of everything that
   can change the frame stream, so a replay either reproduces the run or refuses before it starts.
 - Replay order is: parse and validate the whole file, compare identities, then run. A refusal therefore never
   runs a frame.
