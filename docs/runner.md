@@ -14,7 +14,7 @@ test card, described in
 ## Synopsis
 
 ```text
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N] [--tty]
@@ -23,7 +23,7 @@ schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FIL
                   [--trace first-fault|iohist|iohist-cumulative] (BIOS-disc requires --frames N, not --bench)
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --exe FILE [--frames N] [--tty] [--stop-on mailbox]
                   [--trace first-fault] [--no-stop-on-fault] [--inputs FILE] [--save-dir DIR]
-                  [--memcard-names basename|serial] [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state]
+                  [--memcard-names basename|serial] [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--input-display]
 schwaystation-run --probe FILE [--metadata-ledger CSV --metadata-dat DAT]
 schwaystation-run --help | --version
 ```
@@ -51,6 +51,9 @@ schwaystation-run --help | --version
 | `--hash-vram` | After the last frame, print the SHA-256 of all VRAM words as row-major little-endian RGB555 with bit 15 cleared. |
 | `--hash-state` | After the last frame, print the SHA-256 of the saved [machine state](#frame-hash). Unavailable with `--disc`. |
 | `--inputs FILE` | Parse and apply bounded controller and disc controls at frame boundaries, then report lag frames. Give it once. See [Input scripts](#input-scripts). |
+| `--record-movie FILE` | Record this run's consumed input, identities and hashes as one version-1 movie and write it atomically. Optional with `--inputs`; an idle run is valid. Refused with `--cheat`, `--load-state` and `--patch`. Give it once. See [Movies](#movies). |
+| `--replay-movie FILE` | Replay a recorded movie as the only input source. Refused with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat` and `--boot`. The content, BIOS or disc must match the recorded identity. `--frames` is optional: absent replays the movie's own length, a smaller value replays a prefix, and a larger value is a usage error. Give it once. See [Movies](#movies). |
+| `--input-display` | With a movie option, print a baseline `input` line at the first frame and then one line per change to the effective controller, lid or disc state. |
 | `--save-dir DIR` | Load and save all eight card sockets under DIR. The directory must exist; missing card files start as formatted blank cards. Give it once. See [Memory cards](#runner-memory-cards). |
 | `--memcard-names MODE` | Use `basename` (default) or opt into `serial` naming to select the basename used for all eight card socket paths. Serial naming resolves the title serial from an executable or the first disc member. Give it once. |
 | `--serial SERIAL` | Keep this literal, validated card basename with `--memcard-names serial`. It overrides serial extraction and content hashing. |
@@ -73,8 +76,10 @@ a usage error and nothing runs; that includes a file name that does not follow `
 `--trace` with anything but `first-fault`, `iohist` or `iohist-cumulative`, `--hash-state` with `--disc`, `--serial` without serial naming, serial naming
 without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, a state option without
 `--save-dir`, both state options together, `--load-state` without an explicit `--frames` or with `--bench`, a state frame
-above `--frames`, and any option
-this release does not have.
+above `--frames`, `--record-movie` or `--replay-movie` twice, `--record-movie` and `--replay-movie` together,
+`--replay-movie` with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat` or `--boot`, an explicit
+`--machine`, `--region` or multitap setting that disagrees with the movie's recorded profile, a `--frames` above
+the movie's own count, and any option this release does not have.
 
 With `--region auto`, the runner uses a recognized disc serial first, then the disc's sector-4 licence text, then the
 PS-EXE marker. If those hints disagree, it prints their values and the selected region to standard error; the serial
@@ -800,7 +805,8 @@ ledger, required capability matrix and pinned aggregate inventory.
 
 SIGINT (Ctrl+C) or SIGTERM ends the run after the frame in progress. That frame's PNG is still written,
 `--hash` and `--hash-audio` report the last frame and PCM samples that ran, and `--bench` reports the frames that ran. The exit status is 0. A
-signal that was already ignored when the runner started, as under `nohup`, stays ignored.
+signal that was already ignored when the runner started, as under `nohup`, stays ignored. A recording is finalised
+between whole frames on the same signal, so the movie covers exactly the frames that ran.
 
 ## Saving and continuing a session
 
