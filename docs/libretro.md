@@ -91,13 +91,22 @@ not a netplay session.
 
 RetroArch exposes both rewind and run-ahead from the `.info` `savestate_features = "deterministic"` claim.
 Run-ahead is proven on the real host by the gating `tests/retroarch/` check, which compares an enabled capture
-with the runner's next frame and a disabled control with the current frame. Rewind consumes the same state
-walk, envelope and measured save/load cost, and is supported by the `libretro.state.cost` p50 values and the
-3,774,446-byte envelope. A one-shot local Network Command Interface probe was attempted and recorded in the
-phase verification; the pinned frontend did not flush paused screenshots after rewind, so that probe is an
-evidence gap and there is no hosted rewind gate. The gating run-ahead check and the in-process save/load tests
-carry the recurring claim. The deterministic metadata value also derives netplay capability, but only
-serialization determinism is proven and no netplay session is tested.
+with the runner's next frame and a disabled control with the current frame. That check proves correctness and
+determinism; the measured save plus load cost of about 52 ms per presented frame makes run-ahead a
+low-frame-rate option on this producer, not a 60 fps feature.
+
+Rewind consumes the same state walk, envelope and measured save/load cost, and is supported by the
+`libretro.state.cost` p50 values and the 3,774,446-byte envelope. Rewind needs a `rewind_buffer_size` of at
+least eight states. Each state is the 3,774,446-byte envelope, so the buffer must hold at least about 30.2 MB
+(roughly 40 MiB for headroom); the 20 MiB default holds about five envelopes, fewer than eight, so at defaults
+rewind reaches back only a handful of frames.
+
+A bounded local Network Command Interface probe paused the frontend, sent `REWIND`, and read the guest frame
+counter at `0x80011004` from counter A `57` to counter B `56`, an earlier core state. The run
+`python3 -I build/ra-rewind/rewind-probe.py` recorded exit 0 on `macOS-26.6.2-arm64-arm-64bit-Mach-O` at
+`2026-12-14T09:50:59Z`. There is no hosted rewind gate, so the gating run-ahead check and the in-process
+save/load tests carry the recurring claim. The deterministic metadata value also derives netplay capability,
+but only serialization determinism is proven and no netplay session is tested.
 
 ## Measured save and load cost
 
