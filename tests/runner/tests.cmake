@@ -2771,6 +2771,88 @@ Path(sys.argv[2]).write_bytes(data)
           "recording '${record_line}'\n${replay_out}")
       endif()
     endforeach()
+  elseif(CASE STREQUAL "movie_disc")
+    if(NOT DEFINED BIOS OR NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie disc case requires BIOS, FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "[0-9a-f]" 64 digits)
+    # The same lid and disc-swap records the disc-control case consumes: the movie records what
+    # the run saw, so replay must reproduce the frame and audio digests without a state digest.
+    set(inputs "${OUT}/disc-controls.inputs")
+    file(WRITE "${inputs}"
+      "300 p1=digital:X:128,128,128,128 p2=.\n300 lid=open\n300 disc=1\n300 lid=closed\n")
+    set(movie "${OUT}/disc.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 360 --inputs "${inputs}"
+        --record-movie "${movie}" --hash --hash-audio
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0" OR NOT record_out MATCHES "frame 360 sha256 [0-9a-f]+" OR
+       NOT record_out MATCHES "audio sha256 [0-9a-f]+")
+      message(FATAL_ERROR "the disc recording expected exit 0 and frame-360/audio hashes, got "
+        "${record_rc}\n${record_out}${record_err}")
+    endif()
+    file(READ "${movie}" movie_text)
+    if(NOT movie_text MATCHES "disc count=2")
+      message(FATAL_ERROR "the disc recording does not carry two playlist members:\n${movie_text}")
+    endif()
+    string(REGEX MATCHALL "disc [0-9]+ sha256=[0-9a-f]+" disc_members "${movie_text}")
+    list(LENGTH disc_members disc_member_count)
+    if(NOT disc_member_count EQUAL 2)
+      message(FATAL_ERROR "the disc recording carries ${disc_member_count} member digests, not "
+        "two:\n${movie_text}")
+    endif()
+    if(NOT movie_text MATCHES "lag total=([0-9]+)")
+      message(FATAL_ERROR "the disc recording has no lag total:\n${movie_text}")
+    endif()
+    set(lag_total "${CMAKE_MATCH_1}")
+    string(REGEX MATCHALL "lag [0-9]+" lag_markers "${movie_text}")
+    list(LENGTH lag_markers lag_marker_count)
+    if(lag_marker_count LESS 1 OR NOT lag_total STREQUAL lag_marker_count)
+      message(FATAL_ERROR "the disc recording has ${lag_marker_count} lag markers for a total of "
+        "${lag_total}:\n${movie_text}")
+    endif()
+    file(STRINGS "${movie}" disc_trailer REGEX "^hash ")
+    list(GET disc_trailer 0 disc_trailer_line)
+    if(NOT disc_trailer_line MATCHES "^hash frame=[0-9a-f]+ audio=[0-9a-f]+$")
+      message(FATAL_ERROR "the disc trailer is not the two-field shape:\n${disc_trailer_line}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --replay-movie "${movie}" --hash --hash-audio
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0")
+      message(FATAL_ERROR "the disc replay expected exit 0, got ${replay_rc}\n"
+        "${replay_out}${replay_err}")
+    endif()
+    foreach(hash "frame 360 sha256 [0-9a-f]+" "audio sha256 [0-9a-f]+")
+      string(REGEX MATCH "${hash}" record_line "${record_out}")
+      string(REGEX MATCH "${hash}" replay_line "${replay_out}")
+      if(record_line STREQUAL "" OR NOT record_line STREQUAL replay_line)
+        message(FATAL_ERROR "the disc replay '${hash}' line '${replay_line}' differs from the "
+          "recording '${record_line}'\n${replay_out}")
+      endif()
+    endforeach()
+  elseif(CASE STREQUAL "movie_disc_prefix")
+    if(NOT DEFINED BIOS OR NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie disc prefix case requires BIOS, FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(movie "${OUT}/disc-prefix.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 360 --record-movie "${movie}"
+        --hash --hash-audio
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0")
+      message(FATAL_ERROR "the disc prefix recording expected exit 0, got ${record_rc}\n"
+        "${record_out}${record_err}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --replay-movie "${movie}" --frames 300 --hash
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0" OR NOT replay_out MATCHES "frame 300 sha256 [0-9a-f]+")
+      message(FATAL_ERROR "the disc prefix replay expected exit 0 and a frame-300 hash, got "
+        "${replay_rc}\n${replay_out}${replay_err}")
+    endif()
   elseif(CASE STREQUAL "inputs_controls")
     string(REPEAT "[0-9a-f]" 64 digits)
     function(accept_input_movie name contents frames result_name)
@@ -3563,6 +3645,25 @@ schway_add_test(NAME runner.movie.signal
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a disc movie that loses a playlist member digest or a lag marker, writes a
+# state digest it cannot replay, or a replay of a disc recording that drifts from the recording.
+schway_add_test(NAME runner.movie.disc
+  COMMAND ${runner_check} -DCASE=movie_disc
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 300)
+
+# Fault prevented: a prefix replay that runs past its own length, compares the whole-run trailer,
+# or fails to replay a 300-frame prefix of a 360-frame disc movie. A separate case keeps each
+# inside the 300 s bound instead of booting the disc three times in one test.
+schway_add_test(NAME runner.movie.disc_prefix
+  COMMAND ${runner_check} -DCASE=movie_disc_prefix
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 300)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format

@@ -2689,16 +2689,12 @@ static int run(const options *opt)
             actual.disc_count = count;
             for (uint32_t i = 0u; status == SCHWAY__EXIT_OK && i < count; i++) {
                 const schway_disc *member = NULL;
-                const char *path = NULL;
-                if (i == 0u) {
-                    member = schway_disc_image_disc(disc_image);
-                    path = opt->disc;
-                } else {
-                    if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
-                        member = NULL;
-                    }
-                    path = schway_disc_image_path(disc_image, i);
+                if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
+                    member = NULL;
                 }
+                /* The member's own path, not the playlist: a probe of the .m3u finds no boot
+                   record, so index 0 of an m3u must resolve like every other member. */
+                const char *path = schway_disc_image_path(disc_image, i);
                 if (!runner_disc_identity(member, path, actual.disc[i])) {
                     fprintf(stderr,
                             "schwaystation-run: cannot compute disc identity for the movie\n");
@@ -2815,16 +2811,11 @@ static int run(const options *opt)
             movie_header.identity.disc_count = count;
             for (uint32_t i = 0u; status == SCHWAY__EXIT_OK && i < count; i++) {
                 const schway_disc *member = NULL;
-                const char *path = NULL;
-                if (i == 0u) {
-                    member = schway_disc_image_disc(disc_image);
-                    path = opt->disc;
-                } else {
-                    if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
-                        member = NULL;
-                    }
-                    path = schway_disc_image_path(disc_image, i);
+                if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
+                    member = NULL;
                 }
+                /* Probe the member's own path, never the playlist it came from. */
+                const char *path = schway_disc_image_path(disc_image, i);
                 if (!runner_disc_identity(member, path, movie_header.identity.disc[i])) {
                     fprintf(stderr,
                             "schwaystation-run: cannot compute disc identity for the movie\n");
