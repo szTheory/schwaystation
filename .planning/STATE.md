@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 21
 current_phase_name: Hosts save, rewind and continue
 status: executing
-stopped_at: Completed 21-04-PLAN.md
-last_updated: "2026-12-14T07:14:44.986Z"
+stopped_at: Completed 21-02-PLAN.md
+last_updated: "2026-12-14T07:17:23.813Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 21 execution started
-state_head: d94c814c02662436aba22da941149ed6075673a3
+state_head: 412e7458e6da7fb5fda29f0b1e18815ee234e9a8
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 11
-  completed_plans: 8
+  completed_plans: 9
   percent: 25
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 21 (Hosts save, rewind and continue) — EXECUTING
-Plan: 4 of 6
+Plan: 5 of 6
 Status: Ready to execute
 Last activity: 2026-12-14 — Phase 21 execution started
 
@@ -82,6 +82,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 21 P01 | 30min | 3 tasks | 8 files |
 | Phase 21 P03 | 13min | 2 tasks | 4 files |
 | Phase 21 P04 | 16min | 3 tasks | 7 files |
+| Phase 21 P02 | 10min | 1 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 21]: The no-allocation load proof uses only the receiving instance's counting allocator and keeps the module counters inside SCHWAYSTATION_LIBRETRO_TESTING.
 - [Phase 21]: The runner reads the saved frame only from the public visitor instance.frame and starts the continuation at that frame plus one.
 - [Phase 21]: A runner disc-backed state gets a bounded 16-sector plus boot-name identity before schway_open_disc, computed only when a state option is present.
+- [Phase 21]: The .info savestate=true and savestate_features=deterministic claim is gated by exact-value checks and mapped to libretro.cheats.state, libretro.state.deterministic and libretro.state.no_alloc before publication.
+- [Phase 21]: The Phase 21 5,500-line repository-check ceiling and -DLIMIT=5500 sync were already present at HEAD; the producer measured 5,469 lines.
 
 ### Pending Todos
 
@@ -129,7 +132,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T07:14:44.941Z
-Stopped at: Completed 21-04-PLAN.md
+Last session: 2026-12-14T07:17:23.764Z
+Stopped at: Completed 21-02-PLAN.md
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
