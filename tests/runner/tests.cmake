@@ -2463,19 +2463,24 @@ Path(sys.argv[2]).write_bytes(data)
       message(FATAL_ERROR "a refused replay printed a movie summary:\n${out}")
     endif()
     function(refuse_replay label)
-      execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
-        --replay-movie "${movie}" ${ARGN} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
-      if(NOT rc STREQUAL "2" OR NOT err MATCHES "usage")
-        message(FATAL_ERROR "replay refusal '${label}' expected exit 2, got ${rc}\n${out}${err}")
+      execute_process(COMMAND ${EMULATOR} ${RUN} --replay-movie "${movie}" ${ARGN}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "2" OR NOT err MATCHES "replay-movie is unavailable")
+        message(FATAL_ERROR "replay refusal '${label}' expected exit 2 and the replay refusal, got "
+          "${rc}\n${out}${err}")
       endif()
     endfunction()
-    refuse_replay(inputs --inputs "${inputs}")
-    refuse_replay(bench --bench 60)
-    refuse_replay(load-state --load-state "${OUT}/missing.state" --save-dir "${OUT}")
-    refuse_replay(patch --patch "${OUT}/missing.ppf")
-    refuse_replay(cheat --cheat "30000100 00A5")
-    refuse_replay(boot --boot fast)
-    refuse_replay(stop-on --stop-on mailbox)
+    refuse_replay(inputs --exe "${FIXTURES}/pad_counter.exe" --inputs "${inputs}")
+    refuse_replay(bench --exe "${FIXTURES}/pad_counter.exe" --bench 60)
+    refuse_replay(load-state --exe "${FIXTURES}/pad_counter.exe"
+      --load-state "${OUT}/missing.state" --save-dir "${OUT}" --frames 60)
+    # The patch and boot refusals need their own companions, not --exe, so the replay refusal is
+    # the first check that fires. The paths are never opened: parsing refuses before any load.
+    refuse_replay(patch --bios "${OUT}/missing.bin" --disc "${OUT}/missing.cue"
+      --patch "${OUT}/missing.ppf")
+    refuse_replay(cheat --exe "${FIXTURES}/pad_counter.exe" --cheat "30000100 00A5")
+    refuse_replay(boot --bios "${OUT}/missing.bin" --disc "${OUT}/missing.cue" --boot fast)
+    refuse_replay(stop-on --exe "${FIXTURES}/pad_counter.exe" --stop-on mailbox)
   elseif(CASE STREQUAL "movie_identity")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie identity case requires FIXTURES and OUT")
