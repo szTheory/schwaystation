@@ -98,7 +98,23 @@ command and exit status.
   1. The runner records a frame-exact movie in an own versioned text format that carries the input schedule, lag frames, BIOS identity, disc identity, profile and behaviour revision.
   2. The runner replays a recorded movie and reaches the same frame, audio and state hashes as the original run; a mismatched BIOS, disc or behaviour revision is refused with a specific reason.
   3. The runner prints emulated time and an input display for a recorded or replayed session and reports the lag-frame count.
-**Plans**: TBD
+**Plans:** 6 plans
+
+**Wave 1**
+- [ ] 22-01-PLAN.md — Movie text module, shared input grammar, test skeleton and exit status 9
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 22-02-PLAN.md — Record a movie: identity, consumed events, lag and hashes
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 22-03-PLAN.md — Replay: refusals, identity gate, prefix and trailer comparison
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 22-04-PLAN.md — Emulated time, summary and input display
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 22-05-PLAN.md — Publish the movie format and CLI in the docs
+- [ ] 22-06-PLAN.md — Signal and disc movie integration and the phase gate
 
 ### Phase 23: BK2 and PJM import
 
@@ -116,7 +132,7 @@ command and exit status.
 |-------|----------------|--------|-----------|
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
 | 21. Hosts save, rewind and continue | 7/7 | Complete    | 2026-12-14 |
-| 22. Movies record, replay and runner display | 0/TBD | Not started | - |
+| 22. Movies record, replay and runner display | 0/6 | Planned     | - |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |
 
 ## Completed milestones
