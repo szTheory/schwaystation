@@ -1088,3 +1088,96 @@ size_t schway__movie_time(char out[13], uint64_t frame_index, uint32_t fps_num, 
     }
     return (size_t)n;
 }
+
+/* The documented glyph order, mapped to the active-high bits the input parser accepts. Source:
+   docs/runner.md, "Input scripts". The list ends with the DualShock analog-button marker. */
+static const struct {
+    char glyph;
+    uint16_t bit;
+} MOVIE_GLYPHS[] = {
+    {'U', 1u << 4},  {'D', 1u << 6},  {'L', 1u << 7},  {'R', 1u << 5},
+    {'S', 1u << 3},  {'s', 1u << 0},  {'T', 1u << 12}, {'O', 1u << 13},
+    {'X', 1u << 14}, {'Q', 1u << 15}, {'1', 1u << 10}, {'2', 1u << 11},
+    {'3', 1u << 8},  {'4', 1u << 9},  {'<', 1u << 1},  {'>', 1u << 2},
+};
+
+static size_t movie_format_port(char *out, size_t capacity, const schway_input *snapshot,
+                                uint32_t index)
+{
+    if (capacity == 0u) {
+        return 0u;
+    }
+    if (snapshot->device[index] == SCHWAY_INPUT_DEVICE_NONE) {
+        int n = snprintf(out, capacity, ".");
+        return n < 0 || (size_t)n >= capacity ? 0u : (size_t)n;
+    }
+    const char *device =
+        snapshot->device[index] == SCHWAY_INPUT_DEVICE_DUALSHOCK ? "dualshock" : "digital";
+    int n = snprintf(out, capacity, "%s:", device);
+    if (n < 0 || (size_t)n >= capacity) {
+        return 0u;
+    }
+    size_t used = (size_t)n;
+    size_t glyphs = 0u;
+    for (size_t i = 0u; i < sizeof MOVIE_GLYPHS / sizeof MOVIE_GLYPHS[0]; i++) {
+        if ((snapshot->buttons[index] & MOVIE_GLYPHS[i].bit) != 0u) {
+            if (used + 1u >= capacity) {
+                return 0u;
+            }
+            out[used++] = MOVIE_GLYPHS[i].glyph;
+            glyphs++;
+        }
+    }
+    if (snapshot->analog_button[index] != 0u) {
+        if (used + 1u >= capacity) {
+            return 0u;
+        }
+        out[used++] = 'M';
+        glyphs++;
+    }
+    if (glyphs == 0u) {
+        if (used + 1u >= capacity) {
+            return 0u;
+        }
+        out[used++] = '.';
+    }
+    if (used + 1u >= capacity) {
+        return 0u;
+    }
+    out[used++] = ':';
+    /* The struct stores right X, right Y, left X, left Y; the script order is lx,ly,rx,ry. */
+    n = snprintf(out + used, capacity - used, "%u,%u,%u,%u", (unsigned)snapshot->axes[index][2],
+                 (unsigned)snapshot->axes[index][3], (unsigned)snapshot->axes[index][0],
+                 (unsigned)snapshot->axes[index][1]);
+    if (n < 0 || (size_t)n >= capacity - used) {
+        return 0u;
+    }
+    return used + (size_t)n;
+}
+
+size_t schway__movie_input_line(char out[256], size_t capacity, const schway_input *snapshot)
+{
+    if (out == NULL || snapshot == NULL || capacity == 0u) {
+        return 0u;
+    }
+    int n = snprintf(out, capacity, "p1=");
+    if (n < 0 || (size_t)n >= capacity) {
+        return 0u;
+    }
+    size_t used = (size_t)n;
+    size_t length = movie_format_port(out + used, capacity - used, snapshot, 0u);
+    if (length == 0u) {
+        return 0u;
+    }
+    used += length;
+    n = snprintf(out + used, capacity - used, " p2=");
+    if (n < 0 || (size_t)n >= capacity - used) {
+        return 0u;
+    }
+    used += (size_t)n;
+    length = movie_format_port(out + used, capacity - used, snapshot, 1u);
+    if (length == 0u) {
+        return 0u;
+    }
+    return used + length;
+}

@@ -158,7 +158,7 @@ static void run_free(void *user, void *ptr, size_t size)
 }
 
 static const char synopsis[] =
-    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]\n"
+    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
 
 static const char synopsis_rest[] =
@@ -174,7 +174,7 @@ static const char synopsis_rest[] =
     "                         [--inputs FILE] [--save-dir DIR] [--memcard-names basename|serial]\n"
     "                         [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled]\n"
     "                         [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]\n"
-    "                         [--state-at-frame N:FILE] [--load-state FILE]\n"
+    "                         [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
     "       schwaystation-run --probe FILE [--metadata-ledger CSV --metadata-dat DAT]\n"
     "       schwaystation-run --library-inventory DAT [--library-inventory-output FILE] [--library-evidence FILE]\n"
     "       schwaystation-run --help | --version\n";
@@ -194,6 +194,7 @@ static const char synopsis_options[] =
     "                    records may also use 'N lid=open', 'N disc=INDEX', 'N lid=closed'\n"
     "  --record-movie FILE  write this run's input schedule, identities and hashes as a movie\n"
     "  --replay-movie FILE  replay a recorded movie and refuse unless identities and hashes match\n"
+    "  --input-display    print one line when the effective controller, lid or disc state changes\n"
     "  --multitap-portN MODE  enable or disable the four-device tap on physical port N (default disabled)\n"
     "  --save-dir DIR    import and save memory cards in this existing directory\n"
     "  --memcard-names MODE  basename (default) or serial; serial derives from an EXE or first disc member\n"
@@ -421,6 +422,7 @@ typedef struct options {
     const char *inputs; /* --inputs FILE, else NULL */
     const char *record_movie; /* --record-movie FILE, else NULL */
     const char *replay_movie; /* --replay-movie FILE, else NULL */
+    int input_display; /* --input-display: print effective input changes */
     const char *save_dir; /* --save-dir DIR, else NULL */
     uint32_t multitap[2];
     int multitap_set[2];
@@ -1013,6 +1015,8 @@ static int parse_options(int argc, char **argv, options *o)
             i++;
         } else if (strcmp(arg, "--tty") == 0) {
             o->tty = 1;
+        } else if (strcmp(arg, "--input-display") == 0) {
+            o->input_display = 1;
         } else if (strcmp(arg, "--stop-on") == 0) {
             if (o->stop_mailbox) {
                 return usage("give --stop-on once");
@@ -1102,6 +1106,7 @@ static int parse_options(int argc, char **argv, options *o)
             o->cheat_count != 0u || o->png_path != NULL || o->inputs != NULL ||
             o->record_movie != NULL ||
             o->replay_movie != NULL ||
+            o->input_display ||
             o->save_dir != NULL || o->multitap_set[0] || o->multitap_set[1] ||
             o->serial != NULL || o->memcard_names_set || o->region_set ||
             o->machine_set || o->probe != NULL || o->metadata_ledger != NULL ||
@@ -1168,7 +1173,7 @@ static int parse_options(int argc, char **argv, options *o)
         if ((any_test_input && !all_test_inputs) || (any_metadata && !all_metadata) ||
             (any_test_input && any_metadata) || o->frames != 0u || o->bios != NULL ||
             o->exe != NULL || o->disc != NULL || o->inputs != NULL || o->record_movie != NULL ||
-            o->replay_movie != NULL ||
+            o->replay_movie != NULL || o->input_display ||
             o->save_dir != NULL || o->hash || o->hash_audio ||
             o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty || o->stop_mailbox || o->trace ||
             o->keep_going || o->png_path != NULL || o->memcard_names_set || o->serial != NULL ||
@@ -1190,7 +1195,7 @@ static int parse_options(int argc, char **argv, options *o)
         if ((o->metadata_ledger == NULL) != (o->metadata_dat == NULL) ||
             o->frames != 0u || o->bios != NULL || o->exe != NULL || o->disc != NULL || o->inputs != NULL ||
             o->record_movie != NULL ||
-            o->replay_movie != NULL ||
+            o->replay_movie != NULL || o->input_display ||
             o->save_dir != NULL || o->hash || o->hash_audio || o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty ||
             o->stop_mailbox || o->trace || o->keep_going || o->png_path != NULL ||
             o->memcard_names_set || o->serial != NULL || o->region_set || o->machine_set ||
@@ -2887,6 +2892,16 @@ static int run(const options *opt)
     schway_input input_snapshot;
     memset(&input_snapshot, 0, sizeof input_snapshot);
     input_snapshot.size = (uint32_t)sizeof input_snapshot;
+    /* --input-display tracks the last printed effective snapshot, lid state and disc index; it
+       prints a baseline at frame one and then only real changes. */
+    int display_have_last = 0;
+    schway_input display_last;
+    memset(&display_last, 0, sizeof display_last);
+    int display_lid_open = 0;
+    uint32_t display_disc = 0u;
+    int display_now = 0;
+    int display_lid_changed = 0;
+    int display_disc_changed = 0;
     schway__sha256 audio_digest;
     if (opt->hash_audio || opt->record_movie != NULL || opt->replay_movie != NULL) {
         schway__sha256_init(&audio_digest);
@@ -2902,10 +2917,10 @@ static int run(const options *opt)
         }
     }
     for (uint32_t n = start_frame; n <= run_frames && status == SCHWAY__EXIT_OK; n++) {
+        size_t input_cursor_before = input_cursor;
         if (opt->inputs != NULL || opt->replay_movie != NULL) {
             /* The applied events are exactly the range the cursor advances over; the recording
                borrows the contiguous consumed prefix instead of synthesising a snapshot. */
-            size_t input_cursor_before = input_cursor;
             st = schway__inputs_apply_frame(inst, input_source, &input_cursor, &input_snapshot, n,
                                             disc_image);
             if (st != SCHWAY_STATUS_OK) {
@@ -2937,6 +2952,33 @@ static int run(const options *opt)
                     schway_status_string(st));
             status = SCHWAY__EXIT_FAILURE;
             break;
+        }
+        /* Track lid and disc from the events this frame consumed in the same cursor range. */
+        display_now = 0;
+        display_lid_changed = 0;
+        display_disc_changed = 0;
+        if (opt->input_display) {
+            for (size_t e = input_cursor_before; e < input_cursor; e++) {
+                const schway__input_event *event = &input_source->events[e];
+                if (event->kind == SCHWAY__INPUT_EVENT_LID) {
+                    if ((int)event->value != display_lid_open) {
+                        display_lid_changed = 1;
+                    }
+                    display_lid_open = (int)event->value;
+                } else if (event->kind == SCHWAY__INPUT_EVENT_DISC) {
+                    if (event->value != display_disc) {
+                        display_disc_changed = 1;
+                    }
+                    display_disc = event->value;
+                }
+            }
+            int changed = display_have_last == 0 ||
+                          !schway__inputs_same(&display_last, &input_snapshot);
+            display_now = changed || display_lid_changed || display_disc_changed;
+            if (display_now) {
+                display_last = input_snapshot;
+                display_have_last = 1;
+            }
         }
         if (opt->cheat_count != 0u && !schway__host_cheats_apply(&opt->cheats, inst)) {
             fprintf(stderr, "schwaystation-run: applying cheat options failed\n");
@@ -2999,6 +3041,26 @@ static int run(const options *opt)
                 lag_index++;
             } else if (marker_here) {
                 lag_index++;
+            }
+        }
+        if (opt->input_display && display_now) {
+            /* The line uses the start of this frame and prints only on a real change. lid and disc
+               are shown only on the frame that changed them, before the lag field. */
+            char time[13];
+            char inputs[256];
+            char *time_text = schway__movie_time(time, (uint64_t)(n - 1u), display_fps_num,
+                                                 display_fps_den) != 0u
+                                  ? time
+                                  : "00:00:00.000";
+            if (schway__movie_input_line(inputs, sizeof inputs, &input_snapshot) != 0u) {
+                printf("input frame=%lu time=%s %s", (unsigned long)n, time_text, inputs);
+                if (display_lid_changed) {
+                    printf(" lid=%s", display_lid_open != 0 ? "open" : "closed");
+                }
+                if (display_disc_changed) {
+                    printf(" disc=%lu", (unsigned long)display_disc);
+                }
+                printf(" lag=%lu\n", (unsigned long)(res.lag != 0u ? 1u : 0u));
             }
         }
 #ifdef SCHWAY_RUN_RAISE_AT
