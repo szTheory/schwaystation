@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/szTheory/schwaystation/compare/v0.20.0...v0.21.0) (2026-12-14)
+
+
+### Features
+
+* **hosts:** save, rewind and continue ([#63](https://github.com/szTheory/schwaystation/issues/63)) ([cf941e0](https://github.com/szTheory/schwaystation/commit/cf941e0557b2bec0be2d7ce1ad246de5354b2c97))
+
 ## [0.20.0](https://github.com/szTheory/schwaystation/compare/v0.19.1...v0.20.0) (2026-12-12)
 
 
