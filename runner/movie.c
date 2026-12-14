@@ -10,6 +10,8 @@
 #include <string.h>
 
 #define MOVIE_RECORDS_MAX 1000000u
+/* The same frame bound the runner CLI accepts for --frames, so a replay cannot loop past it. */
+#define MOVIE_FRAMES_MAX 1000000u
 
 #define SEEN_CORE (1u << 0)
 #define SEEN_LIBRARY (1u << 1)
@@ -355,8 +357,9 @@ static int header_line(schway__movie *movie, uint32_t *seen, uint32_t *disc_line
             set_error(error, number, "duplicate header key 'frames'");
             return 0;
         }
-        if (frames_value == 0u) {
-            set_error(error, number, "frames expected at least 1 found 0");
+        if (frames_value == 0u || frames_value > MOVIE_FRAMES_MAX) {
+            set_error(error, number, "frames expected 1..%u found %lu", MOVIE_FRAMES_MAX,
+                      (unsigned long)frames_value);
             return 0;
         }
         movie->frames = frames_value;

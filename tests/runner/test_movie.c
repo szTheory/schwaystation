@@ -500,6 +500,20 @@ static void strict_refusals(void)
         free(variant);
     }
 
+    /* A frames value above the runner's own bound would make a replay loop past UINT32_MAX. */
+    variant = replace_first(valid, "frames 20 stop=frame", "frames 1000001 stop=frame");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "frames expected 1..1000000", "1000001");
+        free(variant);
+    }
+    variant = replace_first(valid, "frames 20 stop=frame", "frames 4294967295 stop=frame");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "frames expected 1..1000000", "4294967295");
+        free(variant);
+    }
+
     /* An unknown body keyword. */
     variant = insert_at(valid, (size_t)(strstr(valid, "---\n") - valid) + 4u, "frobnicate 5\n");
     CHECK(variant != NULL);
