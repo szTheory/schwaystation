@@ -79,4 +79,10 @@ The payload contains the `SCHT` version 1 cheat table followed by the unchanged 
 requires the exact total and component lengths, valid reserved fields, a matching checksum, and a fully valid
 cheat table before the core state is considered. The host replaces its current cheat configuration only after
 the core accepts its state, so a rejected envelope leaves both states unchanged. Older raw core-state buffers and
-unknown envelope versions are rejected. This envelope does not change the `.info` save-state metadata claim.
+unknown envelope versions are rejected.
+
+The generated `.info` sets `savestate = "true"` and `savestate_features = "deterministic"`, gated by the registered
+`libretro.cheats.state`, `libretro.state.deterministic` and `libretro.state.no_alloc` tests. The envelope is a
+deterministic function of the core body plus the 32-byte host header and the 16,656-byte canonical cheat table.
+RetroArch derives run-ahead and netplay capability from the value, but this phase proves serialization determinism,
+not a netplay session.
