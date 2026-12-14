@@ -198,7 +198,7 @@ static const char synopsis_options[] =
     "  --cheat CODE      apply one bounded GameShark write at each frame start; may be repeated\n"
     "  --png N:FILE       write frame N to FILE as a PNG (1 <= N <= --frames)\n"
     "  --state-at-frame N:FILE  write one ordinary state after frame N (needs --save-dir)\n"
-    "  --load-state FILE  load one state before frame 1 and continue after its saved frame\n"
+    "  --load-state FILE  load one state before the run starts and continue after its saved frame\n"
     "                    (needs an explicit --frames and --save-dir; not with --bench or --probe)\n"
     "  --bios FILE        load an exactly 524288-byte BIOS image and report its identity\n"
     "  --disc FILE        attach a cue sheet, ISO image or m3u playlist (needs --bios)\n"
