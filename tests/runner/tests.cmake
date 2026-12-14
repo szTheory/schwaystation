@@ -2297,6 +2297,93 @@ Path(sys.argv[2]).write_bytes(data)
     if(NOT event_after_output STREQUAL event_repeat_output)
       message(FATAL_ERROR "replaying the same input movie changed its hashes")
     endif()
+  elseif(CASE STREQUAL "movie_record")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(changing "${OUT}/movie-record-inputs.txt")
+    file(WRITE "${changing}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(idle_script "${OUT}/movie-record-idle.txt")
+    file(WRITE "${idle_script}" "")
+    string(REPEAT "[0-9a-f]" 64 digits)
+    function(record_run)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "movie recording '${ARGN}' expected exit 0, got ${rc}\n${out}${err}")
+      endif()
+    endfunction()
+    set(first "${OUT}/movie-record-1.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${changing}"
+      --record-movie "${first}" --hash --hash-audio --hash-state)
+    file(READ "${first}" movie)
+    foreach(line
+        "schway-movie 1"
+        "core behaviour=[0-9]+ state-format=[0-9]+"
+        "library [0-9]+[.][0-9]+[.][0-9]+"
+        "profile board=pu18 region=ntsc-u flags=[0-9a-f]+ disc-flags=[0-9a-f]+"
+        "frames 60 stop=frame"
+        "bios sha256=none"
+        "disc count=0"
+        "lag total=[0-9]+"
+        "multitap port1=0 port2=0")
+      if(NOT movie MATCHES "${line}")
+        message(FATAL_ERROR "the recorded movie is missing '${line}':\n${movie}")
+      endif()
+    endforeach()
+    string(FIND "${movie}" "1 p1=digital:U:128,128,128,128 p2=." first_record)
+    string(FIND "${movie}" "30 p1=digital:.:128,128,128,128 p2=." second_record)
+    if(first_record EQUAL -1 OR second_record EQUAL -1 OR NOT first_record LESS second_record)
+      message(FATAL_ERROR "the consumed body records are missing or out of order:\n${movie}")
+    endif()
+    if(NOT movie MATCHES "hash frame=${digits} audio=${digits} state=${digits}")
+      message(FATAL_ERROR "the recorded movie has no complete hash trailer:\n${movie}")
+    endif()
+    set(second "${OUT}/movie-record-2.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${changing}"
+      --record-movie "${second}" --hash --hash-audio --hash-state)
+    file(READ "${second}" movie_again)
+    if(NOT movie STREQUAL movie_again)
+      message(FATAL_ERROR "recording the same run twice produced different movies")
+    endif()
+    # An idle recording carries no input record at all: the body is empty of controller,
+    # lid and disc events, and only the lag markers follow the separator.
+    set(idle "${OUT}/movie-record-idle.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${idle_script}"
+      --record-movie "${idle}" --hash --hash-audio --hash-state)
+    file(READ "${idle}" idle_text)
+    if(NOT idle_text MATCHES "frames 60 stop=frame")
+      message(FATAL_ERROR "the idle recording does not report 60 frames:\n${idle_text}")
+    endif()
+    string(FIND "${idle_text}" "---\n" separator)
+    string(FIND "${idle_text}" "hash frame=" trailer)
+    if(separator EQUAL -1 OR trailer EQUAL -1 OR NOT separator LESS trailer)
+      message(FATAL_ERROR "the idle recording has no separator before its trailer:\n${idle_text}")
+    endif()
+    math(EXPR body_start "${separator}+4")
+    math(EXPR body_length "${trailer}-${body_start}")
+    string(SUBSTRING "${idle_text}" ${body_start} ${body_length} idle_body)
+    foreach(record "p1=" "p2=" "lid=" "disc=")
+      string(FIND "${idle_body}" "${record}" found)
+      if(NOT found EQUAL -1)
+        message(FATAL_ERROR "the idle recording synthesised a '${record}' record:\n${idle_body}")
+      endif()
+    endforeach()
+    # Without --hash-audio the trailer still carries all three digests, which proves the audio
+    # accumulator is initialised for a recording and finalised exactly once.
+    set(idle_plain "${OUT}/movie-record-idle-plain.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --record-movie "${idle_plain}")
+    file(READ "${idle_plain}" idle_plain_text)
+    string(FIND "${idle_plain_text}" "hash frame=" plain_trailer)
+    if(plain_trailer EQUAL -1)
+      message(FATAL_ERROR "the no-flag recording has no hash trailer:\n${idle_plain_text}")
+    endif()
+    string(SUBSTRING "${idle_plain_text}" ${plain_trailer} -1 plain_line)
+    if(NOT plain_line MATCHES "^hash frame=${digits} audio=${digits} state=${digits}")
+      message(FATAL_ERROR "the no-flag recording lacks an audio or state digest:\n${plain_line}")
+    endif()
   elseif(CASE STREQUAL "inputs_controls")
     string(REPEAT "[0-9a-f]" 64 digits)
     function(accept_input_movie name contents frames result_name)
@@ -3039,6 +3126,14 @@ schway_warnings(schwaystation-test-movie)
 schway_add_test(NAME runner.movie.format
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-movie>
   LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: a recording whose header key set, consumed body, determinism or trailer drifts
+# from the published movie contract, or an idle run that synthesises an input record it never
+# consumed.
+schway_add_test(NAME runner.movie.record
+  COMMAND ${runner_check} -DCASE=movie_record -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format

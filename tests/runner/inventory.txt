@@ -50,6 +50,7 @@ runner.inputs.disc_apply	portable,runner
 runner.inputs.disc_controls	portable,runner
 runner.inputs.script	portable,runner
 runner.movie.format	portable,runner
+runner.movie.record	portable,runner
 runner.native_hash	portable,runner
 runner.patch.cli	portable,runner
 runner.png	portable,runner
