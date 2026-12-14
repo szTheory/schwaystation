@@ -3020,6 +3020,26 @@ schway_add_test(NAME runner.exe.missing
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)
 
+# The version-1 movie text module, tested directly: it links the formatter, the strict reader and
+# the shared input grammar with no instance.
+add_executable(schwaystation-test-movie
+  ${CMAKE_CURRENT_LIST_DIR}/test_movie.c
+  ${PROJECT_SOURCE_DIR}/runner/movie.c
+  ${PROJECT_SOURCE_DIR}/runner/inputs.c)
+target_include_directories(schwaystation-test-movie PRIVATE
+  ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/runner)
+target_link_libraries(schwaystation-test-movie PRIVATE
+  schwaystation::schwaystation schwaystation_disc_image)
+set_target_properties(schwaystation-test-movie PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+schway_warnings(schwaystation-test-movie)
+
+# Fault prevented: a movie whose header, body, lag markers or trailer drift from what the reader
+# accepts, or a shared-grammar line that does not parse back to the same snapshot.
+schway_add_test(NAME runner.movie.format
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-movie>
+  LABELS portable runner TIMEOUT 10)
+
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format
   ${CMAKE_CURRENT_LIST_DIR}/test_trace.c
