@@ -162,3 +162,50 @@ Each would still pass if the corresponding replay refusal were deleted. `refuse_
 **Category:** necessity
 **Issue:** In the `BODY` state, lines whose first non-space byte is `\0` or `#` are routed to the blank/comment arm at `:781-783` before `schway__inputs_parse_line` is reached. `parse_line` returns `present == 0` only for an empty/comment line, which cannot reach the `else` arm, so `if (present == 0) { /* handled above, but stay defensive */ }` is dead. The guarded state is ruled out by the surrounding branch, not by a trust boundary.
 **Fix:** Remove the branch (or turn it into an assertion) and rely on the earlier blank/comment arm.
+
+---
+
+## Re-review (fix round)
+
+**Re-reviewed:** 2026-12-14 (confirm pass)
+**Commits:** 04891596 (CR-01), 78249a69 (CR-02), 730fec1e (WR-01), 42670a64 (WR-02), 1fdf29e0 (WR-03), 25021e12 (WR-04), cf85dba1 (WR-05), 3eb5e7c7 (WR-06)
+**Re-read:** `runner/movie.c`, `runner/movie.h`, `runner/main.c`, `tests/runner/test_movie.c`, `tests/runner/tests.cmake`, `docs/runner.md`
+
+### Original findings
+
+- **CR-01 — CLOSED.** `push_lag` rejects at `lag_count == MOVIE_RECORDS_MAX` before the growth step (`movie.c:561-565`), so the write index can never reach the allocation size: at `count == MAX-1` the write lands at `MAX-1` in a `MAX`-element array. The guard is now unreachable on any valid file because CR-02 caps `frames` at 1,000,000 and markers are strictly increasing and ≤ `frames`, so at most 1,000,000 can be pushed; the overflow is closed by the frames cap and the guard is defence in depth. Its regression test does not exercise the guard — see WR-07.
+- **CR-02 — CLOSED.** `movie.c:361-365` rejects `frames` outside 1..1,000,000, so `run_frames` is ≤ 1,000,000 on every replay path and `n++` cannot wrap. `strict_refusals` covers 1,000,001 and 4,294,967,295, and both controls fail if the cap is reverted.
+- **WR-01 — CLOSED.** `body_trailer` parses the digests to bytes and re-emits them with the lowercase `hex32` writer (`movie.c:631-650`), so the replay `strcmp` against `schway__sha256_hex` is canonical regardless of input case. `uppercase_trailer` (unit) and the uppercase-trailer replay (`tests.cmake:2439-2463`) both fail if raw-text storage is restored.
+- **WR-02 — CLOSED.** The summary is gated on `status == SCHWAY__EXIT_OK && ran != 0u` (`main.c:3267`), and no successful run can have `ran == 0` (run length is ≥ 1 and frame 1 always completes). The identity-tamper no-summary check is a real control; two of the three added controls are vacuous — see IN-08.
+- **WR-03 — CLOSED.** `--stop-on` is in the replay refusal set (`main.c:1219-1224`) and `refuse_replay(stop-on …)` asserts the message. It does not block recording and does not block a legitimate replay: the movie's own `frames` bounds the run and the mailbox check is read-only, so a `stop=mailbox` movie replays identically without `--stop-on`.
+- **WR-04 — CLOSED.** Each `refuse_replay` case now supplies the companions that would otherwise fail first and asserts `replay-movie is unavailable`; deleting any single replay-refusal clause makes its case exit non-2 without the message, so each is a real control.
+- **WR-05 — CLOSED.** `content sha256=` is a mandatory header key (SEEN_CONTENT is in SEEN_ALL), written on every recording path (`schway__movie_format`, `none` for BIOS/disc) and set for `--exe` recordings (`main.c:2821-2824`). `schway__movie_check` compares it (`movie.c:959-968`) inside the pre-frame identity block (`main.c:2699-2731`), before the frame loop, so a wrong executable is refused on a prefix replay too. No committed `.movie` fixtures exist and every test that builds movie text was updated, so nothing breaks. The key was added to `schway-movie 1` without a version bump — see IN-10.
+- **WR-06 — CLOSED.** `refuse_record` covers `--cheat`, `--load-state` and `--patch` with valid companions and asserts `record-movie is unavailable`; each case fails if its clause is removed.
+
+The Info findings IN-01 through IN-07 were not part of this fix round and remain as previously reported.
+
+### New findings
+
+#### WR-07: CR-01 regression control cannot fail for the reason it claims
+
+**File:** `tests/runner/test_movie.c:683-713`
+**Issue:** `lag_cap_refusal` builds `frames 1000000 stop=frame` and 1,000,001 `lag <n>` lines. The 1,000,001st marker has frame 1,000,001, which `body_lag` rejects with "lag frame expected 1..1000000 found 1000001" (`frame > movie->frames`, `movie.c:600-604`) before `push_lag` is reached. `push_lag` is therefore called exactly 1,000,000 times and its `lag_count == MOVIE_RECORDS_MAX` guard never fires, so the test passes unchanged if the CR-01 guard is reverted. The comment ("the extra marker is the first one that cannot be stored") is also wrong: it is out of the frame range, not over the record cap. Given CR-02's frames cap, the guard is unreachable on any structurally valid movie (strictly increasing markers in 1..1,000,000 number at most 1,000,000), so no end-to-end file can exercise it.
+**Fix:** Either drive the cap through a unit-only seam (for example a compile-time `MOVIE_RECORDS_MAX` override for the test) and assert the "at most … lag markers" message, or delete the test and rely on the CR-02 frames-cap test as the control, relabelling the guard as defence in depth so the suite does not claim coverage it lacks.
+
+#### IN-08: Two WR-02 no-summary controls are vacuous
+
+**File:** `tests/runner/tests.cmake:2479-2481`, `:2753-2755`
+**Issue:** Both assert a refused replay printed no `movie frames=` line, but both refusals return from `run()` before the summary: the `--frames 61` over-length case is a usage error returned at `main.c:2381-2384`, and the structure cases are `schway__movie_load` failures returned at `main.c:2362-2371`. Neither would print a summary even with the pre-WR-02 gating. Only the `expect_identity_fail` check (`tests.cmake:2525-2528`), whose exit 9 comes from `schway__movie_check` without an early return, is a real control for WR-02.
+**Fix:** Keep the identity-tamper control; drop or relabel the two early-return checks so the suite does not imply coverage it lacks.
+
+#### IN-09: The summary sentence now overstates when a summary prints
+
+**File:** `docs/runner.md:290-293`
+**Issue:** The page says "A recorded or replayed session prints one summary line after the run", but after the WR-02 gate a recording that faults, hangs or diverges prints no summary (status is not OK), even though the recording may still be written. The code matches WR-02; the sentence is now imprecise.
+**Fix:** Qualify it: "A recorded or replayed session that completes with status 0 prints one summary line…".
+
+#### IN-10: `content` was added to `schway-movie 1` without the documented version bump
+
+**File:** `docs/runner.md:231-232`, `runner/movie.c:24-26`
+**Issue:** The page states "a reader accepts only the keys below, and adding one needs a new `schway-movie <n>` version line", yet `content sha256=` was made mandatory under version 1. This is harmless while the format is unreleased (no committed or shipped version-1 movies exist), but it contradicts the stated evolution rule and means any movie written by an earlier build of this phase is now rejected with "no content key".
+**Fix:** No code change is required before release; either state that the rule applies from the first release, or bump the version when the key set is next extended.

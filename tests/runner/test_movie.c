@@ -677,10 +677,11 @@ static void strict_refusals(void)
     }
 }
 
-/* More than the record cap of lag markers is refused, not written past the array. The header
-   frames value is the record cap too, so 1..1000000 are valid and the extra marker is the first
-   one that cannot be stored. */
-static void lag_cap_refusal(void)
+/* A lag marker past the declared frame count is refused. The header frames value is capped at the
+   record cap, so at most 1,000,000 strictly increasing markers can ever reach the lag array; the
+   record-cap guard in push_lag is therefore defence in depth and no file can exercise it. This
+   control proves the range check that keeps the array bounded in practice. */
+static void lag_marker_beyond_frames_refused(void)
 {
     const uint32_t extra = 1000001u;
     size_t capacity = 4096u + (size_t)extra * 16u;
@@ -809,7 +810,7 @@ int main(void)
     idle_movie();
     uppercase_trailer();
     strict_refusals();
-    lag_cap_refusal();
+    lag_marker_beyond_frames_refused();
     identity_checks();
     CHECK_DONE();
 }

@@ -229,7 +229,8 @@ replays it under the same identity and refuses a divergence. A movie is plain AS
 header, a `---` separator, the input body, the lag markers and one hash trailer. It starts at power-on, not from a
 save state, and it carries its own input schedule and final hashes, so a saved movie outlives the build that wrote
 it. The format is a one-way contract: a reader accepts only the keys below, and adding one needs a new
-`schway-movie <n>` version line.
+`schway-movie <n>` version line. Version 1 is still being defined until the first published release; from that
+release on, the key set is closed and any addition takes a new version line.
 
 The header keys are mandatory, one per line, and the writer emits them in this order:
 
@@ -287,7 +288,8 @@ A recording writes the file atomically: a sibling temporary is written, flushed,
 the destination, so a signal never leaves a partial movie. SIGINT or SIGTERM finalises a recording between whole
 frames on the same signal that stops the run. A write failure exits 1 only while the run status is still 0.
 
-A recorded or replayed session prints one summary line after the run:
+A recorded or replayed session that completes prints one summary line after the run. A run refused before its
+first frame, or one that ends in a fault or hang, prints no summary:
 
 ```text
 movie frames=<n> time=HH:MM:SS.mmm lag=<n>
