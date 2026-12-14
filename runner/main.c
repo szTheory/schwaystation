@@ -3241,10 +3241,11 @@ static int run(const options *opt)
     if (status == SCHWAY__EXIT_OK && opt->inputs != NULL) {
         printf("lag frames=%lu\n", (unsigned long)lag_frames);
     }
-    /* A recorded or replayed session always prints exactly one summary: the frame count, the
-       emulated end of the last frame and the run's own lag count. An inputs-only or content-free
-       run prints nothing here. */
-    if (opt->record_movie != NULL || opt->replay_movie != NULL) {
+    /* A recorded or replayed session that ran prints exactly one summary: the frame count, the
+       emulated end of the last frame and the run's own lag count. A refused or failed run, and a
+       recording cut before its first frame, prints nothing here. */
+    if (status == SCHWAY__EXIT_OK && ran != 0u &&
+        (opt->record_movie != NULL || opt->replay_movie != NULL)) {
         char time[13];
         if (schway__movie_time(time, (uint64_t)ran, display_fps_num, display_fps_den) == 0u) {
             memcpy(time, "00:00:00.000", sizeof time);
