@@ -2577,6 +2577,89 @@ Path(sys.argv[2]).write_bytes(data)
         message(FATAL_ERROR "identity tamper: disc digest expected exit 9, got ${rc}\n${out}${err}")
       endif()
     endif()
+  elseif(CASE STREQUAL "movie_display")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie display case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(inputs "${OUT}/movie-display-inputs.txt")
+    file(WRITE "${inputs}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(summary_regex
+      "movie frames=60 time=[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.][0-9][0-9][0-9] lag=[0-9]+")
+    # A recorded session prints exactly one summary and no input line without the flag.
+    set(movie "${OUT}/movie-display.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}" --record-movie "${movie}"
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0")
+      message(FATAL_ERROR "movie display recording expected exit 0, got ${record_rc}\n"
+        "${record_out}${record_err}")
+    endif()
+    string(REGEX MATCHALL "${summary_regex}" record_summaries "${record_out}")
+    list(LENGTH record_summaries record_count)
+    if(NOT record_count EQUAL 1)
+      message(FATAL_ERROR "the recording printed ${record_count} movie summary lines:\n${record_out}")
+    endif()
+    if(record_out MATCHES "input frame=")
+      message(FATAL_ERROR "the recording printed input lines without --input-display:\n${record_out}")
+    endif()
+    if(NOT record_out MATCHES "time=([0-9:]+[.][0-9]+) lag=([0-9]+)")
+      message(FATAL_ERROR "the recording summary has no time and lag: ${record_out}")
+    endif()
+    set(record_time "${CMAKE_MATCH_1}")
+    set(record_lag "${CMAKE_MATCH_2}")
+    if(record_lag STREQUAL "0")
+      message(FATAL_ERROR "the recorded lag total was zero, so the replay check proves nothing")
+    endif()
+    # The replay prints the same time and its own equal lag count, plus a baseline and one change.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${movie}" --input-display
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0")
+      message(FATAL_ERROR "movie display replay expected exit 0, got ${replay_rc}\n"
+        "${replay_out}${replay_err}")
+    endif()
+    string(REGEX MATCHALL "${summary_regex}" replay_summaries "${replay_out}")
+    list(LENGTH replay_summaries replay_count)
+    if(NOT replay_count EQUAL 1)
+      message(FATAL_ERROR "the replay printed ${replay_count} movie summary lines:\n${replay_out}")
+    endif()
+    if(NOT replay_out MATCHES "time=([0-9:]+[.][0-9]+) lag=([0-9]+)")
+      message(FATAL_ERROR "the replay summary has no time and lag: ${replay_out}")
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL record_time)
+      message(FATAL_ERROR "the replay time ${CMAKE_MATCH_1} differs from the recording's ${record_time}")
+    endif()
+    if(NOT CMAKE_MATCH_2 STREQUAL record_lag)
+      message(FATAL_ERROR "the replay lag ${CMAKE_MATCH_2} differs from the recording's ${record_lag}")
+    endif()
+    string(REGEX MATCHALL "input frame=[0-9]+" replay_inputs "${replay_out}")
+    list(LENGTH replay_inputs replay_input_count)
+    if(NOT replay_input_count EQUAL 2)
+      message(FATAL_ERROR "the replay printed ${replay_input_count} input lines:\n${replay_out}")
+    endif()
+    if(NOT replay_out MATCHES
+        "input frame=1 time=00:00:00[.]000 p1=digital:U[^ ]* p2=[.] lag=[01]")
+      message(FATAL_ERROR "the replay has no frame-1 baseline:\n${replay_out}")
+    endif()
+    if(NOT replay_out MATCHES "input frame=30 time=00:00:00[.]48[0-9] p1=digital:[.]")
+      message(FATAL_ERROR "the replay has no frame-30 change line:\n${replay_out}")
+    endif()
+    # A content-free run prints neither a summary nor an input line.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}"
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_err)
+    if(NOT plain_rc STREQUAL "0")
+      message(FATAL_ERROR "movie display plain run expected exit 0, got ${plain_rc}\n"
+        "${plain_out}${plain_err}")
+    endif()
+    if(plain_out MATCHES "movie frames=")
+      message(FATAL_ERROR "a run with no movie option printed a movie summary:\n${plain_out}")
+    endif()
+    if(plain_out MATCHES "input frame=")
+      message(FATAL_ERROR "a run without --input-display printed input lines:\n${plain_out}")
+    endif()
   elseif(CASE STREQUAL "movie_structure")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie structure case requires FIXTURES and OUT")
@@ -3388,6 +3471,14 @@ schway_warnings(schwaystation-test-movie)
 schway_add_test(NAME runner.movie.format
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-movie>
   LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: a movie summary whose integer time drifts from the core's own frame rate, prints
+# more than once, or reports a replayed lag count as zero, or an input display that floods the log,
+# fires without the flag, or prints the struct-order axes.
+schway_add_test(NAME runner.movie.display
+  COMMAND ${runner_check} -DCASE=movie_display -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie-display -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
 
 # Fault prevented: a recording whose header key set, consumed body, determinism or trailer drifts
 # from the published movie contract, or an idle run that synthesises an input record it never

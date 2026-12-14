@@ -270,6 +270,64 @@ static char *append_text(const char *text, const char *suffix)
     return insert_at(text, strlen(text), suffix);
 }
 
+/* --- emulated time and the input-display line, both without an instance --------------------- */
+
+static void time_format(void)
+{
+    char out[13];
+    /* Frame 1 is the start of the timeline: index zero is always midnight. */
+    CHECK_EQ_U64(schway__movie_time(out, 0u, 53693175u, 897619u), 12u);
+    CHECK(strcmp(out, "00:00:00.000") == 0);
+    CHECK_EQ_U64(schway__movie_time(out, 0u, 53203425u, 1069484u), 12u);
+    CHECK(strcmp(out, "00:00:00.000") == 0);
+    /* Index one is one frame from the core's own rational, truncated, not a nominal rate. */
+    CHECK_EQ_U64(schway__movie_time(out, 1u, 53693175u, 897619u), 12u);
+    CHECK(strcmp(out, "00:00:00.016") == 0);
+    CHECK_EQ_U64(schway__movie_time(out, 1u, 53203425u, 1069484u), 12u);
+    CHECK(strcmp(out, "00:00:00.020") == 0);
+    /* A missing rate is refused rather than dividing by zero. */
+    CHECK_EQ_U64(schway__movie_time(out, 1u, 0u, 897619u), 0u);
+}
+
+static void input_line_format(void)
+{
+    schway_input snapshot;
+    memset(&snapshot, 0, sizeof snapshot);
+    snapshot.size = (uint32_t)sizeof snapshot;
+    for (uint32_t index = 0u; index < 2u; index++) {
+        for (size_t axis = 0u; axis < 4u; axis++) {
+            snapshot.axes[index][axis] = 128u;
+        }
+    }
+    char line[256];
+
+    /* A released port is '.'. */
+    CHECK_EQ_U64(schway__movie_input_line(line, sizeof line, &snapshot), strlen("p1=. p2=."));
+    CHECK(strcmp(line, "p1=. p2=.") == 0);
+
+    /* U then X keeps the documented order, and the struct's right-first axes print as script
+       order left X, left Y, right X, right Y. */
+    snapshot.device[0] = SCHWAY_INPUT_DEVICE_DIGITAL;
+    snapshot.buttons[0] = (uint16_t)((1u << 4) | (1u << 14)); /* U and X */
+    snapshot.axes[0][0] = 200u; /* right X */
+    snapshot.axes[0][1] = 210u; /* right Y */
+    snapshot.axes[0][2] = 100u; /* left X */
+    snapshot.axes[0][3] = 110u; /* left Y */
+    const char *want = "p1=digital:UX:100,110,200,210 p2=.";
+    CHECK_EQ_U64(schway__movie_input_line(line, sizeof line, &snapshot), strlen(want));
+    CHECK(strcmp(line, want) == 0);
+
+    /* The DualShock analog-button marker is the final glyph. */
+    snapshot.device[0] = SCHWAY_INPUT_DEVICE_DUALSHOCK;
+    snapshot.analog_button[0] = 1u;
+    CHECK(schway__movie_input_line(line, sizeof line, &snapshot) > 0u);
+    CHECK(strstr(line, "p1=dualshock:UXM:") != NULL);
+
+    /* A buffer that cannot hold the line is refused with zero. */
+    char small[8];
+    CHECK_EQ_U64(schway__movie_input_line(small, sizeof small, &snapshot), 0u);
+}
+
 /* --- positive round trip ------------------------------------------------------------------ */
 
 static void round_trip(void)
@@ -629,6 +687,8 @@ static void identity_checks(void)
 
 int main(void)
 {
+    time_format();
+    input_line_format();
     round_trip();
     format_line_golden();
     idle_movie();
