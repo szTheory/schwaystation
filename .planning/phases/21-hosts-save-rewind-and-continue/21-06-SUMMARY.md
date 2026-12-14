@@ -171,6 +171,18 @@ None - no external service configuration required.
 *Phase: 21-hosts-save-rewind-and-continue*
 *Completed: 2026-12-14*
 
+## Gap Closure (2026-12-14)
+
+Plan 21-07 replaced the failed paused-screenshot probe with a counter-oracle probe and proved the rewind
+path that this summary originally recorded as an evidence gap. The bounded local run
+`python3 -I build/ra-rewind/rewind-probe.py` exited 0 on host
+`macOS-26.6.2-arm64-arm-64bit-Mach-O` at `2026-12-14T09:50:59Z`: after pausing the frontend it read the guest
+frame counter at `0x80011004` as counter A `57`, sent `REWIND`, and read counter B `56`, a lower value that is
+an earlier core state. The recorded sequence is `7,21,57,60,60,59,57,56`. This proves a paused REWIND restores
+an earlier guest state; it does not broaden the claim to an unpaused session, a hosted rewind gate or netplay,
+none of which is tested. `REWIND-01` therefore stays complete on the strength of this measured decrease plus the
+recorded save/load cost and the gating run-ahead check.
+
 ## Self-Check: PASSED
 
 - `docs/libretro.md`, `docs/testing.md`, `quality.json` and `tests/hygiene/tests.cmake` exist and contain the recorded changes.
