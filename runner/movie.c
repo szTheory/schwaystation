@@ -528,9 +528,14 @@ static int push_event(schway__movie *movie, const schway__input_event *event,
     return 1;
 }
 
-/* Grows the lag-marker array. Returns 1 on success, 0 on memory failure. */
+/* Grows the lag-marker array. Returns 1 on success, 0 on memory or record-cap failure. */
 static int push_lag(schway__movie *movie, uint32_t frame, schway__movie_error *error, uint32_t number)
 {
+    if (movie->lag_count == MOVIE_RECORDS_MAX) {
+        set_error(error, number, "movie body expected at most %u lag markers found more",
+                  MOVIE_RECORDS_MAX);
+        return 0;
+    }
     if (movie->lag_count == movie->lag_capacity) {
         size_t next = movie->lag_capacity == 0u ? 16u : movie->lag_capacity * 2u;
         if (next > MOVIE_RECORDS_MAX) {

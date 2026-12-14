@@ -610,6 +610,40 @@ static void strict_refusals(void)
     }
 }
 
+/* More than the record cap of lag markers is refused, not written past the array. The header
+   frames value is the record cap too, so 1..1000000 are valid and the extra marker is the first
+   one that cannot be stored. */
+static void lag_cap_refusal(void)
+{
+    const uint32_t extra = 1000001u;
+    size_t capacity = 4096u + (size_t)extra * 16u;
+    char *text = (char *)malloc(capacity);
+    CHECK(text != NULL);
+    if (text == NULL) {
+        return;
+    }
+    int n = snprintf(text, capacity,
+                     "schway-movie 1\n"
+                     "core behaviour=21 state-format=22\n"
+                     "library 0.1.0\n"
+                     "profile board=pu18 region=ntsc-u flags=0 disc-flags=0\n"
+                     "frames 1000000 stop=frame\n"
+                     "bios sha256=none\n"
+                     "disc count=0\n"
+                     "lag total=1000001\n"
+                     "multitap port1=0 port2=0\n"
+                     "---\n");
+    CHECK(n > 0);
+    size_t used = (size_t)n;
+    for (uint32_t frame = 1u; frame <= extra; frame++) {
+        n = snprintf(text + used, capacity - used, "lag %lu\n", (unsigned long)frame);
+        CHECK(n > 0);
+        used += (size_t)n;
+    }
+    expect_invalid(text, "lag frame", "1000001");
+    free(text);
+}
+
 /* --- identity check ----------------------------------------------------------------------- */
 
 static void identity_checks(void)
@@ -693,6 +727,7 @@ int main(void)
     format_line_golden();
     idle_movie();
     strict_refusals();
+    lag_cap_refusal();
     identity_checks();
     CHECK_DONE();
 }
