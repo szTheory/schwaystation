@@ -1866,6 +1866,75 @@ static int runner_write_state(schway *inst, const char *path)
     return SCHWAY__EXIT_OK;
 }
 
+/* A bounded disc identity for save states: the first 16 user-data sectors of the
+   first data track plus the ISO9660 boot name. The core refuses to save or load a
+   disc-backed state without one, so a disc continuation needs this before
+   schway_open_disc. With a disc serial present this is the adapter's rule; the
+   runner also accepts a serial-less homebrew disc, which the adapter refuses. */
+enum { RUNNER_DISC_IDENTITY_SECTORS = 16u, RUNNER_DISC_USER_DATA_BYTES = 2048u };
+
+static int runner_disc_identity(const schway_disc *source, const char *path,
+                                uint8_t identity[32])
+{
+    schway_host_disc_probe probe;
+    schway_toc toc;
+    const schway_disc_track *data_track = NULL;
+    const char *boot_name_end;
+    schway__sha256 hash;
+    uint8_t sector[2352];
+    uint8_t subcode[96];
+    size_t boot_name_size;
+    size_t data_offset;
+    int ok = 0;
+    if (source == NULL || source->toc == NULL || source->read_sector == NULL ||
+        path == NULL || identity == NULL) {
+        return 0;
+    }
+    memset(&probe, 0, sizeof probe);
+    if (schway__disc_probe_region(path, &probe) != SCHWAY_HOST_DISC_PROBE_OK) {
+        schway__disc_probe_dispose(&probe);
+        return 0;
+    }
+    boot_name_end = (const char *)memchr(probe.boot_name, '\0', sizeof probe.boot_name);
+    if (boot_name_end == NULL || boot_name_end == probe.boot_name) {
+        goto cleanup;
+    }
+    boot_name_size = (size_t)(boot_name_end - probe.boot_name);
+    memset(&toc, 0, sizeof toc);
+    toc.size = (uint32_t)sizeof toc;
+    if (source->toc(source->user, &toc) == 0u || toc.track_count > SCHWAY_DISC_MAX_TRACKS) {
+        goto cleanup;
+    }
+    for (uint32_t i = 0u; i < toc.track_count; i++) {
+        const schway_disc_track *track = &toc.tracks[i];
+        if (track->type == SCHWAY_DISC_TRACK_MODE1 || track->type == SCHWAY_DISC_TRACK_MODE2) {
+            data_track = track;
+            break;
+        }
+    }
+    if (data_track == NULL || data_track->leadout < data_track->index1 ||
+        data_track->leadout - data_track->index1 < RUNNER_DISC_IDENTITY_SECTORS) {
+        goto cleanup;
+    }
+    data_offset = data_track->type == SCHWAY_DISC_TRACK_MODE1 ? 16u : 24u;
+    schway__sha256_init(&hash);
+    for (uint32_t i = 0u; i < RUNNER_DISC_IDENTITY_SECTORS; i++) {
+        const uint32_t lba = data_track->index1 + i;
+        memset(sector, 0, sizeof sector);
+        memset(subcode, 0, sizeof subcode);
+        if (source->read_sector(source->user, lba, sector, subcode) == 0u) {
+            goto cleanup;
+        }
+        schway__sha256_update(&hash, sector + data_offset, RUNNER_DISC_USER_DATA_BYTES);
+    }
+    schway__sha256_update(&hash, probe.boot_name, boot_name_size);
+    schway__sha256_final(&hash, identity);
+    ok = 1;
+cleanup:
+    schway__disc_probe_dispose(&probe);
+    return ok;
+}
+
 /* Hashes all native VRAM as row-major little-endian RGB555 words. Bit 15 is
    the console mask/semi-transparency flag, not a colour channel. */
 static int print_vram_hash(const schway *inst)
@@ -2346,12 +2415,23 @@ static int run(const options *opt)
         }
     }
     if (status == SCHWAY__EXIT_OK && disc_image != NULL) {
-        const schway_disc *disc = schway_disc_image_disc(disc_image);
-        if (disc == NULL) {
+        const schway_disc *source = schway_disc_image_disc(disc_image);
+        if (source == NULL) {
             fprintf(stderr, "schwaystation-run: disc provider returned no initial image\n");
             status = SCHWAY__EXIT_FAILURE;
         } else {
-            st = schway_open_disc(inst, disc);
+            schway_disc descriptor;
+            memset(&descriptor, 0, sizeof descriptor);
+            memcpy(&descriptor, source,
+                   source->size < sizeof descriptor ? (size_t)source->size : sizeof descriptor);
+            /* A continuation needs the disc identity the core compares; compute it only
+               when a state is written or read, and only when the provider has none. */
+            if (source->identity_size == 0u &&
+                (opt->state_frame != 0u || opt->load_state != NULL) &&
+                runner_disc_identity(source, opt->disc, descriptor.identity_sha256)) {
+                descriptor.identity_size = (uint32_t)sizeof descriptor.identity_sha256;
+            }
+            st = schway_open_disc(inst, &descriptor);
             if (st != SCHWAY_STATUS_OK) {
                 fprintf(stderr, "schwaystation-run: schway_open_disc failed: %s\n",
                         schway_status_string(st));

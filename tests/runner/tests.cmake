@@ -2050,6 +2050,200 @@ Path(sys.argv[2]).write_bytes(data)
       message(FATAL_ERROR "the state hash is not stable for the same run or not different for another:\n"
         "${first}${second}${third}")
     endif()
+  elseif(CASE STREQUAL "continue")
+    foreach(var FIXTURES BIOS OUT PYTHON3)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner continuation case requires ${var}")
+      endif()
+    endforeach()
+    file(REMOVE_RECURSE "${OUT}")
+    set(card_dir_a "${OUT}/card-a")
+    set(card_dir_b "${OUT}/card-b")
+    file(MAKE_DIRECTORY "${card_dir_a}" "${card_dir_b}")
+
+    function(run_ok label)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN} RESULT_VARIABLE rc
+        OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "${label}: expected exit 0, got ${rc}\n${out}")
+      endif()
+      set(last_output "${out}" PARENT_SCOPE)
+    endfunction()
+    function(run_fails label expected regex)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN} RESULT_VARIABLE rc
+        OUTPUT_VARIABLE out ERROR_VARIABLE out)
+      if(NOT rc STREQUAL expected OR NOT out MATCHES "${regex}")
+        message(FATAL_ERROR "${label}: expected exit ${expected} matching '${regex}', got exit ${rc}\n${out}")
+      endif()
+    endfunction()
+
+    # Seed each save directory with the roundtrip guest so the continued content's card
+    # paths exist, then copy the two card files to the continued content's basename.
+    foreach(card_dir "${card_dir_a}" "${card_dir_b}")
+      run_ok("seed ${card_dir}" --exe "${FIXTURES}/memcard_roundtrip.exe" --frames 120
+        --stop-on mailbox --save-dir "${card_dir}")
+      if(NOT last_output MATCHES "mailbox SWMB status=00")
+        message(FATAL_ERROR "seed run in ${card_dir} did not report mailbox done:\n${last_output}")
+      endif()
+      foreach(suffix srm 1.mcr)
+        set(seed_file "${card_dir}/memcard_roundtrip.${suffix}")
+        if(NOT EXISTS "${seed_file}")
+          message(FATAL_ERROR "seed run wrote no ${seed_file}")
+        endif()
+        file(SIZE "${seed_file}" seed_size)
+        if(NOT seed_size EQUAL 131072)
+          message(FATAL_ERROR "seed card ${seed_file} is ${seed_size} bytes, not 131072")
+        endif()
+        file(COPY_FILE "${seed_file}" "${card_dir}/gpu_motion.${suffix}")
+        file(SIZE "${card_dir}/gpu_motion.${suffix}" copied_size)
+        if(NOT copied_size EQUAL 131072)
+          message(FATAL_ERROR "${card_dir}/gpu_motion.${suffix} is ${copied_size} bytes, not 131072")
+        endif()
+      endforeach()
+    endforeach()
+
+    # The uninterrupted baseline: the frame-120 and state hashes a continuation must reach.
+    run_ok("card baseline" --exe "${FIXTURES}/gpu_motion.exe" --frames 120 --hash --hash-state
+      --save-dir "${card_dir_a}")
+    if(NOT last_output MATCHES "frame 120 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "card baseline printed no frame-120 hash:\n${last_output}")
+    endif()
+    set(baseline_frame "${CMAKE_MATCH_1}")
+    if(NOT last_output MATCHES "state sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "card baseline printed no state hash:\n${last_output}")
+    endif()
+    set(baseline_state "${CMAKE_MATCH_1}")
+
+    set(state_a "${OUT}/STATE_A")
+    set(state_b "${OUT}/STATE_B")
+    run_ok("card segment A" --exe "${FIXTURES}/gpu_motion.exe" --frames 60
+      --state-at-frame "60:${state_a}" --hash --save-dir "${card_dir_a}")
+    if(NOT EXISTS "${state_a}")
+      message(FATAL_ERROR "the initial segment wrote no ${state_a}")
+    endif()
+    run_ok("card segment B" --exe "${FIXTURES}/gpu_motion.exe" --frames 60
+      --state-at-frame "60:${state_b}" --hash --save-dir "${card_dir_b}")
+    if(NOT EXISTS "${state_b}")
+      message(FATAL_ERROR "the initial segment wrote no ${state_b}")
+    endif()
+
+    # The state-frame bound is checked after the --exe 600-frame default, so a run with
+    # no --frames still accepts frame 60 and writes one state.
+    set(state_default "${OUT}/STATE_DEFAULT")
+    run_ok("default-frame control" --exe "${FIXTURES}/gpu_motion.exe"
+      --state-at-frame "60:${state_default}" --save-dir "${card_dir_a}")
+    if(NOT EXISTS "${state_default}")
+      message(FATAL_ERROR "the default-frame control wrote no ${state_default}")
+    endif()
+
+    run_ok("card continuation" --exe "${FIXTURES}/gpu_motion.exe" --frames 120
+      --load-state "${state_a}" --hash --hash-state --save-dir "${card_dir_a}")
+    if(NOT last_output MATCHES "frame 120 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "the card continuation printed no frame-120 hash:\n${last_output}")
+    endif()
+    set(continued_frame "${CMAKE_MATCH_1}")
+    if(NOT continued_frame STREQUAL baseline_frame)
+      message(FATAL_ERROR "the card continuation did not reach the baseline frame-120 hash (expected ${baseline_frame}, got ${continued_frame}):\n${last_output}")
+    endif()
+    if(NOT last_output MATCHES "state sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "the card continuation printed no state hash:\n${last_output}")
+    endif()
+    set(continued_state "${CMAKE_MATCH_1}")
+    if(NOT continued_state STREQUAL baseline_state)
+      message(FATAL_ERROR "the card continuation did not reach the baseline state hash (expected ${baseline_state}, got ${continued_state}):\n${last_output}")
+    endif()
+
+    file(SHA256 "${state_a}" state_a_digest)
+    file(SHA256 "${state_b}" state_b_digest)
+    if(NOT state_a_digest STREQUAL state_b_digest)
+      message(FATAL_ERROR "the two card directories wrote different states (${state_a_digest} vs ${state_b_digest})")
+    endif()
+    foreach(suffix srm 1.mcr)
+      if(NOT EXISTS "${card_dir_a}/gpu_motion.${suffix}")
+        message(FATAL_ERROR "the continuation left no ${card_dir_a}/gpu_motion.${suffix}")
+      endif()
+      file(SIZE "${card_dir_a}/gpu_motion.${suffix}" final_size)
+      if(NOT final_size EQUAL 131072)
+        message(FATAL_ERROR "${card_dir_a}/gpu_motion.${suffix} is ${final_size} bytes after the continuation")
+      endif()
+    endforeach()
+
+    # Negative controls, each isolating the rule it names.
+    set(truncated "${OUT}/STATE_TRUNCATED")
+    execute_process(COMMAND "${PYTHON3}" -c
+      "import sys; d=open(sys.argv[1],'rb').read(); open(sys.argv[2],'wb').write(d[:-1])"
+      "${state_a}" "${truncated}" RESULT_VARIABLE truncate_rc)
+    if(NOT truncate_rc STREQUAL "0")
+      message(FATAL_ERROR "could not build the truncated state (${truncate_rc})")
+    endif()
+    run_fails("truncated state" 5 "state" --exe "${FIXTURES}/gpu_motion.exe" --frames 120
+      --load-state "${truncated}" --save-dir "${card_dir_a}")
+    run_fails("missing state" 1 "state" --exe "${FIXTURES}/gpu_motion.exe" --frames 120
+      --load-state "${OUT}/STATE_MISSING" --save-dir "${card_dir_a}")
+    run_fails("saved frame equal to the cap" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe"
+      --frames 60 --load-state "${state_a}" --save-dir "${card_dir_a}")
+    run_fails("both state options" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe" --frames 120
+      --state-at-frame "60:${OUT}/STATE_BOTH" --load-state "${state_a}" --save-dir "${card_dir_a}")
+    run_fails("load without save directory" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe"
+      --frames 120 --load-state "${state_a}")
+    run_fails("write without save directory" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe"
+      --frames 60 --state-at-frame "60:${OUT}/STATE_NODIR")
+    run_fails("state frame above the cap" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe"
+      --frames 60 --state-at-frame "61:${OUT}/STATE_ABOVE" --save-dir "${card_dir_a}")
+    run_fails("load with bench" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe"
+      --load-state "${state_a}" --bench 120 --save-dir "${card_dir_a}")
+    run_fails("load without explicit frames" 2 "usage" --exe "${FIXTURES}/gpu_motion.exe"
+      --load-state "${state_a}" --save-dir "${card_dir_a}")
+    set(oversize "${OUT}/STATE_OVERSIZE")
+    execute_process(COMMAND "${PYTHON3}" -c
+      "import sys; open(sys.argv[1],'wb').write(b'\\0' * 4194305)"
+      "${oversize}" RESULT_VARIABLE oversize_rc)
+    if(NOT oversize_rc STREQUAL "0")
+      message(FATAL_ERROR "could not build the oversize state (${oversize_rc})")
+    endif()
+    run_fails("oversize state" 5 "state" --exe "${FIXTURES}/gpu_motion.exe" --frames 120
+      --load-state "${oversize}" --save-dir "${card_dir_a}")
+    run_fails("unwritable state" 1 "state" --exe "${FIXTURES}/gpu_motion.exe" --frames 60
+      --state-at-frame "60:${OUT}/missing-dir/STATE" --save-dir "${OUT}/missing-dir")
+
+    # A run that ends before the state frame writes nothing and is not an error.
+    run_ok("completion frame" --exe "${FIXTURES}/memcard_roundtrip.exe" --frames 600
+      --stop-on mailbox --hash --save-dir "${card_dir_a}")
+    if(NOT last_output MATCHES "frame ([0-9]+) sha256")
+      message(FATAL_ERROR "the completion-frame run printed no frame line:\n${last_output}")
+    endif()
+    math(EXPR state_after "${CMAKE_MATCH_1} + 1")
+    set(early_state "${OUT}/STATE_EARLY")
+    run_ok("early stop" --exe "${FIXTURES}/memcard_roundtrip.exe" --frames 600
+      --stop-on mailbox --state-at-frame "${state_after}:${early_state}" --save-dir "${card_dir_a}")
+    if(EXISTS "${early_state}")
+      message(FATAL_ERROR "a run that ended before frame ${state_after} wrote ${early_state}")
+    endif()
+
+    # The Playstead-shaped disc path: --hash only, because --hash-state is refused with --disc.
+    set(disc_dir "${OUT}/disc")
+    file(MAKE_DIRECTORY "${disc_dir}")
+    run_ok("disc baseline" --bios "${BIOS}" --disc "${FIXTURES}/disc_boot.cue" --frames 120
+      --hash --save-dir "${disc_dir}")
+    if(NOT last_output MATCHES "frame 120 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "the disc baseline printed no frame-120 hash:\n${last_output}")
+    endif()
+    set(disc_baseline_frame "${CMAKE_MATCH_1}")
+    set(state_disc "${OUT}/STATE_DISC")
+    run_ok("disc segment" --bios "${BIOS}" --disc "${FIXTURES}/disc_boot.cue" --frames 60
+      --state-at-frame "60:${state_disc}" --save-dir "${disc_dir}")
+    if(NOT EXISTS "${state_disc}")
+      message(FATAL_ERROR "the disc segment wrote no ${state_disc}")
+    endif()
+    run_ok("disc continuation" --bios "${BIOS}" --disc "${FIXTURES}/disc_boot.cue" --frames 120
+      --load-state "${state_disc}" --hash --save-dir "${disc_dir}")
+    if(NOT last_output MATCHES "frame 120 sha256 ([0-9a-f]+)")
+      message(FATAL_ERROR "the disc continuation printed no frame-120 hash:\n${last_output}")
+    endif()
+    set(disc_continued_frame "${CMAKE_MATCH_1}")
+    if(NOT disc_continued_frame STREQUAL disc_baseline_frame)
+      message(FATAL_ERROR "the disc continuation did not reach the baseline frame-120 hash (expected ${disc_baseline_frame}, got ${disc_continued_frame}):\n${last_output}")
+    endif()
   elseif(CASE STREQUAL "inputs_script")
     file(WRITE "${OUT}/runner-empty.inputs" "")
     file(WRITE "${OUT}/runner-button.inputs" "2 p1=dualshock:X:128,128,128,128 p2=.\n")
@@ -2806,6 +3000,7 @@ schway_add_test(NAME runner.continue
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
     -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-continue
+    -DPYTHON3=${Python3_EXECUTABLE}
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
 
