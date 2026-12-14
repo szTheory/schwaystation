@@ -87,6 +87,18 @@ deterministic function of the core body plus the 32-byte host header and the 16,
 RetroArch derives run-ahead and netplay capability from the value, but this phase proves serialization determinism,
 not a netplay session.
 
+## Rewind and run-ahead
+
+RetroArch exposes both rewind and run-ahead from the `.info` `savestate_features = "deterministic"` claim.
+Run-ahead is proven on the real host by the gating `tests/retroarch/` check, which compares an enabled capture
+with the runner's next frame and a disabled control with the current frame. Rewind consumes the same state
+walk, envelope and measured save/load cost, and is supported by the `libretro.state.cost` p50 values and the
+3,774,446-byte envelope. A one-shot local Network Command Interface probe was attempted and recorded in the
+phase verification; the pinned frontend did not flush paused screenshots after rewind, so that probe is an
+evidence gap and there is no hosted rewind gate. The gating run-ahead check and the in-process save/load tests
+carry the recurring claim. The deterministic metadata value also derives netplay capability, but only
+serialization determinism is proven and no netplay session is tested.
+
 ## Measured save and load cost
 
 The ordinary envelope is 3,774,446 bytes: a 32-byte host header, the 16,656-byte canonical cheat table and the

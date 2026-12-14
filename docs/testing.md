@@ -373,7 +373,8 @@ check macOS F1/Fn before changing bindings. Use the [local driver](runner.md#loc
 asset scans; never read `.env.local`.
 
 `tests/retroarch/` gates run-ahead on the real host, and `libretro.state.cost` is the one-shot measured producer
-behind the documented save and load cost.
+behind the documented save and load cost. Rewind is a one-shot local command and exit status with no CI test;
+the run-ahead check under `tests/retroarch/` is gating.
 
 ### Libretro movie frame canaries
 
