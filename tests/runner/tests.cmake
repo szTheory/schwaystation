@@ -2315,6 +2315,22 @@ Path(sys.argv[2]).write_bytes(data)
         message(FATAL_ERROR "movie recording '${ARGN}' expected exit 0, got ${rc}\n${out}${err}")
       endif()
     endfunction()
+    function(refuse_record label)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "2" OR NOT err MATCHES "record-movie is unavailable")
+        message(FATAL_ERROR "recording refusal '${label}' expected exit 2 and the refusal, got "
+          "${rc}\n${out}${err}")
+      endif()
+    endfunction()
+    refuse_record(cheat --exe "${FIXTURES}/pad_counter.exe" --frames 60
+      --cheat "30000100 00A5" --record-movie "${OUT}/refused-cheat.movie")
+    refuse_record(load-state --exe "${FIXTURES}/pad_counter.exe" --frames 60
+      --load-state "${OUT}/missing.state" --save-dir "${OUT}"
+      --record-movie "${OUT}/refused-load-state.movie")
+    # The patch companion needs --bios and --disc, not --exe, so the record refusal is first.
+    refuse_record(patch --bios "${OUT}/missing.bin" --disc "${OUT}/missing.cue"
+      --patch "${OUT}/missing.ppf" --record-movie "${OUT}/refused-patch.movie")
     set(first "${OUT}/movie-record-1.movie")
     record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${changing}"
       --record-movie "${first}" --hash --hash-audio --hash-state)
