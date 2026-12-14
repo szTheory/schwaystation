@@ -457,6 +457,49 @@ static void idle_movie(void)
     }
 }
 
+/* The trailer accepts uppercase hex but stores the canonical lowercase form a replay compares. */
+static void uppercase_trailer(void)
+{
+    size_t size = 0u;
+    char *text = idle_text(&size);
+    CHECK(text != NULL);
+    if (text == NULL) {
+        return;
+    }
+    char *trailer = strstr(text, "\nhash frame=");
+    CHECK(trailer != NULL);
+    if (trailer == NULL) {
+        free(text);
+        return;
+    }
+    int in_value = 0;
+    for (char *p = trailer + 1; *p != '\0' && *p != '\n'; p++) {
+        if (*p == '=') {
+            in_value = 1;
+        } else if (*p == ' ') {
+            in_value = 0;
+        } else if (in_value && *p >= 'a' && *p <= 'f') {
+            *p = (char)(*p - 'a' + 'A');
+        }
+    }
+    schway__movie movie;
+    schway__movie_error error;
+    schway__movie_status status = load_text(text, &movie, &error);
+    free(text);
+    CHECK_EQ_U64(status, SCHWAY__MOVIE_OK);
+    if (status != SCHWAY__MOVIE_OK) {
+        return;
+    }
+    char want[65];
+    fill_hex(want, 'a');
+    CHECK(strcmp(movie.hash_frame, want) == 0);
+    fill_hex(want, 'b');
+    CHECK(strcmp(movie.hash_audio, want) == 0);
+    fill_hex(want, 'c');
+    CHECK(strcmp(movie.hash_state, want) == 0);
+    schway__movie_release(&movie);
+}
+
 /* --- strict reader refusals --------------------------------------------------------------- */
 
 static void strict_refusals(void)
@@ -740,6 +783,7 @@ int main(void)
     round_trip();
     format_line_golden();
     idle_movie();
+    uppercase_trailer();
     strict_refusals();
     lag_cap_refusal();
     identity_checks();

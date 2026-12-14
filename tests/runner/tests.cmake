@@ -2419,6 +2419,31 @@ Path(sys.argv[2]).write_bytes(data)
           "'${record_line}'\n${replay_out}")
       endif()
     endforeach()
+    # The trailer accepts uppercase hex but stores the canonical lowercase form a replay compares.
+    string(REGEX MATCH "hash frame=[^\n]*" trailer_line "${movie_text}")
+    if(trailer_line STREQUAL "")
+      message(FATAL_ERROR "the replay fixture has no trailer line")
+    endif()
+    set(trailer_upper "${trailer_line}")
+    foreach(field frame audio state)
+      string(REGEX MATCH "${field}=([0-9a-f]+)" field_match "${trailer_line}")
+      if(NOT field_match STREQUAL "")
+        string(REGEX REPLACE "^${field}=" "" field_hex "${field_match}")
+        string(TOUPPER "${field_hex}" field_hex_upper)
+        string(REPLACE "${field_match}" "${field}=${field_hex_upper}" trailer_upper
+          "${trailer_upper}")
+      endif()
+    endforeach()
+    string(REPLACE "${trailer_line}" "${trailer_upper}" upper_text "${movie_text}")
+    set(upper_movie "${OUT}/movie-replay-upper.movie")
+    file(WRITE "${upper_movie}" "${upper_text}")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${upper_movie}"
+      RESULT_VARIABLE rc OUTPUT_VARIABLE upper_out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "an uppercase trailer replay expected exit 0, got ${rc}\n"
+        "${upper_out}${err}")
+    endif()
     # A smaller --frames replays a prefix and skips the trailer comparison.
     execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
       --replay-movie "${movie}" --frames 30 --hash

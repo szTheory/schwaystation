@@ -604,23 +604,25 @@ static int body_trailer(schway__movie *movie, char *line, uint32_t number, schwa
                   line);
         return 0;
     }
-    if (strncmp(frame, "frame=", 6) != 0 || !parse_hex32(frame + 6, (uint8_t[32]){0}) ||
-        strncmp(audio, "audio=", 6) != 0 || !parse_hex32(audio + 6, (uint8_t[32]){0})) {
+    uint8_t frame_digest[32];
+    uint8_t audio_digest[32];
+    if (strncmp(frame, "frame=", 6) != 0 || !parse_hex32(frame + 6, frame_digest) ||
+        strncmp(audio, "audio=", 6) != 0 || !parse_hex32(audio + 6, audio_digest)) {
         set_error(error, number, "hash trailer expected two digests found '%s'", line);
         return 0;
     }
-    strncpy(movie->hash_frame, frame + 6, sizeof movie->hash_frame - 1u);
-    movie->hash_frame[sizeof movie->hash_frame - 1u] = '\0';
-    strncpy(movie->hash_audio, audio + 6, sizeof movie->hash_audio - 1u);
-    movie->hash_audio[sizeof movie->hash_audio - 1u] = '\0';
+    /* Store the canonical lowercase form: a replay compares these strings with the lowercase
+       output of the hash functions, so accepting uppercase input must not change the identity. */
+    hex32(frame_digest, movie->hash_frame);
+    hex32(audio_digest, movie->hash_audio);
     if (movie->identity.disc_count == 0u) {
+        uint8_t state_digest[32];
         if (state == NULL || strncmp(state, "state=", 6) != 0 ||
-            !parse_hex32(state + 6, (uint8_t[32]){0})) {
+            !parse_hex32(state + 6, state_digest)) {
             set_error(error, number, "hash state expected 64 hex digits found none");
             return 0;
         }
-        strncpy(movie->hash_state, state + 6, sizeof movie->hash_state - 1u);
-        movie->hash_state[sizeof movie->hash_state - 1u] = '\0';
+        hex32(state_digest, movie->hash_state);
         movie->has_state_hash = 1;
     } else {
         if (state != NULL) {
