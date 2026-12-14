@@ -473,3 +473,12 @@ foreach(case apply controls state)
       $<TARGET_FILE:schwaystation-libretro-card-test> cheats-${case}
     LABELS libretro portable TIMEOUT 30)
 endforeach()
+
+# Fault prevented: a saved envelope stops continuing a run identically, a
+# repeated save differs, the serialized size changes mid-session, or a rejected
+# envelope mutates the card bytes or system RAM.
+schway_add_test(NAME libretro.state.deterministic
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> state-deterministic
+    ${PROJECT_BINARY_DIR}/fixtures/memcard_roundtrip.exe
+  LABELS libretro portable TIMEOUT 120)
