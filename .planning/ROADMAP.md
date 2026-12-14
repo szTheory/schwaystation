@@ -69,7 +69,20 @@ command and exit status.
   3. A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost and state size are recorded as the supported claim.
   4. A player can use RetroArch's run-ahead with the core under the same measured claim, with the real-host checks kept under `tests/retroarch/` within the existing end-to-end budget.
   5. A host can qualify a session, run the initial segment and continue from a saved state through the runner, with the visible-state hash as the oracle and the save directory holding the two card files.
-**Plans**: TBD
+**Plans**: 5 plans
+
+**Wave 1**
+- [ ] 21-01-PLAN.md — deterministic claim, gates and in-process proof
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 21-02-PLAN.md — load validates without allocating
+- [ ] 21-03-PLAN.md — runner save-at-frame and continuation
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 21-04-PLAN.md — run-ahead and measured save/load cost
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 21-05-PLAN.md — rewind evidence, fingerprint and phase gate
 
 ### Phase 22: Movies record, replay and runner display
 
@@ -97,7 +110,7 @@ command and exit status.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
-| 21. Hosts save, rewind and continue | 0/TBD | Not started | - |
+| 21. Hosts save, rewind and continue | 0/5 | Planning | - |
 | 22. Movies record, replay and runner display | 0/TBD | Not started | - |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |
 
