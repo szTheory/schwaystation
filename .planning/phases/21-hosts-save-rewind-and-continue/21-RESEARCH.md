@@ -543,7 +543,7 @@ config needs `network_cmd_enable = "true"` and `network_cmd_port = "55355"`.
 | A4 | `gpu_motion.exe` output changes enough between consecutive frames for a run-ahead match/negative-control pair | Standard Stack, Pitfalls | The control is vacuous; choose another fixture (e.g. `spu_tone.exe`) or a frame pair with a visible difference |
 | A5 | `--state-at-frame` with `--bench` is allowed because CONTEXT only bars `--bench` for `--load-state` | Runner continuation | If the intent was to bar both, a negative control is missing; decide in planning and state it |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does `--state-at-frame` reject `--bench`?**
    - What we know: CONTEXT explicitly says `--load-state` rejects `--bench`; it says only "both reject
@@ -551,6 +551,8 @@ config needs `network_cmd_enable = "true"` and `network_cmd_port = "55355"`.
    - What's unclear: whether a bench run may also write a state.
    - Recommendation: Follow CONTEXT literally (allow it), but add a usage test documenting the choice;
      if uncertain, reject it for symmetry and record the deviation.
+   - Resolution (RESOLVED): plan 21-04 allows `--state-at-frame` with `--bench` and advertises it on the
+     `--bench` synopsis line; only `--load-state` rejects `--bench`, and the negative controls cover it.
 
 2. **Where should the rewind probe's command sequence live?**
    - What we know: it is one-shot, local, and not a repository gate.
@@ -559,18 +561,24 @@ config needs `network_cmd_enable = "true"` and `network_cmd_port = "55355"`.
    - Recommendation: Record the exact shell commands and exit statuses in `21-VERIFICATION.md`; do not
      add a script unless it earns recurring value. If a script is committed, keep it minimal and under
      `tests/retroarch/`.
+   - Resolution (RESOLVED): plan 21-06 records the probe as a one-shot local command and exit status in
+     the plan summary and phase verification; no script and no CI test are added.
 
 3. **Should `libretro.state.cost` be a registered CTest?**
    - What we know: "no test is non-gating"; the producer must print measured values and run once locally.
    - What's unclear: whether a timing-printing case should run on every lane.
    - Recommendation: Register it as a real test that asserts the exact envelope size and positive
      timings while printing the p50 values. That keeps it gating without asserting a microsecond bound.
+   - Resolution (RESOLVED): plan 21-01 registers `libretro.state.cost` and plan 21-05 implements it as a
+     gating test that asserts the exact envelope size and positive p50 values with no microsecond ceiling.
 
 4. **Which frames for the run-ahead check?**
    - What we know: one frame of run-ahead, cheap EXE, capture at N compares to runner N+1.
    - What's unclear: exact N.
    - Recommendation: Use a low N where the fixture visibly differs (discretion), e.g. N=59/60, and keep
      the step under a few seconds.
+   - Resolution (RESOLVED): plan 21-05 uses N=59/60, requires the two runner frames to be distinct and
+     keeps the check a cheap EXE run.
 
 ## Environment Availability
 
