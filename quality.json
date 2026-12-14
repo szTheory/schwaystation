@@ -1,10 +1,10 @@
 {
   "ir_per_frame": {
-    "testcard": {"floor": 1620389, "ceiling": 1620389},
-    "gpu_motion": {"floor": 138406452, "ceiling": 138406452}
+    "testcard": {"floor": 1620392, "ceiling": 1620392},
+    "gpu_motion": {"floor": 138406455, "ceiling": 138406455}
   },
   "size": {
-    "wasm": {"floor": 1008332, "ceiling": 1008332}
+    "wasm": {"floor": 1013690, "ceiling": 1013690}
   },
   "state": {
     "bytes": {"floor": 3757758, "ceiling": 3757758}
@@ -51,6 +51,8 @@
     "2026-12-10: Exact changed-head PR run 48492576054, WASI job 148967402558, measured size.wasm 1007580 linked bytes after the result FIFO began wrapping; the previous 1007019 bound came from the drop model on run 48473851710. The perf fixtures were unchanged and passed under the same-run bounds. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48492576054/job/148967402558",
     "2026-12-10: Exact changed-head PR run 48500397717, WASI job 148993696032, measured size.wasm 1006803 linked bytes after the INT1 status byte became an on-demand read instead of a queued byte; the prior 1007580 bound came from the wrap model. The perf fixtures were unchanged and passed. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48500397717/job/148993696032",
     "2026-12-12: Exact changed-head run 48937087646, wasm32 job 150513052880, measured size.wasm 1008332 linked bytes after the state options struct, the _with entry points and the cards section entered the runner and library; the previous 1006803 bound came from the 2026-12-10 INT1 read. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48937087646/job/150513052880",
-    "2026-12-12: Exact changed-head run 48939233734, linux-x64 job 150520040036, state.stable_bytes printed state_bytes=3757758 and the preflight reported it within the configured bounds after the 24-byte header added the behaviour revision word; the previous 3757754 bound came from the 20-byte header. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48939233734/job/150520040036"
+    "2026-12-12: Exact changed-head run 48939233734, linux-x64 job 150520040036, state.stable_bytes printed state_bytes=3757758 and the preflight reported it within the configured bounds after the 24-byte header added the behaviour revision word; the previous 3757754 bound came from the 20-byte header. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48939233734/job/150520040036",
+    "2026-12-14: Exact changed-head run 49238831805 measured ir_per_frame.testcard at 1620392 and ir_per_frame.gpu_motion at 138406455 Ir/frame on PR 63 head 593f594c; the same-run relative verdicts were 0 basis points, inside the unchanged 100-basis-point limit. The exact absolute bounds track those hosted producer measurements. https://github.com/szTheory/schwaystation/actions/runs/49238831805",
+    "2026-12-14: Exact changed-head run 49238831805 measured size.wasm at 1013690 linked bytes on the ubuntu-26.04 WASI job after the phase 21 runner changes; the previous 1008332 bound came from run 48937087646. The exact bound tracks this hosted producer measurement. https://github.com/szTheory/schwaystation/actions/runs/49238831805"
   ]
 }
