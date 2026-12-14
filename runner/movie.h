@@ -85,4 +85,12 @@ void schway__movie_release(schway__movie *movie);
    caller frees the buffer. */
 char *schway__movie_format(const schway__movie *movie, size_t *size);
 
+/* Formats emulated time for a zero-based frame index as HH:MM:SS.mmm into out, using the core's
+   own frame-rate rational. Integer-only: the microseconds truncate once before the split. Returns
+   the length, or 0 when fps_num is zero or the value overflows the fixed width. */
+size_t schway__movie_time(char out[13], uint64_t frame_index, uint32_t fps_num, uint32_t fps_den);
+/* Formats "p1=<port> p2=<port>" in the input-script shape (glyph order, axes reordered). Returns
+   the length without the NUL, or 0 when capacity is too small. */
+size_t schway__movie_input_line(char out[256], size_t capacity, const schway_input *snapshot);
+
 #endif /* SCHWAYSTATION_RUNNER_MOVIE_H */

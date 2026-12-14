@@ -2738,6 +2738,24 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
     }
+    /* The frame-rate rational is read once after the resolved profile, including the fast-boot
+       re-application, and before the first frame: the region locks at frame one, so this earlier
+       call is the correct one. Emulated time is derived from it, never a nominal rate. */
+    uint32_t display_fps_num = 0u;
+    uint32_t display_fps_den = 0u;
+    if (status == SCHWAY__EXIT_OK) {
+        schway_info info;
+        memset(&info, 0, sizeof info);
+        info.size = (uint32_t)sizeof info;
+        if (schway_get_info(inst, &info) != SCHWAY_STATUS_OK || info.fps_num == 0u ||
+            info.fps_den == 0u) {
+            fprintf(stderr, "schwaystation-run: cannot read the frame rate for the movie display\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            display_fps_num = info.fps_num;
+            display_fps_den = info.fps_den;
+        }
+    }
     if (status == SCHWAY__EXIT_OK && exe != NULL) {
         st = schway_load_exe(inst, exe, exe_size);
         if (st != SCHWAY_STATUS_OK) {
@@ -3169,6 +3187,17 @@ static int run(const options *opt)
     }
     if (status == SCHWAY__EXIT_OK && opt->inputs != NULL) {
         printf("lag frames=%lu\n", (unsigned long)lag_frames);
+    }
+    /* A recorded or replayed session always prints exactly one summary: the frame count, the
+       emulated end of the last frame and the run's own lag count. An inputs-only or content-free
+       run prints nothing here. */
+    if (opt->record_movie != NULL || opt->replay_movie != NULL) {
+        char time[13];
+        if (schway__movie_time(time, (uint64_t)ran, display_fps_num, display_fps_den) == 0u) {
+            memcpy(time, "00:00:00.000", sizeof time);
+        }
+        printf("movie frames=%lu time=%s lag=%lu\n", (unsigned long)ran, time,
+               (unsigned long)lag_frames);
     }
     if (opt->record_movie != NULL && ran != 0u) {
         /* The body is the consumed prefix of the loaded script: the cursor only advances, and

@@ -1066,3 +1066,25 @@ char *schway__movie_format(const schway__movie *movie, size_t *size)
     *size = b.length;
     return b.data;
 }
+
+/* Emulated time is derived from the core's own frame-rate rational, never a nominal broadcast
+   rate: us = frame_index * fps_den * 1000000 / fps_num, truncated once before the split. */
+size_t schway__movie_time(char out[13], uint64_t frame_index, uint32_t fps_num, uint32_t fps_den)
+{
+    if (out == NULL || fps_num == 0u || fps_den == 0u) {
+        return 0u;
+    }
+    uint64_t microseconds = frame_index * (uint64_t)fps_den * 1000000u / (uint64_t)fps_num;
+    uint64_t milliseconds = microseconds / 1000u;
+    uint64_t hours = milliseconds / 3600000u;
+    uint64_t minutes = (milliseconds / 60000u) % 60u;
+    uint64_t seconds = (milliseconds / 1000u) % 60u;
+    uint64_t millis = milliseconds % 1000u;
+    int n = snprintf(out, 13u, "%02llu:%02llu:%02llu.%03llu", (unsigned long long)hours,
+                     (unsigned long long)minutes, (unsigned long long)seconds,
+                     (unsigned long long)millis);
+    if (n < 0 || n >= 13) {
+        return 0u;
+    }
+    return (size_t)n;
+}
