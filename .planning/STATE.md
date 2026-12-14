@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 21
 current_phase_name: Hosts save, rewind and continue
 status: executing
-stopped_at: Phase 20 complete, ready to plan Phase 21
-last_updated: "2026-12-14T06:25:36.742Z"
-last_activity: 2026-12-12
-last_activity_desc: "Phase 20 shipped as PR #61"
-state_head: a3df13a30979f409c15685255bb35f0ab54ef0e5
+stopped_at: Completed 21-01-PLAN.md
+last_updated: "2026-12-14T06:35:43.699Z"
+last_activity: 2026-12-14
+last_activity_desc: Phase 21 execution started
+state_head: 4d612bca9ccd0a5cb33e7fc10d38faa8d43e2426
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 11
-  completed_plans: 5
+  completed_plans: 6
   percent: 25
 ---
 
@@ -39,14 +39,14 @@ phase ends in one automated release.
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 20 — Deterministic save state format and visitor
+**Current focus:** Phase 21 — Hosts save, rewind and continue
 
 ## Current Position
 
-Phase: 21 (Hosts save, rewind and continue) — READY TO EXECUTE
-Plan: Not started
+Phase: 21 (Hosts save, rewind and continue) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-12-12 -- Phase 20 shipped as PR #61
+Last activity: 2026-12-14 — Phase 21 execution started
 
 Progress: [███░░░░░░░] 25%
 
@@ -79,6 +79,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 20 P03 | 7min | 3 tasks | 13 files |
 | Phase 20 P04 | 5min | 2 tasks | 3 files |
 | Phase 20 P05 | 15min | 3 tasks | 8 files |
+| Phase 21 P01 | 30min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -102,6 +103,7 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 20]: The embedding guide names body CRC-32 20-23 and states that a corrupted format or behaviour word reports version or behaviour, not CRC.
 - [Phase 20]: The visitor walk is documented as header-first with header.crc emitted as zero and the host recomputing it from the body.
 - [Phase 20]: DEC.62 and DEC.67 keep ordinary states free of card bytes and generations while naming the explicit SCHWAY_STATE_INCLUDE_CARDS mode.
+- [Phase 21]: The deterministic host proof feeds the reference instance the module's default two-dualshock snapshot each frame, so the serialized core bodies compare byte for byte
 
 ### Pending Todos
 
@@ -122,7 +124,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T05:34:43.050Z
-Stopped at: Phase 20 complete and verified; run stopped at the ship boundary (rule 10). Next: /gsd-ship 20
+Last session: 2026-12-14T06:35:43.656Z
+Stopped at: Completed 21-01-PLAN.md
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
