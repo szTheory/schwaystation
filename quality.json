@@ -13,7 +13,7 @@
     "critical_path_s": {
       "floor": 2249,
       "ceiling": 3293,
-    "workload_sha256": "76b24c47d99c1839011f67f152e7ae24698e959c55b0c809b6dd338158bfa1bf"
+      "workload_sha256": "a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4"
     }
   },
   "reasons": [
@@ -53,6 +53,7 @@
     "2026-12-12: Exact changed-head run 48937087646, wasm32 job 150513052880, measured size.wasm 1008332 linked bytes after the state options struct, the _with entry points and the cards section entered the runner and library; the previous 1006803 bound came from the 2026-12-10 INT1 read. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48937087646/job/150513052880",
     "2026-12-12: Exact changed-head run 48939233734, linux-x64 job 150520040036, state.stable_bytes printed state_bytes=3757758 and the preflight reported it within the configured bounds after the 24-byte header added the behaviour revision word; the previous 3757754 bound came from the 20-byte header. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/48939233734/job/150520040036",
     "2026-12-14: Exact changed-head run 49238831805 measured ir_per_frame.testcard at 1620392 and ir_per_frame.gpu_motion at 138406455 Ir/frame on PR 63 head 593f594c; the same-run relative verdicts were 0 basis points, inside the unchanged 100-basis-point limit. The exact absolute bounds track those hosted producer measurements. https://github.com/szTheory/schwaystation/actions/runs/49238831805",
-    "2026-12-14: Exact changed-head run 49238831805 measured size.wasm at 1013690 linked bytes on the ubuntu-26.04 WASI job after the phase 21 runner changes; the previous 1008332 bound came from run 48937087646. The exact bound tracks this hosted producer measurement. https://github.com/szTheory/schwaystation/actions/runs/49238831805"
+    "2026-12-14: Exact changed-head run 49238831805 measured size.wasm at 1013690 linked bytes on the ubuntu-26.04 WASI job after the phase 21 runner changes; the previous 1008332 bound came from run 48937087646. The exact bound tracks this hosted producer measurement. https://github.com/szTheory/schwaystation/actions/runs/49238831805",
+    "2026-12-14: workload_sha256 refreshed from the changed-head pull-request run 49240420552 on PR 63 head 46ce1c2c, which includes the RetroArch run-ahead step; the printed fingerprint was a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4, the measured critical path was 3178 s inside the unchanged 2249-3293 s bound, and the RetroArch host integration step took about 4m16s under its 9-minute timeout. https://github.com/szTheory/schwaystation/actions/runs/49240420552"
   ]
 }
