@@ -39,3 +39,9 @@ so a host that persists cards writes the restored image. Multitap sockets B-D an
 stay outside. A cards state and an ordinary state refuse each other with `SCHWAY_STATUS_ERR_STATE_VERSION` before
 any byte applies. Loading an ordinary state does not roll back the receiving instance's card bytes, which is the
 documented rollback hazard; a cards state is the way to restore them.
+
+The runner continues a session through the same ordinary state. `--state-at-frame N:FILE` writes one state
+after frame N, and `--load-state FILE --frames M --save-dir DIR` resumes at the saved frame plus one. Card bytes
+stay outside the state and keep persisting through the save directory's two files, `<basename>.srm` and
+`<basename>.1.mcr`. With the same content and cards, the continued run reaches the same visible frame hash and
+state hash as an uninterrupted run; [runner.md](runner.md#saving-and-continuing-a-session) gives the commands.
