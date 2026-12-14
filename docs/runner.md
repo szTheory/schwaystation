@@ -216,6 +216,91 @@ when the guest completes no controller poll through SIO0. Mailbox checks and oth
 and never count as a poll or clear one. The pad-counter fixture polls on alternating frames, then checks its mailbox
 after every frame; the 300-frame run reports 150 lagged frames.
 
+## Movies
+
+`--record-movie FILE` writes one versioned text movie of the run just performed, and `--replay-movie FILE`
+replays it under the same identity and refuses a divergence. A movie is plain ASCII of at most 64 MiB: a mandatory
+header, a `---` separator, the input body, the lag markers and one hash trailer. It starts at power-on, not from a
+save state, and it carries its own input schedule and final hashes, so a saved movie outlives the build that wrote
+it. The format is a one-way contract: a reader accepts only the keys below, and adding one needs a new
+`schway-movie <n>` version line.
+
+The header keys are mandatory, one per line, and the writer emits them in this order:
+
+```text
+schway-movie 1
+core behaviour=<n> state-format=<n>
+library <major>.<minor>.<patch>
+profile board=<name> region=<name> flags=<hex> disc-flags=<hex>
+frames <n> stop=<reason>
+bios sha256=<hex>|none
+disc count=<n>
+disc <index> sha256=<hex>
+lag total=<n>
+multitap port1=<0|1> port2=<0|1>
+```
+
+`core` names the behaviour revision and state format the run used, and a replay must match both. The `library` line
+and the `stop=` token are informational and are never compared. `profile` is the resolved profile after automatic
+region selection and a fast boot, not the command-line defaults: `board` is the machine name, `region` a video
+region, and `flags` and `disc-flags` the profile's mask values. `bios` is the SHA-256 of the loaded BIOS or `none`.
+`disc count` is the playlist length, followed by one `disc <index> sha256=<hex>` line per member in index order.
+`lag total` is the number of lag markers in the body. `multitap` records the effective port settings, `1` for
+enabled and `0` for disabled; it is mandatory because the tap is applied to every frame's snapshot and is part of
+the saved state, so a replay without it would take a different state path.
+
+After the `---` separator the body holds records in the same grammar as [Input scripts](#input-scripts):
+`FRAME p1=... p2=...`, plus `lid=` and `disc=`. A frame with no record holds the previous snapshot, so the body is
+a delta and a long run stays small. Nothing is synthesised from an idle run: a run that consumed no input writes an
+empty body. The body records the events the run actually applied, then one `lag <frame>` marker per lagged frame in
+increasing order:
+
+```text
+---
+60 p1=dualshock:X:128,128,128,128 p2=.
+61 p1=dualshock:.:128,128,128,128 p2=.
+lag 62
+hash frame=<hex> audio=<hex> state=<hex>
+```
+
+The trailer is a single `hash frame=<hex> audio=<hex>[ state=<hex>]` line. `frame` and `audio` are the SHA-256 of
+the last frame and the whole native PCM stream, and `state` is the state hash; `state=` is absent for a disc movie,
+where the runner already refuses `--hash-state`. There is no per-frame hash chain: a replay recomputes the same
+digests and compares them with the trailer at the end.
+
+The reader is strict and refuses with exit status 9, naming the line and expected against found: a bad or unknown
+version, a missing, unknown or duplicated key, an unknown record keyword, a frame that decreases or exceeds
+`frames`, two conflicting input records for one frame, a duplicate or out-of-range `lag` marker, any non-ASCII
+byte, a carriage return without a line feed, and any byte after the trailer. Only blank lines and `#` comments are
+ignored. An unreadable file or a memory failure exits 1.
+
+A recording writes the file atomically: a sibling temporary is written, flushed, forced to storage and renamed over
+the destination, so a signal never leaves a partial movie. SIGINT or SIGTERM finalises a recording between whole
+frames on the same signal that stops the run. A write failure exits 1 only while the run status is still 0.
+
+A recorded or replayed session prints one summary line after the run:
+
+```text
+movie frames=<n> time=HH:MM:SS.mmm lag=<n>
+```
+
+`--input-display` prints a baseline at the first frame and then one line only when the effective controller, lid or
+disc state changes:
+
+```text
+input frame=<n> time=HH:MM:SS.mmm p1=<glyphs> p2=<glyphs> lag=<0|1>
+```
+
+`p1` and `p2` use the input-script glyph order and the left-X, left-Y, right-X, right-Y axis order, and `lid=` and
+`disc=` appear on the frame that changed them. The summary's `time` is the end of the last frame and the display's
+`time` is the start of that frame. Both are integer emulated time from the core's own frame-rate rational,
+truncated once to microseconds and split with integer division, never a nominal broadcast rate and never a host
+clock.
+
+Card naming is not recorded. A different card set is not an identity mismatch; it surfaces as a final-hash
+mismatch instead. A replay refuses a movie it cannot reproduce before any frame executes; the option rows and the
+usage errors below name each refusal.
+
 ## Runner memory cards
 
 See [memory card filenames and persistence](saves.md) for the stable per-port/per-socket suffix table and save-state boundary.
