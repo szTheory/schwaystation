@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 18
+open_count: 19
 waived_count: 5
 fixed_count: 10
-total_count: 33
-last_updated: 2026-11-26T00:26:23.515Z
+total_count: 34
+last_updated: 2026-12-14T08:59:55.677Z
 ---
 
 # Broken Windows Ledger
@@ -48,6 +48,7 @@ last_updated: 2026-11-26T00:26:23.515Z
 | 31 | 16 | stub | tests/libretro/tests.cmake | 444 | Libretro cheat callback and state selectors await the host behavior in Plans 04-05. | open |  | 2026-11-26T00:26:23.425Z |  |
 | 32 | 16 | stub | tests/compat/tests.cmake | 1292 | DAT inventory and capability evidence script modes fail until Plans 12-15 implement accounting and evaluation. | open |  | 2026-11-26T00:26:23.471Z |  |
 | 33 | 16 | stub | tests/fuzz/tests.cmake | 337 | Patch and cheat replay executables are absent until Plan 11 adds the replay targets. | open |  | 2026-11-26T00:26:23.515Z |  |
+| 34 | 21 | unrun-verify | build/frames/rewind-gap.txt |  | Local rewind screenshot probe could not capture paused frames after rewind; the recorded evidence gap stands and the claim rests on the gating run-ahead check plus the in-process save/load tests. | open |  | 2026-12-14T08:59:55.677Z |  |
 
 ````json
 [
@@ -479,6 +480,19 @@ last_updated: 2026-11-26T00:26:23.515Z
     "recorded_at": "2026-11-26T00:26:23.515Z",
     "resolved_at": null,
     "milestone": "v2.0"
+  },
+  {
+    "id": 34,
+    "kind": "unrun-verify",
+    "phase": "21",
+    "file": "build/frames/rewind-gap.txt",
+    "line": null,
+    "description": "Local rewind screenshot probe could not capture paused frames after rewind; the recorded evidence gap stands and the claim rests on the gating run-ahead check plus the in-process save/load tests.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-14T08:59:55.677Z",
+    "resolved_at": null,
+    "milestone": "v4.0"
   }
 ]
 ````
