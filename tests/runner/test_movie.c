@@ -1,5 +1,6 @@
 /* The version-1 movie text module: a round trip through the formatter and the strict reader, the
-   shared body grammar's inverse, and the identity check. No core instance is created. */
+   shared body grammar's inverse, the strict refusals and the identity check. No core instance is
+   created. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,12 +77,11 @@ static void base_movie(schway__movie *movie)
     movie->has_state_hash = 1;
 }
 
-static void round_trip(void)
+/* Builds a movie with two input events, one lid event and two lag markers. */
+static void events_movie(schway__movie *movie, schway__input_event events[3], uint32_t lags[2])
 {
-    schway__movie movie;
-    base_movie(&movie);
-    schway__input_event events[3];
-    memset(events, 0, sizeof events);
+    base_movie(movie);
+    memset(events, 0, 3u * sizeof *events);
     example_input(&events[0].input);
     events[0].frame = 2u;
     events[0].kind = SCHWAY__INPUT_EVENT_INPUT;
@@ -93,12 +93,191 @@ static void round_trip(void)
     events[2].kind = SCHWAY__INPUT_EVENT_INPUT;
     events[2].input.device[0] = SCHWAY_INPUT_DEVICE_DUALSHOCK;
     events[2].input.analog_button[0] = 1u;
-    movie.events.events = events;
-    movie.events.count = 3u;
-    uint32_t lags[2] = {3u, 9u};
-    movie.lag_frames = lags;
-    movie.lag_count = 2u;
-    movie.lag_total = 2u;
+    movie->events.events = events;
+    movie->events.count = 3u;
+    lags[0] = 3u;
+    lags[1] = 9u;
+    movie->lag_frames = lags;
+    movie->lag_count = 2u;
+    movie->lag_total = 2u;
+}
+
+/* Allocates and returns the formatted events movie. The caller frees it. */
+static char *events_text(size_t *size)
+{
+    schway__movie movie;
+    schway__input_event events[3];
+    uint32_t lags[2];
+    events_movie(&movie, events, lags);
+    return schway__movie_format(&movie, size);
+}
+
+/* Allocates and returns the formatted idle movie, BIOS present and no discs. The caller frees it. */
+static char *idle_text(size_t *size)
+{
+    schway__movie movie;
+    base_movie(&movie);
+    movie.frames = 10u;
+    movie.identity.bios_present = 1;
+    return schway__movie_format(&movie, size);
+}
+
+/* Allocates and returns a formatted disc movie: one disc, no state hash. The caller frees it. */
+static char *disc_text(size_t *size)
+{
+    schway__movie movie;
+    base_movie(&movie);
+    movie.frames = 10u;
+    movie.identity.disc_count = 1u;
+    fill_digest(movie.identity.disc[0], 0x40u);
+    movie.has_state_hash = 0;
+    return schway__movie_format(&movie, size);
+}
+
+static schway__movie_status load_text(const char *text, schway__movie *movie,
+                                      schway__movie_error *error)
+{
+    if (!write_file(text, strlen(text))) {
+        return SCHWAY__MOVIE_IO;
+    }
+    return schway__movie_load(PATH, movie, error);
+}
+
+static void expect_invalid(const char *text, const char *want1, const char *want2)
+{
+    schway__movie movie;
+    schway__movie_error error;
+    schway__movie_status status = load_text(text, &movie, &error);
+    CHECK_EQ_U64(status, SCHWAY__MOVIE_INVALID);
+    if (status == SCHWAY__MOVIE_INVALID) {
+        if (want1 != NULL && strstr(error.message, want1) == NULL) {
+            fprintf(stderr, "refusal at line %u was: %s (wanted %s)\n", error.line, error.message,
+                    want1);
+        }
+        if (want1 != NULL) {
+            CHECK(strstr(error.message, want1) != NULL);
+        }
+        if (want2 != NULL) {
+            CHECK(strstr(error.message, want2) != NULL);
+        }
+    }
+}
+
+/* --- small string-surgery helpers for tampering with a valid file ------------------------- */
+
+static char *insert_at(const char *text, size_t position, const char *insert)
+{
+    size_t length = strlen(text);
+    size_t add = strlen(insert);
+    char *out = (char *)malloc(length + add + 1u);
+    if (out == NULL) {
+        return NULL;
+    }
+    memcpy(out, text, position);
+    memcpy(out + position, insert, add);
+    memcpy(out + position + add, text + position, length - position + 1u);
+    return out;
+}
+
+static char *replace_first(const char *text, const char *needle, const char *replacement)
+{
+    const char *at = strstr(text, needle);
+    if (at == NULL) {
+        return NULL;
+    }
+    size_t before = (size_t)(at - text);
+    size_t needle_length = strlen(needle);
+    size_t replacement_length = strlen(replacement);
+    size_t length = strlen(text);
+    char *out = (char *)malloc(length - needle_length + replacement_length + 1u);
+    if (out == NULL) {
+        return NULL;
+    }
+    memcpy(out, text, before);
+    memcpy(out + before, replacement, replacement_length);
+    memcpy(out + before + replacement_length, at + needle_length,
+           length - before - needle_length + 1u);
+    return out;
+}
+
+/* Removes the whole line that contains needle, including its newline. */
+static char *remove_line(const char *text, const char *needle)
+{
+    const char *at = strstr(text, needle);
+    if (at == NULL) {
+        return NULL;
+    }
+    const char *line_start = at;
+    while (line_start > text && line_start[-1] != '\n') {
+        line_start--;
+    }
+    const char *line_end = at;
+    while (*line_end != '\0' && *line_end != '\n') {
+        line_end++;
+    }
+    if (*line_end == '\n') {
+        line_end++;
+    }
+    size_t before = (size_t)(line_start - text);
+    size_t after = strlen(line_end);
+    char *out = (char *)malloc(before + after + 1u);
+    if (out == NULL) {
+        return NULL;
+    }
+    memcpy(out, text, before);
+    memcpy(out + before, line_end, after + 1u);
+    return out;
+}
+
+/* Removes from needle through the end of its line, keeping the newline. */
+static char *erase_to_line_end(const char *text, const char *needle)
+{
+    const char *at = strstr(text, needle);
+    if (at == NULL) {
+        return NULL;
+    }
+    const char *end = at;
+    while (*end != '\0' && *end != '\n') {
+        end++;
+    }
+    size_t before = (size_t)(at - text);
+    size_t after = strlen(end);
+    char *out = (char *)malloc(before + after + 1u);
+    if (out == NULL) {
+        return NULL;
+    }
+    memcpy(out, text, before);
+    memcpy(out + before, end, after + 1u);
+    return out;
+}
+
+/* Inserts text right after the first line that begins with the given prefix. */
+static char *insert_after_line(const char *text, const char *prefix, const char *insert)
+{
+    const char *at = strstr(text, prefix);
+    if (at == NULL) {
+        return NULL;
+    }
+    const char *newline = strchr(at, '\n');
+    if (newline == NULL) {
+        return NULL;
+    }
+    return insert_at(text, (size_t)(newline - text) + 1u, insert);
+}
+
+static char *append_text(const char *text, const char *suffix)
+{
+    return insert_at(text, strlen(text), suffix);
+}
+
+/* --- positive round trip ------------------------------------------------------------------ */
+
+static void round_trip(void)
+{
+    schway__movie movie;
+    schway__input_event events[3];
+    uint32_t lags[2];
+    events_movie(&movie, events, lags);
 
     size_t size = 0u;
     char *bytes = schway__movie_format(&movie, &size);
@@ -211,12 +390,8 @@ static void format_line_golden(void)
 /* An idle movie has nothing between the separator and the trailer. */
 static void idle_movie(void)
 {
-    schway__movie movie;
-    base_movie(&movie);
-    movie.frames = 5u;
-    movie.identity.bios_present = 0;
     size_t size = 0u;
-    char *bytes = schway__movie_format(&movie, &size);
+    char *bytes = idle_text(&size);
     CHECK(bytes != NULL);
     if (bytes != NULL) {
         CHECK(strstr(bytes, "---\nhash frame=") != NULL);
@@ -224,10 +399,240 @@ static void idle_movie(void)
     }
 }
 
+/* --- strict reader refusals --------------------------------------------------------------- */
+
+static void strict_refusals(void)
+{
+    size_t size = 0u;
+    char *valid = events_text(&size);
+    CHECK(valid != NULL);
+    if (valid == NULL) {
+        return;
+    }
+
+    /* A bad version: the number is expected against found. */
+    char *variant = replace_first(valid, "schway-movie 1", "schway-movie 2");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "1", "2");
+        free(variant);
+    }
+
+    /* A missing mandatory key names the key. */
+    variant = remove_line(valid, "lag total=");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "lag", NULL);
+        free(variant);
+    }
+
+    /* An unknown header key. */
+    variant = insert_after_line(valid, "schway-movie 1", "bogus x=1\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "bogus", NULL);
+        free(variant);
+    }
+
+    /* A duplicated header key. */
+    variant = insert_after_line(valid, "schway-movie 1", "frames 20 stop=frame\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "frames", NULL);
+        free(variant);
+    }
+
+    /* An unknown body keyword. */
+    variant = insert_at(valid, (size_t)(strstr(valid, "---\n") - valid) + 4u, "frobnicate 5\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "frame", NULL);
+        free(variant);
+    }
+
+    /* A record frame above the header's frames: expected against found. */
+    variant = replace_first(valid, "\n2 p1=", "\n99 p1=");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "20", "99");
+        free(variant);
+    }
+
+    /* A record frame that decreases. */
+    variant = replace_first(valid, "\n6 p1=", "\n1 p1=");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "frame", NULL);
+        free(variant);
+    }
+
+    /* Two conflicting input records at one frame. */
+    variant = insert_after_line(
+        valid, "2 p1=digital:Us:50,60,200,100 p2=.",
+        "2 p1=digital:X:128,128,128,128 p2=.\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "input record", NULL);
+        free(variant);
+    }
+
+    /* A duplicate lag marker and an out-of-range lag marker. */
+    variant = replace_first(valid, "\nlag 9\n", "\nlag 3\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "lag frame", NULL);
+        free(variant);
+    }
+    variant = replace_first(valid, "\nlag 9\n", "\nlag 99\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "20", "99");
+        free(variant);
+    }
+
+    /* A non-ASCII byte and a CR without an LF. */
+    const char bad_byte[2] = {(char)0x80, '\0'};
+    variant = insert_at(valid, (size_t)(strstr(valid, "---\n") - valid), bad_byte);
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "ASCII", NULL);
+        free(variant);
+    }
+    const char bare_cr[2] = {'\r', '\0'};
+    variant = insert_at(valid, (size_t)(strstr(valid, "---\n") - valid), bare_cr);
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "CR", NULL);
+        free(variant);
+    }
+
+    /* A trailer that lacks state= when the movie has no disc. */
+    variant = erase_to_line_end(valid, " state=");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "state", "none");
+        free(variant);
+    }
+
+    /* A byte after the trailer. */
+    variant = append_text(valid, "garbage\n");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "end of file", NULL);
+        free(variant);
+    }
+
+    free(valid);
+
+    /* A disc movie's trailer must omit state=. */
+    size_t disc_size = 0u;
+    char *disc = disc_text(&disc_size);
+    CHECK(disc != NULL);
+    if (disc != NULL) {
+        const char *trailer = strstr(disc, "\nhash frame=");
+        CHECK(trailer != NULL);
+        if (trailer != NULL) {
+            char *state_line = (char *)malloc(disc_size + 80u);
+            CHECK(state_line != NULL);
+            if (state_line != NULL) {
+                const char *newline = strchr(trailer + 1, '\n');
+                size_t at = (size_t)(newline - disc);
+                memcpy(state_line, disc, at);
+                state_line[at] = '\0';
+                strcat(state_line, " state=");
+                for (size_t i = 0u; i < 64u; i++) {
+                    strcat(state_line, "d");
+                }
+                strcat(state_line, "\n");
+                expect_invalid(state_line, "state", "none");
+                free(state_line);
+            }
+        }
+        free(disc);
+    }
+}
+
+/* --- identity check ----------------------------------------------------------------------- */
+
+static void identity_checks(void)
+{
+    size_t size = 0u;
+    char *text = idle_text(&size);
+    CHECK(text != NULL);
+    if (text == NULL) {
+        return;
+    }
+    schway__movie movie;
+    schway__movie_error error;
+    schway__movie_status status = load_text(text, &movie, &error);
+    free(text);
+    CHECK_EQ_U64(status, SCHWAY__MOVIE_OK);
+    if (status != SCHWAY__MOVIE_OK) {
+        return;
+    }
+
+    schway__movie_identity actual = movie.identity;
+    schway__movie_error check_error;
+    CHECK_EQ_U64(schway__movie_check(&movie, &actual, 21u, 22u, &check_error), SCHWAY__MOVIE_OK);
+
+    CHECK_EQ_U64(schway__movie_check(&movie, &actual, 20u, 22u, &check_error), SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "behaviour") != NULL);
+    CHECK(strstr(check_error.message, "21") != NULL);
+    CHECK(strstr(check_error.message, "20") != NULL);
+
+    CHECK_EQ_U64(schway__movie_check(&movie, &actual, 21u, 21u, &check_error), SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "state format") != NULL);
+
+    schway__movie_identity no_bios = actual;
+    no_bios.bios_present = 0;
+    CHECK_EQ_U64(schway__movie_check(&movie, &no_bios, 21u, 22u, &check_error),
+                 SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "bios sha256") != NULL);
+    CHECK(strstr(check_error.message, "none") != NULL);
+
+    schway__movie_identity wrong_bios = actual;
+    wrong_bios.bios[0] ^= 0xFFu;
+    CHECK_EQ_U64(schway__movie_check(&movie, &wrong_bios, 21u, 22u, &check_error),
+                 SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "bios sha256") != NULL);
+
+    schway__movie_identity wrong_discs = actual;
+    wrong_discs.disc_count = 1u;
+    fill_digest(wrong_discs.disc[0], 0x70u);
+    CHECK_EQ_U64(schway__movie_check(&movie, &wrong_discs, 21u, 22u, &check_error),
+                 SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "disc count") != NULL);
+
+    /* A matched disc movie, then a per-member digest mismatch. */
+    size_t disc_size = 0u;
+    char *disc = disc_text(&disc_size);
+    CHECK(disc != NULL);
+    if (disc != NULL) {
+        schway__movie disc_movie;
+        status = load_text(disc, &disc_movie, &check_error);
+        free(disc);
+        CHECK_EQ_U64(status, SCHWAY__MOVIE_OK);
+        if (status == SCHWAY__MOVIE_OK) {
+            schway__movie_identity disc_actual = disc_movie.identity;
+            CHECK_EQ_U64(schway__movie_check(&disc_movie, &disc_actual, 21u, 22u, &check_error),
+                         SCHWAY__MOVIE_OK);
+            disc_actual.disc[0][31] ^= 0xFFu;
+            CHECK_EQ_U64(schway__movie_check(&disc_movie, &disc_actual, 21u, 22u, &check_error),
+                         SCHWAY__MOVIE_INVALID);
+            CHECK(strstr(check_error.message, "disc 0 sha256") != NULL);
+            schway__movie_release(&disc_movie);
+        }
+    }
+
+    schway__movie_release(&movie);
+}
+
 int main(void)
 {
     round_trip();
     format_line_golden();
     idle_movie();
+    strict_refusals();
+    identity_checks();
     CHECK_DONE();
 }
