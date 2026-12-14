@@ -112,13 +112,15 @@ schway_warnings(schwaystation-libretro-card-test)
 add_executable(schwaystation-test-libretro-host
   ${CMAKE_CURRENT_LIST_DIR}/host.c
   ${PROJECT_SOURCE_DIR}/host/disc_probe.c
-  ${PROJECT_SOURCE_DIR}/runner/region.c)
+  ${PROJECT_SOURCE_DIR}/runner/region.c
+  ${PROJECT_SOURCE_DIR}/runner/clock.c)
 target_include_directories(schwaystation-test-libretro-host PRIVATE
   ${PROJECT_SOURCE_DIR}/libretro ${PROJECT_SOURCE_DIR}/host ${PROJECT_SOURCE_DIR}/runner)
 target_link_libraries(schwaystation-test-libretro-host PRIVATE schwaystation::schwaystation
   schwaystation-host schwaystation_disc_image ${CMAKE_DL_LIBS})
 target_compile_definitions(schwaystation-test-libretro-host PRIVATE
-  SCHWAYSTATION_CHD=$<BOOL:${SCHWAYSTATION_CHD}>)
+  SCHWAYSTATION_CHD=$<BOOL:${SCHWAYSTATION_CHD}>
+  _POSIX_C_SOURCE=200809L)
 set_target_properties(schwaystation-test-libretro-host PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 schway_warnings(schwaystation-test-libretro-host)
@@ -473,3 +475,25 @@ foreach(case apply controls state)
       $<TARGET_FILE:schwaystation-libretro-card-test> cheats-${case}
     LABELS libretro portable TIMEOUT 30)
 endforeach()
+
+# Fault prevented: a saved envelope stops continuing a run identically, a
+# repeated save differs, the serialized size changes mid-session, or a rejected
+# envelope mutates the card bytes or system RAM.
+schway_add_test(NAME libretro.state.deterministic
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> state-deterministic
+    ${PROJECT_BINARY_DIR}/fixtures/memcard_roundtrip.exe
+  LABELS libretro portable TIMEOUT 120)
+
+# Fault prevented: a valid or rejected envelope allocates inside the module
+# after content is loaded.
+schway_add_test(NAME libretro.state.no_alloc
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation-libretro-card-test> state-no-alloc
+  LABELS libretro portable TIMEOUT 120)
+
+# Fault prevented: the documented save/load cost or envelope size goes stale.
+schway_add_test(NAME libretro.state.cost
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> state-cost
+  LABELS libretro portable TIMEOUT 120)

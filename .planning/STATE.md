@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
-current_phase: 21
-current_phase_name: Hosts save, rewind and continue
+current_phase: 22
+current_phase_name: Movies record, replay and runner display
 status: planning
-stopped_at: Phase 20 complete, ready to plan Phase 21
-last_updated: "2026-12-12T15:10:03.228Z"
-last_activity: 2026-12-12
-last_activity_desc: "Phase 20 shipped as PR #61"
-state_head: 633531f7c2d90653edd97c5ef04585ab75f0cc66
+stopped_at: Phase 21 complete, ready to plan Phase 22
+last_updated: "2026-12-14T16:12:11.859Z"
+last_activity: 2026-12-14
+last_activity_desc: "Phase 21 shipped as PR #63"
+state_head: dbaf78f69f61c4db64c016a48d8911e30b292b9b
 progress:
   total_phases: 4
-  completed_phases: 1
-  total_plans: 5
-  completed_plans: 5
-  percent: 25
+  completed_phases: 2
+  total_plans: 12
+  completed_plans: 12
+  percent: 50
 ---
 
 # Project State
@@ -39,21 +39,21 @@ phase ends in one automated release.
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 20 — Deterministic save state format and visitor
+**Current focus:** Phase 21 — Hosts save, rewind and continue
 
 ## Current Position
 
-Phase: 21 — Hosts save, rewind and continue
+Phase: 22 — Movies record, replay and runner display
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-12 -- Phase 20 shipped as PR #61
+Last activity: 2026-12-14 -- Phase 21 shipped as PR #63
 
-Progress: [███░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10 in this milestone
+- Total plans completed: 24 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -62,10 +62,11 @@ Progress: [███░░░░░░░] 25%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 20. Deterministic save state format and visitor | 5 | TBD | — |
-| 21. Hosts save, rewind and continue | 0 | TBD | — |
+| 21. Hosts save, rewind and continue | 7 | 8min | — |
 | 22. Movies record, replay and runner display | 0 | TBD | — |
 | 23. BK2 and PJM import | 0 | TBD | — |
 | 20 | 5 | - | - |
+| 21 | 7 | - | - |
 
 **Recent Trend:** — (new milestone)
 
@@ -79,6 +80,13 @@ Progress: [███░░░░░░░] 25%
 | Phase 20 P03 | 7min | 3 tasks | 13 files |
 | Phase 20 P04 | 5min | 2 tasks | 3 files |
 | Phase 20 P05 | 15min | 3 tasks | 8 files |
+| Phase 21 P01 | 30min | 3 tasks | 8 files |
+| Phase 21 P03 | 13min | 2 tasks | 4 files |
+| Phase 21 P04 | 16min | 3 tasks | 7 files |
+| Phase 21 P02 | 10min | 1 tasks | 5 files |
+| Phase 21 P05 | 3min | 2 tasks | 6 files |
+| Phase 21 P06 | 96 | 3 tasks | 4 files |
+| Phase 21 P07 | 8min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -102,6 +110,20 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 20]: The embedding guide names body CRC-32 20-23 and states that a corrupted format or behaviour word reports version or behaviour, not CRC.
 - [Phase 20]: The visitor walk is documented as header-first with header.crc emitted as zero and the host recomputing it from the body.
 - [Phase 20]: DEC.62 and DEC.67 keep ordinary states free of card bytes and generations while naming the explicit SCHWAY_STATE_INCLUDE_CARDS mode.
+- [Phase 21]: The deterministic host proof feeds the reference instance the module's default two-dualshock snapshot each frame, so the serialized core bodies compare byte for byte
+- [Phase 21]: The no-allocation load proof uses only the receiving instance's counting allocator and keeps the module counters inside SCHWAYSTATION_LIBRETRO_TESTING.
+- [Phase 21]: The runner reads the saved frame only from the public visitor instance.frame and starts the continuation at that frame plus one.
+- [Phase 21]: A runner disc-backed state gets a bounded 16-sector plus boot-name identity before schway_open_disc, computed only when a state option is present.
+- [Phase 21]: The .info savestate=true and savestate_features=deterministic claim is gated by exact-value checks and mapped to libretro.cheats.state, libretro.state.deterministic and libretro.state.no_alloc before publication.
+- [Phase 21]: The Phase 21 5,500-line repository-check ceiling and -DLIMIT=5500 sync were already present at HEAD; the producer measured 5,469 lines.
+- [Phase 21]: The run-ahead check compares the enabled capture with runner frame N+1 and the disabled control with frame N, requiring distinct runner frames so the one-frame offset cannot pass vacuously.
+- [Phase 21]: The measured save/load p50 (about 26 ms each in Release) exceeds the 16.6 ms NTSC budget and is recorded as the claim rather than tuned; no timing metric enters quality.json.
+- [Phase 21]: The paused rewind screenshot probe records an exact NCI evidence gap because the pinned RetroArch 1.22.2 does not flush SCREENSHOT while the paused runloop is not iterating; plan 21-07 superseded it with a guest-counter oracle that measured a real decrease.
+- [Phase 21]: The CI workload fingerprint is copied from changed-head run 49240420552 (a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4, 3178 s inside 2249-3293 s), and the RetroArch step measured about 4m16s under its 9-minute timeout.
+- [Phase 21]: Phase 21's gate budget is enforced at its declared 5,500 lines in tests/hygiene/tests.cmake, and the exact perf and wasm bounds track the run 49238831805 producer measurements.
+- [Phase 21]: Plan 21-07 proved a paused RetroArch REWIND with the gpu_motion guest frame counter at 0x80011004 (sequence 7,21,57,60,60,59,57,56; counter A 57 to counter B 56), leaving only build/frames/rewind-proof.txt with exit 0
+- [Phase 21]: Plan 21-07 keeps REWIND-01 complete on the measured paused-rewind decrease plus the recorded save/load cost and the gating run-ahead check; the claim is not broadened to an unpaused session, a hosted rewind gate or netplay
+- [Phase 21]: docs/libretro.md now tells a player rewind needs at least eight 3,774,446-byte states (about 40 MiB) because the 20 MiB default holds about five, and that run-ahead's ~52 ms save-plus-load cost makes it a low-frame-rate option
 
 ### Pending Todos
 
@@ -122,7 +144,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T05:34:43.050Z
-Stopped at: Phase 20 complete and verified; run stopped at the ship boundary (rule 10). Next: /gsd-ship 20
+Last session: 2026-12-14T09:52:44.532Z
+Stopped at: Phase 21 complete, ready to plan Phase 22
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).

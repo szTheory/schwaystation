@@ -79,4 +79,43 @@ The payload contains the `SCHT` version 1 cheat table followed by the unchanged 
 requires the exact total and component lengths, valid reserved fields, a matching checksum, and a fully valid
 cheat table before the core state is considered. The host replaces its current cheat configuration only after
 the core accepts its state, so a rejected envelope leaves both states unchanged. Older raw core-state buffers and
-unknown envelope versions are rejected. This envelope does not change the `.info` save-state metadata claim.
+unknown envelope versions are rejected.
+
+The generated `.info` sets `savestate = "true"` and `savestate_features = "deterministic"`, gated by the registered
+`libretro.cheats.state`, `libretro.state.deterministic` and `libretro.state.no_alloc` tests. The envelope is a
+deterministic function of the core body plus the 32-byte host header and the 16,656-byte canonical cheat table.
+RetroArch derives run-ahead and netplay capability from the value, but this phase proves serialization determinism,
+not a netplay session.
+
+## Rewind and run-ahead
+
+RetroArch exposes both rewind and run-ahead from the `.info` `savestate_features = "deterministic"` claim.
+Run-ahead is proven on the real host by the gating `tests/retroarch/` check, which compares an enabled capture
+with the runner's next frame and a disabled control with the current frame. That check proves correctness and
+determinism; the measured save plus load cost of about 52 ms per presented frame makes run-ahead a
+low-frame-rate option on this producer, not a 60 fps feature.
+
+Rewind consumes the same state walk, envelope and measured save/load cost, and is supported by the
+`libretro.state.cost` p50 values and the 3,774,446-byte envelope. Rewind needs a `rewind_buffer_size` of at
+least eight states. Each state is the 3,774,446-byte envelope, so the buffer must hold at least about 30.2 MB
+(roughly 40 MiB for headroom); the 20 MiB default holds about five envelopes, fewer than eight, so at defaults
+rewind reaches back only a handful of frames.
+
+A bounded local Network Command Interface probe paused the frontend, sent `REWIND`, and read the guest frame
+counter at `0x80011004` from counter A `57` to counter B `56`, an earlier core state. The run
+`python3 -I build/ra-rewind/rewind-probe.py` recorded exit 0 on `macOS-26.6.2-arm64-arm-64bit-Mach-O` at
+`2026-12-14T09:50:59Z`. There is no hosted rewind gate, so the gating run-ahead check and the in-process
+save/load tests carry the recurring claim. The deterministic metadata value also derives netplay capability,
+but only serialization determinism is proven and no netplay session is tested.
+
+## Measured save and load cost
+
+The ordinary envelope is 3,774,446 bytes: a 32-byte host header, the 16,656-byte canonical cheat table and the
+3,757,758-byte core body. Re-measure when the state format, behaviour revision or envelope changes. On 2026-12-14,
+a Release `build/ci` build on macOS 26.6.2 arm64 (Apple M5 Pro) measured a warm p50 over 100 frames of
+`serialize_us=26168` and `unserialize_us=26506` through `retro_serialize` and `retro_unserialize`. The recorded run
+exited 0 from `build/ci/tests/schwaystation-test-libretro-host build/ci/libretro/schwaystation_libretro.dylib
+state-cost` and also printed `serialize_size=3774446`. Both p50 values exceed the 16.6 ms NTSC frame budget, so a
+save or a load costs more than one frame of host work; the producer is a documented measurement, not a CI timing
+gate. `state.bytes` (3,757,758) is the only CI-enforced half of this claim, and the cards-included size
+(+262,152 bytes) is not folded into the ordinary-state figure.

@@ -25,7 +25,7 @@ command and exit status.
 ## Phases
 
 - [x] **Phase 20: Deterministic save state format and visitor** - A fixed-size, fully validated state round-trips the whole machine, with cards outside by default and a public field walk. (completed 2026-12-12)
-- [ ] **Phase 21: Hosts save, rewind and continue** - libretro serialization, measured RetroArch rewind and run-ahead, and Playstead continuation from a saved state.
+- [x] **Phase 21: Hosts save, rewind and continue** - libretro serialization, measured RetroArch rewind and run-ahead, and Playstead continuation from a saved state. (completed 2026-12-14)
 - [ ] **Phase 22: Movies record, replay and runner display** - An own frame-exact text movie with lag frames, exact replay hashes, and emulated time and input display.
 - [ ] **Phase 23: BK2 and PJM import** - BizHawk BK2 and PSXjin PJM movies re-timed against our frame boundaries and synced.
 
@@ -69,7 +69,25 @@ command and exit status.
   3. A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost and state size are recorded as the supported claim.
   4. A player can use RetroArch's run-ahead with the core under the same measured claim, with the real-host checks kept under `tests/retroarch/` within the existing end-to-end budget.
   5. A host can qualify a session, run the initial segment and continue from a saved state through the runner, with the visible-state hash as the oracle and the save directory holding the two card files.
-**Plans**: TBD
+**Plans**: 7/7 plans complete
+**Wave 1**
+- [x] 21-01-PLAN.md — deterministic in-process proof, test skeleton and stale claim comment
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 21-03-PLAN.md — load validates without allocating
+- [x] 21-04-PLAN.md — runner save-at-frame and continuation
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 21-02-PLAN.md — deterministic .info claim, gate, docs and repository-check ceiling
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 21-05-PLAN.md — run-ahead and measured save/load cost
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 21-06-PLAN.md — rewind evidence, fingerprint and phase gate
+
+**Wave 6** *(gap closure)*
+- [x] 21-07-PLAN.md — REWIND-01 rewind evidence, status correction and docs gaps
 
 ### Phase 22: Movies record, replay and runner display
 
@@ -97,7 +115,7 @@ command and exit status.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
-| 21. Hosts save, rewind and continue | 0/TBD | Not started | - |
+| 21. Hosts save, rewind and continue | 7/7 | Complete    | 2026-12-14 |
 | 22. Movies record, replay and runner display | 0/TBD | Not started | - |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |
 

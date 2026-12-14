@@ -28,16 +28,16 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 ### libretro serialization
 
-- [ ] **SERIAL-01**: `retro_serialize`, `retro_unserialize` and `retro_serialize_size` round-trip the state with a
+- [x] **SERIAL-01**: `retro_serialize`, `retro_unserialize` and `retro_serialize_size` round-trip the state with a
   constant size for a session, and a rejected state leaves the running instance and its media unchanged.
-- [ ] **SERIAL-02**: The `.info` `deterministic` serialization claim is staged behind tests that prove byte-identical
+- [x] **SERIAL-02**: The `.info` `deterministic` serialization claim is staged behind tests that prove byte-identical
   states across the native lanes and a load path that validates without allocating.
 
 ### Rewind and run-ahead
 
-- [ ] **REWIND-01**: A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost
+- [x] **REWIND-01**: A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost
   and state size are recorded as the supported claim.
-- [ ] **REWIND-02**: A player can use RetroArch's run-ahead with the core, with the same measured claim and the
+- [x] **REWIND-02**: A player can use RetroArch's run-ahead with the core, with the same measured claim and the
   real-host checks kept under `tests/retroarch/`.
 
 ### Movies
@@ -55,8 +55,13 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 ### Playstead continuation
 
-- [ ] **CONTINUE-01**: A host can qualify a session, run the initial segment, and continue from a saved state,
+- [x] **CONTINUE-01**: A host can qualify a session, run the initial segment, and continue from a saved state,
   with the visible-state hash as the oracle and the save directory holding the two card files.
+
+The repository-check inventory (`scripts/*.sh`, `tests/cmake/*.cmake`, `.githooks/*`) is 5,460 lines at
+Phase 21 planning start. Phase 21's absolute ceiling is 5,500 lines, allowing the claim-gate and
+workflow-assertion additions, and it ratchets to the measured total at ship. Any later phase that needs a
+repository-check change declares its absolute per-phase ceiling here before Plan 1.
 
 ## Future Requirements
 
@@ -87,16 +92,16 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | STATE-04 | Phase 20 | Complete |
 | STATE-05 | Phase 20 | Complete |
 | STATE-06 | Phase 20 | Complete |
-| SERIAL-01 | Phase 21 | Pending |
-| SERIAL-02 | Phase 21 | Pending |
-| REWIND-01 | Phase 21 | Pending |
-| REWIND-02 | Phase 21 | Pending |
+| SERIAL-01 | Phase 21 | Complete |
+| SERIAL-02 | Phase 21 | Complete |
+| REWIND-01 | Phase 21 | Complete |
+| REWIND-02 | Phase 21 | Complete |
 | MOVIE-01 | Phase 22 | Pending |
 | MOVIE-02 | Phase 22 | Pending |
 | MOVIE-03 | Phase 23 | Pending |
 | MOVIE-04 | Phase 23 | Pending |
 | MOVIE-05 | Phase 22 | Pending |
-| CONTINUE-01 | Phase 21 | Pending |
+| CONTINUE-01 | Phase 21 | Complete |
 
 **Coverage:**
 - v4.0 requirements: 16 total
