@@ -1,10 +1,10 @@
 {
   "ir_per_frame": {
-    "testcard": {"floor": 1620392, "ceiling": 1620392},
-    "gpu_motion": {"floor": 138406455, "ceiling": 138406455}
+    "testcard": {"floor": 1620429, "ceiling": 1620429},
+    "gpu_motion": {"floor": 138406492, "ceiling": 138406492}
   },
   "size": {
-    "wasm": {"floor": 1013690, "ceiling": 1013690}
+    "wasm": {"floor": 1049217, "ceiling": 1049217}
   },
   "state": {
     "bytes": {"floor": 3757758, "ceiling": 3757758}
@@ -55,6 +55,8 @@
     "2026-12-14: Exact changed-head run 49238831805 measured ir_per_frame.testcard at 1620392 and ir_per_frame.gpu_motion at 138406455 Ir/frame on PR 63 head 593f594c; the same-run relative verdicts were 0 basis points, inside the unchanged 100-basis-point limit. The exact absolute bounds track those hosted producer measurements. https://github.com/szTheory/schwaystation/actions/runs/49238831805",
     "2026-12-14: Exact changed-head run 49238831805 measured size.wasm at 1013690 linked bytes on the ubuntu-26.04 WASI job after the phase 21 runner changes; the previous 1008332 bound came from run 48937087646. The exact bound tracks this hosted producer measurement. https://github.com/szTheory/schwaystation/actions/runs/49238831805",
     "2026-12-14: workload_sha256 refreshed from the changed-head pull-request run 49240420552 on PR 63 head 46ce1c2c, which includes the RetroArch run-ahead step; the printed fingerprint was a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4, the measured critical path was 3178 s inside the unchanged 2249-3293 s bound, and the RetroArch host integration step took about 4m16s under its 9-minute timeout. https://github.com/szTheory/schwaystation/actions/runs/49240420552",
-    "2026-12-14: Exact changed-head PR run 49331713573 on head d85851e0 measured the critical path at 4968 s with the same workload_sha256 a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4, so the sample is comparable to run 49240420552 and the 3293 s ceiling rejected it. The chain was changes + openbios + be32 4933 s. The identical be32 (broad) Build and test step took 37m59s in run 49240420552 and 79m13s here, while be32 (media) went the other way (52m13s to 41m9s) on unchanged code, so the qemu-user shard's host-dependent wall time, not the phase's code, produced the difference. The ceiling is raised to 5200 s to cover the measured maximum with about 5 percent headroom; the 2249 s floor stays as the truncated-run detector and the fingerprint is unchanged. Making this metric robust to that shard's variance is recorded as todo 053. https://github.com/szTheory/schwaystation/actions/runs/49331713573"
+    "2026-12-14: Exact changed-head PR run 49331713573 on head d85851e0 measured the critical path at 4968 s with the same workload_sha256 a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4, so the sample is comparable to run 49240420552 and the 3293 s ceiling rejected it. The chain was changes + openbios + be32 4933 s. The identical be32 (broad) Build and test step took 37m59s in run 49240420552 and 79m13s here, while be32 (media) went the other way (52m13s to 41m9s) on unchanged code, so the qemu-user shard's host-dependent wall time, not the phase's code, produced the difference. The ceiling is raised to 5200 s to cover the measured maximum with about 5 percent headroom; the 2249 s floor stays as the truncated-run detector and the fingerprint is unchanged. Making this metric robust to that shard's variance is recorded as todo 053. https://github.com/szTheory/schwaystation/actions/runs/49331713573",
+    "2026-12-14: Exact changed-head PR run 49405040619 on head eb708e77 measured ir_per_frame.testcard at 1620429 and ir_per_frame.gpu_motion at 138406492 Ir/frame, 37 above the phase 21 bounds in both fixtures. The same-run relative verdicts were 0 basis points against base 1620392 and 138406455, well inside the unchanged 100-basis-point limit, so the increase is the frame loop's movie lag accounting and not a regression. The exact absolute bounds track those hosted producer measurements. https://github.com/szTheory/schwaystation/actions/runs/49405040619",
+    "2026-12-14: Exact changed-head PR run 49405040619, wasm32 job, measured size.wasm at 1049217 linked bytes after the movie module, the record and replay CLI and the input display entered the runner; the previous 1013690 bound came from run 49238831805. The job linked the module successfully and failed only the size check, so the measurement is a real producer result. The exact bound tracks this hosted measurement. https://github.com/szTheory/schwaystation/actions/runs/49405040619"
   ]
 }
