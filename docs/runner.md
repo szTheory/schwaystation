@@ -751,6 +751,7 @@ run reaches the same frame-120 and state hashes as the uninterrupted baseline.
   6  fixture  the fixture reported failure: mailbox status FFh, a mailbox CRC mismatch or an exit port byte not 00h
   7  fault    the first fault stopped the run
   8  hang     --stop-on mailbox saw no done or fault status by the frame cap
+  9  movie    a movie file was rejected or a replayed run diverged
   77  unsupported  the requested media format is not supported
 ```
 
