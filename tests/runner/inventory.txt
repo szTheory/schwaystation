@@ -54,6 +54,7 @@ runner.movie.format	portable,runner
 runner.movie.identity	portable,runner
 runner.movie.record	portable,runner
 runner.movie.replay	portable,runner
+runner.movie.signal	portable,runner
 runner.movie.structure	portable,runner
 runner.native_hash	portable,runner
 runner.patch.cli	portable,runner

@@ -2729,6 +2729,48 @@ Path(sys.argv[2]).write_bytes(data)
     if(NOT rc STREQUAL "1")
       message(FATAL_ERROR "an unreadable movie path expected exit 1, got ${rc}\n${out}${err}")
     endif()
+  elseif(CASE STREQUAL "movie_signal")
+    if(NOT DEFINED HOOKED OR NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie signal case requires HOOKED, FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "[0-9a-f]" 64 digits)
+    # A runner built to raise SIGTERM inside frame 5 records the run it actually completed:
+    # the header names frame 5 and the signal stop, and the replay must reproduce all three
+    # digests. Every movie is generated here; nothing is committed.
+    set(movie "${OUT}/signal.movie")
+    execute_process(COMMAND ${EMULATOR} ${HOOKED} --exe "${FIXTURES}/gpu_motion.exe"
+        --frames 60 --record-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0")
+      message(FATAL_ERROR "the cut recording expected exit 0, got ${record_rc}\n"
+        "${record_out}${record_err}")
+    endif()
+    if(NOT EXISTS "${movie}")
+      message(FATAL_ERROR "the cut run wrote no movie file")
+    endif()
+    file(READ "${movie}" movie_text)
+    if(NOT movie_text MATCHES "frames 5 stop=signal")
+      message(FATAL_ERROR "the cut recording did not stop at frame 5 on the signal:\n${movie_text}")
+    endif()
+    if(NOT movie_text MATCHES "hash frame=${digits} audio=${digits} state=${digits}")
+      message(FATAL_ERROR "the cut recording has no complete hash trailer:\n${movie_text}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/gpu_motion.exe"
+        --replay-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0")
+      message(FATAL_ERROR "the cut replay expected exit 0, got ${replay_rc}\n"
+        "${replay_out}${replay_err}")
+    endif()
+    foreach(hash "frame 5 sha256 [0-9a-f]+" "audio sha256 [0-9a-f]+" "state sha256 [0-9a-f]+")
+      string(REGEX MATCH "${hash}" record_line "${record_out}")
+      string(REGEX MATCH "${hash}" replay_line "${replay_out}")
+      if(record_line STREQUAL "" OR NOT record_line STREQUAL replay_line)
+        message(FATAL_ERROR "the cut replay '${hash}' line '${replay_line}' differs from the "
+          "recording '${record_line}'\n${replay_out}")
+      endif()
+    endforeach()
   elseif(CASE STREQUAL "inputs_controls")
     string(REPEAT "[0-9a-f]" 64 digits)
     function(accept_input_movie name contents frames result_name)
@@ -3512,6 +3554,14 @@ set_tests_properties(runner.movie.identity PROPERTIES
 schway_add_test(NAME runner.movie.structure
   COMMAND ${runner_check} -DCASE=movie_structure -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie-structure -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a SIGTERM cut between whole frames loses the frame it completed or the
+# recording it was asked to finalise, so a truncated movie cannot replay to the same hashes.
+schway_add_test(NAME runner.movie.signal
+  COMMAND ${runner_check} -DCASE=movie_signal -DHOOKED=$<TARGET_FILE:schwaystation-test-run-stop>
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
