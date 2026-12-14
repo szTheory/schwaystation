@@ -1214,12 +1214,13 @@ static int parse_options(int argc, char **argv, options *o)
         return usage("--record-movie is unavailable with --cheat, --load-state or --patch");
     }
     /* Replay is the only input source: the movie body supplies controller and disc events, so
-       every other source of input or a state start is refused before anything loads. */
+       every other source of input, a state start, or an early mailbox stop that would skip the
+       trailer comparison is refused before anything loads. */
     if (o->replay_movie != NULL &&
         (o->inputs != NULL || o->bench || o->load_state != NULL || o->patch != NULL ||
-         o->cheat_count != 0u || o->boot_set)) {
+         o->cheat_count != 0u || o->boot_set || o->stop_mailbox)) {
         return usage("--replay-movie is unavailable with --inputs, --bench, --load-state, --patch, "
-                     "--cheat or --boot");
+                     "--cheat, --boot or --stop-on");
     }
     if (o->replay_movie != NULL && o->record_movie != NULL) {
         return usage("--replay-movie and --record-movie cannot be used together");

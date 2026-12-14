@@ -52,7 +52,7 @@ schwaystation-run --help | --version
 | `--hash-state` | After the last frame, print the SHA-256 of the saved [machine state](#frame-hash). Unavailable with `--disc`. |
 | `--inputs FILE` | Parse and apply bounded controller and disc controls at frame boundaries, then report lag frames. Give it once. See [Input scripts](#input-scripts). |
 | `--record-movie FILE` | Record this run's consumed input, identities and hashes as one version-1 movie and write it atomically. Optional with `--inputs`; an idle run is valid. Refused with `--cheat`, `--load-state` and `--patch`. Give it once. See [Movies](#movies). |
-| `--replay-movie FILE` | Replay a recorded movie as the only input source. Refused with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat` and `--boot`. The content, BIOS or disc must match the recorded identity. `--frames` is optional: absent replays the movie's own length, a smaller value replays a prefix, and a larger value is a usage error. Give it once. See [Movies](#movies). |
+| `--replay-movie FILE` | Replay a recorded movie as the only input source. Refused with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` and `--stop-on`. The content, BIOS or disc must match the recorded identity. `--frames` is optional: absent replays the movie's own length, a smaller value replays a prefix, and a larger value is a usage error. Give it once. See [Movies](#movies). |
 | `--input-display` | With a movie option, print a baseline `input` line at the first frame and then one line per change to the effective controller, lid or disc state. |
 | `--save-dir DIR` | Load and save all eight card sockets under DIR. The directory must exist; missing card files start as formatted blank cards. Give it once. See [Memory cards](#runner-memory-cards). |
 | `--memcard-names MODE` | Use `basename` (default) or opt into `serial` naming to select the basename used for all eight card socket paths. Serial naming resolves the title serial from an executable or the first disc member. Give it once. |
@@ -77,7 +77,8 @@ a usage error and nothing runs; that includes a file name that does not follow `
 without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, a state option without
 `--save-dir`, both state options together, `--load-state` without an explicit `--frames` or with `--bench`, a state frame
 above `--frames`, `--record-movie` or `--replay-movie` twice, `--record-movie` and `--replay-movie` together,
-`--replay-movie` with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat` or `--boot`, an explicit
+`--replay-movie` with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` or
+`--stop-on`, an explicit
 `--machine`, `--region` or multitap setting that disagrees with the movie's recorded profile, a `--frames` above
 the movie's own count, and any option this release does not have.
 
