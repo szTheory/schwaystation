@@ -54,8 +54,12 @@ media took 52m13s, so media was the longer lane.
 
 ## Binding
 
-Bind this to the first phase that already changes CI test topology or the BE32 shard, so the hosted
-before/after run is not a separate ship. Do not change it as bookkeeping during an unrelated ship.
+The owner asked on 2026-12-14 for the cheap CI wins to be taken as soon as they can be, rather than waiting for
+a phase that happens to touch CI topology. So this lands as its own small ship immediately after the current
+phase's release, before the next phase starts — not folded into an unrelated phase, and not deferred to a phase
+that may be months away. It carries its own hosted before/after run and its own `quality.json` floor evidence.
+
+Do not fold it into an unrelated phase as bookkeeping: the before/after measurement has to be attributable.
 
 ## See also
 
