@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
-current_phase: 21
-current_phase_name: Hosts save, rewind and continue
-status: verifying
-stopped_at: Completed 21-07-PLAN.md
-last_updated: "2026-12-14T09:53:00.011Z"
+current_phase: 22
+current_phase_name: Movies record, replay and runner display
+status: planning
+stopped_at: Phase 21 complete, ready to plan Phase 22
+last_updated: "2026-12-14T09:55:26.615Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 21 execution started
-state_head: 4e6a5a672ab737ad2ab5a0cf1098f66c07ed90bd
+last_activity_desc: Phase 21 complete, transitioned to Phase 22
+state_head: 1861485a7b7a8c5240e6880191f236dd65984bac
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 12
   completed_plans: 12
-  percent: 25
+  percent: 50
 ---
 
 # Project State
@@ -43,17 +43,17 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 21 (Hosts save, rewind and continue) — EXECUTING
-Plan: 7 of 7
-Status: All plans complete — ready for re-verification
-Last activity: 2026-12-14 — Phase 21 gap closure complete
+Phase: 22 — Movies record, replay and runner display
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-14 — Phase 21 complete, transitioned to Phase 22
 
-Progress: [███░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12 in this milestone
+- Total plans completed: 24 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -66,6 +66,7 @@ Progress: [███░░░░░░░] 25%
 | 22. Movies record, replay and runner display | 0 | TBD | — |
 | 23. BK2 and PJM import | 0 | TBD | — |
 | 20 | 5 | - | - |
+| 21 | 7 | - | - |
 
 **Recent Trend:** — (new milestone)
 
@@ -144,6 +145,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-14T09:52:44.532Z
-Stopped at: Completed 21-07-PLAN.md
+Stopped at: Phase 21 complete, ready to plan Phase 22
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
