@@ -42,6 +42,25 @@ playing, motion looked smooth and sound seemed acceptable. No FPS measurement an
 4. **No existing coverage.** There is no PAL geometry, interlace-presentation or FMV-audio test, and no todo
    covers these symptoms.
 
+## Measured with the synthetic OpenBIOS fixture (2026-12-14)
+
+`build/ci/schwaystation-run --region {pal,ntsc-u} --bios build/ci-local-4/openbios/openbios.bin
+--frames N --png N:build/pal-probe/…`, exit 0 for every capture. Scanout sizes:
+
+| Frame | PAL | NTSC-U |
+| --- | --- | --- |
+| 20 | 256x240 | 256x240 |
+| 60 | 640x239 | — |
+| 100 | 640x239 | 640x239 |
+| 200 | 640x239 | — |
+
+Two conclusions. The display area does change size mid-boot (256x240 at the logo, 640x239 at the shell) and the
+frontend is told only after the first frame that differs, exactly as finding 2 says. But 239 lines is not a PAL
+defect: NTSC gives the same 640x239, so it comes from the OpenBIOS shell's own display area. OpenBIOS therefore
+cannot reproduce the owner's report — its PAL and NTSC boots are geometrically identical — and the retail BIOS
+and disc are required to measure the real display area. The interlace-presentation finding stays untested until
+a fixture sets a 480-line interlaced area and updates one field per frame.
+
 ## Measurement plan (automation first)
 
 - Reproduce without a Deck: run the same PAL CHD through `schwaystation-run` with `--png` at several frames
