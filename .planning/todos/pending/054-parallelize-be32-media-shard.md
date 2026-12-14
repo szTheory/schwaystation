@@ -1,7 +1,7 @@
 ---
 title: "Let the two be32 media tests run concurrently"
 status: pending
-priority: P2
+priority: P1
 resolves_phase: 21
 source: "Phase 21 ship, run 49331713573 be32 job logs"
 created: 2026-12-14
@@ -17,7 +17,13 @@ of `libretro.input.movies`, without losing the timing capture that motivated it.
 
 The two-lane BE32 split (todo 052) moved `libretro.host` and `libretro.input.movies` into the media shard. In
 run 49331713573 the shard ran them back to back: `libretro.host` 1212.11 s, then `libretro.input.movies`
-1041.42 s, for a CTest total of 2253.61 s inside a 40m35s job. The reason is one line,
+1041.42 s, for a CTest total of 2253.61 s inside a 40m35s job.
+
+A second sample confirms it on run 49240420552: `libretro.host` 1559.04 s then `libretro.input.movies`
+1344.25 s, summing to 2903.29 s against a 2903.37 s CTest total, so the two tests ran strictly sequentially and
+the property costs the full second test. That same run shows the build is not a factor: the whole `Build and test`
+step ran 08:05:45 to 08:42:44 and the 388-target cross build finished at 08:06:11, leaving 26 s of build before
+2193 s of tests on the broad shard. The BE32 critical path is entirely test execution. The reason is one line,
 `tests/libretro/tests.cmake:444`: `set_tests_properties(libretro.input.movies PROPERTIES RUN_SERIAL TRUE)`,
 whose comment says it was serialized "to capture a full host timing" after runs 43271212007 and 43292417084 hit
 an old bound. Nothing in the repository consumes that timing today; `libretro.state.cost` is the current
@@ -41,9 +47,19 @@ media took 52m13s, so media was the longer lane.
   other 700 tests.
 - One hosted changed-head run measures the media job before and after; the workload fingerprint is refreshed
   from that run because `tests/libretro/tests.cmake` is in the projection.
-- The `ci.critical_path_s` floor is checked against the new, shorter DAG before the change is kept.
+- The `ci.critical_path_s` floor is checked against the new, shorter DAG before the change is kept. This is not
+  a formality: with media at about 26 min the critical path becomes `broad` at about 37 min, and
+  `changes 7 + openbios 38 + broad 2220 + hash-equality 9 + ci-required 3` is about 2277 s against a 2249 s
+  floor. A fast `broad` run can dip under it, so the floor needs a measured lower value rather than a guess.
 
 ## Binding
 
 Bind this to the first phase that already changes CI test topology or the BE32 shard, so the hosted
 before/after run is not a separate ship. Do not change it as bookkeeping during an unrelated ship.
+
+## See also
+
+- Todo 056 (rebalance the shards) depends on this landing first; together they take the run from about 50 to
+  about 28 minutes.
+- Todo 053 (critical-path variance) should follow both, since this change moves which shard is the long pole.
+- The measured profile this rests on is in `.planning/AUTONOMOUS.md`, "Measured CI profile, 2026-12-14".

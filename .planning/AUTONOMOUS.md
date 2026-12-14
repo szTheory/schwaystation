@@ -57,6 +57,36 @@ job only when the changed files cannot affect it, trim matrix legs only when req
 and tune timeouts from measured runs. Never trade away check quality, required cases or coverage. Apply a safe
 fix within the current step; record larger work as one todo tied to the phase that first needs it (rule 7).
 
+### Measured CI profile, 2026-12-14
+
+Re-measure before acting; these are the numbers the current bounds were set from. Sources: runs 49240420552,
+49366385522 and 49365940624 (successful), and 49405040619 (failed on build, not timing).
+
+- The critical path is `changes → openbios → be32 → hash-equality → ci-required`, about 50 minutes, and `be32`
+  is 100 percent of it in all three successful runs. Every other job has 15 or more minutes of slack: the six
+  build legs, `asan` (20-24 min), `wasm32` (8 min) and `perf` are parallel and off the path. Speeding them buys
+  cost, not wall clock.
+- Inside `be32` the build is not the cost. The 388-target cross build finished in 26 seconds; the tests take the
+  rest. Build caching, ccache and artifact reuse are not levers here.
+- `be32 (broad)` ran 727 tests in 2193 s. `be32 (media)` ran 2 tests in 2903 s, which is `libretro.host`
+  1559.04 s plus `libretro.input.movies` 1344.25 s back to back, so the stale `RUN_SERIAL` at
+  `tests/libretro/tests.cmake:444` costs the full 1344 s of a four-vCPU runner running half idle.
+- Shard variance is large: across the three runs `broad` measured 36, 36 and 72 minutes while `media` measured
+  38, 38 and 52. Any claim about a be32 change needs at least two hosted samples.
+
+Ranked work, cheapest first:
+
+1. Todo 054 — remove the stale `RUN_SERIAL`. One line, about 12 minutes off every run (roughly 24 percent).
+   After it, `media` is about 26 minutes and `broad` at about 37 becomes the critical path.
+2. Todo 056 — rebalance the shards. Once 054 lands, `media` holds only 2 of 4 vCPUs for 26 minutes, so moving
+   tests out of `broad` uses idle capacity at no extra runner cost. Balanced, the run is about 28 minutes.
+3. Todo 053 — make `ci.critical_path_s` robust to the shard variance so a real regression is still visible.
+4. Nightly `fuzz` costs about 15 minutes on every code pull-request push (ten libFuzzer targets at 60 s) and
+   gates nothing. Shorten it on pull requests or route it by which parser changed; cost only, no wall clock.
+
+Land 054 and 056 as their own ships with a hosted before/after measurement, never folded into an unrelated
+phase. Both change the CI projection, so refresh the `workload_sha256` fingerprint from the measuring run.
+
 ## Current authorization and boundaries
 
 On 2026-11-27, after Phase 17 planning and independent review, the owner instructed Codex to follow the
