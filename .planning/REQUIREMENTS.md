@@ -35,9 +35,9 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 ### Rewind and run-ahead
 
-- [ ] **REWIND-01**: A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost
+- [x] **REWIND-01**: A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost
   and state size are recorded as the supported claim.
-- [ ] **REWIND-02**: A player can use RetroArch's run-ahead with the core, with the same measured claim and the
+- [x] **REWIND-02**: A player can use RetroArch's run-ahead with the core, with the same measured claim and the
   real-host checks kept under `tests/retroarch/`.
 
 ### Movies
@@ -94,8 +94,8 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | STATE-06 | Phase 20 | Complete |
 | SERIAL-01 | Phase 21 | Complete |
 | SERIAL-02 | Phase 21 | Complete |
-| REWIND-01 | Phase 21 | Pending |
-| REWIND-02 | Phase 21 | Pending |
+| REWIND-01 | Phase 21 | Complete |
+| REWIND-02 | Phase 21 | Complete |
 | MOVIE-01 | Phase 22 | Pending |
 | MOVIE-02 | Phase 22 | Pending |
 | MOVIE-03 | Phase 23 | Pending |
