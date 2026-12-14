@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 21
 current_phase_name: Hosts save, rewind and continue
 status: verifying
-stopped_at: Completed 21-06-PLAN.md
-last_updated: "2026-12-14T09:00:24.318Z"
+stopped_at: Completed 21-07-PLAN.md
+last_updated: "2026-12-14T09:53:00.011Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 21 execution started
-state_head: 4a3d0389866debbe3dc13ea98a9294938c832a16
+state_head: 4e6a5a672ab737ad2ab5a0cf1098f66c07ed90bd
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 11
-  completed_plans: 11
+  total_plans: 12
+  completed_plans: 12
   percent: 25
 ---
 
@@ -44,16 +44,16 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 21 (Hosts save, rewind and continue) — EXECUTING
-Plan: 6 of 6
-Status: Phase complete — ready for verification
-Last activity: 2026-12-14 — Phase 21 execution started
+Plan: 7 of 7
+Status: All plans complete — ready for re-verification
+Last activity: 2026-12-14 — Phase 21 gap closure complete
 
 Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10 in this milestone
+- Total plans completed: 12 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -62,7 +62,7 @@ Progress: [███░░░░░░░] 25%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 20. Deterministic save state format and visitor | 5 | TBD | — |
-| 21. Hosts save, rewind and continue | 0 | TBD | — |
+| 21. Hosts save, rewind and continue | 7 | 8min | — |
 | 22. Movies record, replay and runner display | 0 | TBD | — |
 | 23. BK2 and PJM import | 0 | TBD | — |
 | 20 | 5 | - | - |
@@ -85,6 +85,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 21 P02 | 10min | 1 tasks | 5 files |
 | Phase 21 P05 | 3min | 2 tasks | 6 files |
 | Phase 21 P06 | 96 | 3 tasks | 4 files |
+| Phase 21 P07 | 8min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -116,9 +117,12 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 21]: The Phase 21 5,500-line repository-check ceiling and -DLIMIT=5500 sync were already present at HEAD; the producer measured 5,469 lines.
 - [Phase 21]: The run-ahead check compares the enabled capture with runner frame N+1 and the disabled control with frame N, requiring distinct runner frames so the one-frame offset cannot pass vacuously.
 - [Phase 21]: The measured save/load p50 (about 26 ms each in Release) exceeds the 16.6 ms NTSC budget and is recorded as the claim rather than tuned; no timing metric enters quality.json.
-- [Phase 21]: The paused rewind screenshot probe records an exact NCI evidence gap because the pinned RetroArch 1.22.2 does not flush SCREENSHOT while the paused runloop is not iterating; no second harness is added.
+- [Phase 21]: The paused rewind screenshot probe records an exact NCI evidence gap because the pinned RetroArch 1.22.2 does not flush SCREENSHOT while the paused runloop is not iterating; plan 21-07 superseded it with a guest-counter oracle that measured a real decrease.
 - [Phase 21]: The CI workload fingerprint is copied from changed-head run 49240420552 (a6a4e57ff1887272d7aa3ec93b6896a417d29fe956e71ee9a33d043e87bde5f4, 3178 s inside 2249-3293 s), and the RetroArch step measured about 4m16s under its 9-minute timeout.
 - [Phase 21]: Phase 21's gate budget is enforced at its declared 5,500 lines in tests/hygiene/tests.cmake, and the exact perf and wasm bounds track the run 49238831805 producer measurements.
+- [Phase 21]: Plan 21-07 proved a paused RetroArch REWIND with the gpu_motion guest frame counter at 0x80011004 (sequence 7,21,57,60,60,59,57,56; counter A 57 to counter B 56), leaving only build/frames/rewind-proof.txt with exit 0
+- [Phase 21]: Plan 21-07 keeps REWIND-01 complete on the measured paused-rewind decrease plus the recorded save/load cost and the gating run-ahead check; the claim is not broadened to an unpaused session, a hosted rewind gate or netplay
+- [Phase 21]: docs/libretro.md now tells a player rewind needs at least eight 3,774,446-byte states (about 40 MiB) because the 20 MiB default holds about five, and that run-ahead's ~52 ms save-plus-load cost makes it a low-frame-rate option
 
 ### Pending Todos
 
@@ -139,7 +143,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T09:00:24.272Z
-Stopped at: Completed 21-06-PLAN.md
+Last session: 2026-12-14T09:52:44.532Z
+Stopped at: Completed 21-07-PLAN.md
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
