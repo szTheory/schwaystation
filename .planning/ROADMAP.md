@@ -111,7 +111,7 @@ command and exit status.
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
-| 21. Hosts save, rewind and continue | 0/5 | Planning | - |
+| 21. Hosts save, rewind and continue | 0/6 | Planning | - |
 | 22. Movies record, replay and runner display | 0/TBD | Not started | - |
 | 23. BK2 and PJM import | 0/TBD | Not started | - |
 
