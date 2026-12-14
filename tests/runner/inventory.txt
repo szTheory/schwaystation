@@ -19,6 +19,7 @@ runner.cheats.hash	portable,runner
 runner.cheats.memory_read	portable,runner
 runner.cheats.order	portable,runner
 runner.cheats.parser	portable,runner
+runner.continue	portable,runner
 runner.disc.api	portable,runner
 runner.disc.api.chd	portable,runner
 runner.disc.chd	portable,runner

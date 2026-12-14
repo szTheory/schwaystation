@@ -2799,6 +2799,16 @@ schway_add_test(NAME runner.cards.multitap
     -DCASE=cards_multitap -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)
 
+# Fault prevented: saving at frame N and loading that state does not continue
+# the run to the same visible frame and state hashes, or the card files drift.
+schway_add_test(NAME runner.continue
+  COMMAND ${runner_check} -DCASE=continue
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-continue
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
 # Fault prevented: a runner that exits 0 after failing to write a file, or
 # calls a failure a usage error.
 set(runner_failure_cmd ${runner_cmd} --frames 1 --png "1:${PROJECT_BINARY_DIR}/tests/missing/x.png")
