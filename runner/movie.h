@@ -82,6 +82,9 @@ schway__movie_status schway__movie_check(const schway__movie *movie,
                                          const schway__movie_identity *actual,
                                          uint32_t behaviour_revision, uint32_t state_format,
                                          schway__movie_error *error);
+/* Copies a stop token into the movie's fixed field, truncating to it and always terminating. The
+   token is informational: the strict reader accepts any value the frame count permits. */
+void schway__movie_set_stop(schway__movie *movie, const char *stop);
 /* Frees the body events and the lag array exactly once and leaves the struct zeroed. */
 void schway__movie_release(schway__movie *movie);
 /* Formats the whole file as an allocated byte buffer plus its length, or NULL on overflow. The
@@ -92,8 +95,10 @@ char *schway__movie_format(const schway__movie *movie, size_t *size);
    own frame-rate rational. Integer-only: the microseconds truncate once before the split. Returns
    the length, or 0 when fps_num is zero or the value overflows the fixed width. */
 size_t schway__movie_time(char out[13], uint64_t frame_index, uint32_t fps_num, uint32_t fps_den);
-/* Formats "p1=<port> p2=<port>" in the input-script shape (glyph order, axes reordered). Returns
-   the length without the NUL, or 0 when capacity is too small. */
-size_t schway__movie_input_line(char out[256], size_t capacity, const schway_input *snapshot);
+/* Formats "p1=<port> p2=<port>" in the input-script shape (glyph order, axes reordered) into a
+   caller-supplied buffer of capacity bytes. Returns the length without the NUL, or 0 when capacity
+   is too small. The capacity is a parameter, so the parameter is declared as a pointer: an array
+   bound here would tell the compiler the callee writes that many bytes whatever the caller passes. */
+size_t schway__movie_input_line(char *out, size_t capacity, const schway_input *snapshot);
 
 #endif /* SCHWAYSTATION_RUNNER_MOVIE_H */

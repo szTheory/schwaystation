@@ -364,8 +364,7 @@ static int header_line(schway__movie *movie, uint32_t *seen, uint32_t *disc_line
             return 0;
         }
         movie->frames = frames_value;
-        strncpy(movie->stop, stop + 5, sizeof movie->stop - 1u);
-        movie->stop[sizeof movie->stop - 1u] = '\0';
+        schway__movie_set_stop(movie, stop + 5);
         *seen |= SEEN_FRAMES;
         return 1;
     }
@@ -985,6 +984,21 @@ schway__movie_status schway__movie_check(const schway__movie *movie,
     return SCHWAY__MOVIE_OK;
 }
 
+void schway__movie_set_stop(schway__movie *movie, const char *stop)
+{
+    if (movie == NULL) {
+        return;
+    }
+    size_t length = 0u;
+    if (stop != NULL) {
+        while (stop[length] != '\0' && length + 1u < SCHWAY__MOVIE_STOP_MAX) {
+            length++;
+        }
+        memcpy(movie->stop, stop, length);
+    }
+    movie->stop[length] = '\0';
+}
+
 void schway__movie_release(schway__movie *movie)
 {
     if (movie == NULL) {
@@ -1206,7 +1220,7 @@ static size_t movie_format_port(char *out, size_t capacity, const schway_input *
     return used + (size_t)n;
 }
 
-size_t schway__movie_input_line(char out[256], size_t capacity, const schway_input *snapshot)
+size_t schway__movie_input_line(char *out, size_t capacity, const schway_input *snapshot)
 {
     if (out == NULL || snapshot == NULL || capacity == 0u) {
         return 0u;

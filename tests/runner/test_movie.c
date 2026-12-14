@@ -332,6 +332,21 @@ static void input_line_format(void)
 
 /* --- positive round trip ------------------------------------------------------------------ */
 
+/* The stop token is informational and lives in a fixed field: a longer token truncates to the
+   field and stays terminated, so no caller can overrun it. */
+static void stop_token_truncation(void)
+{
+    schway__movie movie;
+    memset(&movie, 0, sizeof movie);
+    schway__movie_set_stop(&movie, "frame");
+    CHECK(strcmp(movie.stop, "frame") == 0);
+    schway__movie_set_stop(&movie, "0123456789abcdefghij");
+    CHECK_EQ_U64(strlen(movie.stop), SCHWAY__MOVIE_STOP_MAX - 1u);
+    CHECK(strcmp(movie.stop, "0123456789abcde") == 0);
+    schway__movie_set_stop(&movie, NULL);
+    CHECK(strcmp(movie.stop, "") == 0);
+}
+
 static void round_trip(void)
 {
     schway__movie movie;
@@ -805,6 +820,7 @@ int main(void)
 {
     time_format();
     input_line_format();
+    stop_token_truncation();
     round_trip();
     format_line_golden();
     idle_movie();

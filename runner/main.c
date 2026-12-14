@@ -2055,8 +2055,7 @@ static int runner_record_movie(schway *inst, const options *opt, schway__movie *
                                const char *audio_hex, int status)
 {
     movie->frames = ran;
-    strncpy(movie->stop, stop, sizeof movie->stop - 1u);
-    movie->stop[sizeof movie->stop - 1u] = '\0';
+    schway__movie_set_stop(movie, stop);
     movie->lag_total = lag_total;
     movie->has_state_hash = movie->identity.disc_count == 0u ? 1 : 0;
     memcpy(movie->hash_audio, audio_hex, SCHWAY__MOVIE_HEX_BYTES);
