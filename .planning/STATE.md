@@ -6,10 +6,10 @@ current_phase: 22
 current_phase_name: Movies record, replay and runner display
 status: planning
 stopped_at: Phase 21 complete, ready to plan Phase 22
-last_updated: "2026-12-14T16:12:11.859Z"
+last_updated: "2026-12-14T20:12:01.749Z"
 last_activity: 2026-12-14
-last_activity_desc: "Phase 21 shipped as PR #63"
-state_head: dbaf78f69f61c4db64c016a48d8911e30b292b9b
+last_activity_desc: "Phase 22 planned: 6 plans across 6 waves"
+state_head: d5870b84a07ddd115273f0477dc9180cf5c49ecd
 progress:
   total_phases: 4
   completed_phases: 2
@@ -46,7 +46,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Phase: 22 — Movies record, replay and runner display
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-14 -- Phase 21 shipped as PR #63
+Last activity: 2026-12-14 -- Phase 22 planned: 6 plans across 6 waves
 
 Progress: [█████░░░░░] 50%
 
