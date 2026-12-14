@@ -69,7 +69,7 @@ command and exit status.
   3. A player can use RetroArch's rewind with the core, and the measured per-frame save/load cost and state size are recorded as the supported claim.
   4. A player can use RetroArch's run-ahead with the core under the same measured claim, with the real-host checks kept under `tests/retroarch/` within the existing end-to-end budget.
   5. A host can qualify a session, run the initial segment and continue from a saved state through the runner, with the visible-state hash as the oracle and the save directory holding the two card files.
-**Plans**: 6/6 plans executed
+**Plans**: 7 plans (6 executed, 1 gap closure)
 **Wave 1**
 - [x] 21-01-PLAN.md — deterministic in-process proof, test skeleton and stale claim comment
 
@@ -85,6 +85,9 @@ command and exit status.
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 21-06-PLAN.md — rewind evidence, fingerprint and phase gate
+
+**Wave 6** *(gap closure)*
+- [ ] 21-07-PLAN.md — REWIND-01 rewind evidence, status correction and docs gaps
 
 ### Phase 22: Movies record, replay and runner display
 
