@@ -372,6 +372,9 @@ Use session `Region (reload content)`, restore `auto`, and leave app config unto
 check macOS F1/Fn before changing bindings. Use the [local driver](runner.md#local-compatibility-library) for
 asset scans; never read `.env.local`.
 
+`tests/retroarch/` gates run-ahead on the real host, and `libretro.state.cost` is the one-shot measured producer
+behind the documented save and load cost.
+
 ### Libretro movie frame canaries
 
 `libretro.input.movies` runs four input variants under both controller layouts for 300 frames each. The reference

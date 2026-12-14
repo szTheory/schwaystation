@@ -43,6 +43,7 @@
 #include "region.h"
 #include "xrgb8888.h"
 #include "../../src/state.h"
+#include "../../runner/clock.h"
 
 #ifndef SCHWAYSTATION_CHD
 #define SCHWAYSTATION_CHD 0
@@ -8288,6 +8289,86 @@ cleanup:
     return check_failures != 0 ? 1 : 0;
 }
 
+static int compare_u64_ascending(const void *left, const void *right)
+{
+    const uint64_t a = *(const uint64_t *)left;
+    const uint64_t b = *(const uint64_t *)right;
+    return (a > b) - (a < b);
+}
+
+/* Times the exact envelope path a frontend calls and prints its size and warm
+   p50 serialize/unserialize costs. The envelope is 3,774,446 bytes: a 32-byte
+   host header, the 16,656-byte canonical cheat table and the 3,757,758-byte
+   core body (docs/libretro.md). The assertion is the exact size and positive
+   timings; there is no microsecond ceiling. */
+static int test_state_cost(void)
+{
+    enum { SAMPLE_COUNT = 100 };
+    const size_t expected_size = (size_t)LR_TEST_STATE_HEADER_SIZE +
+                                 (size_t)LR_TEST_STATE_CHEAT_SIZE + (size_t)3757758u;
+    const size_t p50_index = (SAMPLE_COUNT + 1u) / 2u - 1u;
+    uint64_t serialize_ns[SAMPLE_COUNT];
+    uint64_t unserialize_ns[SAMPLE_COUNT];
+    unsigned char *state = NULL;
+    size_t size = 0u;
+    int measured = 1;
+    int loaded = p_load_game(NULL) ? 1 : 0;
+
+    CHECK(loaded);
+    if (!loaded) goto cleanup;
+    run_one();
+    size = p_serialize_size();
+    CHECK_EQ_U64(size, expected_size);
+    if (size != expected_size) {
+        measured = 0;
+        goto cleanup;
+    }
+    state = (unsigned char *)malloc(size);
+    CHECK(state != NULL);
+    if (state == NULL) {
+        measured = 0;
+        goto cleanup;
+    }
+
+    for (unsigned iteration = 0u; iteration < SAMPLE_COUNT; iteration++) {
+        uint64_t begin;
+        uint64_t end;
+        run_one();
+        begin = schway__clock_ns();
+        if (!p_serialize(state, size)) {
+            fprintf(stderr, "state cost: serialize failed at sample %u\n", iteration);
+            measured = 0;
+            break;
+        }
+        end = schway__clock_ns();
+        serialize_ns[iteration] = end >= begin ? end - begin : 0u;
+        begin = schway__clock_ns();
+        if (!p_unserialize(state, size)) {
+            fprintf(stderr, "state cost: unserialize failed at sample %u\n", iteration);
+            measured = 0;
+            break;
+        }
+        end = schway__clock_ns();
+        unserialize_ns[iteration] = end >= begin ? end - begin : 0u;
+    }
+    if (!measured) goto cleanup;
+
+    qsort(serialize_ns, SAMPLE_COUNT, sizeof serialize_ns[0], compare_u64_ascending);
+    qsort(unserialize_ns, SAMPLE_COUNT, sizeof unserialize_ns[0], compare_u64_ascending);
+    CHECK(serialize_ns[p50_index] >= 1000u);
+    CHECK(unserialize_ns[p50_index] >= 1000u);
+    printf("serialize_size=%lu\n", (unsigned long)size);
+    printf("serialize_us=%llu\n", (unsigned long long)(serialize_ns[p50_index] / 1000u));
+    printf("unserialize_us=%llu\n", (unsigned long long)(unserialize_ns[p50_index] / 1000u));
+
+cleanup:
+    free(state);
+    if (loaded) p_unload_game();
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     struct retro_system_info sys;
@@ -8338,6 +8419,7 @@ int main(int argc, char **argv)
     int cheats_state_mode = argc == 3 && strcmp(argv[2], "cheats-state") == 0;
     int state_deterministic_mode = argc == 4 && strcmp(argv[2], "state-deterministic") == 0;
     int state_no_alloc_mode = argc == 3 && strcmp(argv[2], "state-no-alloc") == 0;
+    int state_cost_mode = argc == 3 && strcmp(argv[2], "state-cost") == 0;
     int lifecycle_mode = argc == 5 && strcmp(argv[2], "content-lifecycle") == 0;
     int card_persistence_mode = argc == 5 && strcmp(argv[2], "card-persistence") == 0;
     int card_controls_mode = argc == 5 && strcmp(argv[2], "card-controls") == 0;
@@ -8356,7 +8438,7 @@ int main(int argc, char **argv)
          !card_controls_mode && !cards_multitap_mode && !memory_aliases_mode && !memory_boundaries_mode &&
          !rumble_guest_mode && !rumble_controls_mode &&
          !cheats_apply_mode && !cheats_controls_mode && !cheats_state_mode &&
-         !state_deterministic_mode && !state_no_alloc_mode &&
+         !state_deterministic_mode && !state_no_alloc_mode && !state_cost_mode &&
          (argc != 3 || (strcmp(argv[2], "ntsc-u") != 0 && strcmp(argv[2], "pal") != 0))) ||
         (audio_mode && (!valid_audio_region(argv[3]) || argv[4][0] == '\0' ||
                         argv[5][0] == '\0')) ||
@@ -8405,7 +8487,7 @@ int main(int argc, char **argv)
                 "video-geometry <exe> | video-geometry-edges <exe> | input-movies <exe> | "
                 "input-controls <exe> | rumble-guest <exe> | rumble-controls <exe> | "
                 "cheats-apply | cheats-controls | state-deterministic <exe> | "
-                "state-no-alloc\n");
+                "state-no-alloc | state-cost\n");
         return 2;
     }
     content_test = audio_mode || disc_audio_mode || content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
@@ -8673,6 +8755,10 @@ int main(int argc, char **argv)
 
     if (state_no_alloc_mode) {
         return test_state_no_alloc();
+    }
+
+    if (state_cost_mode) {
+        return test_state_cost();
     }
 
     if (audio_mode) {

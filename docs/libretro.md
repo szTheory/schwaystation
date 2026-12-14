@@ -86,3 +86,15 @@ The generated `.info` sets `savestate = "true"` and `savestate_features = "deter
 deterministic function of the core body plus the 32-byte host header and the 16,656-byte canonical cheat table.
 RetroArch derives run-ahead and netplay capability from the value, but this phase proves serialization determinism,
 not a netplay session.
+
+## Measured save and load cost
+
+The ordinary envelope is 3,774,446 bytes: a 32-byte host header, the 16,656-byte canonical cheat table and the
+3,757,758-byte core body. Re-measure when the state format, behaviour revision or envelope changes. On 2026-12-14,
+a Release `build/ci` build on macOS 26.6.2 arm64 (Apple M5 Pro) measured a warm p50 over 100 frames of
+`serialize_us=26168` and `unserialize_us=26506` through `retro_serialize` and `retro_unserialize`. The recorded run
+exited 0 from `build/ci/tests/schwaystation-test-libretro-host build/ci/libretro/schwaystation_libretro.dylib
+state-cost` and also printed `serialize_size=3774446`. Both p50 values exceed the 16.6 ms NTSC frame budget, so a
+save or a load costs more than one frame of host work; the producer is a documented measurement, not a CI timing
+gate. `state.bytes` (3,757,758) is the only CI-enforced half of this claim, and the cards-included size
+(+262,152 bytes) is not folded into the ordinary-state figure.
