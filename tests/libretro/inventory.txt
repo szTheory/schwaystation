@@ -35,6 +35,9 @@ libretro.memory.boundaries	libretro,portable
 libretro.options.profile	libretro,portable
 libretro.rumble.controls	libretro,portable
 libretro.rumble.guest	libretro,portable
+libretro.state.cost	libretro,portable
+libretro.state.deterministic	libretro,portable
+libretro.state.no_alloc	libretro,portable
 libretro.vendored	libretro,portable
 libretro.vendored.self_test	libretro,portable
 libretro.video.geometry	libretro,portable

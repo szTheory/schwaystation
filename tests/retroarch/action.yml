@@ -213,3 +213,14 @@ runs:
           sips -s format bmp "$f.png" --out "$f.bmp" > /dev/null
         done
         python3 ../../tests/retroarch/verify.py compare disc-runner.bmp disc.bmp 16 16
+    - name: RetroArch runs ahead with deterministic save states
+      shell: bash
+      run: >-
+        cmake -DRETROARCH=build/RetroArch.app/Contents/MacOS/RetroArch
+        -DCORE=build/libretro/cores/schwaystation_libretro.dylib -DINFO=build/libretro/info/schwaystation_libretro.info
+        -DTEMPLATE=tests/retroarch/test.cfg.in "-DRA_DIR=$PWD/build/ra-run-ahead"
+        "-DSHOT=$PWD/build/frames/run-ahead"
+        -DPROBE_CONTENT=build/ci/fixtures/gpu_motion.exe
+        -DMODE=run-ahead -DFRAMES=60
+        -DVERIFY=tests/retroarch/verify.py -DRUNNER=build/runner/bin/schwaystation-run
+        -P tests/retroarch/run_retroarch.cmake

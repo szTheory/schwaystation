@@ -794,6 +794,13 @@ schway_host_card_status schway_host_card_save_atomic(const char *path, const voi
                                             SCHWAY__HOST_CARD_FAILURE_NONE);
 }
 
+schway_host_card_status schway_host_file_save_atomic(const char *path, const void *bytes,
+                                                      size_t size)
+{
+    return schway__host_cards_publish_atomic(path, bytes, size,
+                                             SCHWAY__HOST_CARD_FAILURE_NONE);
+}
+
 schway_host_card_status schway_host_card_export_atomic(const char *path, const void *bytes,
                                                         size_t size,
                                                         schway_host_card_format format)

@@ -43,6 +43,7 @@
 #include "region.h"
 #include "xrgb8888.h"
 #include "../../src/state.h"
+#include "../../runner/clock.h"
 
 #ifndef SCHWAYSTATION_CHD
 #define SCHWAYSTATION_CHD 0
@@ -154,6 +155,8 @@ static int(RETRO_CALLCONV *p_test_gun_input)(unsigned, schway_gun_input *);
 static int(RETRO_CALLCONV *p_test_gun_sensor)(unsigned, unsigned *, unsigned *);
 static int(RETRO_CALLCONV *p_test_fill_gun_frame)(void);
 static int(RETRO_CALLCONV *p_test_diagnostics_mode)(unsigned);
+static void (RETRO_CALLCONV *p_test_alloc_reset)(void);
+static void (RETRO_CALLCONV *p_test_alloc_counts)(uint32_t *, uint32_t *);
 
 enum {
     DIAGNOSTICS_NORMAL = 0u,
@@ -438,6 +441,8 @@ static void resolve_all(int inspect_card2)
         RESOLVE(p_test_gun_input, "schway__libretro_test_gun_input");
         RESOLVE(p_test_gun_sensor, "schway__libretro_test_gun_sensor");
         RESOLVE(p_test_fill_gun_frame, "schway__libretro_test_fill_gun_frame");
+        RESOLVE(p_test_alloc_reset, "schway__libretro_test_alloc_reset");
+        RESOLVE(p_test_alloc_counts, "schway__libretro_test_alloc_counts");
     }
     void *diagnostics = module_sym("schway__libretro_test_diagnostics_mode");
     if (diagnostics != NULL) {
@@ -8074,6 +8079,296 @@ cleanup:
     return check_failures != 0 ? 1 : 0;
 }
 
+/* Mirrors the two default dualshock controllers the module reports each frame,
+   so a reference instance runs the same input into the same state bytes. */
+static void set_reference_default_input(schway *ref)
+{
+    schway_input snapshot;
+    memset(&snapshot, 0, sizeof snapshot);
+    snapshot.size = (uint32_t)sizeof snapshot;
+    for (unsigned port = 0u; port < 2u; port++) {
+        for (unsigned axis = 0u; axis < 4u; axis++) {
+            snapshot.axes[port][axis] = 128u;
+            snapshot.controllers[port][0].axes[axis] = 128u;
+        }
+        snapshot.device[port] = SCHWAY_INPUT_DEVICE_DUALSHOCK;
+        snapshot.controllers[port][0].device = SCHWAY_INPUT_DEVICE_DUALSHOCK;
+    }
+    CHECK_EQ_U64(schway_set_input(ref, &snapshot), SCHWAY_STATUS_OK);
+}
+
+/* Saves and reloads the envelope every frame beside a reference instance,
+   requires repeated saves and constant size, then proves a rejected envelope
+   leaves card bytes and system RAM unchanged. */
+static int test_state_deterministic(const char *card_exe, unsigned lo)
+{
+    const size_t system_ram_size = 2u * 1024u * 1024u;
+    const size_t card_size = 131072u;
+    schway *reference = NULL;
+    unsigned char *reference_state = NULL;
+    size_t core_size = 0u;
+    size_t first_size = 0u;
+    int loaded = p_load_game(NULL) ? 1 : 0;
+
+    CHECK(loaded);
+    if (!loaded) goto cleanup;
+    reference = ref_create(SCHWAY_REGION_NTSC_U);
+    CHECK(reference != NULL);
+    if (reference == NULL) goto cleanup;
+    core_size = schway_state_size(reference);
+    CHECK(core_size != 0u);
+    if (core_size == 0u) goto cleanup;
+    reference_state = (unsigned char *)malloc(core_size);
+    CHECK(reference_state != NULL);
+    if (reference_state == NULL) goto cleanup;
+
+    for (unsigned session_frame = 0u; session_frame < 30u; session_frame++) {
+        unsigned char *state = NULL;
+        unsigned char *repeat = NULL;
+        size_t size = 0u, repeat_size = 0u;
+        const uint8_t *core;
+
+        set_reference_default_input(reference);
+        step(reference, "deterministic frame", lo);
+        if (check_failures != 0) break;
+
+        state = save_libretro_state(&size);
+        CHECK(state != NULL);
+        if (state == NULL) break;
+        if (first_size == 0u) first_size = size;
+        CHECK_EQ_U64(size, first_size);
+        CHECK_EQ_U64(p_serialize_size(), first_size);
+
+        core = libretro_state_core_payload(state, size, core_size);
+        CHECK(core != NULL);
+        CHECK_EQ_U64(schway_save_state(reference, reference_state, core_size), SCHWAY_STATUS_OK);
+        if (core != NULL && memcmp(core, reference_state, core_size) != 0) {
+            size_t offset = 0u;
+            while (offset < core_size && core[offset] == reference_state[offset]) offset++;
+            fprintf(stderr,
+                    "deterministic frame %u: envelope body differs from the reference at byte %lu "
+                    "(%02X != %02X)\n",
+                    session_frame, (unsigned long)offset, core[offset], reference_state[offset]);
+            check_failures++;
+        }
+
+        repeat = save_libretro_state(&repeat_size);
+        CHECK(repeat != NULL);
+        if (repeat != NULL) {
+            CHECK_EQ_U64(repeat_size, size);
+            CHECK(repeat_size == size && memcmp(repeat, state, size) == 0);
+        }
+
+        CHECK_EQ_U64(p_unserialize(state, size), true);
+        CHECK(libretro_state_matches(state, size));
+
+        free(state);
+        free(repeat);
+    }
+    if (check_failures != 0) goto cleanup;
+
+    free(reference_state);
+    reference_state = NULL;
+    schway_destroy(reference);
+    reference = NULL;
+    p_unload_game();
+    loaded = 0;
+
+    {
+        struct retro_game_info game;
+        unsigned char *baseline = NULL, *damaged = NULL;
+        unsigned char *card_baseline = NULL, *ram_baseline = NULL;
+        unsigned char *card_after = NULL, *ram_after = NULL, *fresh = NULL;
+        const void *card = NULL, *ram = NULL;
+        size_t baseline_size = 0u, fresh_size = 0u;
+
+        memset(&game, 0, sizeof game);
+        game.path = card_exe;
+        loaded = p_load_game(&game) ? 1 : 0;
+        CHECK(loaded);
+        if (!loaded) goto cleanup;
+        for (unsigned card_frame = 0u; card_frame < 5u; card_frame++) run_one();
+
+        card_baseline = (unsigned char *)malloc(card_size);
+        ram_baseline = (unsigned char *)malloc(system_ram_size);
+        CHECK(card_baseline != NULL && ram_baseline != NULL);
+        if (card_baseline == NULL || ram_baseline == NULL) goto phase_b_cleanup;
+        card = p_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+        ram = p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(card != NULL && ram != NULL);
+        if (card == NULL || ram == NULL) goto phase_b_cleanup;
+        memcpy(card_baseline, card, card_size);
+        memcpy(ram_baseline, ram, system_ram_size);
+
+        baseline = save_libretro_state(&baseline_size);
+        CHECK(baseline != NULL);
+        if (baseline == NULL) goto phase_b_cleanup;
+        damaged = (unsigned char *)malloc(baseline_size);
+        CHECK(damaged != NULL);
+        if (damaged == NULL) goto phase_b_cleanup;
+        memcpy(damaged, baseline, baseline_size);
+        damaged[LR_TEST_STATE_CHECKSUM_OFFSET] ^= 1u;
+        CHECK_EQ_U64(p_unserialize(damaged, baseline_size), false);
+
+        card_after = (unsigned char *)malloc(card_size);
+        ram_after = (unsigned char *)malloc(system_ram_size);
+        CHECK(card_after != NULL && ram_after != NULL);
+        if (card_after == NULL || ram_after == NULL) goto phase_b_cleanup;
+        card = p_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+        ram = p_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        CHECK(card != NULL && ram != NULL);
+        if (card == NULL || ram == NULL) goto phase_b_cleanup;
+        memcpy(card_after, card, card_size);
+        memcpy(ram_after, ram, system_ram_size);
+        CHECK(memcmp(card_after, card_baseline, card_size) == 0);
+        CHECK(memcmp(ram_after, ram_baseline, system_ram_size) == 0);
+
+        fresh = save_libretro_state(&fresh_size);
+        CHECK(fresh != NULL);
+        if (fresh != NULL) {
+            CHECK_EQ_U64(fresh_size, baseline_size);
+            CHECK(fresh_size == baseline_size && memcmp(fresh, baseline, baseline_size) == 0);
+        }
+
+    phase_b_cleanup:
+        free(baseline);
+        free(damaged);
+        free(card_baseline);
+        free(ram_baseline);
+        free(card_after);
+        free(ram_after);
+        free(fresh);
+    }
+
+cleanup:
+    free(reference_state);
+    if (reference != NULL) schway_destroy(reference);
+    if (loaded) p_unload_game();
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
+/* A valid envelope and a rejected one both leave the module's test-only
+   allocation counters at zero, because the load validates every field before
+   applying any byte and allocates nothing on either path. */
+static int test_state_no_alloc(void)
+{
+    unsigned char *state = NULL;
+    size_t state_size = 0u;
+    uint32_t allocs = 1u, frees = 1u;
+    int loaded = p_load_game(NULL) ? 1 : 0;
+
+    CHECK(loaded);
+    if (!loaded) goto cleanup;
+    CHECK(p_test_alloc_reset != NULL && p_test_alloc_counts != NULL);
+    if (p_test_alloc_reset == NULL || p_test_alloc_counts == NULL) goto cleanup;
+    run_one();
+    state = save_libretro_state(&state_size);
+    CHECK(state != NULL);
+    if (state == NULL) goto cleanup;
+
+    p_test_alloc_reset();
+    CHECK_EQ_U64(p_unserialize(state, state_size), true);
+    p_test_alloc_counts(&allocs, &frees);
+    CHECK_EQ_U64(allocs, 0u);
+    CHECK_EQ_U64(frees, 0u);
+
+    p_test_alloc_reset();
+    state[LR_TEST_STATE_CHECKSUM_OFFSET] ^= 1u;
+    CHECK_EQ_U64(p_unserialize(state, state_size), false);
+    p_test_alloc_counts(&allocs, &frees);
+    CHECK_EQ_U64(allocs, 0u);
+    CHECK_EQ_U64(frees, 0u);
+
+cleanup:
+    free(state);
+    if (loaded) p_unload_game();
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
+static int compare_u64_ascending(const void *left, const void *right)
+{
+    const uint64_t a = *(const uint64_t *)left;
+    const uint64_t b = *(const uint64_t *)right;
+    return (a > b) - (a < b);
+}
+
+/* Times the exact envelope path a frontend calls and prints its size and warm
+   p50 serialize/unserialize costs. The envelope is 3,774,446 bytes: a 32-byte
+   host header, the 16,656-byte canonical cheat table and the 3,757,758-byte
+   core body (docs/libretro.md). The assertion is the exact size and positive
+   timings; there is no microsecond ceiling. */
+static int test_state_cost(void)
+{
+    enum { SAMPLE_COUNT = 100 };
+    const size_t expected_size = (size_t)LR_TEST_STATE_HEADER_SIZE +
+                                 (size_t)LR_TEST_STATE_CHEAT_SIZE + (size_t)3757758u;
+    const size_t p50_index = (SAMPLE_COUNT + 1u) / 2u - 1u;
+    uint64_t serialize_ns[SAMPLE_COUNT];
+    uint64_t unserialize_ns[SAMPLE_COUNT];
+    unsigned char *state = NULL;
+    size_t size = 0u;
+    int measured = 1;
+    int loaded = p_load_game(NULL) ? 1 : 0;
+
+    CHECK(loaded);
+    if (!loaded) goto cleanup;
+    run_one();
+    size = p_serialize_size();
+    CHECK_EQ_U64(size, expected_size);
+    if (size != expected_size) {
+        measured = 0;
+        goto cleanup;
+    }
+    state = (unsigned char *)malloc(size);
+    CHECK(state != NULL);
+    if (state == NULL) {
+        measured = 0;
+        goto cleanup;
+    }
+
+    for (unsigned iteration = 0u; iteration < SAMPLE_COUNT; iteration++) {
+        uint64_t begin;
+        uint64_t end;
+        run_one();
+        begin = schway__clock_ns();
+        if (!p_serialize(state, size)) {
+            fprintf(stderr, "state cost: serialize failed at sample %u\n", iteration);
+            measured = 0;
+            break;
+        }
+        end = schway__clock_ns();
+        serialize_ns[iteration] = end >= begin ? end - begin : 0u;
+        begin = schway__clock_ns();
+        if (!p_unserialize(state, size)) {
+            fprintf(stderr, "state cost: unserialize failed at sample %u\n", iteration);
+            measured = 0;
+            break;
+        }
+        end = schway__clock_ns();
+        unserialize_ns[iteration] = end >= begin ? end - begin : 0u;
+    }
+    if (!measured) goto cleanup;
+
+    qsort(serialize_ns, SAMPLE_COUNT, sizeof serialize_ns[0], compare_u64_ascending);
+    qsort(unserialize_ns, SAMPLE_COUNT, sizeof unserialize_ns[0], compare_u64_ascending);
+    CHECK(serialize_ns[p50_index] >= 1000u);
+    CHECK(unserialize_ns[p50_index] >= 1000u);
+    printf("serialize_size=%lu\n", (unsigned long)size);
+    printf("serialize_us=%llu\n", (unsigned long long)(serialize_ns[p50_index] / 1000u));
+    printf("unserialize_us=%llu\n", (unsigned long long)(unserialize_ns[p50_index] / 1000u));
+
+cleanup:
+    free(state);
+    if (loaded) p_unload_game();
+    p_deinit();
+    module_close();
+    return check_failures != 0 ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
     struct retro_system_info sys;
@@ -8122,6 +8417,9 @@ int main(int argc, char **argv)
     int cheats_apply_mode = argc == 3 && strcmp(argv[2], "cheats-apply") == 0;
     int cheats_controls_mode = argc == 3 && strcmp(argv[2], "cheats-controls") == 0;
     int cheats_state_mode = argc == 3 && strcmp(argv[2], "cheats-state") == 0;
+    int state_deterministic_mode = argc == 4 && strcmp(argv[2], "state-deterministic") == 0;
+    int state_no_alloc_mode = argc == 3 && strcmp(argv[2], "state-no-alloc") == 0;
+    int state_cost_mode = argc == 3 && strcmp(argv[2], "state-cost") == 0;
     int lifecycle_mode = argc == 5 && strcmp(argv[2], "content-lifecycle") == 0;
     int card_persistence_mode = argc == 5 && strcmp(argv[2], "card-persistence") == 0;
     int card_controls_mode = argc == 5 && strcmp(argv[2], "card-controls") == 0;
@@ -8140,6 +8438,7 @@ int main(int argc, char **argv)
          !card_controls_mode && !cards_multitap_mode && !memory_aliases_mode && !memory_boundaries_mode &&
          !rumble_guest_mode && !rumble_controls_mode &&
          !cheats_apply_mode && !cheats_controls_mode && !cheats_state_mode &&
+         !state_deterministic_mode && !state_no_alloc_mode && !state_cost_mode &&
          (argc != 3 || (strcmp(argv[2], "ntsc-u") != 0 && strcmp(argv[2], "pal") != 0))) ||
         (audio_mode && (!valid_audio_region(argv[3]) || argv[4][0] == '\0' ||
                         argv[5][0] == '\0')) ||
@@ -8147,7 +8446,8 @@ int main(int argc, char **argv)
                              argv[5][0] == '\0' || argv[6][0] == '\0')) ||
         ((content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || video_geometry_mode || video_edges_mode || lifecycle_mode ||
           input_movies_mode || input_controls_mode || rumble_guest_mode || rumble_controls_mode ||
-          card_persistence_mode || card_controls_mode || cards_multitap_mode) &&
+          card_persistence_mode || card_controls_mode || cards_multitap_mode ||
+          state_deterministic_mode) &&
          argv[3][0] == '\0') ||
         (content_chd_mode && (argv[4][0] == '\0' || argv[5][0] == '\0' ||
                               argv[6][0] == '\0' || argv[7][0] == '\0' ||
@@ -8186,12 +8486,13 @@ int main(int argc, char **argv)
                 "card-controls <exe> <save-dir> | cards-multitap <save-dir> | memory-aliases | memory-boundaries | "
                 "video-geometry <exe> | video-geometry-edges <exe> | input-movies <exe> | "
                 "input-controls <exe> | rumble-guest <exe> | rumble-controls <exe> | "
-                "cheats-apply | cheats-controls\n");
+                "cheats-apply | cheats-controls | state-deterministic <exe> | "
+                "state-no-alloc | state-cost\n");
         return 2;
     }
     content_test = audio_mode || disc_audio_mode || content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
                    input_controls_mode || lifecycle_mode || card_persistence_mode ||
-                   card_controls_mode;
+                   card_controls_mode || state_deterministic_mode;
     rumble_available = rumble_guest_mode || rumble_controls_mode;
     pal = audio_mode || disc_audio_mode
               ? selected_audio_region == SCHWAY_REGION_PAL
@@ -8218,6 +8519,7 @@ int main(int argc, char **argv)
                         input_lightgun_mode || input_pointer_mode || input_gun_unavailable_mode ||
                         cards_multitap_mode || cheats_apply_mode || cheats_controls_mode;
     inspect_card2 = inspect_card2 || cheats_state_mode || diagnostics_mode;
+    inspect_card2 = inspect_card2 || state_no_alloc_mode;
     resolve_all(inspect_card2);
     if (missing != NULL) {
         fprintf(stderr, "missing entry point %s\n", missing);
@@ -8234,7 +8536,9 @@ int main(int argc, char **argv)
          module_sym("schway__libretro_test_poll_bytes") != NULL ||
          module_sym("schway__libretro_test_gun_input") != NULL ||
          module_sym("schway__libretro_test_gun_sensor") != NULL ||
-         module_sym("schway__libretro_test_fill_gun_frame") != NULL)) {
+         module_sym("schway__libretro_test_fill_gun_frame") != NULL ||
+         module_sym("schway__libretro_test_alloc_reset") != NULL ||
+         module_sym("schway__libretro_test_alloc_counts") != NULL)) {
         fprintf(stderr, "production libretro module exports card test accessors\n");
         module_close();
         return 1;
@@ -8443,6 +8747,18 @@ int main(int argc, char **argv)
 
     if (cheats_state_mode) {
         return test_cheats_state();
+    }
+
+    if (state_deterministic_mode) {
+        return test_state_deterministic(argv[3], lo);
+    }
+
+    if (state_no_alloc_mode) {
+        return test_state_no_alloc();
+    }
+
+    if (state_cost_mode) {
+        return test_state_cost();
     }
 
     if (audio_mode) {

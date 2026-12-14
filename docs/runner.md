@@ -14,8 +14,8 @@ test card, described in
 ## Synopsis
 
 ```text
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE]
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N] [--tty]
                   [--patch FILE [--patch-source-sha256 HEX]]
@@ -56,6 +56,8 @@ schwaystation-run --help | --version
 | `--serial SERIAL` | Keep this literal, validated card basename with `--memcard-names serial`. It overrides serial extraction and content hashing. |
 | `--cheat CODE` | Add one enabled GameShark entry. Repeat up to 32 times; entries run in command-line order at the start of each frame. Invalid or unsupported text rejects the invocation before the run starts. See [GameShark cheats](cheats.md). |
 | `--png N:FILE` | After frame N, write its picture to FILE as a PNG. N is from 1 to the frame count. Give it once. |
+| `--state-at-frame N:FILE` | After frame N completes, write one ordinary [save state](#saving-and-continuing-a-session) to FILE. Needs `--save-dir`; mutually exclusive with `--load-state`. Give it once. |
+| `--load-state FILE` | Load one ordinary save state before frame 1 and continue after the frame it holds. Needs an explicit `--frames N` and `--save-dir`; refused with `--bench`, `--probe` or `--state-at-frame`. Give it once. |
 | `--probe FILE` | Print PS-EXE or disc metadata as `key=value` lines, and exit. See [Probe](#probe). Give it once. |
 | `--metadata-ledger CSV` and `--metadata-dat DAT` | Supply both bounded lookup files to `--probe`; identity is shown only after an exact DAT and passing-ledger match. |
 | `--machine BOARD` | Select `pu7`, `pu8-early`, `pu8-late`, `pu18`, `pu20`, `pu22`, `pu23`, `pm41` or `pm41-2`, independently of region and title serial. Without this option the core's PU-18 default applies. |
@@ -69,7 +71,9 @@ a usage error and nothing runs; that includes a file name that does not follow `
 `--bios`, `--disc`, `--exe` or `--patch` twice, either patch option without its required companion, `--patch` without `--disc`, `--patch` with `--bench` or `--probe`, `--hash-audio` twice, `--bios` together with `--exe`, `--disc` without `--bios`, `--boot` without both `--bios` and `--disc`, `--exe` with `--probe`, `--tty` without `--exe` or
 `--bios`, `--stop-on` without `--exe` or `--disc`, `--trace` without `--exe` or an explicitly frame-bounded BIOS-disc run, `--no-stop-on-fault` without `--exe`, `--stop-on` with anything but `mailbox`,
 `--trace` with anything but `first-fault`, `iohist` or `iohist-cumulative`, `--hash-state` with `--disc`, `--serial` without serial naming, serial naming
-without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, and any option
+without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, a state option without
+`--save-dir`, both state options together, `--load-state` without an explicit `--frames` or with `--bench`, a state frame
+above `--frames`, and any option
 this release does not have.
 
 With `--region auto`, the runner uses a recognized disc serial first, then the disc's sector-4 licence text, then the
@@ -713,6 +717,28 @@ SIGINT (Ctrl+C) or SIGTERM ends the run after the frame in progress. That frame'
 `--hash` and `--hash-audio` report the last frame and PCM samples that ran, and `--bench` reports the frames that ran. The exit status is 0. A
 signal that was already ignored when the runner started, as under `nohup`, stays ignored.
 
+## Saving and continuing a session
+
+A session can be split at a frame boundary and resumed from the state written there. Run the baseline, run
+the initial segment, then continue from its state and compare the visible frame and state hashes:
+
+```text
+schwaystation-run --exe game.exe --frames 120 --hash --hash-state --save-dir saves
+schwaystation-run --exe game.exe --frames 60 --state-at-frame 60:saves/state.bin --save-dir saves
+schwaystation-run --exe game.exe --frames 120 --load-state saves/state.bin --hash --hash-state --save-dir saves
+```
+
+`--state-at-frame N:FILE` writes one ordinary state after frame N completes, through a temporary file that is
+flushed and renamed, so a signal never leaves a partial state. A run that ends before frame N writes no state
+and is not an error. `--load-state FILE` loads one ordinary state before frame 1 and starts running at the frame
+after the one it holds, with absolute frame numbering; the first continued frame is therefore the initial
+segment's next frame. Both options need `--save-dir`, and `--load-state` needs an explicit `--frames` and refuses
+`--bench`.
+
+The state excludes memory-card bytes, so the cards keep persisting through the save directory as the content
+basename's `.srm` and `.1.mcr` files (see [saves.md](saves.md)). With the same content and cards, the continued
+run reaches the same frame-120 and state hashes as the uninterrupted baseline.
+
 ## Exit status
 
 `schwaystation-run --help` prints this table:
@@ -721,6 +747,7 @@ signal that was already ignored when the runner started, as under `nohup`, stays
   0  done     every frame ran, or SIGINT or SIGTERM ended the run after a whole frame
   1  failure  a file or card could not be read or written, a PS-EXE is invalid, memory ran out or the core failed
   2  usage    the command line is invalid, so nothing ran
+  5  state    a state file was rejected or exceeds 4,194,304 bytes
   6  fixture  the fixture reported failure: mailbox status FFh, a mailbox CRC mismatch or an exit port byte not 00h
   7  fault    the first fault stopped the run
   8  hang     --stop-on mailbox saw no done or fault status by the frame cap

@@ -12,6 +12,7 @@
 #include "internal.h"
 #include "state.h"
 #include "state_diagnostic.h"
+#include "../alloc.h"
 #include "../check.h"
 
 #define MAX_FIELDS 1024u
@@ -733,6 +734,95 @@ static void test_stable_bytes(void)
     CHECK(state_bytes_hash(good, n) != early_hash);
     schway_destroy(repeat);
     schway_destroy(early);
+}
+
+/* A load validates every header and body field before applying any byte, so a
+   counting allocator observes no allocation or free on the valid path or any
+   refused one. */
+static void expect_no_load_allocation(const char *what, const alloc_counts *counts,
+                                      const alloc_counts *baseline)
+{
+    if (counts->allocs != baseline->allocs || counts->frees != baseline->frees ||
+        counts->alloc_bytes != baseline->alloc_bytes ||
+        counts->free_bytes != baseline->free_bytes) {
+        fprintf(stderr,
+                "%s: the load path allocated (allocs %u->%u, frees %u->%u, "
+                "bytes %lu->%lu, freed %lu->%lu)\n",
+                what, (unsigned)baseline->allocs, (unsigned)counts->allocs,
+                (unsigned)baseline->frees, (unsigned)counts->frees,
+                (unsigned long)baseline->alloc_bytes, (unsigned long)counts->alloc_bytes,
+                (unsigned long)baseline->free_bytes, (unsigned long)counts->free_bytes);
+        check_failures++;
+    }
+}
+
+static void test_load_no_alloc(void)
+{
+    alloc_counts counts;
+    schway_config cfg = alloc_config(&counts);
+    schway *src = make(SCHWAY_REGION_NTSC_U);
+    run_to(src, 60u);
+    size_t n = save(src, good);
+
+    schway *target = NULL;
+    CHECK_EQ_U64(schway_create(&cfg, &target), SCHWAY_STATUS_OK);
+    if (target == NULL) {
+        exit(1);
+    }
+    schway_profile profile;
+    memset(&profile, 0, sizeof profile);
+    profile.size = (uint32_t)sizeof profile;
+    profile.region = SCHWAY_REGION_NTSC_U;
+    CHECK_EQ_U64(schway_set_profile(target, &profile), SCHWAY_STATUS_OK);
+    run_to(target, 5u);
+
+    alloc_counts baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, good, n), SCHWAY_STATUS_OK);
+    expect_no_load_allocation("valid state", &counts, &baseline);
+
+    memcpy(bad, good, n);
+    bad[3] ^= 0x01u;
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_ERR_STATE_MAGIC);
+    expect_no_load_allocation("magic", &counts, &baseline);
+
+    memcpy(bad, good, n);
+    bad[H_FORMAT] ^= 0x02u;
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_ERR_STATE_VERSION);
+    expect_no_load_allocation("format", &counts, &baseline);
+
+    memcpy(bad, good, n);
+    put_le(bad + H_BEHAVIOUR, 20u, 4u);
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_ERR_STATE_BEHAVIOUR);
+    expect_no_load_allocation("behaviour", &counts, &baseline);
+
+    memcpy(bad, good, n);
+    bad[H_TOTAL] ^= 0x01u;
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_ERR_STATE_FIELD);
+    expect_no_load_allocation("total size", &counts, &baseline);
+
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, good, n - 1u), SCHWAY_STATUS_ERR_STATE_FIELD);
+    expect_no_load_allocation("one byte short", &counts, &baseline);
+
+    memcpy(bad, good, n);
+    bad[n - 1u] ^= 0x10u;
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_ERR_STATE_CRC);
+    expect_no_load_allocation("body CRC", &counts, &baseline);
+
+    memcpy(bad, good, n);
+    put_le(bad + offset_of(src, "instance.region"), SCHWAY_REGION_PAL, 4u);
+    reseal(bad, n);
+    baseline = counts;
+    CHECK_EQ_U64(schway_load_state(target, bad, n), SCHWAY_STATUS_ERR_STATE_FIELD);
+    expect_no_load_allocation("resealed other region", &counts, &baseline);
+
+    schway_destroy(target);
+    schway_destroy(src);
 }
 
 /* A cross-board load restores fixed board identity but keeps serialized
@@ -2646,6 +2736,7 @@ static const struct {
     {"state.cpu_fields", test_cpu_fields},
     {"state.device_fields", test_device_fields},
     {"state.fork_no_content", test_fork_no_content},
+    {"state.load_no_alloc", test_load_no_alloc},
     {"state.profile", test_profile},
     {"profile.fast_boot", test_fast_boot_profile},
     {"state.record_sweep", test_record_sweep},

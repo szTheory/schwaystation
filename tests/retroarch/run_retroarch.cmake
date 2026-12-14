@@ -114,6 +114,118 @@ file(MAKE_DIRECTORY "${shot_dir}")
 if(NOT "${PROBE_CONTENT}" STREQUAL "" AND NOT EXISTS "${PROBE_CONTENT}")
   message(FATAL_ERROR "run_retroarch: PROBE_CONTENT does not exist")
 endif()
+if(MODE STREQUAL "run-ahead")
+  # A run-ahead capture at frontend frame N shows the guest's frame N+1, so the
+  # enabled capture must equal the runner's frame N+1 while the disabled control
+  # equals frame N and cannot match N+1. Both logs must lack the frontend's
+  # "Run-Ahead" warning, which appears when the core's states are not
+  # deterministic.
+  foreach(var PROBE_CONTENT VERIFY RUNNER)
+    if("${${var}}" STREQUAL "")
+      message(FATAL_ERROR "run_retroarch: MODE=run-ahead requires -D${var}")
+    endif()
+  endforeach()
+  if(NOT FRAMES STREQUAL "60")
+    message(FATAL_ERROR "run_retroarch: MODE=run-ahead requires FRAMES=60")
+  endif()
+  foreach(path PROBE_CONTENT VERIFY RUNNER)
+    if(NOT EXISTS "${${path}}")
+      message(FATAL_ERROR "run_retroarch: ${path} does not exist: ${${path}}")
+    endif()
+  endforeach()
+  function(schway__run_ahead_bmp png bmp label)
+    execute_process(COMMAND sips --deleteColorManagementProperties "${png}"
+      RESULT_VARIABLE metadata_result OUTPUT_VARIABLE metadata_output ERROR_VARIABLE metadata_error)
+    if(NOT metadata_result STREQUAL "0")
+      message(FATAL_ERROR "sips could not normalize ${label} metadata (${metadata_result}): ${metadata_output}${metadata_error}")
+    endif()
+    execute_process(COMMAND sips -s format bmp "${png}" --out "${bmp}"
+      RESULT_VARIABLE bmp_result OUTPUT_VARIABLE bmp_output ERROR_VARIABLE bmp_error)
+    if(NOT bmp_result STREQUAL "0" OR NOT EXISTS "${bmp}")
+      file(REMOVE "${bmp}")
+      message(FATAL_ERROR "sips could not convert ${label} (${bmp_result}): ${bmp_output}${bmp_error}")
+    endif()
+  endfunction()
+
+  file(READ "${RA_DIR}/test.cfg" base_config)
+  file(WRITE "${RA_DIR}/test-enabled.cfg" "${base_config}
+run_ahead_enabled = \"true\"
+run_ahead_frames = \"1\"
+run_ahead_secondary_instance = \"false\"
+")
+  file(WRITE "${RA_DIR}/test-disabled.cfg" "${base_config}
+run_ahead_enabled = \"false\"
+")
+
+  set(enabled_png "${SHOT}.enabled.png")
+  set(disabled_png "${SHOT}.disabled.png")
+  file(REMOVE "${enabled_png}" "${disabled_png}")
+  foreach(label enabled disabled)
+    execute_process(
+      COMMAND "${CMAKE_COMMAND}" -E env "HOME=${RA_DIR}/home" "CFFIXED_USER_HOME=${RA_DIR}/home"
+        "${RETROARCH}" --verbose --config "${RA_DIR}/test-${label}.cfg" -L "${CORE}"
+        "--max-frames=59" --max-frames-ss "--max-frames-ss-path=${${label}_png}" "${PROBE_CONTENT}"
+      RESULT_VARIABLE run_result OUTPUT_VARIABLE run_output ERROR_VARIABLE run_error TIMEOUT 50)
+    string(APPEND run_output "${run_error}")
+    if(run_output MATCHES "\\[Run-Ahead\\]")
+      message(FATAL_ERROR "RetroArch logged a Run-Ahead warning with the deterministic core during the ${label} run: ${run_output}")
+    endif()
+    string(SUBSTRING "${run_output}" 0 8192 run_output)
+    file(WRITE "${RA_DIR}/run-ahead-${label}.log" "${run_output}")
+    if(NOT run_result STREQUAL "0" OR NOT EXISTS "${${label}_png}")
+      message(FATAL_ERROR "RetroArch run-ahead ${label} run failed (${run_result}) or wrote no screenshot: ${run_output}")
+    endif()
+  endforeach()
+
+  set(runner59_png "${RA_DIR}/runner59.png")
+  set(runner60_png "${RA_DIR}/runner60.png")
+  file(REMOVE "${runner59_png}" "${runner60_png}")
+  execute_process(COMMAND "${RUNNER}" --exe "${PROBE_CONTENT}" --frames 59
+      --png "59:${runner59_png}"
+    RESULT_VARIABLE runner59_result OUTPUT_VARIABLE runner59_output ERROR_VARIABLE runner59_error TIMEOUT 50)
+  if(NOT runner59_result STREQUAL "0" OR NOT EXISTS "${runner59_png}")
+    message(FATAL_ERROR "Runner could not capture frame 59 (${runner59_result}): ${runner59_output}${runner59_error}")
+  endif()
+  execute_process(COMMAND "${RUNNER}" --exe "${PROBE_CONTENT}" --frames 60
+      --png "60:${runner60_png}"
+    RESULT_VARIABLE runner60_result OUTPUT_VARIABLE runner60_output ERROR_VARIABLE runner60_error TIMEOUT 50)
+  if(NOT runner60_result STREQUAL "0" OR NOT EXISTS "${runner60_png}")
+    message(FATAL_ERROR "Runner could not capture frame 60 (${runner60_result}): ${runner60_output}${runner60_error}")
+  endif()
+
+  set(enabled_bmp "${RA_DIR}/run-ahead-enabled.bmp")
+  set(disabled_bmp "${RA_DIR}/run-ahead-disabled.bmp")
+  set(runner59_bmp "${RA_DIR}/runner59.bmp")
+  set(runner60_bmp "${RA_DIR}/runner60.bmp")
+  file(REMOVE "${enabled_bmp}" "${disabled_bmp}" "${runner59_bmp}" "${runner60_bmp}")
+  schway__run_ahead_bmp("${enabled_png}" "${enabled_bmp}" "run-ahead enabled capture")
+  schway__run_ahead_bmp("${disabled_png}" "${disabled_bmp}" "run-ahead disabled capture")
+  schway__run_ahead_bmp("${runner59_png}" "${runner59_bmp}" "runner frame 59")
+  schway__run_ahead_bmp("${runner60_png}" "${runner60_bmp}" "runner frame 60")
+
+  execute_process(COMMAND python3 "${VERIFY}" distinct "${runner59_bmp}" "${runner60_bmp}"
+    RESULT_VARIABLE distinct_result OUTPUT_VARIABLE distinct_output ERROR_VARIABLE distinct_error)
+  if(NOT distinct_result STREQUAL "0")
+    message(FATAL_ERROR "Run-ahead runner frames 59 and 60 are not distinct, so the offset control is vacuous: ${distinct_output}${distinct_error}")
+  endif()
+  execute_process(COMMAND python3 "${VERIFY}" compare "${runner60_bmp}" "${enabled_bmp}" 256 240
+    RESULT_VARIABLE enabled_result OUTPUT_VARIABLE enabled_output ERROR_VARIABLE enabled_error)
+  if(NOT enabled_result STREQUAL "0")
+    message(FATAL_ERROR "Run-ahead enabled capture did not equal runner frame 60: ${enabled_output}${enabled_error}")
+  endif()
+  execute_process(COMMAND python3 "${VERIFY}" compare "${runner59_bmp}" "${disabled_bmp}" 256 240
+    RESULT_VARIABLE disabled_match_result OUTPUT_VARIABLE disabled_match_output ERROR_VARIABLE disabled_match_error)
+  if(NOT disabled_match_result STREQUAL "0")
+    message(FATAL_ERROR "Run-ahead disabled capture did not equal runner frame 59: ${disabled_match_output}${disabled_match_error}")
+  endif()
+  execute_process(COMMAND python3 "${VERIFY}" compare "${runner60_bmp}" "${disabled_bmp}" 256 240
+    RESULT_VARIABLE disabled_offset_result OUTPUT_VARIABLE disabled_offset_output ERROR_VARIABLE disabled_offset_error)
+  if(disabled_offset_result STREQUAL "0")
+    message(FATAL_ERROR "Run-ahead disabled capture matched runner frame 60, so the one-frame offset cannot be proven")
+  endif()
+  message(STATUS "RetroArch run-ahead: enabled capture matched runner frame 60; disabled capture matched frame 59 and differed from 60; no Run-Ahead warning")
+  return()
+endif()
 set(modes run)
 if(MODE STREQUAL "game-av-capture")
   set(modes game)
