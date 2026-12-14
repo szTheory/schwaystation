@@ -69,6 +69,8 @@ static void base_movie(schway__movie *movie)
     strcpy(movie->stop, "frame");
     movie->identity.bios_present = 1;
     fill_digest(movie->identity.bios, 0x10u);
+    movie->identity.content_present = 1;
+    fill_digest(movie->identity.content, 0x20u);
     movie->identity.disc_count = 0u;
     movie->lag_total = 0u;
     fill_hex(movie->hash_frame, 'a');
@@ -370,6 +372,8 @@ static void round_trip(void)
     CHECK(strcmp(loaded.stop, movie.stop) == 0);
     CHECK_EQ_U64(loaded.identity.bios_present, 1u);
     CHECK(memcmp(loaded.identity.bios, movie.identity.bios, 32u) == 0);
+    CHECK_EQ_U64(loaded.identity.content_present, 1u);
+    CHECK(memcmp(loaded.identity.content, movie.identity.content, 32u) == 0);
     CHECK_EQ_U64(loaded.identity.disc_count, 0u);
     CHECK_EQ_U64(loaded.lag_total, 2u);
     CHECK_EQ_U64(loaded.lag_count, 2u);
@@ -524,6 +528,12 @@ static void strict_refusals(void)
     CHECK(variant != NULL);
     if (variant != NULL) {
         expect_invalid(variant, "lag", NULL);
+        free(variant);
+    }
+    variant = remove_line(valid, "content sha256=");
+    CHECK(variant != NULL);
+    if (variant != NULL) {
+        expect_invalid(variant, "content", NULL);
         free(variant);
     }
 
@@ -686,6 +696,7 @@ static void lag_cap_refusal(void)
                      "profile board=pu18 region=ntsc-u flags=0 disc-flags=0\n"
                      "frames 1000000 stop=frame\n"
                      "bios sha256=none\n"
+                     "content sha256=none\n"
                      "disc count=0\n"
                      "lag total=1000001\n"
                      "multitap port1=0 port2=0\n"
@@ -744,6 +755,19 @@ static void identity_checks(void)
     CHECK_EQ_U64(schway__movie_check(&movie, &wrong_bios, 21u, 22u, &check_error),
                  SCHWAY__MOVIE_INVALID);
     CHECK(strstr(check_error.message, "bios sha256") != NULL);
+
+    schway__movie_identity no_content = actual;
+    no_content.content_present = 0;
+    CHECK_EQ_U64(schway__movie_check(&movie, &no_content, 21u, 22u, &check_error),
+                 SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "content sha256") != NULL);
+    CHECK(strstr(check_error.message, "none") != NULL);
+
+    schway__movie_identity wrong_content = actual;
+    wrong_content.content[0] ^= 0xFFu;
+    CHECK_EQ_U64(schway__movie_check(&movie, &wrong_content, 21u, 22u, &check_error),
+                 SCHWAY__MOVIE_INVALID);
+    CHECK(strstr(check_error.message, "content sha256") != NULL);
 
     schway__movie_identity wrong_discs = actual;
     wrong_discs.disc_count = 1u;

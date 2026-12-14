@@ -1793,6 +1793,15 @@ static int print_audio_hash(const char *hex)
     return SCHWAY__EXIT_OK;
 }
 
+/* The standalone executable's bytes, hashed exactly as read, so a movie can name its content. */
+static void runner_content_digest(const uint8_t *bytes, size_t size, uint8_t digest[32])
+{
+    schway__sha256 state;
+    schway__sha256_init(&state);
+    schway__sha256_update(&state, bytes, size);
+    schway__sha256_final(&state, digest);
+}
+
 /* The state's header: magic, format, behaviour revision, total size and body CRC-32, 24 bytes
    (docs/embedding.md). The hash covers the body only, so it does not depend on the format number,
    the behaviour revision or the checksum. */
@@ -2685,6 +2694,12 @@ static int run(const options *opt)
                 memcpy(actual.bios, info.sha256, SCHWAY__MOVIE_DIGEST_BYTES);
             }
         }
+        /* The standalone executable is content too: a replay of a different file is refused
+           before any frame, including a prefix replay that skips the trailer comparison. */
+        if (status == SCHWAY__EXIT_OK && opt->exe != NULL) {
+            actual.content_present = 1;
+            runner_content_digest(exe, exe_size, actual.content);
+        }
         if (status == SCHWAY__EXIT_OK && disc_image != NULL) {
             uint32_t count = schway_disc_image_count(disc_image);
             actual.disc_count = count;
@@ -2802,6 +2817,10 @@ static int run(const options *opt)
             movie_header.identity.bios_present = 1;
             memcpy(movie_header.identity.bios, info.sha256, SCHWAY__MOVIE_DIGEST_BYTES);
         }
+    }
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && opt->exe != NULL) {
+        movie_header.identity.content_present = 1;
+        runner_content_digest(exe, exe_size, movie_header.identity.content);
     }
     if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && disc_image != NULL) {
         uint32_t count = schway_disc_image_count(disc_image);

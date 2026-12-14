@@ -240,6 +240,7 @@ library <major>.<minor>.<patch>
 profile board=<name> region=<name> flags=<hex> disc-flags=<hex>
 frames <n> stop=<reason>
 bios sha256=<hex>|none
+content sha256=<hex>|none
 disc count=<n>
 disc <index> sha256=<hex>
 lag total=<n>
@@ -250,6 +251,8 @@ multitap port1=<0|1> port2=<0|1>
 and the `stop=` token are informational and are never compared. `profile` is the resolved profile after automatic
 region selection and a fast boot, not the command-line defaults: `board` is the machine name, `region` a video
 region, and `flags` and `disc-flags` the profile's mask values. `bios` is the SHA-256 of the loaded BIOS or `none`.
+`content` is the SHA-256 of the standalone `--exe` file's bytes, or `none` for a BIOS or disc run; a replay
+compares it before any frame, so a different executable is refused even when the replay is a prefix.
 `disc count` is the playlist length, followed by one `disc <index> sha256=<hex>` line per member in index order.
 `lag total` is the number of lag markers in the body. `multitap` records the effective port settings, `1` for
 enabled and `0` for disabled; it is mandatory because the tap is applied to every frame's snapshot and is part of

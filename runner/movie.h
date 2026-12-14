@@ -22,6 +22,8 @@
 typedef struct schway__movie_identity {
     int bios_present;
     uint8_t bios[SCHWAY__MOVIE_DIGEST_BYTES];
+    int content_present; /* a standalone --exe was loaded */
+    uint8_t content[SCHWAY__MOVIE_DIGEST_BYTES];
     uint32_t disc_count;
     uint8_t disc[SCHWAY__MOVIE_MAX_DISCS][SCHWAY__MOVIE_DIGEST_BYTES];
 } schway__movie_identity;
@@ -73,8 +75,9 @@ typedef enum schway__movie_status {
    INVALID to exit status 9 and IO or MEMORY to 1. */
 schway__movie_status schway__movie_load(const char *path, schway__movie *out,
                                         schway__movie_error *error);
-/* Compares the movie's behaviour revision, state format, BIOS identity and disc identities with the
-   actual run. A mismatch fills line (0) and a message naming expected against found. */
+/* Compares the movie's behaviour revision, state format, BIOS identity, standalone executable
+   digest and disc identities with the actual run. A mismatch fills line (0) and a message naming
+   expected against found. */
 schway__movie_status schway__movie_check(const schway__movie *movie,
                                          const schway__movie_identity *actual,
                                          uint32_t behaviour_revision, uint32_t state_format,

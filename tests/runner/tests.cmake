@@ -2326,6 +2326,7 @@ Path(sys.argv[2]).write_bytes(data)
         "profile board=pu18 region=ntsc-u flags=[0-9a-f]+ disc-flags=[0-9a-f]+"
         "frames 60 stop=frame"
         "bios sha256=none"
+        "content sha256=[0-9a-f]+"
         "disc count=0"
         "lag total=[0-9]+"
         "multitap port1=0 port2=0")
@@ -2530,6 +2531,17 @@ Path(sys.argv[2]).write_bytes(data)
     endfunction()
     tamper_identity("bios digest" bios "bios sha256=none" "bios sha256=${zeros}"
       "bios sha256 expected [0-9a-f]+ found none")
+    # A different standalone executable is content too, refused before any frame even on a prefix.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/gpu_motion.exe"
+      --replay-movie "${movie}" --frames 10
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "9" OR NOT err MATCHES "content sha256 expected [0-9a-f]+ found [0-9a-f]+")
+      message(FATAL_ERROR "identity tamper: a different executable expected exit 9 and the content "
+        "mismatch, got ${rc}\n${out}${err}")
+    endif()
+    if(out MATCHES "movie frames=")
+      message(FATAL_ERROR "a refused executable replay printed a movie summary:\n${out}")
+    endif()
     # A disc count mismatch needs a structurally valid disc movie: add the member and drop the
     # state digest the trailer must not carry for a disc, then the actual run has no disc.
     string(REPLACE "disc count=0\n" "disc count=1\ndisc 0 sha256=${zeros}\n" disc_count_text
@@ -2836,6 +2848,9 @@ Path(sys.argv[2]).write_bytes(data)
     file(READ "${movie}" movie_text)
     if(NOT movie_text MATCHES "disc count=2")
       message(FATAL_ERROR "the disc recording does not carry two playlist members:\n${movie_text}")
+    endif()
+    if(NOT movie_text MATCHES "content sha256=none")
+      message(FATAL_ERROR "a disc recording claimed standalone executable content:\n${movie_text}")
     endif()
     string(REGEX MATCHALL "disc [0-9]+ sha256=[0-9a-f]+" disc_members "${movie_text}")
     list(LENGTH disc_members disc_member_count)

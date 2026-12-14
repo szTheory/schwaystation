@@ -21,8 +21,9 @@
 #define SEEN_DISC_COUNT (1u << 5)
 #define SEEN_LAG_TOTAL (1u << 6)
 #define SEEN_MULTITAP (1u << 7)
+#define SEEN_CONTENT (1u << 8)
 #define SEEN_ALL (SEEN_CORE | SEEN_LIBRARY | SEEN_PROFILE | SEEN_FRAMES | SEEN_BIOS | SEEN_DISC_COUNT | \
-                  SEEN_LAG_TOTAL | SEEN_MULTITAP)
+                  SEEN_LAG_TOTAL | SEEN_MULTITAP | SEEN_CONTENT)
 
 static void set_error(schway__movie_error *error, uint32_t line, const char *format, ...)
 {
@@ -388,6 +389,29 @@ static int header_line(schway__movie *movie, uint32_t *seen, uint32_t *disc_line
             movie->identity.bios_present = 1;
         }
         *seen |= SEEN_BIOS;
+        return 1;
+    }
+    if (strcmp(key, "content") == 0) {
+        char *value = field(&cursor);
+        char *extra = field(&cursor);
+        if (extra != NULL || value == NULL || strncmp(value, "sha256=", 7) != 0) {
+            set_error(error, number, "content line expected 'content sha256=<hex>|none' found '%s'",
+                      line);
+            return 0;
+        }
+        if ((*seen & SEEN_CONTENT) != 0u) {
+            set_error(error, number, "duplicate header key 'content'");
+            return 0;
+        }
+        if (strcmp(value + 7, "none") == 0) {
+            movie->identity.content_present = 0;
+        } else if (!parse_hex32(value + 7, movie->identity.content)) {
+            set_error(error, number, "content sha256 expected 64 hex digits found '%s'", value + 7);
+            return 0;
+        } else {
+            movie->identity.content_present = 1;
+        }
+        *seen |= SEEN_CONTENT;
         return 1;
     }
     if (strcmp(key, "disc") == 0) {
@@ -770,6 +794,7 @@ schway__movie_status schway__movie_load(const char *path, schway__movie *out,
                               : (seen & SEEN_PROFILE) == 0u ? "no profile key"
                               : (seen & SEEN_FRAMES) == 0u  ? "no frames key"
                               : (seen & SEEN_BIOS) == 0u    ? "no bios key"
+                              : (seen & SEEN_CONTENT) == 0u ? "no content key"
                               : (seen & SEEN_DISC_COUNT) == 0u ? "no disc count key"
                               : (seen & SEEN_LAG_TOTAL) == 0u  ? "no lag total key"
                                                                : "no multitap key");
@@ -931,6 +956,16 @@ schway__movie_status schway__movie_check(const schway__movie *movie,
         set_error(error, 0u, "bios sha256 expected %s found %s", expected, found);
         return SCHWAY__MOVIE_INVALID;
     }
+    if (movie->identity.content_present != actual->content_present ||
+        (movie->identity.content_present != 0 &&
+         memcmp(movie->identity.content, actual->content, 32u) != 0)) {
+        char expected[65];
+        char found[65];
+        describe_bios(movie->identity.content_present, movie->identity.content, expected);
+        describe_bios(actual->content_present, actual->content, found);
+        set_error(error, 0u, "content sha256 expected %s found %s", expected, found);
+        return SCHWAY__MOVIE_INVALID;
+    }
     if (movie->identity.disc_count != actual->disc_count) {
         set_error(error, 0u, "disc count expected %lu found %lu",
                   (unsigned long)movie->identity.disc_count, (unsigned long)actual->disc_count);
@@ -1040,6 +1075,12 @@ char *schway__movie_format(const schway__movie *movie, size_t *size)
         buffer_printf(&b, "bios sha256=%s\n", digest);
     } else {
         buffer_printf(&b, "bios sha256=none\n");
+    }
+    if (movie->identity.content_present != 0) {
+        hex32(movie->identity.content, digest);
+        buffer_printf(&b, "content sha256=%s\n", digest);
+    } else {
+        buffer_printf(&b, "content sha256=none\n");
     }
     buffer_printf(&b, "disc count=%lu\n", (unsigned long)movie->identity.disc_count);
     for (uint32_t i = 0u; i < movie->identity.disc_count; i++) {
