@@ -30,7 +30,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
 
 - [x] **SERIAL-01**: `retro_serialize`, `retro_unserialize` and `retro_serialize_size` round-trip the state with a
   constant size for a session, and a rejected state leaves the running instance and its media unchanged.
-- [ ] **SERIAL-02**: The `.info` `deterministic` serialization claim is staged behind tests that prove byte-identical
+- [x] **SERIAL-02**: The `.info` `deterministic` serialization claim is staged behind tests that prove byte-identical
   states across the native lanes and a load path that validates without allocating.
 
 ### Rewind and run-ahead
@@ -93,7 +93,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | STATE-05 | Phase 20 | Complete |
 | STATE-06 | Phase 20 | Complete |
 | SERIAL-01 | Phase 21 | Complete |
-| SERIAL-02 | Phase 21 | Pending |
+| SERIAL-02 | Phase 21 | Complete |
 | REWIND-01 | Phase 21 | Pending |
 | REWIND-02 | Phase 21 | Pending |
 | MOVIE-01 | Phase 22 | Pending |
