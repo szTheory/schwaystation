@@ -475,3 +475,20 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -E env "NEEDS=${needs_skipped}" "EVEN
 if(NOT skip_rc STREQUAL "0")
   message(FATAL_ERROR "quality_controls: existing permitted skip paths no longer pass")
 endif()
+
+# Fault prevented: an exact floor=ceiling pair on a metric that moves with the binary. The correct value can only
+# be learned from the run that fails, so an exact pair charges a full pipeline for every binary-changing commit:
+# five rounds in one session, three of them on a measurement that had moved down. state.bytes stays exact because
+# it is the serialized contract rather than a measurement of the build.
+foreach(metric testcard gpu_motion)
+  string(JSON bounded_floor GET "${checked_registry}" ir_per_frame ${metric} floor)
+  string(JSON bounded_ceiling GET "${checked_registry}" ir_per_frame ${metric} ceiling)
+  if(bounded_floor STREQUAL bounded_ceiling)
+    message(FATAL_ERROR "quality_controls: ir_per_frame.${metric} uses an exact floor=ceiling pair; give it a tolerance band")
+  endif()
+endforeach()
+string(JSON wasm_floor GET "${checked_registry}" size wasm floor)
+string(JSON wasm_ceiling GET "${checked_registry}" size wasm ceiling)
+if(wasm_floor STREQUAL wasm_ceiling)
+  message(FATAL_ERROR "quality_controls: size.wasm uses an exact floor=ceiling pair; give it a tolerance band")
+endif()
