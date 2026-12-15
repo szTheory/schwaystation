@@ -20,6 +20,14 @@ on:
         default: false
   pull_request:
 
+# Only a pull request's runs supersede each other. Without this group every push to a pull request left a
+# queued Nightly run that was never cancelled: the job is not in the required aggregate, so a stale run costs a
+# runner for about fifteen minutes of fuzzing and benches while the required CI run it competes with is the one
+# that actually gates the merge. Scheduled and manual runs are never cancelled.
+concurrency:
+  group: nightly-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
