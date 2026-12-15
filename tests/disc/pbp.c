@@ -712,6 +712,41 @@ static int run_metadata(const char *pbp_path)
             return 1;
         }
     }
+    /* The two words after the PSISOIMG magic are the file size minus a fixed constant, not invariants: the
+       first holds only while DATA.PSAR starts at 10000h and no source gives the second a meaning. A valid
+       single-track image whose tool wrote other values must be admitted with the same mapping. */
+    {
+        uint8_t *varied = (uint8_t *)malloc(size);
+        schway__disc_pbp_metadata_map varied_map;
+        if (varied == NULL) {
+            fprintf(stderr, "ASSERT disc.image.pbp_metadata: could not allocate the varied copy\n");
+            schway__disc_pbp_metadata_clear(&map);
+            free(bytes);
+            return 1;
+        }
+        memcpy(varied, bytes, size);
+        put_le32(varied + SCHWAY__DISC_PBP_PSAR_OFFSET + 12u, UINT32_C(0x0000BEEF));
+        put_le32(varied + SCHWAY__DISC_PBP_PSAR_OFFSET + 16u, UINT32_C(0xDEADBEEF));
+        memory.bytes = varied;
+        memset(&varied_map, 0, sizeof(varied_map));
+        status = schway__disc_pbp_metadata_parse(read_memory, &memory, (uint64_t)size, &varied_map);
+        if (status != SCHWAY_DISC_IMAGE_OK || varied_map.sector_count != map.sector_count ||
+            varied_map.block_count != map.block_count ||
+            varied_map.data_offset != map.data_offset ||
+            varied_map.track.leadout != map.track.leadout) {
+            fprintf(stderr,
+                    "ASSERT disc.image.pbp_metadata: varied PSAR size words returned %u sectors=%u blocks=%u\n",
+                    (unsigned int)status, varied_map.sector_count, varied_map.block_count);
+            schway__disc_pbp_metadata_clear(&varied_map);
+            schway__disc_pbp_metadata_clear(&map);
+            free(varied);
+            free(bytes);
+            return 1;
+        }
+        schway__disc_pbp_metadata_clear(&varied_map);
+        memory.bytes = bytes;
+        free(varied);
+    }
     memset(&image_error, 0, sizeof(image_error));
     status = schway__disc_pbp_open(pbp_path, &reader, &image_error);
     if (status != SCHWAY_DISC_IMAGE_OK || reader == NULL ||
@@ -962,6 +997,10 @@ static int run_bounds(const char *pbp_path, const char *directory)
             unsupported_control, sizeof(unsupported_control), SCHWAY_DISC_IMAGE_UNSUPPORTED) ||
         !expect_metadata_mutation("additional track", source, size, toc + 40u,
             track2, sizeof(track2), SCHWAY_DISC_IMAGE_UNSUPPORTED) ||
+        /* A real multi-track disc advertises its last track in A1 rather than adding a second record.
+           Ridge Racer (USA) is one data track plus thirteen audio tracks, so A1 reads BCD 14. */
+        !expect_metadata_mutation("last track beyond one", source, size, toc + 10u + 7u,
+            (const uint8_t[]){ 0x14u }, 1u, SCHWAY_DISC_IMAGE_UNSUPPORTED) ||
         !expect_largest_toc(source, size)) goto done;
 
     {

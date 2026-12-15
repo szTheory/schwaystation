@@ -153,13 +153,14 @@ schway_disc_image_status schway__disc_pbp_metadata_parse(
         }
         return SCHWAY_DISC_IMAGE_UNSUPPORTED;
     }
-    status = schway__disc_pbp_metadata_read(read_at, context, file_bytes,
-        psar_offset + 12u, psar_header + 12u, sizeof(psar_header) - 12u);
-    if (status != SCHWAY_DISC_IMAGE_OK) return status;
-    if (psar_offset > file_bytes ||
-        schway__disc_pbp_metadata_le32(psar_header + 12u) != file_bytes - psar_offset ||
-        file_bytes < UINT64_C(0x6420) ||
-        schway__disc_pbp_metadata_le32(psar_header + 16u) != file_bytes - UINT64_C(0x6420)) {
+    /* The two words after the magic are the file size minus a fixed constant. psx-spx (CDROM File
+       Formats, PBP) writes them as "PBP Size-10000h" and "PBP Size-6420h (???)", marking the second
+       unknown, and its own examples are file size minus that constant rather than anything derived from
+       the actual PSAR offset. Neither is an invariant of the format: the first holds only when DATA.PSAR
+       happens to start at 10000h, which is true of the files that tool produced and not of others, and no
+       source gives the second a meaning. Nothing below reads either word, so they are not validated; the
+       bounds and the positional layout (TOC, sector list, data) are what admission depends on. */
+    if (psar_offset > file_bytes || file_bytes < UINT64_C(0x6420)) {
         return SCHWAY_DISC_IMAGE_BAD_IMAGE;
     }
     status = schway__disc_pbp_metadata_read(read_at, context, file_bytes,
