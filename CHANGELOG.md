@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/szTheory/schwaystation/compare/v0.22.0...v0.22.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **pbp:** admit other tools' PSAR size words, plus four CI fixes ([#71](https://github.com/szTheory/schwaystation/issues/71)) ([8aaa72a](https://github.com/szTheory/schwaystation/commit/8aaa72a2e545b15d247cf9d072e45beaafd42d9d))
+
 ## [0.22.0](https://github.com/szTheory/schwaystation/compare/v0.21.0...v0.22.0) (2026-12-15)
 
 
