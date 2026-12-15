@@ -631,7 +631,8 @@ static void strict_refusals(void)
     }
 
     /* A non-ASCII byte and a CR without an LF. */
-    const char bad_byte[2] = {(char)0x80, '\0'};
+    /* A hex escape rather than (char)0x80: MSVC's char is signed, so the cast is C4310. */
+    const char bad_byte[2] = "\x80";
     variant = insert_at(valid, (size_t)(strstr(valid, "---\n") - valid), bad_byte);
     CHECK(variant != NULL);
     if (variant != NULL) {
