@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/szTheory/schwaystation/compare/v0.21.0...v0.22.0) (2026-12-15)
+
+
+### Features
+
+* **movies:** record, replay and display runner sessions ([#65](https://github.com/szTheory/schwaystation/issues/65)) ([b930e84](https://github.com/szTheory/schwaystation/commit/b930e84ddbeaf119eaf324ab7179a567252508e7))
+
 ## [0.21.0](https://github.com/szTheory/schwaystation/compare/v0.20.0...v0.21.0) (2026-12-14)
 
 
