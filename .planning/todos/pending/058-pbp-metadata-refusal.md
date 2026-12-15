@@ -24,55 +24,53 @@ That message is `host/disc_pbp.c:156`, reached when `schway__disc_pbp_metadata_p
 neither OK nor `SCHWAY_DISC_IMAGE_UNSUPPORTED` (the unsupported case has its own message, "PBP layout is
 unsupported"). So a field failed validation rather than the layout being unrecognised.
 
-## Narrowing from the documented format
+## Owner evidence: the header is valid, both size fields fail
 
-`.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md:196` records the format with its source (psx-spx, SCM.05): the
-PBP is `"\0PBP"`, the PSISOIMG0000 header sits at 10000h, the TOC at 10800h, and — importantly — **retail files
-are PGD-encrypted**.
+The owner inspected the actual file and reports: valid `"\0PBP"` magic, version `0x00010000`, eight **nonzero,
+in-bounds, nondecreasing** offsets, and `DATA.PSAR` beginning with `PSISOIMG0000`. Both size comparisons in
+`host/disc_pbp_metadata.c` fail — the field at `PSAR + 0x0C` against `EOF - psar_offset`, and the field at
+`PSAR + 0x10` against `EOF - 0x6420`.
 
-The parser already handles that case: at `host/disc_pbp_metadata.c` the PSAR header is compared with `"PSISOIMG0000"`,
-and a `"PGD"` prefix returns `SCHWAY_DISC_IMAGE_UNSUPPORTED`, which surfaces as "PBP layout is unsupported". A
-retail encrypted PBP should therefore produce *that* message. It produced "metadata is invalid" instead, so the
-failure is **before** the PSAR header is examined.
+That **falsifies the earlier zero-offset hypothesis** recorded in this file: the offsets are all nonzero and
+ordered, so the header loop is not the cause, and the earlier local reproduction of the message by zeroing
+`offsets[2]` was a real way to reach the message but not this file's path. The file is also unencrypted
+(`PSISOIMG0000`, not `PGD`), so the `SCHWAY_DISC_IMAGE_UNSUPPORTED` branch is correctly not taken.
 
-Everything before that point is small and fully enumerated:
+## What the two fields actually are (verified)
 
-1. `file_bytes >= 0x28` and `<= 1 GiB`.
-2. magic is `"\0PBP"` and version is exactly `0x00010000`.
-3. the eight little-endian offsets at `0x08`..`0x24` (SFO, ICON0, ICON1, PIC0, PIC1, SND0, DATA.PSP, DATA.PSAR)
-   each satisfy `>= 0x28`, `<= file_bytes`, and non-decreasing order.
+Source: psx-spx, *CDROM File Formats*, PBP section (SCM.05 in `.planning/preparation/PSX-SPU-CDROM-AND-MDEC.md`).
+The table gives, with the PSISOIMG0000 magic at file offset `0x10000`:
 
-The leading hypothesis is (3): the loop rejects any offset below `0x28`, **including zero**. Retail tools
-conventionally give an absent section the offset of the next one, but ICON1.PMF and SND0.AT3 are the two sections
-most often missing, and a writer that emits `0` for them trips this check. The repository's own generator
-(`tools/gen_pbp.py`) always writes real offsets, so the fixtures cannot reproduce it — parser and generator are
-self-consistent, which is exactly why this has not been caught.
+| Offset from magic | Table text | Example |
+|---|---|---|
+| `+0x000` | `ID "PSISOIMG0000"` | |
+| `+0x00C` | `PBP Size-10000h` | `144740h` |
+| `+0x010` | `PBP Size-6420h (???)` | `14E320h` |
+| `+0x400` | Game ID | `"_SCUS_94476"` |
+| `+0x800` | TOC list, `0Ah` per entry, `A00h` bytes | |
+| `+0x4000` | Sector list, `20h` per entry | |
+| `+0x100000` | Deflated sectors, `9300h` after decompression | |
 
-## Reproduced locally
+Both fields are **file size minus a fixed constant**, not sizes of the PSAR: `0x10000 + 0x144740 = 0x154740`,
+which the same table lists as end of file, and `0x154740 - 0x6420 = 0x14E320`. The page marks the second field's
+purpose `(???)` outright, and gives no meaning for the constant `0x6420` anywhere else. It is not a PSAR header
+size: the documented layout puts the compressed sectors at `+0x100000`, and our constants already match that.
 
-The mechanism is confirmed against the repository's own fixture. `build/ci/fixtures/schwaystation-disc_boot.pbp`
-has the conventional offsets `0x28, 0x3d8, 0x3d8, 0x3d8, 0x3d8, 0x3d8, 0x3d8, 0x10000`, where every absent
-section (ICON1, PIC0, PIC1, SND0) points at the next one. Setting just `offsets[2]` (ICON1) to zero and probing:
+So the two checks assert values that are **tool-specific, not format invariants**:
 
-```
-control: schwaystation-run --probe build/ci/fixtures/schwaystation-disc_boot.pbp   -> probes normally
-zeroed : schwaystation-run --probe /tmp/pbp-zero.pbp -> "input: PBP metadata is invalid"
-```
+- `PSAR + 0x0C` is compared against `EOF - psar_offset` (the *actual* DATA.PSAR offset from the PBP header), while
+  the documented field is `EOF - 0x10000` (a constant). The two agree only when the file's PSAR happens to start
+  at `0x10000`, which is true for the repository fixture and for the page's examples, and not guaranteed.
+- `PSAR + 0x10` is compared against `EOF - 0x6420`, which does match the documented expression — so the owner's
+  file deviates from the page's example too, consistent with the field being marked unknown.
 
-That is the owner's exact message from a single field change, so a retail PBP that writes `0` for an absent
-section explains the refusal completely. Treating zero as "absent" rather than "below the header" is the likely
-fix; the non-decreasing rule should then apply only to the non-zero entries.
+## Fix direction (not yet applied)
 
-## The cheapest next diagnostic
-
-The first 40 bytes of the PBP are magic, version and the eight offsets — no disc content, no game data. A hex dump
-of just that header would name the failing field outright:
-
-```sh
-head -c 40 "Ridge Racer (USA).pbp" | xxd
-```
-
-That is safe to share privately; it cannot reveal the disc.
+Stop treating either field as a hard admission invariant. Everything the reader actually needs is already
+positional and confirmed: the PSAR offset from the PBP header, the TOC at `+0x800`, the sector list at `+0x4000`
+and the data at `+0x100000`. At most, a mismatch on those two fields should be informational, because their
+meaning is not established for files produced by other tools. Any change here needs a fixture whose two fields are
+deliberately unlike the repository generator's, so the regression is covered.
 
 ## What is already known locally
 
@@ -85,12 +83,17 @@ staged copies were converted to BIN/CUE and CHD. The owner keeps the PBP private
 
 ## Acceptance Criteria
 
-- The refusal is reproduced from a PBP the owner supplies privately, and the failing field is named (offset table
-  entry, block count, sector count, or a size bound).
-- Either the reader is corrected with a test built from a fixture the repository may legally hold, or the file is
-  shown to be malformed and the message is improved to say which field failed.
-- The repository-check fixtures manifest still holds no retail disc bytes; any new fixture is generated.
-- If the reader is too strict for the format, a second retail PBP is checked to confirm the fix is general.
+- The two size checks are reworked so a file whose `PSAR + 0x0C` and `PSAR + 0x10` follow a different tool's
+  convention is still admitted, since psx-spx marks the second field's purpose `(???)` and neither is a stated
+  invariant.
+- A generated fixture carries deliberately nonstandard values in both fields, so the regression is covered without
+  any retail bytes. The repository-check fixtures manifest still holds no retail disc bytes.
+- The owner's file is admitted and reaches the same TOC and sector layout the CHD route uses, or the record shows
+  why the file is genuinely malformed instead.
+- The change is checked against a second PBP produced by a different tool, so the fix is general rather than
+  tailored to one file.
+- The error message names the failing field whenever admission is still refused, so the next report is decisive
+  without a hex dump.
 
 ## Binding
 
