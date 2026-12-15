@@ -1,6 +1,6 @@
 ---
 title: "Let the two be32 media tests run concurrently"
-status: pending
+status: completed
 priority: P1
 resolves_phase: 21
 source: "Phase 21 ship, run 49331713573 be32 job logs"
@@ -67,3 +67,28 @@ Do not fold it into an unrelated phase as bookkeeping: the before/after measurem
   about 28 minutes.
 - Todo 053 (critical-path variance) should follow both, since this change moves which shard is the long pole.
 - The measured profile this rests on is in `.planning/AUTONOMOUS.md`, "Measured CI profile, 2026-12-14".
+
+## Outcome (2026-12-15)
+
+Landed as PR #67, squash `0b56da83`. The property is now set on every lane **except** the powerpc (BE32) one.
+
+Removing it everywhere first failed on macos-x64 in run 49456485017: `libretro.host` timed out at 360.29 s and
+`libretro.input.movies` at 240.09 s, because on native lanes the whole suite runs at once and the two tests
+contended with the other 787. That is what the property was protecting, exactly as this todo's own acceptance
+criteria anticipated. Keying the property on `CMAKE_SYSTEM_PROCESSOR` keeps every other lane unchanged.
+
+Measured on the BE32 media shard:
+
+| Run | `libretro.host` | `libretro.input.movies` | Shard test time |
+|---|---|---|---|
+| 49240420552 (before) | 1559.04 s | 1344.25 s | 2903.37 s (= sum) |
+| 49448700320 (after) | 855.78 s | 717.96 s | 855.89 s (= max) |
+
+The shard's total now equals the longer test to within 0.1 s instead of the sum of both, which is the proof that
+they overlap. Job wall time fell from 2903 s to 1824 s in run 49469726800 and 1046 s in run 49448700320; the
+spread is host variance, not the change.
+
+The `ci.critical_path_s` floor moved from 2249 s to 2100 s because `be32 (broad)` became the long pole. That
+matters more than expected: `broad` measured 2193, 2160, 3310 and **4898** s across four runs, so the critical
+path is now dominated by that lane's variance and the 5200 s ceiling was nearly reached. That is todo 053, and it
+makes todo 056 (rebalance tests into the now-idle media lane) the next win.
