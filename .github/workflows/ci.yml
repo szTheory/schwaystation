@@ -444,8 +444,16 @@ jobs:
             build/openbios/openbios-fast.bin
           enableCrossOsArchive: true
           key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+          # A retry runs with a new run_attempt and does not re-run the openbios job, so the exact key
+          # cannot exist. Fall back to any earlier attempt of this run: the cache is keyed by the
+          # OpenBIOS source and the pinned toolchain, both identical across attempts.
+          restore-keys: |
+            openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
@@ -606,8 +614,16 @@ jobs:
             build/openbios/openbios-fast.bin
           enableCrossOsArchive: true
           key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+          # A retry runs with a new run_attempt and does not re-run the openbios job, so the exact key
+          # cannot exist. Fall back to any earlier attempt of this run: the cache is keyed by the
+          # OpenBIOS source and the pinned toolchain, both identical across attempts.
+          restore-keys: |
+            openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
@@ -717,8 +733,16 @@ jobs:
             build/openbios/openbios-fast.bin
           enableCrossOsArchive: true
           key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+          # A retry runs with a new run_attempt and does not re-run the openbios job, so the exact key
+          # cannot exist. Fall back to any earlier attempt of this run: the cache is keyed by the
+          # OpenBIOS source and the pinned toolchain, both identical across attempts.
+          restore-keys: |
+            openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
@@ -847,8 +871,16 @@ jobs:
             build/openbios/openbios-fast.bin
           enableCrossOsArchive: true
           key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.openbios.outputs.source_sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
+          # A retry runs with a new run_attempt and does not re-run the openbios job, so the exact key
+          # cannot exist. Fall back to any earlier attempt of this run: the cache is keyed by the
+          # OpenBIOS source and the pinned toolchain, both identical across attempts.
+          restore-keys: |
+            openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |

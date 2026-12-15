@@ -91,6 +91,23 @@ Ranked work, cheapest first:
 Land CI changes as their own ships with a hosted before/after measurement, never folded into an unrelated
 phase. Refresh the `workload_sha256` fingerprint from the measuring run when the projection changes.
 
+### Two costs found on 2026-12-15
+
+- **Exact quality bounds charged a pipeline per binary-changing commit.** `ir_per_frame` and `size.wasm` were
+  stored as `floor == ceiling`, so the correct value could only be learned from the run that failed. Five rounds
+  in one session went that way and three failed on a measurement that had moved *down*. They now carry a band of
+  about one percent, and `quality_controls.cmake` rejects an exact pair on those three metrics. `state.bytes` stays
+  exact because it is the serialized contract.
+- **Nightly had no concurrency group** and triggers on every pull-request push, so each push left a queued run
+  that was never cancelled: about fifteen minutes of fuzzing and benches on a runner, competing with the CI run
+  that actually gates the merge. It now mirrors `ci.yml`, cancelling in progress for pull requests only.
+
+**Queue time is now a real part of the critical path and is not visible in the job timings.** The runners are
+GitHub-hosted (`total_count: 0` self-hosted), and one run sat queued for more than fifteen minutes before starting.
+When reviewing wall clock, measure queued-to-started as well as started-to-finished, or the workflow itself will
+look better than the feedback loop. Prefer batching small CI fixes into one push: every push now costs at most one
+cancelled Nightly run instead of a permanent one, but it still costs a fresh CI run.
+
 ## Current authorization and boundaries
 
 On 2026-11-27, after Phase 17 planning and independent review, the owner instructed Codex to follow the

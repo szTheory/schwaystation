@@ -64,7 +64,31 @@ So the two checks assert values that are **tool-specific, not format invariants*
 - `PSAR + 0x10` is compared against `EOF - 0x6420`, which does match the documented expression — so the owner's
   file deviates from the page's example too, consistent with the field being marked unknown.
 
-## Fix direction (not yet applied)
+## Applied: the size checks are relaxed
+
+The two comparisons are gone. `host/disc_pbp_metadata.c` now enforces only the bounds (`psar_offset <=
+file_bytes`, `file_bytes >= 0x6420`) and the positional layout, with the reasoning cited in the comment. Nothing
+downstream read either word, so no other code changed.
+
+Covered by tests in `tests/disc/pbp.c`:
+
+- `disc.image.pbp_metadata` copies the valid fixture, sets `PSAR + 0x0C` to `0xBEEF` and `PSAR + 0x10` to
+  `0xDEADBEEF`, and requires the same mapping. Verified as a real control: restoring the old comparison makes it
+  fail with `varied PSAR size words returned 4` (BAD_IMAGE).
+- `disc.image.pbp_bounds` gains "last track beyond one", which writes BCD `0x14` into A1 — the shape of the
+  owner's file, one data track plus thirteen audio tracks — and requires `SCHWAY_DISC_IMAGE_UNSUPPORTED`.
+- The existing "additional track", overlapping/nonmonotonic block, out-of-file extent and truncated block table
+  cases are unchanged and still pass, so the bounds and index checks are preserved.
+
+## Remaining blocker: the single-track limit
+
+Relaxing the size checks is necessary but not sufficient. The TOC loop requires `A0` first track 1, `A1` last
+track 1, exactly one track record, and a final `first_track == 1 && last_track == 1`; a 14-track disc returns
+`SCHWAY_DISC_IMAGE_UNSUPPORTED` at the `A1` check. That is now the *explicit* result the owner will see, which is
+the correct behaviour until multi-track PBP is implemented: the container is understood, the disc is simply more
+than this reader supports.
+
+## Fix direction for multi-track (not applied)
 
 Stop treating either field as a hard admission invariant. Everything the reader actually needs is already
 positional and confirmed: the PSAR offset from the PBP header, the TOC at `+0x800`, the sector list at `+0x4000`
