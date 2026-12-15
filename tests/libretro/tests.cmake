@@ -440,9 +440,16 @@ schway_add_test(NAME libretro.input.movies
   COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
     $<TARGET_FILE:schwaystation_libretro> input-movies ${PROJECT_BINARY_DIR}/fixtures/pad_counter.exe
   LABELS libretro portable TIMEOUT 240)
-# No RUN_SERIAL here. It was added to capture one clean libretro.host timing after runs 43271212007 and
-# 43292417084 hit an old bound; nothing consumes that timing now (libretro.state.cost is the documented cost
-# producer) and it cost the BE32 media shard the whole second test, 1344 s of a four-vCPU runner half idle.
+# Serialized everywhere except the BE32 lane. The property was added to capture one clean libretro.host
+# timing after runs 43271212007 and 43292417084 hit an old bound; nothing consumes that timing now
+# (libretro.state.cost is the documented cost producer). On the BE32 lane the media shard runs only this
+# test and libretro.host, so serializing them cost the whole second test: 1344 s of a four-vCPU runner
+# half idle. On the native lanes the whole suite runs at once, and the two tests stay serialized because
+# they exceed their timeouts under that contention (macos-x64 in run 49456485017 timed out at 360 s and
+# 240 s when this was removed everywhere).
+if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "powerpc")
+  set_tests_properties(libretro.input.movies PROPERTIES RUN_SERIAL TRUE)
+endif()
 
 # Fault prevented: absent interfaces, zero motors, reset or unload leave a stale rumble report.
 schway_add_test(NAME libretro.rumble.controls
