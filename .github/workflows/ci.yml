@@ -450,7 +450,10 @@ jobs:
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
@@ -617,7 +620,10 @@ jobs:
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
@@ -733,7 +739,10 @@ jobs:
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
@@ -868,7 +877,10 @@ jobs:
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
       - name: Require this run's OpenBIOS cache
-        if: steps.openbios-cache.outputs.cache-hit != 'true'
+        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
+        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
+        # with no cache at all, which is the fault this guards.
+        if: steps.openbios-cache.outputs.cache-matched-key == ''
         run: exit 1
       - name: Copy OpenBIOS into this build tree
         run: |
