@@ -75,7 +75,12 @@ d_build_windows_x64= d_build_windows_arm64= d_nofp_linux= d_nofp_linux_arm=
 d_be32=0 d_wasm32= d_hash= d_perf= d_rehearsal= d_cleanup=
 while IFS='|' read -r name status result value; do
   if [ "$name" = "CI required" ]; then
-    [ "$status" = in_progress ] && [ -z "$result" ] && [ -z "$value" ] || fail "current CI required job is not the active attempt"
+    # The jobs API can still report this job as queued for a few seconds after it starts, so accept both
+    # live states. Staleness is already excluded: the endpoint is scoped to this attempt and every job's
+    # run_attempt was validated above. A finished gate still fails, because a completed job carries a
+    # conclusion and a timing.
+    case "$status" in in_progress|queued) ;; *) fail "current CI required job is not the active attempt" ;; esac
+    [ -z "$result" ] && [ -z "$value" ] || fail "current CI required job is not the active attempt"
     continue
   fi
   if [ "$result" = skipped ] && { [ "$name" = rehearsal ] || [ "$name" = cleanup ]; } && [ "${CI_RELEASE_INPUTS:-false}" = false ]; then
