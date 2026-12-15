@@ -27,14 +27,24 @@ The measured split in run 49240420552 is exact:
 08:05:45 to 08:42:44 and the 388-target cross build finished at 08:06:11, so 26 s of build precedes 2193 s of
 tests. The critical path is entirely test execution.
 
-After todo 054, media becomes about 1559 s (26 min) and broad stays 2193 s (36.6 min), so `broad` becomes the
-critical path and the two heavy tests hold only 2 of the 4 vCPUs for 26 minutes. That idle half is free capacity:
-moving tests out of `broad` and into `media` shortens the critical path without adding a runner. Absorbing all of
-it would put both shards near 26 minutes, taking the run from about 50 minutes to about 28.
+Todo 054 landed as PR #67 (`0b56da83`) and the measurements below are post-change:
 
-The shard variance is large enough that a static split needs care: across three successful runs `broad` measured
-36, 36 and 72 minutes while `media` measured 38, 38 and 52. Prefer a deterministic split over test-name order
-over a hand-tuned list, and keep the two heavy tests alone in one shard.
+| Run | `be32 (broad)` | `be32 (media)` | Critical path |
+|---|---|---|---|
+| 49240420552 (before) | 2193 s | 2903 s | media, 2903 s |
+| 49448700320 (after) | 3310 s | 1046 s | broad, 3310 s |
+| 49469726800 (after) | **4898 s** | 1824 s | broad, 4898 s |
+
+Media is no longer the long pole, which was the goal. But `broad` has now measured 2160, 2193, 3310 and 4898 s
+across four runs — a 2.3x spread — and at 4898 s it sits close to the 5200 s `ci.critical_path_s` ceiling. So the
+critical path is now dominated by `broad`'s host-dependent wall time rather than by any fixed cost, which is todo
+053's problem arriving in force.
+
+That makes the rebalance more valuable than when it was written, and it is still nearly free: media holds only 2
+of 4 vCPUs for its whole run, so tests moved out of `broad` use idle capacity with no extra runner. Prefer a
+deterministic split over test-name order over a hand-tuned list, and keep the two heavy tests alone in one shard.
+Because `broad` is the variable lane, the split should also be measured over at least two hosted runs before its
+bounds are trusted.
 
 ## Acceptance Criteria
 

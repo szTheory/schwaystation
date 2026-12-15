@@ -76,16 +76,20 @@ Re-measure before acting; these are the numbers the current bounds were set from
 
 Ranked work, cheapest first:
 
-1. Todo 054 — remove the stale `RUN_SERIAL`. One line, about 12 minutes off every run (roughly 24 percent).
-   After it, `media` is about 26 minutes and `broad` at about 37 becomes the critical path.
-2. Todo 056 — rebalance the shards. Once 054 lands, `media` holds only 2 of 4 vCPUs for 26 minutes, so moving
-   tests out of `broad` uses idle capacity at no extra runner cost. Balanced, the run is about 28 minutes.
-3. Todo 053 — make `ci.critical_path_s` robust to the shard variance so a real regression is still visible.
+1. **Done** — todo 054 landed as PR #67 (`0b56da83`). `RUN_SERIAL` is now set on every lane except the powerpc
+   one. The shard's test time went from 2903 s (the sum of both tests) to 856 s (the longer of the two), which
+   proves they overlap. Removing it on *all* lanes first timed out both tests on macos-x64, so the property is
+   deliberately kept where the full suite runs at once.
+2. Todo 056 — rebalance the shards. `media` now holds only 2 of 4 vCPUs for its whole run, so moving tests out of
+   `broad` uses idle capacity at no extra runner cost.
+3. Todo 053 — make `ci.critical_path_s` robust to the shard variance. This is now urgent rather than tidy:
+   after 054, `be32 (broad)` is the long pole and it has measured 2160, 2193, 3310 and 4898 s across four runs.
+   At 4898 s it sits within 300 s of the 5200 s ceiling.
 4. Nightly `fuzz` costs about 15 minutes on every code pull-request push (ten libFuzzer targets at 60 s) and
    gates nothing. Shorten it on pull requests or route it by which parser changed; cost only, no wall clock.
 
-Land 054 and 056 as their own ships with a hosted before/after measurement, never folded into an unrelated
-phase. Both change the CI projection, so refresh the `workload_sha256` fingerprint from the measuring run.
+Land CI changes as their own ships with a hosted before/after measurement, never folded into an unrelated
+phase. Refresh the `workload_sha256` fingerprint from the measuring run when the projection changes.
 
 ## Current authorization and boundaries
 
