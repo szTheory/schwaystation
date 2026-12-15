@@ -428,7 +428,7 @@ build-tree launchers that quote the emulator arguments and pass runner arguments
 | `core` | The library's behaviour: the API contract, sizes, allocation, faults, state, the frame and the test card. |
 | `portable` | Tests that hold on every platform, including the frame hashes; the emulated lanes run these. |
 | `abi` | The public header compiled alone as C17 and C++17, the API test, and the library's symbols. |
-| `runner` | `schwaystation-run` options, output, exit statuses and the PNG writer. |
+| `runner` | `schwaystation-run` options, movies, output, exit statuses and PNG. |
 | `cpu` | The R3000A core: instruction behaviour, exceptions, delay slots and the first-fault trace. |
 | `bus` | The address map: physical decode, RAM mirrors, memory control, the I-cache, the scratchpad and the interrupt registers. |
 | `vectors` | The committed sample of public single-step vectors, run case by case against the core. |

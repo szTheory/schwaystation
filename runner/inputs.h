@@ -43,6 +43,17 @@ typedef struct schway__inputs_error {
 
 schway__inputs_status schway__inputs_load(const char *path, schway__input_movie *movie,
                                           schway__inputs_error *error);
+/* The shared record grammar: both the input script and the movie body call this one parser, so the
+   two readers cannot drift. text is mutated in place; number is the line for diagnostics. */
+int schway__inputs_parse_line(char *text, uint32_t number, schway__input_event *event, int *present,
+                              const char **reason);
+/* True when two snapshots would produce the same applied input, ignoring the fields the runner
+   overlays every frame (multitap, controllers, guns). */
+int schway__inputs_same(const schway_input *a, const schway_input *b);
+/* The exact inverse of schway__inputs_parse_line: writes the record for event into out (capacity
+   bytes) with a terminating NUL. Returns the length without the NUL, or 0 when capacity is too small
+   to hold it, so a caller can grow and retry. */
+size_t schway__inputs_format_line(char *out, size_t capacity, const schway__input_event *event);
 schway__inputs_status schway__inputs_validate_disc_controls(const schway__input_movie *movie,
                                                               uint32_t disc_count,
                                                               schway__inputs_error *error);

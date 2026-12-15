@@ -2297,6 +2297,634 @@ Path(sys.argv[2]).write_bytes(data)
     if(NOT event_after_output STREQUAL event_repeat_output)
       message(FATAL_ERROR "replaying the same input movie changed its hashes")
     endif()
+  elseif(CASE STREQUAL "movie_record")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(changing "${OUT}/movie-record-inputs.txt")
+    file(WRITE "${changing}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(idle_script "${OUT}/movie-record-idle.txt")
+    file(WRITE "${idle_script}" "")
+    string(REPEAT "[0-9a-f]" 64 digits)
+    function(record_run)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "movie recording '${ARGN}' expected exit 0, got ${rc}\n${out}${err}")
+      endif()
+    endfunction()
+    function(refuse_record label)
+      execute_process(COMMAND ${EMULATOR} ${RUN} ${ARGN}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "2" OR NOT err MATCHES "record-movie is unavailable")
+        message(FATAL_ERROR "recording refusal '${label}' expected exit 2 and the refusal, got "
+          "${rc}\n${out}${err}")
+      endif()
+    endfunction()
+    refuse_record(cheat --exe "${FIXTURES}/pad_counter.exe" --frames 60
+      --cheat "30000100 00A5" --record-movie "${OUT}/refused-cheat.movie")
+    refuse_record(load-state --exe "${FIXTURES}/pad_counter.exe" --frames 60
+      --load-state "${OUT}/missing.state" --save-dir "${OUT}"
+      --record-movie "${OUT}/refused-load-state.movie")
+    # The patch companion needs --bios and --disc, not --exe, so the record refusal is first.
+    refuse_record(patch --bios "${OUT}/missing.bin" --disc "${OUT}/missing.cue"
+      --patch "${OUT}/missing.ppf" --record-movie "${OUT}/refused-patch.movie")
+    set(first "${OUT}/movie-record-1.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${changing}"
+      --record-movie "${first}" --hash --hash-audio --hash-state)
+    file(READ "${first}" movie)
+    foreach(line
+        "schway-movie 1"
+        "core behaviour=[0-9]+ state-format=[0-9]+"
+        "library [0-9]+[.][0-9]+[.][0-9]+"
+        "profile board=pu18 region=ntsc-u flags=[0-9a-f]+ disc-flags=[0-9a-f]+"
+        "frames 60 stop=frame"
+        "bios sha256=none"
+        "content sha256=[0-9a-f]+"
+        "disc count=0"
+        "lag total=[0-9]+"
+        "multitap port1=0 port2=0")
+      if(NOT movie MATCHES "${line}")
+        message(FATAL_ERROR "the recorded movie is missing '${line}':\n${movie}")
+      endif()
+    endforeach()
+    string(FIND "${movie}" "1 p1=digital:U:128,128,128,128 p2=." first_record)
+    string(FIND "${movie}" "30 p1=digital:.:128,128,128,128 p2=." second_record)
+    if(first_record EQUAL -1 OR second_record EQUAL -1 OR NOT first_record LESS second_record)
+      message(FATAL_ERROR "the consumed body records are missing or out of order:\n${movie}")
+    endif()
+    if(NOT movie MATCHES "hash frame=${digits} audio=${digits} state=${digits}")
+      message(FATAL_ERROR "the recorded movie has no complete hash trailer:\n${movie}")
+    endif()
+    set(second "${OUT}/movie-record-2.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${changing}"
+      --record-movie "${second}" --hash --hash-audio --hash-state)
+    file(READ "${second}" movie_again)
+    if(NOT movie STREQUAL movie_again)
+      message(FATAL_ERROR "recording the same run twice produced different movies")
+    endif()
+    # An idle recording carries no input record at all: the body is empty of controller,
+    # lid and disc events, and only the lag markers follow the separator.
+    set(idle "${OUT}/movie-record-idle.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --inputs "${idle_script}"
+      --record-movie "${idle}" --hash --hash-audio --hash-state)
+    file(READ "${idle}" idle_text)
+    if(NOT idle_text MATCHES "frames 60 stop=frame")
+      message(FATAL_ERROR "the idle recording does not report 60 frames:\n${idle_text}")
+    endif()
+    string(FIND "${idle_text}" "---\n" separator)
+    string(FIND "${idle_text}" "hash frame=" trailer)
+    if(separator EQUAL -1 OR trailer EQUAL -1 OR NOT separator LESS trailer)
+      message(FATAL_ERROR "the idle recording has no separator before its trailer:\n${idle_text}")
+    endif()
+    math(EXPR body_start "${separator}+4")
+    math(EXPR body_length "${trailer}-${body_start}")
+    string(SUBSTRING "${idle_text}" ${body_start} ${body_length} idle_body)
+    foreach(record "p1=" "p2=" "lid=" "disc=")
+      string(FIND "${idle_body}" "${record}" found)
+      if(NOT found EQUAL -1)
+        message(FATAL_ERROR "the idle recording synthesised a '${record}' record:\n${idle_body}")
+      endif()
+    endforeach()
+    # Without --hash-audio the trailer still carries all three digests, which proves the audio
+    # accumulator is initialised for a recording and finalised exactly once.
+    set(idle_plain "${OUT}/movie-record-idle-plain.movie")
+    record_run(--exe "${FIXTURES}/pad_counter.exe" --frames 60 --record-movie "${idle_plain}")
+    file(READ "${idle_plain}" idle_plain_text)
+    string(FIND "${idle_plain_text}" "hash frame=" plain_trailer)
+    if(plain_trailer EQUAL -1)
+      message(FATAL_ERROR "the no-flag recording has no hash trailer:\n${idle_plain_text}")
+    endif()
+    string(SUBSTRING "${idle_plain_text}" ${plain_trailer} -1 plain_line)
+    if(NOT plain_line MATCHES "^hash frame=${digits} audio=${digits} state=${digits}")
+      message(FATAL_ERROR "the no-flag recording lacks an audio or state digest:\n${plain_line}")
+    endif()
+  elseif(CASE STREQUAL "movie_replay")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie replay case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(inputs "${OUT}/movie-replay-inputs.txt")
+    file(WRITE "${inputs}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(movie "${OUT}/movie-replay.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}" --record-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE rc OUTPUT_VARIABLE record_out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "movie replay recording expected exit 0, got ${rc}\n${record_out}${err}")
+    endif()
+    file(READ "${movie}" movie_text)
+    # A successful full-length replay compares the lag total and every marker, so a recorded
+    # non-zero total proves the replay accumulated the same count rather than zero.
+    if(NOT movie_text MATCHES "lag total=([1-9][0-9]*)")
+      message(FATAL_ERROR "the replay fixture recorded no lag frames:\n${movie_text}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "full replay expected exit 0, got ${rc}\n${replay_out}${err}")
+    endif()
+    foreach(hash "frame 60" "audio" "state")
+      string(REGEX MATCH "${hash} sha256 [0-9a-f]+" record_line "${record_out}")
+      string(REGEX MATCH "${hash} sha256 [0-9a-f]+" replay_line "${replay_out}")
+      if(record_line STREQUAL "" OR NOT record_line STREQUAL replay_line)
+        message(FATAL_ERROR "the replay '${hash}' hash '${replay_line}' differs from the recording "
+          "'${record_line}'\n${replay_out}")
+      endif()
+    endforeach()
+    # The trailer accepts uppercase hex but stores the canonical lowercase form a replay compares.
+    string(REGEX MATCH "hash frame=[^\n]*" trailer_line "${movie_text}")
+    if(trailer_line STREQUAL "")
+      message(FATAL_ERROR "the replay fixture has no trailer line")
+    endif()
+    set(trailer_upper "${trailer_line}")
+    foreach(field frame audio state)
+      string(REGEX MATCH "${field}=([0-9a-f]+)" field_match "${trailer_line}")
+      if(NOT field_match STREQUAL "")
+        string(REGEX REPLACE "^${field}=" "" field_hex "${field_match}")
+        string(TOUPPER "${field_hex}" field_hex_upper)
+        string(REPLACE "${field_match}" "${field}=${field_hex_upper}" trailer_upper
+          "${trailer_upper}")
+      endif()
+    endforeach()
+    string(REPLACE "${trailer_line}" "${trailer_upper}" upper_text "${movie_text}")
+    set(upper_movie "${OUT}/movie-replay-upper.movie")
+    file(WRITE "${upper_movie}" "${upper_text}")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${upper_movie}"
+      RESULT_VARIABLE rc OUTPUT_VARIABLE upper_out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "an uppercase trailer replay expected exit 0, got ${rc}\n"
+        "${upper_out}${err}")
+    endif()
+    # A smaller --frames replays a prefix and skips the trailer comparison.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${movie}" --frames 30 --hash
+      RESULT_VARIABLE rc OUTPUT_VARIABLE prefix_out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0" OR NOT prefix_out MATCHES "frame 30 sha256 [0-9a-f]+")
+      message(FATAL_ERROR "prefix replay expected exit 0 and a frame-30 hash, got ${rc}\n"
+        "${prefix_out}${err}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${movie}" --frames 61
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "2")
+      message(FATAL_ERROR "a --frames above the movie's length expected exit 2, got ${rc}\n"
+        "${out}${err}")
+    endif()
+    if(out MATCHES "movie frames=")
+      message(FATAL_ERROR "a refused replay printed a movie summary:\n${out}")
+    endif()
+    function(refuse_replay label)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --replay-movie "${movie}" ${ARGN}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "2" OR NOT err MATCHES "replay-movie is unavailable")
+        message(FATAL_ERROR "replay refusal '${label}' expected exit 2 and the replay refusal, got "
+          "${rc}\n${out}${err}")
+      endif()
+    endfunction()
+    refuse_replay(inputs --exe "${FIXTURES}/pad_counter.exe" --inputs "${inputs}")
+    refuse_replay(bench --exe "${FIXTURES}/pad_counter.exe" --bench 60)
+    refuse_replay(load-state --exe "${FIXTURES}/pad_counter.exe"
+      --load-state "${OUT}/missing.state" --save-dir "${OUT}" --frames 60)
+    # The patch and boot refusals need their own companions, not --exe, so the replay refusal is
+    # the first check that fires. The paths are never opened: parsing refuses before any load.
+    refuse_replay(patch --bios "${OUT}/missing.bin" --disc "${OUT}/missing.cue"
+      --patch "${OUT}/missing.ppf")
+    refuse_replay(cheat --exe "${FIXTURES}/pad_counter.exe" --cheat "30000100 00A5")
+    refuse_replay(boot --bios "${OUT}/missing.bin" --disc "${OUT}/missing.cue" --boot fast)
+    refuse_replay(stop-on --exe "${FIXTURES}/pad_counter.exe" --stop-on mailbox)
+  elseif(CASE STREQUAL "movie_identity")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie identity case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(inputs "${OUT}/movie-identity-inputs.txt")
+    file(WRITE "${inputs}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(movie "${OUT}/movie-identity.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}" --record-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "movie identity recording expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    file(READ "${movie}" movie_text)
+    string(REPEAT "0" 64 zeros)
+    function(expect_identity_fail label path regex)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+        --replay-movie "${path}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "9" OR NOT err MATCHES "${regex}")
+        message(FATAL_ERROR "identity tamper: ${label} expected exit 9 and '${regex}', got ${rc}\n"
+          "${out}${err}")
+      endif()
+      if(out MATCHES "movie frames=")
+        message(FATAL_ERROR "identity tamper: ${label} printed a movie summary on a refused "
+          "replay:\n${out}")
+      endif()
+    endfunction()
+    function(tamper_identity label id old new regex)
+      string(REPLACE "${old}" "${new}" tampered "${movie_text}")
+      if(tampered STREQUAL movie_text)
+        message(FATAL_ERROR "identity tamper: ${label} did not change the movie")
+      endif()
+      set(path "${OUT}/movie-identity-${id}.movie")
+      file(WRITE "${path}" "${tampered}")
+      expect_identity_fail("${label}" "${path}" "${regex}")
+    endfunction()
+    function(tamper_identity_pattern label id pattern new regex)
+      string(REGEX REPLACE "${pattern}" "${new}" tampered "${movie_text}")
+      if(tampered STREQUAL movie_text)
+        message(FATAL_ERROR "identity tamper: ${label} did not change the movie")
+      endif()
+      set(path "${OUT}/movie-identity-${id}.movie")
+      file(WRITE "${path}" "${tampered}")
+      expect_identity_fail("${label}" "${path}" "${regex}")
+    endfunction()
+    tamper_identity("bios digest" bios "bios sha256=none" "bios sha256=${zeros}"
+      "bios sha256 expected [0-9a-f]+ found none")
+    # A different standalone executable is content too, refused before any frame even on a prefix.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/gpu_motion.exe"
+      --replay-movie "${movie}" --frames 10
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "9" OR NOT err MATCHES "content sha256 expected [0-9a-f]+ found [0-9a-f]+")
+      message(FATAL_ERROR "identity tamper: a different executable expected exit 9 and the content "
+        "mismatch, got ${rc}\n${out}${err}")
+    endif()
+    if(out MATCHES "movie frames=")
+      message(FATAL_ERROR "a refused executable replay printed a movie summary:\n${out}")
+    endif()
+    # A disc count mismatch needs a structurally valid disc movie: add the member and drop the
+    # state digest the trailer must not carry for a disc, then the actual run has no disc.
+    string(REPLACE "disc count=0\n" "disc count=1\ndisc 0 sha256=${zeros}\n" disc_count_text
+      "${movie_text}")
+    string(REGEX REPLACE " state=[0-9a-f]+" "" disc_count_text "${disc_count_text}")
+    set(disc_count_path "${OUT}/movie-identity-disc_count.movie")
+    file(WRITE "${disc_count_path}" "${disc_count_text}")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${disc_count_path}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "9" OR NOT err MATCHES "disc count expected 1 found 0")
+      message(FATAL_ERROR "identity tamper: disc count expected exit 9, got ${rc}\n${out}${err}")
+    endif()
+    string(REGEX MATCH "core behaviour=[0-9]+" old_behaviour "${movie_text}")
+    string(REGEX REPLACE "core behaviour=" "" behaviour_number "${old_behaviour}")
+    math(EXPR next_behaviour "${behaviour_number}+1")
+    tamper_identity("behaviour revision" behaviour "${old_behaviour}"
+      "core behaviour=${next_behaviour}" "core behaviour expected [0-9]+ found [0-9]+")
+    string(REGEX MATCH "state-format=[0-9]+" old_state_format "${movie_text}")
+    string(REGEX REPLACE "state-format=" "" state_format_number "${old_state_format}")
+    math(EXPR next_state_format "${state_format_number}+1")
+    tamper_identity("state format" state_format "${old_state_format}"
+      "state-format=${next_state_format}" "state format expected [0-9]+ found [0-9]+")
+    tamper_identity_pattern("frame digest" frame_digest
+      "hash frame=[0-9a-f]+" "hash frame=${zeros}"
+      "frame hash expected [0-9a-f]+ found [0-9a-f]+")
+    tamper_identity_pattern("audio digest" audio_digest
+      "audio=[0-9a-f]+" "audio=${zeros}"
+      "audio hash expected [0-9a-f]+ found [0-9a-f]+")
+    tamper_identity_pattern("state digest" state_digest
+      " state=[0-9a-f]+" " state=${zeros}"
+      "state hash expected [0-9a-f]+ found [0-9a-f]+")
+    string(REGEX MATCH "lag total=[0-9]+" old_lag_total "${movie_text}")
+    string(REGEX REPLACE "lag total=" "" lag_total_number "${old_lag_total}")
+    math(EXPR next_lag_total "${lag_total_number}+1")
+    tamper_identity("lag total" lag_total "${old_lag_total}"
+      "lag total=${next_lag_total}" "lag total expected [0-9]+ found [0-9]+")
+    tamper_identity("lag marker" lag_marker "lag 1\n" "lag 0\n" "lag frame expected 1")
+    # An explicit machine or region that disagrees with the recorded profile is a usage error,
+    # isolated from the exit-9 identity tampers above.
+    foreach(disagreement machine region)
+      set(extra)
+      if(disagreement STREQUAL "machine")
+        set(extra --machine pu20)
+      else()
+        set(extra --region pal)
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+        --replay-movie "${movie}" ${extra}
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "2")
+        message(FATAL_ERROR "replay ${disagreement} disagreement expected exit 2, "
+          "got ${rc}\n${out}${err}")
+      endif()
+    endforeach()
+    # A disc digest needs a real disc; the case skips it only when the caller supplies no BIOS.
+    if(DEFINED BIOS)
+      set(disc_movie "${OUT}/movie-identity-disc.movie")
+      execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}" --disc "${FIXTURES}/disc_boot.cue"
+        --frames 1 --record-movie "${disc_movie}" RESULT_VARIABLE rc OUTPUT_VARIABLE out
+        ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "disc movie recording expected exit 0, got ${rc}\n${out}${err}")
+      endif()
+      execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}" --disc "${FIXTURES}/disc_boot.cue"
+        --replay-movie "${disc_movie}" --frames 1 RESULT_VARIABLE rc OUTPUT_VARIABLE out
+        ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "0")
+        message(FATAL_ERROR "disc movie replay expected exit 0, got ${rc}\n${out}${err}")
+      endif()
+      file(READ "${disc_movie}" disc_text)
+      string(REGEX MATCH "disc 0 sha256=[0-9a-f]+" old_disc_line "${disc_text}")
+      string(REPLACE "${old_disc_line}" "disc 0 sha256=${zeros}" disc_tampered "${disc_text}")
+      if(disc_tampered STREQUAL disc_text)
+        message(FATAL_ERROR "identity tamper: disc digest did not change the movie")
+      endif()
+      set(disc_tampered_path "${OUT}/movie-identity-disc-tampered.movie")
+      file(WRITE "${disc_tampered_path}" "${disc_tampered}")
+      execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot.cue" --replay-movie "${disc_tampered_path}" --frames 1
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "9" OR
+         NOT err MATCHES "disc 0 sha256 expected [0-9a-f]+ found [0-9a-f]+")
+        message(FATAL_ERROR "identity tamper: disc digest expected exit 9, got ${rc}\n${out}${err}")
+      endif()
+    endif()
+  elseif(CASE STREQUAL "movie_display")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie display case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(inputs "${OUT}/movie-display-inputs.txt")
+    file(WRITE "${inputs}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(summary_regex
+      "movie frames=60 time=[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.][0-9][0-9][0-9] lag=[0-9]+")
+    # A recorded session prints exactly one summary and no input line without the flag.
+    set(movie "${OUT}/movie-display.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}" --record-movie "${movie}"
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0")
+      message(FATAL_ERROR "movie display recording expected exit 0, got ${record_rc}\n"
+        "${record_out}${record_err}")
+    endif()
+    string(REGEX MATCHALL "${summary_regex}" record_summaries "${record_out}")
+    list(LENGTH record_summaries record_count)
+    if(NOT record_count EQUAL 1)
+      message(FATAL_ERROR "the recording printed ${record_count} movie summary lines:\n${record_out}")
+    endif()
+    if(record_out MATCHES "input frame=")
+      message(FATAL_ERROR "the recording printed input lines without --input-display:\n${record_out}")
+    endif()
+    if(NOT record_out MATCHES "time=([0-9:]+[.][0-9]+) lag=([0-9]+)")
+      message(FATAL_ERROR "the recording summary has no time and lag: ${record_out}")
+    endif()
+    set(record_time "${CMAKE_MATCH_1}")
+    set(record_lag "${CMAKE_MATCH_2}")
+    if(record_lag STREQUAL "0")
+      message(FATAL_ERROR "the recorded lag total was zero, so the replay check proves nothing")
+    endif()
+    # The replay prints the same time and its own equal lag count, plus a baseline and one change.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${movie}" --input-display
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0")
+      message(FATAL_ERROR "movie display replay expected exit 0, got ${replay_rc}\n"
+        "${replay_out}${replay_err}")
+    endif()
+    string(REGEX MATCHALL "${summary_regex}" replay_summaries "${replay_out}")
+    list(LENGTH replay_summaries replay_count)
+    if(NOT replay_count EQUAL 1)
+      message(FATAL_ERROR "the replay printed ${replay_count} movie summary lines:\n${replay_out}")
+    endif()
+    if(NOT replay_out MATCHES "time=([0-9:]+[.][0-9]+) lag=([0-9]+)")
+      message(FATAL_ERROR "the replay summary has no time and lag: ${replay_out}")
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL record_time)
+      message(FATAL_ERROR "the replay time ${CMAKE_MATCH_1} differs from the recording's ${record_time}")
+    endif()
+    if(NOT CMAKE_MATCH_2 STREQUAL record_lag)
+      message(FATAL_ERROR "the replay lag ${CMAKE_MATCH_2} differs from the recording's ${record_lag}")
+    endif()
+    string(REGEX MATCHALL "input frame=[0-9]+" replay_inputs "${replay_out}")
+    list(LENGTH replay_inputs replay_input_count)
+    if(NOT replay_input_count EQUAL 2)
+      message(FATAL_ERROR "the replay printed ${replay_input_count} input lines:\n${replay_out}")
+    endif()
+    if(NOT replay_out MATCHES
+        "input frame=1 time=00:00:00[.]000 p1=digital:U[^ ]* p2=[.] lag=[01]")
+      message(FATAL_ERROR "the replay has no frame-1 baseline:\n${replay_out}")
+    endif()
+    if(NOT replay_out MATCHES "input frame=30 time=00:00:00[.]48[0-9] p1=digital:[.]")
+      message(FATAL_ERROR "the replay has no frame-30 change line:\n${replay_out}")
+    endif()
+    # A content-free run prints neither a summary nor an input line.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}"
+      RESULT_VARIABLE plain_rc OUTPUT_VARIABLE plain_out ERROR_VARIABLE plain_err)
+    if(NOT plain_rc STREQUAL "0")
+      message(FATAL_ERROR "movie display plain run expected exit 0, got ${plain_rc}\n"
+        "${plain_out}${plain_err}")
+    endif()
+    if(plain_out MATCHES "movie frames=")
+      message(FATAL_ERROR "a run with no movie option printed a movie summary:\n${plain_out}")
+    endif()
+    if(plain_out MATCHES "input frame=")
+      message(FATAL_ERROR "a run without --input-display printed input lines:\n${plain_out}")
+    endif()
+  elseif(CASE STREQUAL "movie_structure")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie structure case requires FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(inputs "${OUT}/movie-structure-inputs.txt")
+    file(WRITE "${inputs}"
+      "1 p1=digital:U:128,128,128,128 p2=.\n30 p1=digital:.:128,128,128,128 p2=.\n")
+    set(base "${OUT}/movie-structure.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --frames 60 --inputs "${inputs}" --record-movie "${base}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      message(FATAL_ERROR "movie structure recording expected exit 0, got ${rc}\n${out}${err}")
+    endif()
+    file(READ "${base}" base_text)
+    string(REPEAT "0" 64 zeros)
+    function(expect_structure_fail id path regex)
+      execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+        --replay-movie "${path}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+      if(NOT rc STREQUAL "9" OR NOT err MATCHES "at line [0-9]+" OR NOT err MATCHES "${regex}")
+        message(FATAL_ERROR "structure case ${id}: expected exit 9 with a line-numbered '${regex}', "
+          "got ${rc}\n${out}${err}")
+      endif()
+      if(out MATCHES "movie frames=")
+        message(FATAL_ERROR "structure case ${id}: a refused replay printed a movie summary:\n${out}")
+      endif()
+    endfunction()
+    function(refuse_structure id old new regex)
+      string(REPLACE "${old}" "${new}" tampered "${base_text}")
+      if(tampered STREQUAL base_text)
+        message(FATAL_ERROR "structure case ${id}: substitution did not apply")
+      endif()
+      set(path "${OUT}/movie-structure-${id}.movie")
+      file(WRITE "${path}" "${tampered}")
+      expect_structure_fail(${id} "${path}" "${regex}")
+    endfunction()
+    refuse_structure(version "schway-movie 1" "schway-movie 2" "movie version expected 1")
+    refuse_structure(unknown-key "---\n" "bogus key=1\n---\n" "unknown header key")
+    refuse_structure(duplicate-key "frames 60 stop=frame\n"
+      "frames 60 stop=frame\nframes 60 stop=frame\n" "duplicate header key 'frames'")
+    refuse_structure(unknown-body "---\n" "---\nfoo bar\n"
+      "frame must be a decimal number")
+    refuse_structure(decreasing "1 p1=" "31 p1=" "record frame expected at least")
+    refuse_structure(above-cap "30 p1=" "61 p1=" "record frame expected")
+    refuse_structure(conflicting "1 p1=digital:U:128,128,128,128 p2=."
+      "1 p1=digital:U:128,128,128,128 p2=.\n1 p1=digital:.:128,128,128,128 p2=."
+      "input record expected the same snapshot")
+    refuse_structure(duplicate-lag "lag 1\n" "lag 1\nlag 1\n" "lag frame expected greater than")
+    refuse_structure(out-of-range-lag "lag 1\n" "lag 1000000\n" "lag frame expected 1")
+    string(ASCII 255 bad_byte)
+    refuse_structure(non-ascii "library " "${bad_byte}library "
+      "byte expected printable ASCII")
+    refuse_structure(cr-without-lf "---\n" "---\r" "bare CR")
+    string(REGEX REPLACE " state=[0-9a-f]+" "" no_state "${base_text}")
+    set(no_state_path "${OUT}/movie-structure-no-state.movie")
+    file(WRITE "${no_state_path}" "${no_state}")
+    expect_structure_fail(no-state "${no_state_path}" "hash state expected 64 hex digits found none")
+    string(REPLACE "disc count=0\n" "disc count=1\ndisc 0 sha256=${zeros}\n" disc_text "${base_text}")
+    set(disc_state_path "${OUT}/movie-structure-disc-state.movie")
+    file(WRITE "${disc_state_path}" "${disc_text}")
+    expect_structure_fail(disc-state "${disc_state_path}"
+      "hash state expected none for a disc movie")
+    set(after_path "${OUT}/movie-structure-after.movie")
+    file(WRITE "${after_path}" "${base_text}extra\n")
+    expect_structure_fail(after-trailer "${after_path}" "end of file expected after the trailer")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/pad_counter.exe"
+      --replay-movie "${OUT}/no-such-movie.movie"
+      RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "1")
+      message(FATAL_ERROR "an unreadable movie path expected exit 1, got ${rc}\n${out}${err}")
+    endif()
+  elseif(CASE STREQUAL "movie_signal")
+    if(NOT DEFINED HOOKED OR NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie signal case requires HOOKED, FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "[0-9a-f]" 64 digits)
+    # A runner built to raise SIGTERM inside frame 5 records the run it actually completed:
+    # the header names frame 5 and the signal stop, and the replay must reproduce all three
+    # digests. Every movie is generated here; nothing is committed.
+    set(movie "${OUT}/signal.movie")
+    execute_process(COMMAND ${EMULATOR} ${HOOKED} --exe "${FIXTURES}/gpu_motion.exe"
+        --frames 60 --record-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0")
+      message(FATAL_ERROR "the cut recording expected exit 0, got ${record_rc}\n"
+        "${record_out}${record_err}")
+    endif()
+    if(NOT EXISTS "${movie}")
+      message(FATAL_ERROR "the cut run wrote no movie file")
+    endif()
+    file(READ "${movie}" movie_text)
+    if(NOT movie_text MATCHES "frames 5 stop=signal")
+      message(FATAL_ERROR "the cut recording did not stop at frame 5 on the signal:\n${movie_text}")
+    endif()
+    if(NOT movie_text MATCHES "hash frame=${digits} audio=${digits} state=${digits}")
+      message(FATAL_ERROR "the cut recording has no complete hash trailer:\n${movie_text}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --exe "${FIXTURES}/gpu_motion.exe"
+        --replay-movie "${movie}" --hash --hash-audio --hash-state
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0")
+      message(FATAL_ERROR "the cut replay expected exit 0, got ${replay_rc}\n"
+        "${replay_out}${replay_err}")
+    endif()
+    foreach(hash "frame 5 sha256 [0-9a-f]+" "audio sha256 [0-9a-f]+" "state sha256 [0-9a-f]+")
+      string(REGEX MATCH "${hash}" record_line "${record_out}")
+      string(REGEX MATCH "${hash}" replay_line "${replay_out}")
+      if(record_line STREQUAL "" OR NOT record_line STREQUAL replay_line)
+        message(FATAL_ERROR "the cut replay '${hash}' line '${replay_line}' differs from the "
+          "recording '${record_line}'\n${replay_out}")
+      endif()
+    endforeach()
+  elseif(CASE STREQUAL "movie_disc")
+    if(NOT DEFINED BIOS OR NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie disc case requires BIOS, FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    string(REPEAT "[0-9a-f]" 64 digits)
+    # The same lid and disc-swap records the disc-control case consumes: the movie records what
+    # the run saw, so replay must reproduce the frame and audio digests without a state digest.
+    set(inputs "${OUT}/disc-controls.inputs")
+    file(WRITE "${inputs}"
+      "300 p1=digital:X:128,128,128,128 p2=.\n300 lid=open\n300 disc=1\n300 lid=closed\n")
+    set(movie "${OUT}/disc.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 360 --inputs "${inputs}"
+        --record-movie "${movie}" --hash --hash-audio
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0" OR NOT record_out MATCHES "frame 360 sha256 [0-9a-f]+" OR
+       NOT record_out MATCHES "audio sha256 [0-9a-f]+")
+      message(FATAL_ERROR "the disc recording expected exit 0 and frame-360/audio hashes, got "
+        "${record_rc}\n${record_out}${record_err}")
+    endif()
+    file(READ "${movie}" movie_text)
+    if(NOT movie_text MATCHES "disc count=2")
+      message(FATAL_ERROR "the disc recording does not carry two playlist members:\n${movie_text}")
+    endif()
+    if(NOT movie_text MATCHES "content sha256=none")
+      message(FATAL_ERROR "a disc recording claimed standalone executable content:\n${movie_text}")
+    endif()
+    string(REGEX MATCHALL "disc [0-9]+ sha256=[0-9a-f]+" disc_members "${movie_text}")
+    list(LENGTH disc_members disc_member_count)
+    if(NOT disc_member_count EQUAL 2)
+      message(FATAL_ERROR "the disc recording carries ${disc_member_count} member digests, not "
+        "two:\n${movie_text}")
+    endif()
+    if(NOT movie_text MATCHES "lag total=([0-9]+)")
+      message(FATAL_ERROR "the disc recording has no lag total:\n${movie_text}")
+    endif()
+    set(lag_total "${CMAKE_MATCH_1}")
+    string(REGEX MATCHALL "lag [0-9]+" lag_markers "${movie_text}")
+    list(LENGTH lag_markers lag_marker_count)
+    if(lag_marker_count LESS 1 OR NOT lag_total STREQUAL lag_marker_count)
+      message(FATAL_ERROR "the disc recording has ${lag_marker_count} lag markers for a total of "
+        "${lag_total}:\n${movie_text}")
+    endif()
+    file(STRINGS "${movie}" disc_trailer REGEX "^hash ")
+    list(GET disc_trailer 0 disc_trailer_line)
+    if(NOT disc_trailer_line MATCHES "^hash frame=[0-9a-f]+ audio=[0-9a-f]+$")
+      message(FATAL_ERROR "the disc trailer is not the two-field shape:\n${disc_trailer_line}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --replay-movie "${movie}" --hash --hash-audio
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0")
+      message(FATAL_ERROR "the disc replay expected exit 0, got ${replay_rc}\n"
+        "${replay_out}${replay_err}")
+    endif()
+    foreach(hash "frame 360 sha256 [0-9a-f]+" "audio sha256 [0-9a-f]+")
+      string(REGEX MATCH "${hash}" record_line "${record_out}")
+      string(REGEX MATCH "${hash}" replay_line "${replay_out}")
+      if(record_line STREQUAL "" OR NOT record_line STREQUAL replay_line)
+        message(FATAL_ERROR "the disc replay '${hash}' line '${replay_line}' differs from the "
+          "recording '${record_line}'\n${replay_out}")
+      endif()
+    endforeach()
+  elseif(CASE STREQUAL "movie_disc_prefix")
+    if(NOT DEFINED BIOS OR NOT DEFINED FIXTURES OR NOT DEFINED OUT)
+      message(FATAL_ERROR "runner movie disc prefix case requires BIOS, FIXTURES and OUT")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    set(movie "${OUT}/disc-prefix.movie")
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 360 --record-movie "${movie}"
+        --hash --hash-audio
+      RESULT_VARIABLE record_rc OUTPUT_VARIABLE record_out ERROR_VARIABLE record_err)
+    if(NOT record_rc STREQUAL "0")
+      message(FATAL_ERROR "the disc prefix recording expected exit 0, got ${record_rc}\n"
+        "${record_out}${record_err}")
+    endif()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --replay-movie "${movie}" --frames 300 --hash
+      RESULT_VARIABLE replay_rc OUTPUT_VARIABLE replay_out ERROR_VARIABLE replay_err)
+    if(NOT replay_rc STREQUAL "0" OR NOT replay_out MATCHES "frame 300 sha256 [0-9a-f]+")
+      message(FATAL_ERROR "the disc prefix replay expected exit 0 and a frame-300 hash, got "
+        "${replay_rc}\n${replay_out}${replay_err}")
+    endif()
   elseif(CASE STREQUAL "inputs_controls")
     string(REPEAT "[0-9a-f]" 64 digits)
     function(accept_input_movie name contents frames result_name)
@@ -3019,6 +3647,95 @@ schway_add_test(NAME runner.exe.missing
   COMMAND ${runner_check} -DCASE=exe_missing -DOUT=${PROJECT_BINARY_DIR}/tests
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 30)
+
+# The version-1 movie text module, tested directly: it links the formatter, the strict reader and
+# the shared input grammar with no instance.
+add_executable(schwaystation-test-movie
+  ${CMAKE_CURRENT_LIST_DIR}/test_movie.c
+  ${PROJECT_SOURCE_DIR}/runner/movie.c
+  ${PROJECT_SOURCE_DIR}/runner/inputs.c)
+target_include_directories(schwaystation-test-movie PRIVATE
+  ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/runner)
+target_link_libraries(schwaystation-test-movie PRIVATE
+  schwaystation::schwaystation schwaystation_disc_image)
+set_target_properties(schwaystation-test-movie PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+schway_warnings(schwaystation-test-movie)
+
+# Fault prevented: a movie whose header, body, lag markers or trailer drift from what the reader
+# accepts, or a shared-grammar line that does not parse back to the same snapshot.
+schway_add_test(NAME runner.movie.format
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-movie>
+  LABELS portable runner TIMEOUT 10)
+
+# Fault prevented: a movie summary whose integer time drifts from the core's own frame rate, prints
+# more than once, or reports a replayed lag count as zero, or an input display that floods the log,
+# fires without the flag, or prints the struct-order axes.
+schway_add_test(NAME runner.movie.display
+  COMMAND ${runner_check} -DCASE=movie_display -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie-display -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a recording whose header key set, consumed body, determinism or trailer drifts
+# from the published movie contract, or an idle run that synthesises an input record it never
+# consumed.
+schway_add_test(NAME runner.movie.record
+  COMMAND ${runner_check} -DCASE=movie_record -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a replay that runs a frame before the movie is validated or its identities match,
+# accepts an overlapping input source or state start, replays the wrong length, compares the trailer
+# on a prefix, or skips the lag markers and trailer digests.
+schway_add_test(NAME runner.movie.replay
+  COMMAND ${runner_check} -DCASE=movie_replay -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie-replay -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a replay that accepts a tampered BIOS, disc, revision, state format, trailer
+# digest or lag total instead of returning a named exit 9, or a profile disagreement that overrides
+# the recording silently.
+schway_add_test(NAME runner.movie.identity
+  COMMAND ${runner_check} -DCASE=movie_identity -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie-identity -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 300)
+set_tests_properties(runner.movie.identity PROPERTIES
+  FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
+
+# Fault prevented: a structurally invalid movie that runs a frame, is reported without a line
+# number, or a missing file that is called a rejected movie instead of an I/O failure.
+schway_add_test(NAME runner.movie.structure
+  COMMAND ${runner_check} -DCASE=movie_structure -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie-structure -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a SIGTERM cut between whole frames loses the frame it completed or the
+# recording it was asked to finalise, so a truncated movie cannot replay to the same hashes.
+schway_add_test(NAME runner.movie.signal
+  COMMAND ${runner_check} -DCASE=movie_signal -DHOOKED=$<TARGET_FILE:schwaystation-test-run-stop>
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a disc movie that loses a playlist member digest or a lag marker, writes a
+# state digest it cannot replay, or a replay of a disc recording that drifts from the recording.
+schway_add_test(NAME runner.movie.disc
+  COMMAND ${runner_check} -DCASE=movie_disc
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 300)
+
+# Fault prevented: a prefix replay that runs past its own length, compares the whole-run trailer,
+# or fails to replay a 300-frame prefix of a 360-frame disc movie. A separate case keeps each
+# inside the 300 s bound instead of booting the disc three times in one test.
+schway_add_test(NAME runner.movie.disc_prefix
+  COMMAND ${runner_check} -DCASE=movie_disc_prefix
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 300)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format

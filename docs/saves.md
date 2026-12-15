@@ -45,3 +45,6 @@ after frame N, and `--load-state FILE --frames M --save-dir DIR` resumes at the 
 stay outside the state and keep persisting through the save directory's two files, `<basename>.srm` and
 `<basename>.1.mcr`. With the same content and cards, the continued run reaches the same visible frame hash and
 state hash as an uninterrupted run; [runner.md](runner.md#saving-and-continuing-a-session) gives the commands.
+
+A movie records a run from power-on and is not started from a saved state in version 1; unlike a continuation, it
+carries its own input schedule and final hashes.

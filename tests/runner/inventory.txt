@@ -49,6 +49,15 @@ runner.inputs.controls	portable,runner
 runner.inputs.disc_apply	portable,runner
 runner.inputs.disc_controls	portable,runner
 runner.inputs.script	portable,runner
+runner.movie.disc	portable,runner
+runner.movie.disc_prefix	portable,runner
+runner.movie.display	portable,runner
+runner.movie.format	portable,runner
+runner.movie.identity	portable,runner
+runner.movie.record	portable,runner
+runner.movie.replay	portable,runner
+runner.movie.signal	portable,runner
+runner.movie.structure	portable,runner
 runner.native_hash	portable,runner
 runner.patch.cli	portable,runner
 runner.png	portable,runner

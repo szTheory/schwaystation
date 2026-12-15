@@ -169,8 +169,8 @@ static int port(char *text, const char *prefix, uint32_t index, schway_input *in
     return 1;
 }
 
-static int line(char *text, uint32_t number, schway__input_event *event, int *present,
-                const char **reason)
+int schway__inputs_parse_line(char *text, uint32_t number, schway__input_event *event, int *present,
+                              const char **reason)
 {
     char *comment = strchr(text, '#');
     if (comment != NULL) {
@@ -250,7 +250,7 @@ static int line(char *text, uint32_t number, schway__input_event *event, int *pr
     return 1;
 }
 
-static int same_input(const schway_input *a, const schway_input *b)
+int schway__inputs_same(const schway_input *a, const schway_input *b)
 {
     if (a->size != b->size || a->reserved0 != b->reserved0) {
         return 0;
@@ -378,7 +378,7 @@ schway__inputs_status schway__inputs_load(const char *path, schway__input_movie 
         text[content_end] = '\0';
         schway__input_event event;
         int present = 0;
-        if (!line(text + offset, line_number, &event, &present, &reason)) {
+        if (!schway__inputs_parse_line(text + offset, line_number, &event, &present, &reason)) {
             set_error(error, line_number, reason);
             free(events);
             free(text);
@@ -434,7 +434,7 @@ schway__inputs_status schway__inputs_load(const char *path, schway__input_movie 
         }
         if (events[i].kind != SCHWAY__INPUT_EVENT_INPUT) continue;
         if (previous_input != SIZE_MAX &&
-            !same_input(&events[previous_input].input, &events[i].input)) {
+            !schway__inputs_same(&events[previous_input].input, &events[i].input)) {
             set_error(error, events[i].line, "conflicting input records for the same frame");
             free(events);
             return SCHWAY__INPUTS_INVALID;
@@ -516,4 +516,92 @@ void schway__inputs_release(schway__input_movie *movie)
         movie->events = NULL;
         movie->count = 0u;
     }
+}
+
+/* The documented glyph order, mapped to the active-high bits the parser accepts. Source:
+   docs/runner.md, "Input scripts". */
+static const struct {
+    char glyph;
+    uint16_t bit;
+} INPUT_GLYPHS[] = {
+    {'U', 1u << 4},  {'D', 1u << 6},  {'L', 1u << 7},  {'R', 1u << 5},
+    {'S', 1u << 3},  {'s', 1u << 0},  {'T', 1u << 12}, {'O', 1u << 13},
+    {'X', 1u << 14}, {'Q', 1u << 15}, {'1', 1u << 10}, {'2', 1u << 11},
+    {'3', 1u << 8},  {'4', 1u << 9},  {'<', 1u << 1},  {'>', 1u << 2},
+};
+
+static size_t format_port(char *out, size_t capacity, const schway_input *input, uint32_t index)
+{
+    if (input->device[index] == SCHWAY_INPUT_DEVICE_NONE) {
+        int n = snprintf(out, capacity, ".");
+        return n < 0 ? 0u : (size_t)n;
+    }
+    int n = snprintf(out, capacity, "%s:",
+                     input->device[index] == SCHWAY_INPUT_DEVICE_DUALSHOCK ? "dualshock" : "digital");
+    if (n < 0) {
+        return 0u;
+    }
+    size_t used = (size_t)n;
+    size_t glyphs = 0u;
+    for (size_t i = 0u; i < sizeof INPUT_GLYPHS / sizeof INPUT_GLYPHS[0]; i++) {
+        if ((input->buttons[index] & INPUT_GLYPHS[i].bit) != 0u) {
+            out[used++] = INPUT_GLYPHS[i].glyph;
+            glyphs++;
+        }
+    }
+    if (input->analog_button[index] != 0u) {
+        out[used++] = 'M';
+        glyphs++;
+    }
+    if (glyphs == 0u) {
+        out[used++] = '.';
+    }
+    out[used++] = ':';
+    /* The struct stores right X, right Y, left X, left Y; the script order is lx,ly,rx,ry. */
+    n = snprintf(out + used, capacity - used, "%u,%u,%u,%u", (unsigned)input->axes[index][2],
+                 (unsigned)input->axes[index][3], (unsigned)input->axes[index][0],
+                 (unsigned)input->axes[index][1]);
+    return n < 0 ? 0u : used + (size_t)n;
+}
+
+size_t schway__inputs_format_line(char *out, size_t capacity, const schway__input_event *event)
+{
+    if (out == NULL || event == NULL) {
+        return 0u;
+    }
+    char buffer[128];
+    int n = -1;
+    switch (event->kind) {
+    case SCHWAY__INPUT_EVENT_LID:
+        n = snprintf(buffer, sizeof buffer, "%lu lid=%s", (unsigned long)event->frame,
+                     event->value != 0u ? "open" : "closed");
+        break;
+    case SCHWAY__INPUT_EVENT_DISC:
+        n = snprintf(buffer, sizeof buffer, "%lu disc=%lu", (unsigned long)event->frame,
+                     (unsigned long)event->value);
+        break;
+    case SCHWAY__INPUT_EVENT_INPUT: {
+        n = snprintf(buffer, sizeof buffer, "%lu p1=", (unsigned long)event->frame);
+        if (n < 0) {
+            return 0u;
+        }
+        size_t used = (size_t)n;
+        used += format_port(buffer + used, sizeof buffer - used, &event->input, 0u);
+        n = snprintf(buffer + used, sizeof buffer - used, " p2=");
+        if (n < 0) {
+            return 0u;
+        }
+        used += (size_t)n;
+        used += format_port(buffer + used, sizeof buffer - used, &event->input, 1u);
+        n = (int)used;
+        break;
+    }
+    default:
+        return 0u;
+    }
+    if (n < 0 || (size_t)n >= capacity) {
+        return 0u;
+    }
+    memcpy(out, buffer, (size_t)n + 1u);
+    return (size_t)n;
 }
