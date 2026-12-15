@@ -14,7 +14,7 @@ test card, described in
 ## Synopsis
 
 ```text
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N] [--tty]
@@ -23,7 +23,7 @@ schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FIL
                   [--trace first-fault|iohist|iohist-cumulative] (BIOS-disc requires --frames N, not --bench)
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --exe FILE [--frames N] [--tty] [--stop-on mailbox]
                   [--trace first-fault] [--no-stop-on-fault] [--inputs FILE] [--save-dir DIR]
-                  [--memcard-names basename|serial] [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state]
+                  [--memcard-names basename|serial] [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--input-display]
 schwaystation-run --probe FILE [--metadata-ledger CSV --metadata-dat DAT]
 schwaystation-run --help | --version
 ```
@@ -51,6 +51,9 @@ schwaystation-run --help | --version
 | `--hash-vram` | After the last frame, print the SHA-256 of all VRAM words as row-major little-endian RGB555 with bit 15 cleared. |
 | `--hash-state` | After the last frame, print the SHA-256 of the saved [machine state](#frame-hash). Unavailable with `--disc`. |
 | `--inputs FILE` | Parse and apply bounded controller and disc controls at frame boundaries, then report lag frames. Give it once. See [Input scripts](#input-scripts). |
+| `--record-movie FILE` | Record this run's consumed input, identities and hashes as one version-1 movie and write it atomically. Optional with `--inputs`; an idle run is valid. Refused with `--cheat`, `--load-state` and `--patch`. Give it once. See [Movies](#movies). |
+| `--replay-movie FILE` | Replay a recorded movie as the only input source. Refused with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` and `--stop-on`. The content, BIOS or disc must match the recorded identity. `--frames` is optional: absent replays the movie's own length, a smaller value replays a prefix, and a larger value is a usage error. Give it once. See [Movies](#movies). |
+| `--input-display` | With a movie option, print a baseline `input` line at the first frame and then one line per change to the effective controller, lid or disc state. |
 | `--save-dir DIR` | Load and save all eight card sockets under DIR. The directory must exist; missing card files start as formatted blank cards. Give it once. See [Memory cards](#runner-memory-cards). |
 | `--memcard-names MODE` | Use `basename` (default) or opt into `serial` naming to select the basename used for all eight card socket paths. Serial naming resolves the title serial from an executable or the first disc member. Give it once. |
 | `--serial SERIAL` | Keep this literal, validated card basename with `--memcard-names serial`. It overrides serial extraction and content hashing. |
@@ -73,8 +76,11 @@ a usage error and nothing runs; that includes a file name that does not follow `
 `--trace` with anything but `first-fault`, `iohist` or `iohist-cumulative`, `--hash-state` with `--disc`, `--serial` without serial naming, serial naming
 without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, a state option without
 `--save-dir`, both state options together, `--load-state` without an explicit `--frames` or with `--bench`, a state frame
-above `--frames`, and any option
-this release does not have.
+above `--frames`, `--record-movie` or `--replay-movie` twice, `--record-movie` and `--replay-movie` together,
+`--replay-movie` with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` or
+`--stop-on`, an explicit
+`--machine`, `--region` or multitap setting that disagrees with the movie's recorded profile, a `--frames` above
+the movie's own count, and any option this release does not have.
 
 With `--region auto`, the runner uses a recognized disc serial first, then the disc's sector-4 licence text, then the
 PS-EXE marker. If those hints disagree, it prints their values and the selected region to standard error; the serial
@@ -215,6 +221,96 @@ With `--inputs`, the runner also prints `lag frames=N`. The count sums the core'
 when the guest completes no controller poll through SIO0. Mailbox checks and other `schway_peek` reads are read-only
 and never count as a poll or clear one. The pad-counter fixture polls on alternating frames, then checks its mailbox
 after every frame; the 300-frame run reports 150 lagged frames.
+
+## Movies
+
+`--record-movie FILE` writes one versioned text movie of the run just performed, and `--replay-movie FILE`
+replays it under the same identity and refuses a divergence. A movie is plain ASCII of at most 64 MiB: a mandatory
+header, a `---` separator, the input body, the lag markers and one hash trailer. It starts at power-on, not from a
+save state, and it carries its own input schedule and final hashes, so a saved movie outlives the build that wrote
+it. The format is a one-way contract: a reader accepts only the keys below, and adding one needs a new
+`schway-movie <n>` version line. Version 1 is still being defined until the first published release; from that
+release on, the key set is closed and any addition takes a new version line.
+
+The header keys are mandatory, one per line, and the writer emits them in this order:
+
+```text
+schway-movie 1
+core behaviour=<n> state-format=<n>
+library <major>.<minor>.<patch>
+profile board=<name> region=<name> flags=<hex> disc-flags=<hex>
+frames <n> stop=<reason>
+bios sha256=<hex>|none
+content sha256=<hex>|none
+disc count=<n>
+disc <index> sha256=<hex>
+lag total=<n>
+multitap port1=<0|1> port2=<0|1>
+```
+
+`core` names the behaviour revision and state format the run used, and a replay must match both. The `library` line
+and the `stop=` token are informational and are never compared. `profile` is the resolved profile after automatic
+region selection and a fast boot, not the command-line defaults: `board` is the machine name, `region` a video
+region, and `flags` and `disc-flags` the profile's mask values. `bios` is the SHA-256 of the loaded BIOS or `none`.
+`content` is the SHA-256 of the standalone `--exe` file's bytes, or `none` for a BIOS or disc run; a replay
+compares it before any frame, so a different executable is refused even when the replay is a prefix.
+`disc count` is the playlist length, followed by one `disc <index> sha256=<hex>` line per member in index order.
+`lag total` is the number of lag markers in the body. `multitap` records the effective port settings, `1` for
+enabled and `0` for disabled; it is mandatory because the tap is applied to every frame's snapshot and is part of
+the saved state, so a replay without it would take a different state path.
+
+After the `---` separator the body holds records in the same grammar as [Input scripts](#input-scripts):
+`FRAME p1=... p2=...`, plus `lid=` and `disc=`. A frame with no record holds the previous snapshot, so the body is
+a delta and a long run stays small. Nothing is synthesised from an idle run: a run that consumed no input writes an
+empty body. The body records the events the run actually applied, then one `lag <frame>` marker per lagged frame in
+increasing order:
+
+```text
+---
+60 p1=dualshock:X:128,128,128,128 p2=.
+61 p1=dualshock:.:128,128,128,128 p2=.
+lag 62
+hash frame=<hex> audio=<hex> state=<hex>
+```
+
+The trailer is a single `hash frame=<hex> audio=<hex>[ state=<hex>]` line. `frame` and `audio` are the SHA-256 of
+the last frame and the whole native PCM stream, and `state` is the state hash; `state=` is absent for a disc movie,
+where the runner already refuses `--hash-state`. There is no per-frame hash chain: a replay recomputes the same
+digests and compares them with the trailer at the end.
+
+The reader is strict and refuses with exit status 9, naming the line and expected against found: a bad or unknown
+version, a missing, unknown or duplicated key, an unknown record keyword, a frame that decreases or exceeds
+`frames`, two conflicting input records for one frame, a duplicate or out-of-range `lag` marker, any non-ASCII
+byte, a carriage return without a line feed, and any byte after the trailer. Only blank lines and `#` comments are
+ignored. An unreadable file or a memory failure exits 1.
+
+A recording writes the file atomically: a sibling temporary is written, flushed, forced to storage and renamed over
+the destination, so a signal never leaves a partial movie. SIGINT or SIGTERM finalises a recording between whole
+frames on the same signal that stops the run. A write failure exits 1 only while the run status is still 0.
+
+A recorded or replayed session that completes prints one summary line after the run. A run refused before its
+first frame, or one that ends in a fault or hang, prints no summary:
+
+```text
+movie frames=<n> time=HH:MM:SS.mmm lag=<n>
+```
+
+`--input-display` prints a baseline at the first frame and then one line only when the effective controller, lid or
+disc state changes:
+
+```text
+input frame=<n> time=HH:MM:SS.mmm p1=<glyphs> p2=<glyphs> lag=<0|1>
+```
+
+`p1` and `p2` use the input-script glyph order and the left-X, left-Y, right-X, right-Y axis order, and `lid=` and
+`disc=` appear on the frame that changed them. The summary's `time` is the end of the last frame and the display's
+`time` is the start of that frame. Both are integer emulated time from the core's own frame-rate rational,
+truncated once to microseconds and split with integer division, never a nominal broadcast rate and never a host
+clock.
+
+Card naming is not recorded. A different card set is not an identity mismatch; it surfaces as a final-hash
+mismatch instead. A replay refuses a movie it cannot reproduce before any frame executes; the option rows and the
+usage errors below name each refusal.
 
 ## Runner memory cards
 
@@ -715,7 +811,8 @@ ledger, required capability matrix and pinned aggregate inventory.
 
 SIGINT (Ctrl+C) or SIGTERM ends the run after the frame in progress. That frame's PNG is still written,
 `--hash` and `--hash-audio` report the last frame and PCM samples that ran, and `--bench` reports the frames that ran. The exit status is 0. A
-signal that was already ignored when the runner started, as under `nohup`, stays ignored.
+signal that was already ignored when the runner started, as under `nohup`, stays ignored. A recording is finalised
+between whole frames on the same signal, so the movie covers exactly the frames that ran.
 
 ## Saving and continuing a session
 
@@ -751,6 +848,7 @@ run reaches the same frame-120 and state hashes as the uninterrupted baseline.
   6  fixture  the fixture reported failure: mailbox status FFh, a mailbox CRC mismatch or an exit port byte not 00h
   7  fault    the first fault stopped the run
   8  hang     --stop-on mailbox saw no done or fault status by the frame cap
+  9  movie    a movie file was rejected or a replayed run diverged
   77  unsupported  the requested media format is not supported
 ```
 

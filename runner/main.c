@@ -113,6 +113,7 @@
 #include "frame_hash.h"
 #include "inputs.h"
 #include "mailbox.h"
+#include "movie.h"
 #include "png.h"
 #include "probe.h"
 #include "region.h"
@@ -157,8 +158,8 @@ static void run_free(void *user, void *ptr, size_t size)
 }
 
 static const char synopsis[] =
-    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE]\n"
-    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
+    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
+    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
 
 static const char synopsis_rest[] =
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty]\n"
@@ -173,7 +174,7 @@ static const char synopsis_rest[] =
     "                         [--inputs FILE] [--save-dir DIR] [--memcard-names basename|serial]\n"
     "                         [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled]\n"
     "                         [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]\n"
-    "                         [--state-at-frame N:FILE] [--load-state FILE]\n"
+    "                         [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
     "       schwaystation-run --probe FILE [--metadata-ledger CSV --metadata-dat DAT]\n"
     "       schwaystation-run --library-inventory DAT [--library-inventory-output FILE] [--library-evidence FILE]\n"
     "       schwaystation-run --help | --version\n";
@@ -191,6 +192,9 @@ static const char synopsis_options[] =
     "  --hash-state       print the SHA-256 of the saved machine state\n"
     "  --inputs FILE     apply a validated controller script before each frame latch\n"
     "                    records may also use 'N lid=open', 'N disc=INDEX', 'N lid=closed'\n"
+    "  --record-movie FILE  write this run's input schedule, identities and hashes as a movie\n"
+    "  --replay-movie FILE  replay a recorded movie and refuse unless identities and hashes match\n"
+    "  --input-display    print one line when the effective controller, lid or disc state changes\n"
     "  --multitap-portN MODE  enable or disable the four-device tap on physical port N (default disabled)\n"
     "  --save-dir DIR    import and save memory cards in this existing directory\n"
     "  --memcard-names MODE  basename (default) or serial; serial derives from an EXE or first disc member\n"
@@ -416,6 +420,9 @@ typedef struct options {
     const char *load_state; /* --load-state FILE, else NULL */
     int frames_set;         /* --frames or --bench was supplied */
     const char *inputs; /* --inputs FILE, else NULL */
+    const char *record_movie; /* --record-movie FILE, else NULL */
+    const char *replay_movie; /* --replay-movie FILE, else NULL */
+    int input_display; /* --input-display: print effective input changes */
     const char *save_dir; /* --save-dir DIR, else NULL */
     uint32_t multitap[2];
     int multitap_set[2];
@@ -742,6 +749,24 @@ static int parse_options(int argc, char **argv, options *o)
             }
             o->inputs = value;
             i++;
+        } else if (strcmp(arg, "--record-movie") == 0) {
+            if (o->record_movie != NULL) {
+                return usage("give --record-movie once");
+            }
+            if (value == NULL || value[0] == '\0' || value[0] == '-') {
+                return usage("--record-movie needs a file");
+            }
+            o->record_movie = value;
+            i++;
+        } else if (strcmp(arg, "--replay-movie") == 0) {
+            if (o->replay_movie != NULL) {
+                return usage("give --replay-movie once");
+            }
+            if (value == NULL || value[0] == '\0' || value[0] == '-') {
+                return usage("--replay-movie needs a file");
+            }
+            o->replay_movie = value;
+            i++;
         } else if (strcmp(arg, "--multitap-port1") == 0 ||
                    strcmp(arg, "--multitap-port2") == 0) {
             uint32_t port = strcmp(arg, "--multitap-port1") == 0 ? 0u : 1u;
@@ -990,6 +1015,8 @@ static int parse_options(int argc, char **argv, options *o)
             i++;
         } else if (strcmp(arg, "--tty") == 0) {
             o->tty = 1;
+        } else if (strcmp(arg, "--input-display") == 0) {
+            o->input_display = 1;
         } else if (strcmp(arg, "--stop-on") == 0) {
             if (o->stop_mailbox) {
                 return usage("give --stop-on once");
@@ -1077,6 +1104,9 @@ static int parse_options(int argc, char **argv, options *o)
         int other_options = o->library_inventory == NULL || o->frames != 0u ||
             o->bench || o->hash || o->hash_audio || o->hash_vram || o->hash_state ||
             o->cheat_count != 0u || o->png_path != NULL || o->inputs != NULL ||
+            o->record_movie != NULL ||
+            o->replay_movie != NULL ||
+            o->input_display ||
             o->save_dir != NULL || o->multitap_set[0] || o->multitap_set[1] ||
             o->serial != NULL || o->memcard_names_set || o->region_set ||
             o->machine_set || o->probe != NULL || o->metadata_ledger != NULL ||
@@ -1142,7 +1172,9 @@ static int parse_options(int argc, char **argv, options *o)
         int all_metadata = o->metadata_ledger != NULL && o->metadata_dat != NULL;
         if ((any_test_input && !all_test_inputs) || (any_metadata && !all_metadata) ||
             (any_test_input && any_metadata) || o->frames != 0u || o->bios != NULL ||
-            o->exe != NULL || o->disc != NULL || o->inputs != NULL || o->save_dir != NULL || o->hash || o->hash_audio ||
+            o->exe != NULL || o->disc != NULL || o->inputs != NULL || o->record_movie != NULL ||
+            o->replay_movie != NULL || o->input_display ||
+            o->save_dir != NULL || o->hash || o->hash_audio ||
             o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty || o->stop_mailbox || o->trace ||
             o->keep_going || o->png_path != NULL || o->memcard_names_set || o->serial != NULL ||
             o->region_set || o->machine_set || o->boot_set || o->test_audio_failure ||
@@ -1162,6 +1194,8 @@ static int parse_options(int argc, char **argv, options *o)
     if (o->probe != NULL) {
         if ((o->metadata_ledger == NULL) != (o->metadata_dat == NULL) ||
             o->frames != 0u || o->bios != NULL || o->exe != NULL || o->disc != NULL || o->inputs != NULL ||
+            o->record_movie != NULL ||
+            o->replay_movie != NULL || o->input_display ||
             o->save_dir != NULL || o->hash || o->hash_audio || o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty ||
             o->stop_mailbox || o->trace || o->keep_going || o->png_path != NULL ||
             o->memcard_names_set || o->serial != NULL || o->region_set || o->machine_set ||
@@ -1175,6 +1209,22 @@ static int parse_options(int argc, char **argv, options *o)
         return usage("--metadata-* needs --probe");
     }
 #endif
+    if (o->record_movie != NULL &&
+        (o->cheat_count != 0u || o->load_state != NULL || o->patch != NULL)) {
+        return usage("--record-movie is unavailable with --cheat, --load-state or --patch");
+    }
+    /* Replay is the only input source: the movie body supplies controller and disc events, so
+       every other source of input, a state start, or an early mailbox stop that would skip the
+       trailer comparison is refused before anything loads. */
+    if (o->replay_movie != NULL &&
+        (o->inputs != NULL || o->bench || o->load_state != NULL || o->patch != NULL ||
+         o->cheat_count != 0u || o->boot_set || o->stop_mailbox)) {
+        return usage("--replay-movie is unavailable with --inputs, --bench, --load-state, --patch, "
+                     "--cheat, --boot or --stop-on");
+    }
+    if (o->replay_movie != NULL && o->record_movie != NULL) {
+        return usage("--replay-movie and --record-movie cannot be used together");
+    }
     if (o->tty && o->exe == NULL && o->bios == NULL) {
         return usage("--tty needs --exe or --bios");
     }
@@ -1224,17 +1274,21 @@ static int parse_options(int argc, char **argv, options *o)
         return usage("--test-audio-file needs --hash-audio");
     }
 #endif
-    if (o->frames == 0u && (o->exe != NULL || o->bios != NULL)) {
-        o->frames = EXE_FRAMES_DEFAULT;
-    }
-    if (o->frames == 0u) {
-        return usage("--frames N or --bench N is required");
-    }
-    if (o->png_frame > o->frames) {
-        return usage("--png N must not exceed --frames");
-    }
-    if (o->state_frame > o->frames) {
-        return usage("--state-at-frame N must not exceed --frames");
+    /* A replay's length is the movie's own frame count, which is not known until it loads, so the
+       explicit default and the --png/--state-at-frame bounds are checked after schway__movie_load. */
+    if (o->replay_movie == NULL) {
+        if (o->frames == 0u && (o->exe != NULL || o->bios != NULL)) {
+            o->frames = EXE_FRAMES_DEFAULT;
+        }
+        if (o->frames == 0u) {
+            return usage("--frames N or --bench N is required");
+        }
+        if (o->png_frame > o->frames) {
+            return usage("--png N must not exceed --frames");
+        }
+        if (o->state_frame > o->frames) {
+            return usage("--state-at-frame N must not exceed --frames");
+        }
     }
     return SCHWAY__EXIT_OK;
 }
@@ -1641,8 +1695,10 @@ static int runner_test_card_mode(schway *inst, int mode)
 }
 #endif
 
-/* Prints the hash line for the frame just run. Returns the exit status. */
-static int print_hash(const schway *inst, uint32_t frames)
+/* Fills a 65-byte lowercase hex string with the digest of the last frame. Returns the exit
+   status. The printers and the movie writer both consume it, so every hash line stays one
+   definition. */
+static int runner_frame_hash_hex(const schway *inst, char hex[65])
 {
     schway_video v;
     memset(&v, 0, sizeof v);
@@ -1653,10 +1709,20 @@ static int print_hash(const schway *inst, uint32_t frames)
                 schway_status_string(st));
         return SCHWAY__EXIT_FAILURE;
     }
-    char hex[65];
     if (!schway__runner_frame_hash(&v, hex)) {
         fprintf(stderr, "schwaystation-run: unexpected video format\n");
         return SCHWAY__EXIT_FAILURE;
+    }
+    return SCHWAY__EXIT_OK;
+}
+
+/* Prints the hash line for the frame just run. Returns the exit status. */
+static int print_hash(const schway *inst, uint32_t frames)
+{
+    char hex[65];
+    int status = runner_frame_hash_hex(inst, hex);
+    if (status != SCHWAY__EXIT_OK) {
+        return status;
     }
     printf("frame %lu sha256 %s\n", (unsigned long)frames, hex);
     return SCHWAY__EXIT_OK;
@@ -1712,14 +1778,28 @@ static int hash_audio_frame(schway *inst, schway__sha256 *state
     return SCHWAY__EXIT_OK;
 }
 
-static int print_audio_hash(schway__sha256 *state)
+/* schway__sha256_final mutates its accumulator, so the audio digest is finalised once into a
+   65-byte lowercase hex string. The printed line and the movie trailer consume the same local. */
+static void runner_audio_hash_hex(schway__sha256 *state, char hex[65])
 {
     uint8_t digest[32];
-    char hex[65];
     schway__sha256_final(state, digest);
     schway__sha256_hex(digest, hex);
+}
+
+static int print_audio_hash(const char *hex)
+{
     printf("audio sha256 %s\n", hex);
     return SCHWAY__EXIT_OK;
+}
+
+/* The standalone executable's bytes, hashed exactly as read, so a movie can name its content. */
+static void runner_content_digest(const uint8_t *bytes, size_t size, uint8_t digest[32])
+{
+    schway__sha256 state;
+    schway__sha256_init(&state);
+    schway__sha256_update(&state, bytes, size);
+    schway__sha256_final(&state, digest);
 }
 
 /* The state's header: magic, format, behaviour revision, total size and body CRC-32, 24 bytes
@@ -1727,10 +1807,10 @@ static int print_audio_hash(schway__sha256 *state)
    the behaviour revision or the checksum. */
 #define STATE_HEADER_SIZE 24u
 
-/* Prints the state hash line: the SHA-256 of the saved state after its header. The runner may
-   allocate; the core does not. Returns the exit status. */
-static int print_state_hash(const schway *inst, const schway__host_cheats *cheats,
-                            int include_cheats)
+/* Fills a 65-byte lowercase hex string with the SHA-256 of the saved state after its header.
+   The runner may allocate; the core does not. Returns the exit status. */
+static int runner_state_hash_hex(const schway *inst, const schway__host_cheats *cheats,
+                                 int include_cheats, char hex[65])
 {
     size_t size = schway_state_size(inst);
     uint8_t *buf = size > STATE_HEADER_SIZE ? (uint8_t *)malloc(size) : NULL;
@@ -1754,7 +1834,6 @@ static int print_state_hash(const schway *inst, const schway__host_cheats *cheat
     }
     schway__sha256 s;
     uint8_t digest[32];
-    char hex[65];
     schway__sha256_init(&s);
     schway__sha256_update(&s, buf + STATE_HEADER_SIZE, size - STATE_HEADER_SIZE);
     if (include_cheats) {
@@ -1766,8 +1845,19 @@ static int print_state_hash(const schway *inst, const schway__host_cheats *cheat
     }
     schway__sha256_final(&s, digest);
     schway__sha256_hex(digest, hex);
-    printf("state sha256 %s\n", hex);
     free(buf);
+    return SCHWAY__EXIT_OK;
+}
+
+static int print_state_hash(const schway *inst, const schway__host_cheats *cheats,
+                            int include_cheats)
+{
+    char hex[65];
+    int status = runner_state_hash_hex(inst, cheats, include_cheats, hex);
+    if (status != SCHWAY__EXIT_OK) {
+        return status;
+    }
+    printf("state sha256 %s\n", hex);
     return SCHWAY__EXIT_OK;
 }
 
@@ -1933,6 +2023,64 @@ static int runner_disc_identity(const schway_disc *source, const char *path,
 cleanup:
     schway__disc_probe_dispose(&probe);
     return ok;
+}
+
+/* Appends one lag marker to the movie being recorded. Returns 0 on memory failure. */
+static int runner_movie_add_lag(schway__movie *movie, uint32_t frame)
+{
+    if (movie->lag_count == movie->lag_capacity) {
+        size_t next = movie->lag_capacity == 0u ? 16u : movie->lag_capacity * 2u;
+        if (next > FRAMES_MAX) {
+            next = FRAMES_MAX;
+        }
+        if (next > SIZE_MAX / sizeof *movie->lag_frames) {
+            return 0;
+        }
+        uint32_t *grown =
+            (uint32_t *)realloc(movie->lag_frames, next * sizeof *movie->lag_frames);
+        if (grown == NULL) {
+            return 0;
+        }
+        movie->lag_frames = grown;
+        movie->lag_capacity = next;
+    }
+    movie->lag_frames[movie->lag_count++] = frame;
+    return 1;
+}
+
+/* Fills the trailer, formats the recorded movie and writes it through the atomic card writer.
+   Returns the run status, changed to 1 only while it is still 0. */
+static int runner_record_movie(schway *inst, const options *opt, schway__movie *movie,
+                               uint32_t ran, const char *stop, uint32_t lag_total,
+                               const char *audio_hex, int status)
+{
+    movie->frames = ran;
+    schway__movie_set_stop(movie, stop);
+    movie->lag_total = lag_total;
+    movie->has_state_hash = movie->identity.disc_count == 0u ? 1 : 0;
+    memcpy(movie->hash_audio, audio_hex, SCHWAY__MOVIE_HEX_BYTES);
+    int movie_status = runner_frame_hash_hex(inst, movie->hash_frame);
+    if (movie_status == SCHWAY__EXIT_OK && movie->has_state_hash != 0) {
+        movie_status = runner_state_hash_hex(inst, &opt->cheats, opt->cheat_count != 0u,
+                                             movie->hash_state);
+    }
+    if (movie_status == SCHWAY__EXIT_OK) {
+        size_t size = 0u;
+        char *bytes = schway__movie_format(movie, &size);
+        if (bytes == NULL) {
+            fprintf(stderr, "schwaystation-run: cannot format movie %s\n", opt->record_movie);
+            movie_status = SCHWAY__EXIT_FAILURE;
+        } else {
+            schway_host_card_status save_status =
+                schway_host_file_save_atomic(opt->record_movie, bytes, size);
+            free(bytes);
+            if (save_status != SCHWAY_HOST_CARD_OK) {
+                fprintf(stderr, "schwaystation-run: cannot write movie %s\n", opt->record_movie);
+                movie_status = SCHWAY__EXIT_FAILURE;
+            }
+        }
+    }
+    return status == SCHWAY__EXIT_OK ? movie_status : status;
 }
 
 /* Hashes all native VRAM as row-major little-endian RGB555 words. Bit 15 is
@@ -2198,10 +2346,69 @@ static int run(const options *opt)
             return SCHWAY__EXIT_FAILURE;
         }
     }
+    /* The movie is parsed and validated in full before the instance exists or a frame runs, so a
+       structural refusal costs no execution. Its length and profile are only known after the load. */
+    schway__movie replay;
+    memset(&replay, 0, sizeof replay);
+    uint32_t run_frames = opt->frames;
+    uint32_t multitap[2] = {opt->multitap[0], opt->multitap[1]};
+    if (opt->replay_movie != NULL) {
+        schway__movie_error movie_error;
+        memset(&movie_error, 0, sizeof movie_error);
+        schway__movie_status movie_status = schway__movie_load(opt->replay_movie, &replay,
+                                                               &movie_error);
+        if (movie_status != SCHWAY__MOVIE_OK) {
+            if (movie_status == SCHWAY__MOVIE_INVALID) {
+                fprintf(stderr, "schwaystation-run: invalid movie %s", opt->replay_movie);
+                if (movie_error.line != 0u) {
+                    fprintf(stderr, " at line %lu", (unsigned long)movie_error.line);
+                }
+                if (movie_error.message[0] != '\0') {
+                    fprintf(stderr, ": %s", movie_error.message);
+                }
+                fputc('\n', stderr);
+                return SCHWAY__EXIT_MOVIE;
+            }
+            fprintf(stderr, "schwaystation-run: %s movie %s\n",
+                    movie_status == SCHWAY__MOVIE_MEMORY ? "out of memory reading" :
+                                                           "cannot read",
+                    opt->replay_movie);
+            return SCHWAY__EXIT_FAILURE;
+        }
+        /* An explicit run length above the movie's own is a usage error; an absent value takes the
+           movie's length and a smaller value replays a prefix. */
+        if (opt->frames != 0u && opt->frames > replay.frames) {
+            schway__movie_release(&replay);
+            return usage("--frames N must not exceed the movie's frame count");
+        }
+        run_frames = opt->frames != 0u ? opt->frames : replay.frames;
+        if (opt->png_frame > run_frames) {
+            schway__movie_release(&replay);
+            return usage("--png N must not exceed --frames");
+        }
+        if (opt->state_frame > run_frames) {
+            schway__movie_release(&replay);
+            return usage("--state-at-frame N must not exceed --frames");
+        }
+        /* The movie's recorded profile wins; an explicit option that would change it is refused. */
+        uint32_t movie_board = replay.profile.board != 0u ? replay.profile.board : SCHWAY_BOARD_PU18;
+        uint32_t cli_board = opt->board != 0u ? opt->board : SCHWAY_BOARD_PU18;
+        if ((opt->machine_set && cli_board != movie_board) ||
+            (opt->region_set && opt->region != 0u && opt->region != replay.profile.region) ||
+            (opt->multitap_set[0] && opt->multitap[0] != replay.profile.multitap[0]) ||
+            (opt->multitap_set[1] && opt->multitap[1] != replay.profile.multitap[1])) {
+            schway__movie_release(&replay);
+            return usage("--replay-movie's recorded machine, region or multitap differs from the "
+                         "explicit option");
+        }
+        multitap[0] = replay.profile.multitap[0];
+        multitap[1] = replay.profile.multitap[1];
+    }
     uint8_t *bios = NULL;
     if (opt->bios != NULL) {
         bios = runner_read_bios_file(opt->bios);
         if (bios == NULL) {
+            schway__movie_release(&replay);
             schway__inputs_release(&movie);
             return SCHWAY__EXIT_FAILURE;
         }
@@ -2212,6 +2419,7 @@ static int run(const options *opt)
         exe = schway__read_exe_file(opt->exe, &exe_size);
         if (exe == NULL) {
             free(bios);
+            schway__movie_release(&replay);
             schway__inputs_release(&movie);
             return SCHWAY__EXIT_FAILURE;
         }
@@ -2223,6 +2431,7 @@ static int run(const options *opt)
             fprintf(stderr, "schwaystation-run: out of memory\n");
             free(bios);
             free(exe);
+            schway__movie_release(&replay);
             schway__inputs_release(&movie);
             return SCHWAY__EXIT_FAILURE;
         }
@@ -2245,6 +2454,7 @@ static int run(const options *opt)
             free(samples);
             free(bios);
             free(exe);
+            schway__movie_release(&replay);
             schway__inputs_release(&movie);
             return image_status == SCHWAY_DISC_IMAGE_UNSUPPORTED ?
                    SCHWAY__EXIT_UNSUPPORTED : SCHWAY__EXIT_FAILURE;
@@ -2267,6 +2477,7 @@ static int run(const options *opt)
             free(samples);
             free(bios);
             free(exe);
+            schway__movie_release(&replay);
             schway__inputs_release(&movie);
             return patch_status == SCHWAY_DISC_PATCH_UNSUPPORTED ?
                    SCHWAY__EXIT_UNSUPPORTED :
@@ -2286,6 +2497,7 @@ static int run(const options *opt)
                 free(samples);
                 free(bios);
                 free(exe);
+                schway__movie_release(&replay);
                 schway__inputs_release(&movie);
                 return SCHWAY__EXIT_FAILURE;
             }
@@ -2307,6 +2519,7 @@ static int run(const options *opt)
             free(samples);
             free(bios);
             free(exe);
+            schway__movie_release(&replay);
             schway__inputs_release(&movie);
             return SCHWAY__EXIT_USAGE;
         }
@@ -2347,6 +2560,7 @@ static int run(const options *opt)
         free(samples);
         free(bios);
         free(exe);
+        schway__movie_release(&replay);
         schway__inputs_release(&movie);
         return usage("--boot fast needs an eligible disc boot executable");
     }
@@ -2376,6 +2590,7 @@ static int run(const options *opt)
         free(bios);
         free(exe);
         schway_disc_image_close(disc_image);
+        schway__movie_release(&replay);
         schway__inputs_release(&movie);
         return SCHWAY__EXIT_FAILURE;
     }
@@ -2387,8 +2602,21 @@ static int run(const options *opt)
     memset(&card_files, 0, sizeof card_files);
     schway_profile profile;
     memset(&profile, 0, sizeof profile);
-    /* The debug-port flag is set for --tty and for nothing else. */
-    if (status == SCHWAY__EXIT_OK &&
+    /* A replay applies the movie's resolved profile exactly: board, region, flags and disc flags
+       were recorded after auto-region and fast boot, and --tty never adds the debug-port flag. */
+    if (status == SCHWAY__EXIT_OK && opt->replay_movie != NULL) {
+        profile.size = (uint32_t)sizeof profile;
+        profile.board = replay.profile.board != 0u ? replay.profile.board : SCHWAY_BOARD_PU18;
+        profile.region = replay.profile.region;
+        profile.flags = replay.profile.flags;
+        profile.disc_flags = replay.profile.disc_flags;
+        st = schway_set_profile(inst, &profile);
+        if (st != SCHWAY_STATUS_OK) {
+            fprintf(stderr, "schwaystation-run: schway_set_profile failed: %s\n",
+                    schway_status_string(st));
+            status = SCHWAY__EXIT_FAILURE;
+        }
+    } else if (status == SCHWAY__EXIT_OK &&
         (opt->region_set || opt->machine_set || opt->tty || opt->disc != NULL || opt->exe != NULL)) {
         profile.size = (uint32_t)sizeof profile;
         profile.region = selected_region;
@@ -2439,6 +2667,84 @@ static int run(const options *opt)
             }
         }
     }
+    /* Replay decides before any frame: compare the movie's recorded identities with the actual
+       core revision, state format, BIOS and disc members. A mismatch runs no frame. */
+    if (status == SCHWAY__EXIT_OK && opt->replay_movie != NULL) {
+        schway_versions versions;
+        memset(&versions, 0, sizeof versions);
+        versions.size = (uint32_t)sizeof versions;
+        schway__movie_identity actual;
+        memset(&actual, 0, sizeof actual);
+        schway__movie_error movie_error;
+        memset(&movie_error, 0, sizeof movie_error);
+        if (schway_get_versions(&versions) != SCHWAY_STATUS_OK) {
+            fprintf(stderr, "schwaystation-run: cannot read the library versions for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        }
+        if (status == SCHWAY__EXIT_OK && opt->bios != NULL) {
+            schway_bios_info info;
+            memset(&info, 0, sizeof info);
+            info.size = (uint32_t)sizeof info;
+            if (schway_get_bios_info(inst, &info) != SCHWAY_STATUS_OK) {
+                fprintf(stderr, "schwaystation-run: cannot read the BIOS identity for the movie\n");
+                status = SCHWAY__EXIT_FAILURE;
+            } else {
+                actual.bios_present = 1;
+                memcpy(actual.bios, info.sha256, SCHWAY__MOVIE_DIGEST_BYTES);
+            }
+        }
+        /* The standalone executable is content too: a replay of a different file is refused
+           before any frame, including a prefix replay that skips the trailer comparison. */
+        if (status == SCHWAY__EXIT_OK && opt->exe != NULL) {
+            actual.content_present = 1;
+            runner_content_digest(exe, exe_size, actual.content);
+        }
+        if (status == SCHWAY__EXIT_OK && disc_image != NULL) {
+            uint32_t count = schway_disc_image_count(disc_image);
+            actual.disc_count = count;
+            for (uint32_t i = 0u; status == SCHWAY__EXIT_OK && i < count; i++) {
+                const schway_disc *member = NULL;
+                if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
+                    member = NULL;
+                }
+                /* The member's own path, not the playlist: a probe of the .m3u finds no boot
+                   record, so index 0 of an m3u must resolve like every other member. */
+                const char *path = schway_disc_image_path(disc_image, i);
+                if (!runner_disc_identity(member, path, actual.disc[i])) {
+                    fprintf(stderr,
+                            "schwaystation-run: cannot compute disc identity for the movie\n");
+                    status = SCHWAY__EXIT_FAILURE;
+                }
+            }
+            const schway_disc *restored = NULL;
+            (void)schway_disc_image_select(disc_image, 0u, &restored);
+        }
+        if (status == SCHWAY__EXIT_OK) {
+            schway__movie_status check_status = schway__movie_check(
+                &replay, &actual, versions.behaviour_revision, versions.state_format, &movie_error);
+            if (check_status != SCHWAY__MOVIE_OK) {
+                fprintf(stderr, "schwaystation-run: movie %s: %s\n", opt->replay_movie,
+                        movie_error.message);
+                status = SCHWAY__EXIT_MOVIE;
+            }
+        }
+        if (status == SCHWAY__EXIT_OK && replay.events.count != 0u) {
+            schway__inputs_error control_error;
+            memset(&control_error, 0, sizeof control_error);
+            if (schway__inputs_validate_disc_controls(&replay.events, actual.disc_count,
+                                                      &control_error) != SCHWAY__INPUTS_OK) {
+                fprintf(stderr, "schwaystation-run: movie %s", opt->replay_movie);
+                if (control_error.line != 0u) {
+                    fprintf(stderr, " at line %lu", (unsigned long)control_error.line);
+                }
+                if (control_error.reason != NULL) {
+                    fprintf(stderr, ": %s", control_error.reason);
+                }
+                fputc('\n', stderr);
+                status = SCHWAY__EXIT_MOVIE;
+            }
+        }
+    }
     if (status == SCHWAY__EXIT_OK && opt->boot_fast) {
         profile.flags |= SCHWAY_PROFILE_FAST_BOOT;
         st = schway_set_profile(inst, &profile);
@@ -2448,11 +2754,96 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
     }
+    /* The frame-rate rational is read once after the resolved profile, including the fast-boot
+       re-application, and before the first frame: the region locks at frame one, so this earlier
+       call is the correct one. Emulated time is derived from it, never a nominal rate. */
+    uint32_t display_fps_num = 0u;
+    uint32_t display_fps_den = 0u;
+    if (status == SCHWAY__EXIT_OK) {
+        schway_info info;
+        memset(&info, 0, sizeof info);
+        info.size = (uint32_t)sizeof info;
+        if (schway_get_info(inst, &info) != SCHWAY_STATUS_OK || info.fps_num == 0u ||
+            info.fps_den == 0u) {
+            fprintf(stderr, "schwaystation-run: cannot read the frame rate for the movie display\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            display_fps_num = info.fps_num;
+            display_fps_den = info.fps_den;
+        }
+    }
     if (status == SCHWAY__EXIT_OK && exe != NULL) {
         st = schway_load_exe(inst, exe, exe_size);
         if (st != SCHWAY_STATUS_OK) {
             schway__refuse_file(opt->exe, schway_status_string(st));
             status = SCHWAY__EXIT_FAILURE;
+        }
+    }
+    /* The recording header carries the resolved profile and the identities of everything that can
+       change the frame stream, built once before the loop. The board token maps zero to the PU18
+       create default, and the flags are read after the fast-boot re-application. */
+    schway__movie movie_header;
+    memset(&movie_header, 0, sizeof movie_header);
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL) {
+        schway_versions versions;
+        memset(&versions, 0, sizeof versions);
+        versions.size = (uint32_t)sizeof versions;
+        if (schway_get_versions(&versions) != SCHWAY_STATUS_OK) {
+            fprintf(stderr, "schwaystation-run: cannot read the library versions for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            movie_header.behaviour_revision = versions.behaviour_revision;
+            movie_header.state_format = versions.state_format;
+            movie_header.library_major = versions.library_major;
+            movie_header.library_minor = versions.library_minor;
+            movie_header.library_patch = versions.library_patch;
+            movie_header.profile.board = profile.board != 0u ? profile.board : SCHWAY_BOARD_PU18;
+            movie_header.profile.region = selected_region;
+            movie_header.profile.flags = profile.flags;
+            movie_header.profile.disc_flags = profile.disc_flags;
+            movie_header.profile.multitap[0] = opt->multitap[0];
+            movie_header.profile.multitap[1] = opt->multitap[1];
+        }
+    }
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && opt->bios != NULL) {
+        schway_bios_info info;
+        memset(&info, 0, sizeof info);
+        info.size = (uint32_t)sizeof info;
+        if (schway_get_bios_info(inst, &info) != SCHWAY_STATUS_OK) {
+            fprintf(stderr, "schwaystation-run: cannot read the BIOS identity for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            movie_header.identity.bios_present = 1;
+            memcpy(movie_header.identity.bios, info.sha256, SCHWAY__MOVIE_DIGEST_BYTES);
+        }
+    }
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && opt->exe != NULL) {
+        movie_header.identity.content_present = 1;
+        runner_content_digest(exe, exe_size, movie_header.identity.content);
+    }
+    if (status == SCHWAY__EXIT_OK && opt->record_movie != NULL && disc_image != NULL) {
+        uint32_t count = schway_disc_image_count(disc_image);
+        if (count == 0u || count > SCHWAY__MOVIE_MAX_DISCS) {
+            fprintf(stderr, "schwaystation-run: cannot read the disc playlist for the movie\n");
+            status = SCHWAY__EXIT_FAILURE;
+        } else {
+            movie_header.identity.disc_count = count;
+            for (uint32_t i = 0u; status == SCHWAY__EXIT_OK && i < count; i++) {
+                const schway_disc *member = NULL;
+                if (schway_disc_image_select(disc_image, i, &member) != SCHWAY_DISC_IMAGE_OK) {
+                    member = NULL;
+                }
+                /* Probe the member's own path, never the playlist it came from. */
+                const char *path = schway_disc_image_path(disc_image, i);
+                if (!runner_disc_identity(member, path, movie_header.identity.disc[i])) {
+                    fprintf(stderr,
+                            "schwaystation-run: cannot compute disc identity for the movie\n");
+                    status = SCHWAY__EXIT_FAILURE;
+                }
+            }
+            /* Leave the playlist where the run starts. */
+            const schway_disc *restored = NULL;
+            (void)schway_disc_image_select(disc_image, 0u, &restored);
         }
     }
     if (status == SCHWAY__EXIT_OK) {
@@ -2503,11 +2894,26 @@ static int run(const options *opt)
                    ((opt->keep_going ? 0u : SCHWAY_RUN_STOP_ON_FAULT) |
                     (opt->trace ? SCHWAY_RUN_TRACE : 0u));
     size_t input_cursor = 0u;
+    /* Replay is the only input source; the movie body is applied through the same cursor. */
+    const schway__input_movie *input_source =
+        opt->replay_movie != NULL ? &replay.events : &movie;
+    size_t lag_index = 0u; /* the next recorded lag marker a replay must match */
+    const char *stop_reason = "frame"; /* the closed movie vocabulary, set at each loop exit */
     schway_input input_snapshot;
     memset(&input_snapshot, 0, sizeof input_snapshot);
     input_snapshot.size = (uint32_t)sizeof input_snapshot;
+    /* --input-display tracks the last printed effective snapshot, lid state and disc index; it
+       prints a baseline at frame one and then only real changes. */
+    int display_have_last = 0;
+    schway_input display_last;
+    memset(&display_last, 0, sizeof display_last);
+    int display_lid_open = 0;
+    uint32_t display_disc = 0u;
+    int display_now = 0;
+    int display_lid_changed = 0;
+    int display_disc_changed = 0;
     schway__sha256 audio_digest;
-    if (opt->hash_audio) {
+    if (opt->hash_audio || opt->record_movie != NULL || opt->replay_movie != NULL) {
         schway__sha256_init(&audio_digest);
     }
     /* The whole-run accumulator is fed one frame at a time; it is NULL unless the cumulative mode
@@ -2520,9 +2926,12 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
     }
-    for (uint32_t n = start_frame; n <= opt->frames && status == SCHWAY__EXIT_OK; n++) {
-        if (opt->inputs != NULL) {
-            st = schway__inputs_apply_frame(inst, &movie, &input_cursor, &input_snapshot, n,
+    for (uint32_t n = start_frame; n <= run_frames && status == SCHWAY__EXIT_OK; n++) {
+        size_t input_cursor_before = input_cursor;
+        if (opt->inputs != NULL || opt->replay_movie != NULL) {
+            /* The applied events are exactly the range the cursor advances over; the recording
+               borrows the contiguous consumed prefix instead of synthesising a snapshot. */
+            st = schway__inputs_apply_frame(inst, input_source, &input_cursor, &input_snapshot, n,
                                             disc_image);
             if (st != SCHWAY_STATUS_OK) {
                 fprintf(stderr, "schwaystation-run: applying input event failed: %s\n",
@@ -2530,9 +2939,14 @@ static int run(const options *opt)
                 status = SCHWAY__EXIT_FAILURE;
                 break;
             }
+            if (opt->record_movie != NULL && input_cursor < input_cursor_before) {
+                fprintf(stderr, "schwaystation-run: movie input cursor went backwards\n");
+                status = SCHWAY__EXIT_FAILURE;
+                break;
+            }
         }
-        input_snapshot.multitap[0] = opt->multitap[0];
-        input_snapshot.multitap[1] = opt->multitap[1];
+        input_snapshot.multitap[0] = multitap[0];
+        input_snapshot.multitap[1] = multitap[1];
         for (uint32_t port = 0u; port < 2u; port++) {
             if (input_snapshot.multitap[port] != 0u) {
                 schway_controller_input *socket_a = &input_snapshot.controllers[port][0];
@@ -2548,6 +2962,33 @@ static int run(const options *opt)
                     schway_status_string(st));
             status = SCHWAY__EXIT_FAILURE;
             break;
+        }
+        /* Track lid and disc from the events this frame consumed in the same cursor range. */
+        display_now = 0;
+        display_lid_changed = 0;
+        display_disc_changed = 0;
+        if (opt->input_display) {
+            for (size_t e = input_cursor_before; e < input_cursor; e++) {
+                const schway__input_event *event = &input_source->events[e];
+                if (event->kind == SCHWAY__INPUT_EVENT_LID) {
+                    if ((int)event->value != display_lid_open) {
+                        display_lid_changed = 1;
+                    }
+                    display_lid_open = (int)event->value;
+                } else if (event->kind == SCHWAY__INPUT_EVENT_DISC) {
+                    if (event->value != display_disc) {
+                        display_disc_changed = 1;
+                    }
+                    display_disc = event->value;
+                }
+            }
+            int changed = display_have_last == 0 ||
+                          !schway__inputs_same(&display_last, &input_snapshot);
+            display_now = changed || display_lid_changed || display_disc_changed;
+            if (display_now) {
+                display_last = input_snapshot;
+                display_have_last = 1;
+            }
         }
         if (opt->cheat_count != 0u && !schway__host_cheats_apply(&opt->cheats, inst)) {
             fprintf(stderr, "schwaystation-run: applying cheat options failed\n");
@@ -2568,8 +3009,69 @@ static int run(const options *opt)
         if (opt->bench) {
             samples[ran] = schway__bench_us(schway__clock_ns() - start_ns);
         }
-        if (st == SCHWAY_STATUS_OK && opt->inputs != NULL && res.lag != 0u) {
-            lag_frames++;
+        if (res.stop == SCHWAY_STOP_FAULT) {
+            stop_reason = "fault";
+        } else if (res.stop == SCHWAY_STOP_BUDGET) {
+            stop_reason = "budget";
+        } else if (res.stop == SCHWAY_STOP_HOOK) {
+            stop_reason = "hook";
+        }
+        if (st == SCHWAY_STATUS_OK && res.lag != 0u &&
+            (opt->inputs != NULL || opt->record_movie != NULL || opt->replay_movie != NULL)) {
+            /* A recording carries one marker per lagged frame even without --inputs; the count
+               and the markers stay equal so the trailer's total agrees. A replay accumulates the
+               same count the summary reports, so it is never zero. */
+            if (opt->record_movie != NULL && !runner_movie_add_lag(&movie_header, n)) {
+                fprintf(stderr, "schwaystation-run: out of memory\n");
+                status = SCHWAY__EXIT_FAILURE;
+            } else {
+                lag_frames++;
+            }
+        }
+        if (st == SCHWAY_STATUS_OK && opt->replay_movie != NULL) {
+            /* Compare the marker stream frame by frame: a lagged frame needs the next recorded
+               marker at this frame, and a clean frame must not have one. */
+            int marker_here = lag_index < replay.lag_count && replay.lag_frames[lag_index] == n;
+            if (res.lag != 0u && !marker_here) {
+                uint32_t expected =
+                    lag_index < replay.lag_count ? replay.lag_frames[lag_index] : 0u;
+                fprintf(stderr,
+                        "schwaystation-run: movie %s: lag marker expected %lu found %lu\n",
+                        opt->replay_movie, (unsigned long)expected, (unsigned long)n);
+                if (status == SCHWAY__EXIT_OK) {
+                    status = SCHWAY__EXIT_MOVIE;
+                }
+            } else if (res.lag == 0u && marker_here) {
+                fprintf(stderr,
+                        "schwaystation-run: movie %s: lag marker expected none found %lu\n",
+                        opt->replay_movie, (unsigned long)n);
+                if (status == SCHWAY__EXIT_OK) {
+                    status = SCHWAY__EXIT_MOVIE;
+                }
+                lag_index++;
+            } else if (marker_here) {
+                lag_index++;
+            }
+        }
+        if (opt->input_display && display_now) {
+            /* The line uses the start of this frame and prints only on a real change. lid and disc
+               are shown only on the frame that changed them, before the lag field. */
+            char time[13];
+            char inputs[256];
+            char *time_text = schway__movie_time(time, (uint64_t)(n - 1u), display_fps_num,
+                                                 display_fps_den) != 0u
+                                  ? time
+                                  : "00:00:00.000";
+            if (schway__movie_input_line(inputs, sizeof inputs, &input_snapshot) != 0u) {
+                printf("input frame=%lu time=%s %s", (unsigned long)n, time_text, inputs);
+                if (display_lid_changed) {
+                    printf(" lid=%s", display_lid_open != 0 ? "open" : "closed");
+                }
+                if (display_disc_changed) {
+                    printf(" disc=%lu", (unsigned long)display_disc);
+                }
+                printf(" lag=%lu\n", (unsigned long)(res.lag != 0u ? 1u : 0u));
+            }
         }
 #ifdef SCHWAY_RUN_RAISE_AT
         if (n == SCHWAY_RUN_RAISE_AT) {
@@ -2577,7 +3079,8 @@ static int run(const options *opt)
         }
 #endif
         ran = n;
-        if (st == SCHWAY_STATUS_OK && opt->hash_audio) {
+        if (st == SCHWAY_STATUS_OK && (opt->hash_audio || opt->record_movie != NULL ||
+                                       opt->replay_movie != NULL)) {
 #ifdef SCHWAY_RUN_TEST_HOOKS
             status = hash_audio_frame(inst, &audio_digest, opt->test_audio_failure,
                                       audio_capture);
@@ -2617,21 +3120,25 @@ static int run(const options *opt)
             int mb = schway__mailbox_check(inst, stdout);
             if (mb == SCHWAY__MAILBOX_DONE) {
                 ended = 1;
+                stop_reason = "mailbox";
                 break;
             }
             if (mb != SCHWAY__MAILBOX_PENDING) {
+                stop_reason = "mailbox";
                 status = SCHWAY__EXIT_FIXTURE;
                 break;
             }
         }
         if (hooked) {
             ended = 1;
+            stop_reason = "hook";
             break;
         }
         /* A stop request ends the run only between whole frames, after the
            frame's outputs are written. */
         if (schway__stop_requested()) {
             ended = 1;
+            stop_reason = "signal";
             break;
         }
     }
@@ -2644,6 +3151,12 @@ static int run(const options *opt)
         audio_capture = NULL;
     }
 #endif
+    /* The audio digest is finalised once here; the printed line and the movie trailer share it. */
+    char audio_hex[65];
+    memset(audio_hex, 0, sizeof audio_hex);
+    if (opt->hash_audio || opt->record_movie != NULL || opt->replay_movie != NULL) {
+        runner_audio_hash_hex(&audio_digest, audio_hex);
+    }
     /* No done or fault status by the frame cap is a hang. */
     if (status == SCHWAY__EXIT_OK && opt->stop_mailbox && !ended) {
         printf("hang frames=%lu pc=0x%08lx\n", (unsigned long)ran, (unsigned long)guest_pc(inst));
@@ -2651,6 +3164,7 @@ static int run(const options *opt)
             print_tail(inst);
             trace_printed = 1;
         }
+        stop_reason = "hang";
         status = SCHWAY__EXIT_HANG;
     }
     if (tty.len != 0u) {
@@ -2663,7 +3177,7 @@ static int run(const options *opt)
         trace_printed = 1;
     }
     if (bios_disc_trace && !trace_aggregate && !trace_printed && !opt->stop_mailbox && !ended &&
-        ran == opt->frames) {
+        ran == run_frames) {
         print_tail(inst);
         trace_printed = 1;
     }
@@ -2690,11 +3204,52 @@ static int run(const options *opt)
     if (opt->exe != NULL) {
         print_unbuilt(inst);
     }
+    if (status == SCHWAY__EXIT_OK && opt->replay_movie != NULL) {
+        /* Every recorded marker up to the last frame must have been consumed. A full-length
+           replay also compares the header total; a prefix skips it because it describes the
+           whole recording. */
+        if (lag_index < replay.lag_count && replay.lag_frames[lag_index] <= ran) {
+            fprintf(stderr, "schwaystation-run: movie %s: lag marker expected %lu found none\n",
+                    opt->replay_movie, (unsigned long)replay.lag_frames[lag_index]);
+            status = SCHWAY__EXIT_MOVIE;
+        } else if (ran == replay.frames && lag_frames != replay.lag_total) {
+            fprintf(stderr, "schwaystation-run: movie %s: lag total expected %lu found %lu\n",
+                    opt->replay_movie, (unsigned long)replay.lag_total,
+                    (unsigned long)lag_frames);
+            status = SCHWAY__EXIT_MOVIE;
+        }
+    }
+    if (status == SCHWAY__EXIT_OK && opt->replay_movie != NULL && ran == replay.frames) {
+        /* A full-length replay recomputes the trailer's digests. A divergence is named expected
+           against found and returns 9; a fault, hang or fixture status never reaches here. */
+        char hex[65];
+        int digest_status = runner_frame_hash_hex(inst, hex);
+        if (digest_status != SCHWAY__EXIT_OK) {
+            status = digest_status;
+        } else if (strcmp(hex, replay.hash_frame) != 0) {
+            fprintf(stderr, "schwaystation-run: movie %s: frame hash expected %s found %s\n",
+                    opt->replay_movie, replay.hash_frame, hex);
+            status = SCHWAY__EXIT_MOVIE;
+        } else if (strcmp(audio_hex, replay.hash_audio) != 0) {
+            fprintf(stderr, "schwaystation-run: movie %s: audio hash expected %s found %s\n",
+                    opt->replay_movie, replay.hash_audio, audio_hex);
+            status = SCHWAY__EXIT_MOVIE;
+        } else if (replay.has_state_hash != 0) {
+            digest_status = runner_state_hash_hex(inst, &opt->cheats, opt->cheat_count != 0u, hex);
+            if (digest_status != SCHWAY__EXIT_OK) {
+                status = digest_status;
+            } else if (strcmp(hex, replay.hash_state) != 0) {
+                fprintf(stderr, "schwaystation-run: movie %s: state hash expected %s found %s\n",
+                        opt->replay_movie, replay.hash_state, hex);
+                status = SCHWAY__EXIT_MOVIE;
+            }
+        }
+    }
     if (status == SCHWAY__EXIT_OK && opt->hash) {
         status = print_hash(inst, ran);
     }
     if (status == SCHWAY__EXIT_OK && opt->hash_audio) {
-        status = print_audio_hash(&audio_digest);
+        status = print_audio_hash(audio_hex);
     }
     if (status == SCHWAY__EXIT_OK && opt->hash_state) {
         status = print_state_hash(inst, &opt->cheats, opt->cheat_count != 0u);
@@ -2704,6 +3259,27 @@ static int run(const options *opt)
     }
     if (status == SCHWAY__EXIT_OK && opt->inputs != NULL) {
         printf("lag frames=%lu\n", (unsigned long)lag_frames);
+    }
+    /* A recorded or replayed session that ran prints exactly one summary: the frame count, the
+       emulated end of the last frame and the run's own lag count. A refused or failed run, and a
+       recording cut before its first frame, prints nothing here. */
+    if (status == SCHWAY__EXIT_OK && ran != 0u &&
+        (opt->record_movie != NULL || opt->replay_movie != NULL)) {
+        char time[13];
+        if (schway__movie_time(time, (uint64_t)ran, display_fps_num, display_fps_den) == 0u) {
+            memcpy(time, "00:00:00.000", sizeof time);
+        }
+        printf("movie frames=%lu time=%s lag=%lu\n", (unsigned long)ran, time,
+               (unsigned long)lag_frames);
+    }
+    if (opt->record_movie != NULL && ran != 0u) {
+        /* The body is the consumed prefix of the loaded script: the cursor only advances, and
+           apply_frame only consumes events at or before the last completed frame. An idle run
+           borrows nothing and writes an empty body, never a synthesised snapshot. */
+        movie_header.events.events = movie.events;
+        movie_header.events.count = input_cursor;
+        status = runner_record_movie(inst, opt, &movie_header, ran, stop_reason, lag_frames,
+                                     audio_hex, status);
     }
     if (status == SCHWAY__EXIT_OK && opt->bench) {
         char report[512];
@@ -2716,6 +3292,8 @@ static int run(const options *opt)
     schway_destroy(inst);
     schway_disc_image_close(disc_image);
     free(samples);
+    free(movie_header.lag_frames);
+    schway__movie_release(&replay);
     schway__inputs_release(&movie);
     return status;
 }
