@@ -158,9 +158,10 @@ schway_disc_image_status schway__disc_pbp_metadata_parse(
        unknown, and its own examples are file size minus that constant rather than anything derived from
        the actual PSAR offset. Neither is an invariant of the format: the first holds only when DATA.PSAR
        happens to start at 10000h, which is true of the files that tool produced and not of others, and no
-       source gives the second a meaning. Nothing below reads either word, so they are not validated; the
-       bounds and the positional layout (TOC, sector list, data) are what admission depends on. */
-    if (psar_offset > file_bytes || file_bytes < UINT64_C(0x6420)) {
+       source gives the second a meaning. Nothing below reads either word, so they are not validated. The
+       file-size floor that used to sit beside them is gone too: the block-extent check below already
+       requires file_bytes >= psar_offset + 0x100000, so it could never fire. */
+    if (psar_offset > file_bytes) {
         return SCHWAY_DISC_IMAGE_BAD_IMAGE;
     }
     status = schway__disc_pbp_metadata_read(read_at, context, file_bytes,

@@ -2,7 +2,7 @@
 title: "Lesson exchange"
 summary: "Lessons imported from the owner's sibling emulators (hypotheses until reproduced here) and the template for exporting this project's lessons."
 read_when: "At every discuss step, at each phase or milestone boundary, when a sibling lesson might apply, or when the owner asks to export lessons."
-updated: 2026-11-19
+updated: 2026-12-15
 ---
 
 # Lesson exchange
@@ -195,6 +195,26 @@ Does not establish: That the shard is already safe, that runner time predicts bi
 Suggested check: Compare exact disjoint selectors with the registered inventory, validate full JUnit union and downstream artifact/hash use, then measure one comparable hosted changed head before keeping a split.
 Sources: `.planning/milestones/v2.0-phases/16-patches-cheats-and-compatibility-evidence/16-LOCAL-EVIDENCE.md`; `.planning/milestones/v2.0-MILESTONE-AUDIT.md`.
 Status: observed
+
+Lesson SW-CI-003 (2026-12-15, Phase 22 ship)
+Symptom and reproduction: `size.wasm` was stored as floor == ceiling. Run 49405040619 failed above 1013690; run 49414314577 failed BELOW 1049217 after the module got 2417 bytes smaller; run 49611551785 failed below 1046800 after another 92-byte decrease. `ir_per_frame` failed the same way at +37 instructions per frame on a metric of 1.6 million, while the perf job's same-run relative verdict was 0 basis points PASS. Each failure cost a full pipeline, and the correct value could only be learned from the run that failed.
+Root cause / invariant: An exact bound on a measurement of the build is not a gate, it is a bookkeeping tax. The value changes whenever the binary changes, so every binary-changing commit pays two pipelines: push, fail, edit the bound, push again. The absolute bound also adds no detection value where a relative gate already exists.
+Fix and evidence: `ir_per_frame.testcard` 1604000-1636000, `gpu_motion` 137000000-139800000, `size.wasm` 1036000-1057000, about one percent around the last hosted measurement, and `quality_controls.cmake` now rejects an exact pair on those three metrics. Verified: current values pass, +2 percent fails above the ceiling, a truncated 900000-byte module fails below the floor, and restoring an exact pair fails the policy test. `state.bytes` stays exact because it is the serialized contract, not a measurement of the build.
+Applies when: A quality metric measures an artifact whose size or cost legitimately moves with every code change.
+Does not establish: That bounds may be widened without producer evidence, or that a relative gate can replace an absolute ceiling where none exists.
+Suggested check: Before adding an exact bound, ask whether the value can change without a regression. If it can, store a band and keep the measured value in the reasons log for the trend.
+Sources: runs 49405040619, 49414314577, 49611551785.
+Status: adopted
+
+Lesson SW-CI-004 (2026-12-15, Phase 22 ship)
+Symptom and reproduction: Three consecutive failures came from the same cause. (1) The OpenBIOS cache key contains `run_id` and `run_attempt`, and four consumer jobs exited 1 on a miss, so "Re-run failed jobs" could never work: the retry looked for an attempt-2 key that no job had written. (2) The fix added `restore-keys`, but the guard still required `cache-hit == 'true'`, and actions/cache sets that output only on an exact match, so a retry restored the cache and still died in six seconds. (3) The critical-path producer required its own job to read `in_progress`, but the jobs API can still report `queued` seconds after start, failing a fast retry.
+Root cause / invariant: Attempt-scoped identity leakage. A step whose correctness depends on state scoped to one run attempt, on a live API status, or on a mutable ref, while the documented recovery path deliberately creates a new attempt under the same run id. Nine such sites exist in `ci.yml`. The author validates attempt 1 and treats the retry as a variant of it.
+Fix and evidence: The four guard steps were deleted outright, because the following copy and the `cmake/OpenBIOS.cmake` digest check already reject a missing or wrong cache; the restore-keys fallback stays. The timing producer accepts `queued` as well as `in_progress`. Checkouts pin `github.sha` so a retry builds the run's commit rather than the mutable merge ref. The `edited` trigger was removed so a title edit no longer cancels the heavy matrix.
+Applies when: Changing a workflow, or any step whose behaviour depends on run identity, caches, or live API state.
+Does not establish: That `act` can validate any of this. `act --list` parses YAML; it cannot see action-output semantics or create a second attempt.
+Suggested check: Audit the diff with `git diff origin/main...HEAD -- .github/workflows | grep -nE 'run_id|run_attempt|cache-hit|cache-matched-key|restore-keys|attempts/|concurrency|REHEARSAL_TAG'` and justify every line. Prefer removing the dependency over testing it, and never record a parser run as verification of a behavioural change.
+Sources: runs 49622764637 (attempts 2 and 3), 49652291985 (attempt 2).
+Status: adopted
 
 Lesson SW-GSD-001 (2026-11-26, v2.0 milestone closeout)
 Symptom and reproduction: `gsd_run query summary-extract` rejected Phase 15-10 because a plain YAML scalar contained `: `; the requirement audit also found phase-level IDs intentionally absent from interim plan summaries until aggregate verification. Quoting the scalar and recording explicit phase-closeout metadata made all 125 summaries parse and all 34 requirement IDs appear in the frontmatter union.

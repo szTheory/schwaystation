@@ -122,10 +122,10 @@ schway_add_test(NAME release.notices.self_test
     -P ${release_scripts}/expect_fail.cmake
   LABELS release TIMEOUT 10)
 
-set(rehearsal_delete_timeout 10)
-if(WIN32)
-  set(rehearsal_delete_timeout 30)
-endif()
+# 30 s on every host. macOS-15-intel measured 11.21 s and 10.83 s on Main pushes 49440569824 and 49481134920,
+# both against the old 10 s bound, and each of those pushes then cost the full matrix. The local arm64 host
+# finishes in 0.74 s, so its timing says nothing about the Intel runner; Windows already used 30 s.
+set(rehearsal_delete_timeout 30)
 schway_add_test(NAME release.rehearsal_delete.self_test
   COMMAND ${CMAKE_COMMAND} "-DPUBLISH_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/publish.sh"
     "-DTEST_ROOT=${PROJECT_BINARY_DIR}/release/rehearsal_delete_self_test"

@@ -95,12 +95,56 @@ phase. Refresh the `workload_sha256` fingerprint from the measuring run when the
 
 - **Exact quality bounds charged a pipeline per binary-changing commit.** `ir_per_frame` and `size.wasm` were
   stored as `floor == ceiling`, so the correct value could only be learned from the run that failed. Five rounds
-  in one session went that way and three failed on a measurement that had moved *down*. They now carry a band of
+  in one session went that way and two failed on a measurement that had moved *down*. They now carry a band of
   about one percent, and `quality_controls.cmake` rejects an exact pair on those three metrics. `state.bytes` stays
   exact because it is the serialized contract.
 - **Nightly had no concurrency group** and triggers on every pull-request push, so each push left a queued run
   that was never cancelled: about fifteen minutes of fuzzing and benches on a runner, competing with the CI run
   that actually gates the merge. It now mirrors `ci.yml`, cancelling in progress for pull requests only.
+
+### Pre-push procedure for a CI-touching change
+
+Six failed pushes cost about 370 minutes of pipeline wall clock in one session, and the root cause was a
+verification standard: a workflow that parsed was treated as a workflow that worked. `act --list` proves YAML
+parses. It cannot see action-output semantics and it cannot create a second run attempt.
+
+Run these in order, cheapest first, and stop at the first failure.
+
+```sh
+# 1. Parse and route (seconds). Catches nothing behavioural; never record it as verification.
+act --list -W .github/workflows/ci.yml
+act --list -W .github/workflows/nightly.yml
+
+# 2. Repository policy and the real classifier (~2 min).
+cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
+cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
+cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5500 -P tests/cmake/line_budget.cmake
+cmake -DCASE=disc_registration -DROOT=. -P tests/cmake/workflows.cmake
+cmake --workflow --preset hygiene
+
+# 3. The CI controls (~75 s). These do NOT run in the hygiene lane.
+cmake --preset ci
+ctest --test-dir build/ci -R '^(policy[.]quality_metrics|ci[.](classify_policy|required_rollup|main_tree_proof))$' \
+  --output-on-failure --no-tests=error
+
+# 4. Run-scoped state audit. Every printed line must be justified.
+git diff origin/main...HEAD -- .github/workflows | \
+  grep -nE 'run_id|run_attempt|cache-hit|cache-matched-key|restore-keys|attempts/|concurrency|REHEARSAL_TAG'
+
+# 5. Compiler-warning sweep over the whole diff, not one compiler at a time.
+git diff -U0 origin/main...HEAD -- '*.c' '*.h' | \
+  grep -nE '^\+.*\b(strcpy|strncpy|strcat|strncat|sprintf|vsprintf|scanf|sscanf|tmpnam|getenv|putenv)[[:space:]]*\(' || true
+git diff -U0 origin/main...HEAD -- '*.c' '*.h' | \
+  grep -nE '^\+.*\((char|signed char|int8_t|uint8_t|short|int16_t|uint16_t)\)[[:space:]]*0x[0-9a-fA-F]{2,}' || true
+git diff -U0 origin/main...HEAD -- '*.c' '*.h' | \
+  grep -nE '^\+.*(char|uint8_t|int8_t)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*\[[0-9]+\]' || true
+```
+
+The first two greps would have caught three of the four compiler rounds in minutes. The third flags an
+array-bounded parameter, which is what GCC 15 rejected; it is a review flag, not a proof.
+
+**For anything touching cache or attempt semantics there is no local proof.** Either remove the dependency or
+prove it with a real retry. Never with `act --list`.
 
 **Queue time is now a real part of the critical path and is not visible in the job timings.** The runners are
 GitHub-hosted (`total_count: 0` self-hosted), and one run sat queued for more than fifteen minutes before starting.
