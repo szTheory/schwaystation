@@ -111,6 +111,7 @@
 #include "disc_probe.h"
 #include "exit_status.h"
 #include "frame_hash.h"
+#include "import.h"
 #include "inputs.h"
 #include "mailbox.h"
 #include "movie.h"
@@ -158,8 +159,8 @@ static void run_free(void *user, void *ptr, size_t size)
 }
 
 static const char synopsis[] =
-    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
-    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
+    "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--import-pjm FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
+    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--import-pjm FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
 
 static const char synopsis_rest[] =
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty]\n"
@@ -167,11 +168,11 @@ static const char synopsis_rest[] =
     "                         [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]\n"
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast]\n"
     "                         [--patch FILE [--patch-source-sha256 HEX]] [--frames N | --bench N] [--tty]\n"
-    "                         [--stop-on mailbox] [--inputs FILE] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...]\n"
+    "                         [--stop-on mailbox] [--inputs FILE] [--import-pjm FILE] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...]\n"
     "                         [--hash] [--hash-audio]\n"
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --exe FILE [--frames N] [--tty]\n"
     "                         [--stop-on mailbox] [--trace first-fault] [--no-stop-on-fault]\n"
-    "                         [--inputs FILE] [--save-dir DIR] [--memcard-names basename|serial]\n"
+    "                         [--inputs FILE] [--import-pjm FILE] [--save-dir DIR] [--memcard-names basename|serial]\n"
     "                         [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled]\n"
     "                         [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]\n"
     "                         [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
@@ -192,6 +193,7 @@ static const char synopsis_options[] =
     "  --hash-state       print the SHA-256 of the saved machine state\n"
     "  --inputs FILE     apply a validated controller script before each frame latch\n"
     "                    records may also use 'N lid=open', 'N disc=INDEX', 'N lid=closed'\n"
+    "  --import-pjm FILE  import a PSXjin movie's per-frame schedule as the input source\n"
     "  --record-movie FILE  write this run's input schedule, identities and hashes as a movie\n"
     "  --replay-movie FILE  replay a recorded movie and refuse unless identities and hashes match\n"
     "  --input-display    print one line when the effective controller, lid or disc state changes\n"
@@ -420,6 +422,7 @@ typedef struct options {
     const char *load_state; /* --load-state FILE, else NULL */
     int frames_set;         /* --frames or --bench was supplied */
     const char *inputs; /* --inputs FILE, else NULL */
+    const char *import_pjm; /* --import-pjm FILE, else NULL */
     const char *record_movie; /* --record-movie FILE, else NULL */
     const char *replay_movie; /* --replay-movie FILE, else NULL */
     int input_display; /* --input-display: print effective input changes */
@@ -748,6 +751,15 @@ static int parse_options(int argc, char **argv, options *o)
                 return usage("--inputs needs a file");
             }
             o->inputs = value;
+            i++;
+        } else if (strcmp(arg, "--import-pjm") == 0) {
+            if (o->import_pjm != NULL) {
+                return usage("give --import-pjm once");
+            }
+            if (value == NULL || value[0] == '\0' || value[0] == '-') {
+                return usage("--import-pjm needs a file");
+            }
+            o->import_pjm = value;
             i++;
         } else if (strcmp(arg, "--record-movie") == 0) {
             if (o->record_movie != NULL) {
@@ -1104,6 +1116,7 @@ static int parse_options(int argc, char **argv, options *o)
         int other_options = o->library_inventory == NULL || o->frames != 0u ||
             o->bench || o->hash || o->hash_audio || o->hash_vram || o->hash_state ||
             o->cheat_count != 0u || o->png_path != NULL || o->inputs != NULL ||
+            o->import_pjm != NULL ||
             o->record_movie != NULL ||
             o->replay_movie != NULL ||
             o->input_display ||
@@ -1172,7 +1185,8 @@ static int parse_options(int argc, char **argv, options *o)
         int all_metadata = o->metadata_ledger != NULL && o->metadata_dat != NULL;
         if ((any_test_input && !all_test_inputs) || (any_metadata && !all_metadata) ||
             (any_test_input && any_metadata) || o->frames != 0u || o->bios != NULL ||
-            o->exe != NULL || o->disc != NULL || o->inputs != NULL || o->record_movie != NULL ||
+            o->exe != NULL || o->disc != NULL || o->inputs != NULL ||
+            o->import_pjm != NULL || o->record_movie != NULL ||
             o->replay_movie != NULL || o->input_display ||
             o->save_dir != NULL || o->hash || o->hash_audio ||
             o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty || o->stop_mailbox || o->trace ||
@@ -1194,6 +1208,7 @@ static int parse_options(int argc, char **argv, options *o)
     if (o->probe != NULL) {
         if ((o->metadata_ledger == NULL) != (o->metadata_dat == NULL) ||
             o->frames != 0u || o->bios != NULL || o->exe != NULL || o->disc != NULL || o->inputs != NULL ||
+            o->import_pjm != NULL ||
             o->record_movie != NULL ||
             o->replay_movie != NULL || o->input_display ||
             o->save_dir != NULL || o->hash || o->hash_audio || o->hash_state || o->hash_vram || o->cheat_count != 0u || o->bench || o->tty ||
@@ -1213,14 +1228,22 @@ static int parse_options(int argc, char **argv, options *o)
         (o->cheat_count != 0u || o->load_state != NULL || o->patch != NULL)) {
         return usage("--record-movie is unavailable with --cheat, --load-state or --patch");
     }
+    /* An import is an input source, so it takes the place of --inputs and the replay's movie body.
+       The two are pairwise exclusive and refused before anything loads. */
+    if (o->import_pjm != NULL && o->inputs != NULL) {
+        return usage("--import-pjm and --inputs cannot be used together");
+    }
+    if (o->import_pjm != NULL && o->replay_movie != NULL) {
+        return usage("--import-pjm and --replay-movie cannot be used together");
+    }
     /* Replay is the only input source: the movie body supplies controller and disc events, so
        every other source of input, a state start, or an early mailbox stop that would skip the
        trailer comparison is refused before anything loads. */
     if (o->replay_movie != NULL &&
-        (o->inputs != NULL || o->bench || o->load_state != NULL || o->patch != NULL ||
-         o->cheat_count != 0u || o->boot_set || o->stop_mailbox)) {
-        return usage("--replay-movie is unavailable with --inputs, --bench, --load-state, --patch, "
-                     "--cheat, --boot or --stop-on");
+        (o->inputs != NULL || o->import_pjm != NULL || o->bench || o->load_state != NULL ||
+         o->patch != NULL || o->cheat_count != 0u || o->boot_set || o->stop_mailbox)) {
+        return usage("--replay-movie is unavailable with --inputs, --import-pjm, --bench, "
+                     "--load-state, --patch, --cheat, --boot or --stop-on");
     }
     if (o->replay_movie != NULL && o->record_movie != NULL) {
         return usage("--replay-movie and --record-movie cannot be used together");
@@ -2323,6 +2346,8 @@ static int run(const options *opt)
 {
     schway__input_movie movie;
     memset(&movie, 0, sizeof movie);
+    schway__input_movie imported;
+    memset(&imported, 0, sizeof imported);
     if (opt->inputs != NULL) {
         schway__inputs_error error;
         memset(&error, 0, sizeof error);
@@ -2343,6 +2368,32 @@ static int run(const options *opt)
             fprintf(stderr, "schwaystation-run: %s\n",
                     input_status == SCHWAY__INPUTS_MEMORY ? "out of memory" :
                                                            "cannot read input movie");
+            return SCHWAY__EXIT_FAILURE;
+        }
+    }
+    /* The import is a pure translation, validated in full before the instance exists: a malformed
+       or unsupported movie refuses before frame one with exit status 9. */
+    if (opt->import_pjm != NULL) {
+        schway__import_error import_error;
+        memset(&import_error, 0, sizeof import_error);
+        schway__import_status import_status =
+            schway__import_pjm(opt->import_pjm, &imported, &import_error);
+        if (import_status != SCHWAY__IMPORT_OK) {
+            if (import_status == SCHWAY__IMPORT_INVALID) {
+                fprintf(stderr, "schwaystation-run: invalid movie %s", opt->import_pjm);
+                if (import_error.line != 0u) {
+                    fprintf(stderr, " at line %lu", (unsigned long)import_error.line);
+                }
+                if (import_error.message[0] != '\0') {
+                    fprintf(stderr, ": %s", import_error.message);
+                }
+                fputc('\n', stderr);
+                return SCHWAY__EXIT_MOVIE;
+            }
+            fprintf(stderr, "schwaystation-run: %s movie %s\n",
+                    import_status == SCHWAY__IMPORT_MEMORY ? "out of memory reading" :
+                                                             "cannot read",
+                    opt->import_pjm);
             return SCHWAY__EXIT_FAILURE;
         }
     }
@@ -2410,6 +2461,7 @@ static int run(const options *opt)
         if (bios == NULL) {
             schway__movie_release(&replay);
             schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
             return SCHWAY__EXIT_FAILURE;
         }
     }
@@ -2421,6 +2473,7 @@ static int run(const options *opt)
             free(bios);
             schway__movie_release(&replay);
             schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
             return SCHWAY__EXIT_FAILURE;
         }
     }
@@ -2433,6 +2486,7 @@ static int run(const options *opt)
             free(exe);
             schway__movie_release(&replay);
             schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
             return SCHWAY__EXIT_FAILURE;
         }
     }
@@ -2456,6 +2510,7 @@ static int run(const options *opt)
             free(exe);
             schway__movie_release(&replay);
             schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
             return image_status == SCHWAY_DISC_IMAGE_UNSUPPORTED ?
                    SCHWAY__EXIT_UNSUPPORTED : SCHWAY__EXIT_FAILURE;
         }
@@ -2479,6 +2534,7 @@ static int run(const options *opt)
             free(exe);
             schway__movie_release(&replay);
             schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
             return patch_status == SCHWAY_DISC_PATCH_UNSUPPORTED ?
                    SCHWAY__EXIT_UNSUPPORTED :
                    patch_status == SCHWAY_DISC_PATCH_BAD_ARGUMENT ?
@@ -2499,6 +2555,7 @@ static int run(const options *opt)
                 free(exe);
                 schway__movie_release(&replay);
                 schway__inputs_release(&movie);
+                schway__inputs_release(&imported);
                 return SCHWAY__EXIT_FAILURE;
             }
             printf("patch test sector0 byte24=%02X\n", (unsigned)sector[24]);
@@ -2521,6 +2578,7 @@ static int run(const options *opt)
             free(exe);
             schway__movie_release(&replay);
             schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
             return SCHWAY__EXIT_USAGE;
         }
     }
@@ -2562,6 +2620,7 @@ static int run(const options *opt)
         free(exe);
         schway__movie_release(&replay);
         schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
         return usage("--boot fast needs an eligible disc boot executable");
     }
     schway__region_resolution region_resolution = schway__region_resolve(
@@ -2592,6 +2651,7 @@ static int run(const options *opt)
         schway_disc_image_close(disc_image);
         schway__movie_release(&replay);
         schway__inputs_release(&movie);
+        schway__inputs_release(&imported);
         return SCHWAY__EXIT_FAILURE;
     }
     int status = SCHWAY__EXIT_OK;
@@ -2894,9 +2954,11 @@ static int run(const options *opt)
                    ((opt->keep_going ? 0u : SCHWAY_RUN_STOP_ON_FAULT) |
                     (opt->trace ? SCHWAY_RUN_TRACE : 0u));
     size_t input_cursor = 0u;
-    /* Replay is the only input source; the movie body is applied through the same cursor. */
+    /* Replay is the only input source; an import is an ordinary schedule; the movie body is
+       applied through the same cursor either way. */
     const schway__input_movie *input_source =
-        opt->replay_movie != NULL ? &replay.events : &movie;
+        opt->replay_movie != NULL ? &replay.events :
+        opt->import_pjm != NULL ? &imported : &movie;
     size_t lag_index = 0u; /* the next recorded lag marker a replay must match */
     const char *stop_reason = "frame"; /* the closed movie vocabulary, set at each loop exit */
     schway_input input_snapshot;
@@ -2928,7 +2990,7 @@ static int run(const options *opt)
     }
     for (uint32_t n = start_frame; n <= run_frames && status == SCHWAY__EXIT_OK; n++) {
         size_t input_cursor_before = input_cursor;
-        if (opt->inputs != NULL || opt->replay_movie != NULL) {
+        if (opt->inputs != NULL || opt->replay_movie != NULL || opt->import_pjm != NULL) {
             /* The applied events are exactly the range the cursor advances over; the recording
                borrows the contiguous consumed prefix instead of synthesising a snapshot. */
             st = schway__inputs_apply_frame(inst, input_source, &input_cursor, &input_snapshot, n,
@@ -3017,7 +3079,8 @@ static int run(const options *opt)
             stop_reason = "hook";
         }
         if (st == SCHWAY_STATUS_OK && res.lag != 0u &&
-            (opt->inputs != NULL || opt->record_movie != NULL || opt->replay_movie != NULL)) {
+            (opt->inputs != NULL || opt->record_movie != NULL || opt->replay_movie != NULL ||
+             opt->import_pjm != NULL)) {
             /* A recording carries one marker per lagged frame even without --inputs; the count
                and the markers stay equal so the trailer's total agrees. A replay accumulates the
                same count the summary reports, so it is never zero. */
@@ -3257,7 +3320,7 @@ static int run(const options *opt)
     if (status == SCHWAY__EXIT_OK && opt->hash_vram) {
         status = print_vram_hash(inst);
     }
-    if (status == SCHWAY__EXIT_OK && opt->inputs != NULL) {
+    if (status == SCHWAY__EXIT_OK && (opt->inputs != NULL || opt->import_pjm != NULL)) {
         printf("lag frames=%lu\n", (unsigned long)lag_frames);
     }
     /* A recorded or replayed session that ran prints exactly one summary: the frame count, the
@@ -3276,7 +3339,7 @@ static int run(const options *opt)
         /* The body is the consumed prefix of the loaded script: the cursor only advances, and
            apply_frame only consumes events at or before the last completed frame. An idle run
            borrows nothing and writes an empty body, never a synthesised snapshot. */
-        movie_header.events.events = movie.events;
+        movie_header.events.events = input_source->events;
         movie_header.events.count = input_cursor;
         status = runner_record_movie(inst, opt, &movie_header, ran, stop_reason, lag_frames,
                                      audio_hex, status);
@@ -3295,6 +3358,7 @@ static int run(const options *opt)
     free(movie_header.lag_frames);
     schway__movie_release(&replay);
     schway__inputs_release(&movie);
+    schway__inputs_release(&imported);
     return status;
 }
 

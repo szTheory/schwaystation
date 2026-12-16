@@ -2297,6 +2297,140 @@ Path(sys.argv[2]).write_bytes(data)
     if(NOT event_after_output STREQUAL event_repeat_output)
       message(FATAL_ERROR "replaying the same input movie changed its hashes")
     endif()
+  elseif(CASE STREQUAL "import_pjm")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED INPUTS OR NOT DEFINED OUT OR
+       NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import pjm case requires RUN, EMULATOR, FIXTURES, INPUTS, OUT and PYTHON3")
+    endif()
+    if(NOT EXISTS "${FIXTURES}/playable.exe" OR NOT EXISTS "${INPUTS}")
+      message(FATAL_ERROR "runner import pjm case needs the built playable fixture")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # Every generated file is written here; the imported schedule must reach the same frame,
+    # audio and state digests as the native --inputs run, then record and replay unchanged.
+    set(import_job [=[
+import pathlib, struct, subprocess, sys
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split("|") if part]
+out = pathlib.Path(sys.argv[3])
+exe = sys.argv[4]
+inputs = sys.argv[5]
+out.mkdir(parents=True, exist_ok=True)
+
+GLYPHS = {"U": 1 << 4, "D": 1 << 6, "L": 1 << 7, "R": 1 << 5, "S": 1 << 3, "s": 1 << 0,
+          "T": 1 << 12, "O": 1 << 13, "X": 1 << 14, "Q": 1 << 15, "1": 1 << 10,
+          "2": 1 << 11, "3": 1 << 8, "4": 1 << 9, "<": 1 << 1, ">": 1 << 2}
+
+
+def run(args, expect=0):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def digests(output):
+    found = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[0] in ("frame", "audio", "state") and "sha256" in fields:
+            found[fields[0]] = fields[-1]
+    if set(found) != {"frame", "audio", "state"}:
+        raise SystemExit("missing a frame, audio or state digest in:\n" + output)
+    return found
+
+
+def playable_masks(path):
+    records = {}
+    for raw in pathlib.Path(path).read_text().splitlines():
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        port = fields[1]
+        if not port.startswith("p1="):
+            raise SystemExit("the reference script is not p1-first: " + line)
+        _, buttons, _ = port[3:].split(":")
+        mask = 0
+        if buttons != ".":
+            for glyph in buttons:
+                mask |= GLYPHS[glyph]
+        records[int(fields[0])] = mask
+    return records
+
+
+def pjm_bytes(total, port1, port2, records):
+    header = bytearray(0x34)
+    header[0:4] = b"PJM "
+    struct.pack_into("<I", header, 4, 2)
+    struct.pack_into("<H", header, 0x0C, 0)
+    header[0x0E] = port1
+    header[0x0F] = port2
+    struct.pack_into("<I", header, 0x10, total)
+    struct.pack_into("<I", header, 0x2C, 0x38)
+    struct.pack_into("<I", header, 0x30, 4)
+    body = bytearray(header) + b"test"
+    for mask1, axes1, mask2, axes2, control in records:
+        for port_type, mask, axes in ((port1, mask1, axes1), (port2, mask2, axes2)):
+            if port_type == 8:
+                continue
+            body += struct.pack("<H", mask)
+            if port_type == 7:
+                body += bytes(axes)
+        body += bytes([control])
+    return bytes(body)
+
+
+masks = playable_masks(inputs)
+ordered = sorted(masks)
+records = []
+snapshot = 0
+for index in range(1501):
+    for frame in ordered:
+        if frame <= index + 1:
+            snapshot = masks[frame]
+    records.append((snapshot, (), 0, (), 0))
+pjm = out / "playable.pjm"
+pjm.write_bytes(pjm_bytes(1501, 4, 8, records))
+
+
+def hashed(args):
+    return digests(run(args).stdout)
+
+
+native = hashed(["--exe", exe, "--frames", 1501, "--inputs", inputs,
+                 "--hash", "--hash-audio", "--hash-state"])
+imported = hashed(["--exe", exe, "--frames", 1501, "--import-pjm", pjm,
+                   "--hash", "--hash-audio", "--hash-state"])
+if native != imported:
+    raise SystemExit("the imported schedule diverged from the native script:\n%s\n%s" %
+                     (native, imported))
+
+movie = out / "playable.movie"
+recorded = hashed(["--exe", exe, "--frames", 1501, "--import-pjm", pjm, "--record-movie", movie,
+                   "--hash", "--hash-audio", "--hash-state"])
+if recorded != native:
+    raise SystemExit("the recorded import diverged: %s vs %s" % (recorded, native))
+first_line = movie.read_text().splitlines()[0]
+if first_line != "schway-movie 1":
+    raise SystemExit("the import recording is not schway-movie 1: " + first_line)
+replayed = hashed(["--exe", exe, "--replay-movie", movie,
+                   "--hash", "--hash-audio", "--hash-state"])
+if replayed != native:
+    raise SystemExit("the replay of the import diverged: %s vs %s" % (replayed, native))
+
+run(["--exe", exe, "--frames", 1, "--import-pjm", pjm, "--inputs", inputs], expect=2)
+run(["--exe", exe, "--import-pjm", pjm, "--replay-movie", movie], expect=2)
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${import_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe" "${INPUTS}"
+      RESULT_VARIABLE import_rc OUTPUT_VARIABLE import_out ERROR_VARIABLE import_err)
+    if(NOT import_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import pjm case failed (${import_rc}):\n${import_out}${import_err}")
+    endif()
   elseif(CASE STREQUAL "movie_record")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
@@ -3736,6 +3870,17 @@ schway_add_test(NAME runner.movie.disc_prefix
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 300)
+
+# Fault prevented: a PJM translation that maps a source record to the wrong frame, reorders the
+# axes, or stops an imported run from recording and replaying the same frame, audio and state
+# hashes, or accepts a second input source beside the import.
+schway_add_test(NAME runner.import.pjm
+  COMMAND ${runner_check} -DCASE=import_pjm
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-pjm
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format

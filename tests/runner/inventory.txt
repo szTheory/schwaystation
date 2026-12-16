@@ -45,6 +45,7 @@ runner.hashes_compare.byte.self_test	runner
 runner.hashes_compare.count.self_test	runner
 runner.hashes_compare.eight	runner
 runner.hashes_file	portable,runner
+runner.import.pjm	portable,runner
 runner.inputs.controls	portable,runner
 runner.inputs.disc_apply	portable,runner
 runner.inputs.disc_controls	portable,runner
