@@ -1239,32 +1239,21 @@ static int parse_options(int argc, char **argv, options *o)
         (o->cheat_count != 0u || o->load_state != NULL || o->patch != NULL)) {
         return usage("--record-movie is unavailable with --cheat, --load-state or --patch");
     }
-    /* An import is an input source, so it takes the place of --inputs and the replay's movie body.
-       The two are pairwise exclusive and refused before anything loads. */
-    if (o->import_pjm != NULL && o->inputs != NULL) {
-        return usage("--import-pjm and --inputs cannot be used together");
+    /* Exactly one input source: --inputs, either import and a replay all supply the schedule the
+       frame loop applies, so any pair is refused before anything loads. --record-movie is an
+       output and stays outside the count. */
+    int input_sources = (o->inputs != NULL ? 1 : 0) + (o->import_pjm != NULL ? 1 : 0) +
+                        (o->import_bk2 != NULL ? 1 : 0) + (o->replay_movie != NULL ? 1 : 0);
+    if (input_sources > 1) {
+        return usage("give at most one of --inputs, --import-pjm, --import-bk2 and --replay-movie");
     }
-    if (o->import_pjm != NULL && o->replay_movie != NULL) {
-        return usage("--import-pjm and --replay-movie cannot be used together");
-    }
-    if (o->import_bk2 != NULL && o->inputs != NULL) {
-        return usage("--import-bk2 and --inputs cannot be used together");
-    }
-    if (o->import_bk2 != NULL && o->import_pjm != NULL) {
-        return usage("--import-bk2 and --import-pjm cannot be used together");
-    }
-    if (o->import_bk2 != NULL && o->replay_movie != NULL) {
-        return usage("--import-bk2 and --replay-movie cannot be used together");
-    }
-    /* Replay is the only input source: the movie body supplies controller and disc events, so
-       every other source of input, a state start, or an early mailbox stop that would skip the
-       trailer comparison is refused before anything loads. */
+    /* Replay refuses every option that would replace or cut short the movie body it replays, so
+       the trailer comparison is never skipped. The paths are never opened: parsing refuses first. */
     if (o->replay_movie != NULL &&
-        (o->inputs != NULL || o->import_pjm != NULL || o->import_bk2 != NULL || o->bench ||
-         o->load_state != NULL || o->patch != NULL || o->cheat_count != 0u || o->boot_set ||
-         o->stop_mailbox)) {
-        return usage("--replay-movie is unavailable with --inputs, --import-pjm, --import-bk2, "
-                     "--bench, --load-state, --patch, --cheat, --boot or --stop-on");
+        (o->bench || o->load_state != NULL || o->patch != NULL || o->cheat_count != 0u ||
+         o->boot_set || o->stop_mailbox)) {
+        return usage("--replay-movie is unavailable with --bench, --load-state, --patch, "
+                     "--cheat, --boot or --stop-on");
     }
     if (o->replay_movie != NULL && o->record_movie != NULL) {
         return usage("--replay-movie and --record-movie cannot be used together");

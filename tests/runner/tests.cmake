@@ -3080,6 +3080,96 @@ for name, mutation, fragment in (("zip64", zip64, "ZIP64"),
       message(FATAL_ERROR "runner import refusals case failed (${refusals_rc}):\n"
         "${refusals_out}${refusals_err}")
     endif()
+  elseif(CASE STREQUAL "import_cli")
+    if(NOT DEFINED OUT OR NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import cli case requires OUT, PYTHON3, RUN and EMULATOR")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # One input source at a time; --frames is still required without --exe or --bios; and
+    # --record-movie stays an output that an import may accompany.
+    set(cli_job [=[
+import pathlib, struct, subprocess, sys, zipfile
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split("|") if part]
+out = pathlib.Path(sys.argv[3])
+out.mkdir(parents=True, exist_ok=True)
+
+
+def run(args, expect):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def usage_refused(name, args):
+    result = run(args, 2)
+    if "usage" not in result.stderr.lower():
+        raise SystemExit("%s was not refused with a usage message:\n%s" % (name, result.stderr))
+    if any(line.startswith("frame ") for line in result.stdout.splitlines()):
+        raise SystemExit("%s printed a frame line before refusing:\n%s" % (name, result.stdout))
+
+
+pjm = out / "one.pjm"
+header = bytearray(0x34)
+header[0:4] = b"PJM "
+struct.pack_into("<I", header, 4, 2)
+header[0x0E] = 4
+header[0x0F] = 8
+struct.pack_into("<I", header, 0x10, 1)
+struct.pack_into("<I", header, 0x2C, 0x38)
+struct.pack_into("<I", header, 0x30, 4)
+pjm.write_bytes(bytes(header) + b"test" + struct.pack("<H", 0) + b"\x00")
+
+bk2 = out / "one.bk2"
+with zipfile.ZipFile(bk2, "w", compression=zipfile.ZIP_STORED) as archive:
+    archive.writestr("Header.txt",
+                     "MovieVersion 1\nPlatform PSX\nStartsFromSavestate false\n")
+    archive.writestr("Input Log.txt",
+                     "[Input]\nLogKey:#Reset|#Up|Down|Left|Right|Select|Start|Square|"
+                     "Triangle|Circle|Cross|L1|R1|L2|R2|#|\n|.|..............||\n[/Input]\n")
+
+inputs = out / "one.inputs"
+inputs.write_text("1 p1=digital:.:128,128,128,128 p2=.\n")
+base = ["--frames", 1]
+
+usage_refused("inputs+pjm", base + ["--inputs", inputs, "--import-pjm", pjm])
+usage_refused("inputs+bk2", base + ["--inputs", inputs, "--import-bk2", bk2])
+usage_refused("imports-together", base + ["--import-pjm", pjm, "--import-bk2", bk2])
+usage_refused("pjm-twice", base + ["--import-pjm", pjm, "--import-pjm", pjm])
+usage_refused("bk2-twice", base + ["--import-bk2", bk2, "--import-bk2", bk2])
+usage_refused("pjm+replay", base + ["--import-pjm", pjm,
+                                    "--replay-movie", out / "missing.movie"])
+usage_refused("bk2+replay", base + ["--import-bk2", bk2,
+                                    "--replay-movie", out / "missing.movie"])
+usage_refused("pjm-no-value", ["--frames", 1, "--import-pjm"])
+usage_refused("bk2-no-value", ["--frames", 1, "--import-bk2"])
+usage_refused("pjm+probe", ["--probe", out / "missing.exe", "--import-pjm", pjm])
+usage_refused("bk2+probe", ["--probe", out / "missing.exe", "--import-bk2", bk2])
+usage_refused("pjm-no-frames", ["--import-pjm", pjm])
+usage_refused("bk2-no-frames", ["--import-bk2", bk2])
+
+movie = out / "imported.movie"
+run(["--frames", 3, "--import-pjm", pjm, "--record-movie", movie], 0)
+first_line = movie.read_text().splitlines()[0]
+if first_line != "schway-movie 1":
+    raise SystemExit("the imported recording is not schway-movie 1: " + first_line)
+above = run(["--frames", 3, "--import-pjm", pjm, "--hash"], 0)
+if "frame 3 sha256" not in above.stdout:
+    raise SystemExit("a --frames above the imported movie's length did not run:\n" + above.stdout)
+bk2_above = run(["--frames", 2, "--import-bk2", bk2, "--hash"], 0)
+if "frame 2 sha256" not in bk2_above.stdout:
+    raise SystemExit("a --frames above the imported BK2's length did not run:\n" + bk2_above.stdout)
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${cli_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}"
+      RESULT_VARIABLE cli_rc OUTPUT_VARIABLE cli_out ERROR_VARIABLE cli_err)
+    if(NOT cli_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import cli case failed (${cli_rc}):\n${cli_out}${cli_err}")
+    endif()
   elseif(CASE STREQUAL "movie_record")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
@@ -4564,6 +4654,14 @@ schway_add_test(NAME runner.import.refusals
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-refusals
     -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 120)
+
+# Fault prevented: two input sources accepted at once, an import or replay accepted without
+# --frames, or --record-movie refused when it accompanies an import.
+schway_add_test(NAME runner.import.cli
+  COMMAND ${runner_check} -DCASE=import_cli
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-cli
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 60)
 
 # Fault prevented: a PJM header, flag, controller type, button mask, control byte or record size
 # that parses instead of refusing, a record mapped to the wrong frame, or an analog value placed in
