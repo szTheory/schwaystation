@@ -601,7 +601,7 @@ jobs:
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
     runs-on: ubuntu-26.04
-    timeout-minutes: 38 # 2 x 1120 s = 38 min (2 samples); [run 44253375502](https://github.com/szTheory/schwaystation/actions/runs/44253375502), provisional
+    timeout-minutes: 60 # Slowest measured 25.9 min on PR run 49712625636, killed at this lane's former 38-minute cap on release run 49721217006, a 1.8x slower host pool; 60 min leaves about 25 percent over the doubled sample. [run 49712625636](https://github.com/szTheory/schwaystation/actions/runs/49712625636), provisional
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
