@@ -135,9 +135,12 @@ Ranked, cheapest first:
 2. **Todo 062 — a compile-only preflight that gates the heavy matrix.** About 4-5 minutes on one Linux GCC
    lane, started alongside `changes` and `openbios`, stops a broken run in minutes instead of letting the
    matrix finish. Trade-off: it adds its own duration to every green run's critical path.
-3. Todo 063 — drop the `(push && refs/heads/main)` clause's effect on a confident `heavy=false`. It is the
-   cheapest of the four: no new job, no added latency, and it removes about 97 job-minutes per planning-only
-   merge.
+3. **Done** — todo 063 landed as PR #79 (`badd8caf`). The `(push && refs/heads/main)` clause is gone from all
+   eight heavy jobs and the rollup accepts a light classification on a direct main push. The mechanism was
+   sharper than the clause alone: `main-ci-proof.sh` writes `heavy:true` into the receipt unconditionally and
+   `checkout-proof` only runs when `heavy == 'true'`, so a light pull request never produces a receipt and the
+   duplicate-proof path could never fire for it. Every planning-only merge was therefore guaranteed to run the
+   full matrix. A called run is unaffected, because its classifier fails closed on `CALL_REF`.
 4. Todo 053 — the metric stays vulnerable to the shard's 2x variance until 056 lands. Do 053 and 056 in the
    same run so `workload_sha256` is re-pinned once.
 

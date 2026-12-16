@@ -40,8 +40,8 @@ branch of the condition, so it does not depend on this one.
 
 ## Implementation
 
-Landed: the clause is gone from all eight heavy jobs, and the rollup allows a matrix skip on a direct main
-push when `heavy == "false"`. A called run is unaffected because its classifier fails closed (`CALL_REF`
+Landed as PR #79 (`badd8caf`): the clause is gone from all eight heavy jobs, and the rollup allows a matrix
+skip on a direct main push when `heavy == "false"`. A called run is unaffected because its classifier fails closed (`CALL_REF`
 set), so the release lane still takes the full matrix — the route controls assert that as
 `called-release`. `tests/cmake/ci_route_controls.cmake` now expects `main-docs-classified-light` and
 `main-release-metadata-classified-light` to skip and still pass the rollup, and the rejection case moved to
