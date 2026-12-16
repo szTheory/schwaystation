@@ -259,7 +259,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -294,7 +293,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -388,7 +386,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -596,7 +593,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -677,7 +673,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -703,7 +698,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -798,7 +792,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -847,7 +840,6 @@ jobs:
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
       (needs.changes.outputs.duplicate_proof != 'true' ||
       github.event_name != 'push' || github.ref != 'refs/heads/main')
@@ -1186,8 +1178,10 @@ jobs:
         run: sh scripts/publish.sh rehearsal-delete "$REHEARSAL_TAG" ${ID:+"$ID"}
 
   # The one required check. GitHub reports skipped jobs as success, so this
-  # requires the exact dependency set and only allows light PR, exact-proven
-  # Main, non-PR title/perf/rehearsal/cleanup, and inapplicable rehearsal skips.
+  # requires the exact dependency set and only allows a light pull request or
+  # Main push, exact-proven Main, non-PR title/perf/rehearsal/cleanup, and
+  # inapplicable rehearsal skips. A called run is never light: its classifier
+  # fails closed, so the release lane always takes the full matrix.
   ci-required:
     name: CI required
     if: always()
@@ -1225,6 +1219,7 @@ jobs:
               or ((.key | release_job) and .value.result == "skipped" and ($release_inputs != "true" or $event != "pull_request" or $called == "true" or $heavy == "false"))
               or ((.key | matrix_job) and .value.result == "skipped" and $event == "pull_request" and $heavy == "false")
               or ((.key | matrix_job) and .value.result == "skipped" and $event == "push" and $ref == "refs/heads/main" and $called == "false" and $duplicate_proof == "true")
+              or ((.key | matrix_job) and .value.result == "skipped" and $event == "push" and $ref == "refs/heads/main" and $called == "false" and $heavy == "false")
             )'
           # QUALITY_CI_ROLLUP_END
       - name: Checkout exact CI revision
