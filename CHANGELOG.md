@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/szTheory/schwaystation/compare/v0.22.1...v0.23.0) (2026-12-16)
+
+
+### Features
+
+* **movies:** import BizHawk BK2 and PSXjin PJM movies ([#74](https://github.com/szTheory/schwaystation/issues/74)) ([0991880](https://github.com/szTheory/schwaystation/commit/099188046cb705f7cac4c2277d04ac6f78c09b1f))
+
 ## [0.22.1](https://github.com/szTheory/schwaystation/compare/v0.22.0...v0.22.1) (2026-12-15)
 
 
