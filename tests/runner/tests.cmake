@@ -2945,7 +2945,7 @@ for controller_type in (0x01, 0x02, 0x03, 0x05, 0x06):
     refuse_pjm("controller-%02x" % controller_type,
                pjm_bytes(1, port1=controller_type, records=((0, 0, 0),)),
                "0x%02x" % controller_type)
-refuse_pjm("control-reset", pjm_bytes(1, records=((0, 0, 2),)), "Reset")
+refuse_pjm("control-reset", pjm_bytes(1, records=((0, 0, 1),)), "Reset")
 refuse_pjm("zero-byte", b"", "truncated")
 refuse_pjm("short-header", pjm_bytes(1, records=((0, 0, 0),))[:0x20], "truncated")
 refuse_pjm("cut-record", one_frame[:-1], "truncated")
