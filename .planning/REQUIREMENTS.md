@@ -46,7 +46,7 @@ Requirements for the States and movies milestone. Each maps to exactly one roadm
   lag frames, BIOS identity, disc identity, profile and behaviour revision.
 - [x] **MOVIE-02**: The runner replays a movie and reaches the same frame, audio and state hashes as the original
   run; a mismatched BIOS, disc or behaviour revision is refused with a specific reason.
-- [ ] **MOVIE-03**: The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a
+- [x] **MOVIE-03**: The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a
   whole-game reference run.
 - [x] **MOVIE-04**: The runner imports a PJM movie with the same re-timing, refuses a movie that starts from a
   savestate, and names the reason.
@@ -98,7 +98,7 @@ Deferred to a later milestone; tracked but not in this roadmap.
 | REWIND-02 | Phase 21 | Complete |
 | MOVIE-01 | Phase 22 | Complete |
 | MOVIE-02 | Phase 22 | Complete |
-| MOVIE-03 | Phase 23 | Pending |
+| MOVIE-03 | Phase 23 | Complete |
 | MOVIE-04 | Phase 23 | Complete |
 | MOVIE-05 | Phase 22 | Complete |
 | CONTINUE-01 | Phase 21 | Complete |
