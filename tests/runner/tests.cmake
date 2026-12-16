@@ -2501,6 +2501,182 @@ if "truncat" not in truncated.stderr.lower():
     if(NOT import_rc STREQUAL "0")
       message(FATAL_ERROR "runner import pjm case failed (${import_rc}):\n${import_out}${import_err}")
     endif()
+  elseif(CASE STREQUAL "import_bk2")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED INPUTS OR NOT DEFINED OUT OR
+       NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import bk2 case requires RUN, EMULATOR, FIXTURES, INPUTS, OUT and PYTHON3")
+    endif()
+    if(NOT EXISTS "${FIXTURES}/playable.exe" OR NOT EXISTS "${INPUTS}")
+      message(FATAL_ERROR "runner import bk2 case needs the built playable fixture")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # A stored BizState/-prefixed BK2 is the tracer slice: the older BizHawk standard names drive
+    # the same 1501-frame schedule as the native --inputs run, then record and replay identically.
+    set(import_job [=[
+import pathlib, subprocess, sys, zipfile
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split("|") if part]
+out = pathlib.Path(sys.argv[3])
+exe = sys.argv[4]
+inputs = sys.argv[5]
+out.mkdir(parents=True, exist_ok=True)
+
+GLYPHS = {"U": 1 << 4, "D": 1 << 6, "L": 1 << 7, "R": 1 << 5, "S": 1 << 3, "s": 1 << 0,
+          "T": 1 << 12, "O": 1 << 13, "X": 1 << 14, "Q": 1 << 15, "1": 1 << 10,
+          "2": 1 << 11, "3": 1 << 8, "4": 1 << 9, "<": 1 << 1, ">": 1 << 2}
+
+OLD_NAMES = ["Up", "Down", "Left", "Right", "Select", "Start", "Square", "Triangle",
+             "Circle", "Cross", "L1", "R1", "L2", "R2"]
+NAME_BITS = {"Up": 1 << 4, "Down": 1 << 6, "Left": 1 << 7, "Right": 1 << 5,
+             "Select": 1 << 0, "Start": 1 << 3, "Square": 1 << 15, "Triangle": 1 << 12,
+             "Circle": 1 << 13, "Cross": 1 << 14, "L1": 1 << 10, "R1": 1 << 11,
+             "L2": 1 << 8, "R2": 1 << 9}
+
+
+def run(args, expect=0):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def digests(output):
+    found = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[0] in ("frame", "audio", "state") and "sha256" in fields:
+            found[fields[0]] = fields[-1]
+    if set(found) != {"frame", "audio", "state"}:
+        raise SystemExit("missing a frame, audio or state digest in:\n" + output)
+    return found
+
+
+def printed_frame(result):
+    return any(line.startswith("frame ") for line in result.stdout.splitlines())
+
+
+def playable_masks(path):
+    records = {}
+    for raw in pathlib.Path(path).read_text().splitlines():
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        port = fields[1]
+        if not port.startswith("p1="):
+            raise SystemExit("the reference script is not p1-first: " + line)
+        _, buttons, _ = port[3:].split(":")
+        mask = 0
+        if buttons != ".":
+            for glyph in buttons:
+                mask |= GLYPHS[glyph]
+        records[int(fields[0])] = mask
+    return records
+
+
+def header_text(starts="false"):
+    return ("MovieVersion 1\nemuVersion 2.9.1\nPlatform PSX\nGameName playable\n"
+            "StartsFromSavestate %s\n" % starts)
+
+
+def logkey(names):
+    return "LogKey:#Reset|Open|#" + "|".join(names) + "|#|\n"
+
+
+def input_log(masks, names):
+    lines = ["[Input]\n", logkey(names)]
+    for mask in masks:
+        p1 = "".join("X" if mask & NAME_BITS[name] else "." for name in names)
+        lines.append("|..|" + p1 + "|\n")
+    lines.append("[/Input]\n")
+    return "".join(lines)
+
+
+def write_bk2(path, header, log, extra=(), omit_log=False, include_header=True):
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        if include_header:
+            archive.writestr("BizState/Header.txt", header)
+        if not omit_log:
+            archive.writestr("BizState/Input Log.txt", log)
+        for name, data in extra:
+            archive.writestr(name, data)
+
+
+masks = playable_masks(inputs)
+ordered = sorted(masks)
+schedule = []
+snapshot = 0
+for index in range(1501):
+    for frame in ordered:
+        if frame <= index + 1:
+            snapshot = masks[frame]
+    schedule.append(snapshot)
+
+bk2 = out / "playable.bk2"
+write_bk2(bk2, header_text(), input_log(schedule, OLD_NAMES))
+
+
+def hashed(args):
+    return digests(run(args).stdout)
+
+
+native = hashed(["--exe", exe, "--frames", 1501, "--inputs", inputs,
+                 "--hash", "--hash-audio", "--hash-state"])
+imported = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", bk2,
+                   "--hash", "--hash-audio", "--hash-state"])
+if native != imported:
+    raise SystemExit("the imported BK2 diverged from the native script:\n%s\n%s" %
+                     (native, imported))
+
+movie = out / "playable.movie"
+recorded = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", bk2,
+                   "--record-movie", movie, "--hash", "--hash-audio", "--hash-state"])
+if recorded != native:
+    raise SystemExit("the recorded BK2 import diverged: %s vs %s" % (recorded, native))
+if movie.read_text().splitlines()[0] != "schway-movie 1":
+    raise SystemExit("the BK2 import recording is not schway-movie 1")
+replayed = hashed(["--exe", exe, "--replay-movie", movie,
+                   "--hash", "--hash-audio", "--hash-state"])
+if replayed != native:
+    raise SystemExit("the replay of the BK2 import diverged: %s vs %s" % (replayed, native))
+
+run(["--exe", exe, "--frames", 1, "--import-bk2", bk2, "--inputs", inputs], expect=2)
+run(["--exe", exe, "--frames", 1, "--import-bk2", bk2,
+     "--import-pjm", out / "playable.pjm"], expect=2)
+run(["--exe", exe, "--import-bk2", bk2, "--replay-movie", movie], expect=2)
+
+
+def refused(name, path, fragment):
+    result = run(["--exe", exe, "--frames", 1, "--import-bk2", path, "--hash"], expect=9)
+    if printed_frame(result):
+        raise SystemExit("%s refused after a frame:\n%s" % (name, result.stdout))
+    if fragment.lower() not in result.stderr.lower():
+        raise SystemExit("%s refusal did not name '%s':\n%s" %
+                         (name, fragment, result.stderr))
+
+
+missing_log = out / "missing-log.bk2"
+write_bk2(missing_log, header_text(), "", omit_log=True)
+refused("missing-input-log", missing_log, "input log")
+
+unknown = out / "unknown-name.bk2"
+write_bk2(unknown, header_text(), input_log(schedule[:1], OLD_NAMES).replace("Cross", "Bogus"))
+refused("unknown-token", unknown, "Bogus")
+
+savestate = out / "savestate.bk2"
+write_bk2(savestate, header_text(), input_log(schedule[:1], OLD_NAMES),
+          extra=(("BizState/Core.bin.zst", b"state"),))
+refused("savestate-entry", savestate, "savestate")
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${import_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe" "${INPUTS}"
+      RESULT_VARIABLE import_rc OUTPUT_VARIABLE import_out ERROR_VARIABLE import_err)
+    if(NOT import_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import bk2 case failed (${import_rc}):\n${import_out}${import_err}")
+    endif()
   elseif(CASE STREQUAL "movie_record")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
@@ -3762,7 +3938,7 @@ add_executable(schwaystation-test-run-stop ${SCHWAYSTATION_RUNNER_SOURCES})
 target_include_directories(schwaystation-test-run-stop PRIVATE ${SCHWAYSTATION_RUNNER_INCLUDE}
   ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(schwaystation-test-run-stop PRIVATE schwaystation::schwaystation
-  schwaystation-host schwaystation_disc_image)
+  schwaystation-host schwaystation_disc_image schwaystation_pbp_miniz)
 target_compile_definitions(schwaystation-test-run-stop PRIVATE _POSIX_C_SOURCE=200809L
   SCHWAY_RUN_RAISE_AT=5 SCHWAY_RUN_TEST_HOOKS=1 SCHWAY_HOST_CARD_TESTING=1)
 set_target_properties(schwaystation-test-run-stop PROPERTIES
@@ -3965,6 +4141,17 @@ schway_add_test(NAME runner.import.pjm
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-pjm
     -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a BK2 Input Log mapped to the wrong frame, a LogKey name mapped by column
+# position instead of by name, a savestate-anchored zip accepted, or an imported run that cannot
+# record and replay the same frame, audio and state hashes.
+schway_add_test(NAME runner.import.bk2
+  COMMAND ${runner_check} -DCASE=import_bk2
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-bk2
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 240)
 
 # Fault prevented: a PJM header, flag, controller type, button mask, control byte or record size
 # that parses instead of refusing, a record mapped to the wrong frame, or an analog value placed in

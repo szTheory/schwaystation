@@ -2,7 +2,8 @@
    translation: they read one file and emit the same schway__input_movie the input-script loader
    fills, so the frame loop, lag accounting and recording are shared. They take no core instance, no
    disc image, no clock and no file handle beyond the one input file. The PJM layout is cited from
-   TASVideos, "EmulatorResources/PSXjin/PJM". docs/runner.md publishes the option. */
+   TASVideos, "EmulatorResources/PSXjin/PJM"; the BK2 container and Input Log grammar from TASVideos,
+   "BizHawk/BK2Format". docs/runner.md publishes the options. */
 #ifndef SCHWAYSTATION_RUNNER_IMPORT_H
 #define SCHWAYSTATION_RUNNER_IMPORT_H
 
@@ -32,6 +33,13 @@ typedef enum schway__import_status {
    delta input schedule: source record i is the input for our frame i+1. On failure fills line and
    message; the caller maps INVALID to exit status 9 and IO or MEMORY to 1. */
 schway__import_status schway__import_pjm(const char *path, schway__input_movie *out,
+                                         schway__import_error *error);
+
+/* Reads and validates a BizHawk BK2 movie (a zip of UTF-8 text entries) and converts its one-record-
+   per-frame Input Log into our delta input schedule: source record i is the input for our frame
+   i+1. The whole archive is bounded and decoded in memory; nothing is extracted to disk. On failure
+   fills line and message; the caller maps INVALID to exit status 9 and IO or MEMORY to 1. */
+schway__import_status schway__import_bk2(const char *path, schway__input_movie *out,
                                          schway__import_error *error);
 
 #endif /* SCHWAYSTATION_RUNNER_IMPORT_H */
