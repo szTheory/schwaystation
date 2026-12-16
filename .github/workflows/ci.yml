@@ -707,11 +707,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # One pattern, used twice: media runs what it matches and broad runs the rest. The
+        # hash-equality merge checks the union against the whole portable inventory, so a test
+        # that fell outside both selectors fails the run instead of vanishing.
+        # broad measured 272.4 test-minutes against media's 23.6 wall (run 49736841180), so the
+        # import and playable cases move to the idle shard.
         include:
           - shard: broad
-            selector: "-E '^libretro[.](host|input[.]movies)$'"
+            selector: "-E '^(libretro[.](host|input[.]movies)|runner[.]import[.][a-z0-9_]+|fixtures[.]playable[.][a-z0-9_]+)$'"
           - shard: media
-            selector: "-R '^libretro[.](host|input[.]movies)$'"
+            selector: "-R '^(libretro[.](host|input[.]movies)|runner[.]import[.][a-z0-9_]+|fixtures[.]playable[.][a-z0-9_]+)$'"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
