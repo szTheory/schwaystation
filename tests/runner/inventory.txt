@@ -47,6 +47,7 @@ runner.hashes_compare.eight	runner
 runner.hashes_file	portable,runner
 runner.import.bk2	portable,runner
 runner.import.pjm	portable,runner
+runner.import.refusals	portable,runner
 runner.import.unit	portable,runner
 runner.inputs.controls	portable,runner
 runner.inputs.disc_apply	portable,runner

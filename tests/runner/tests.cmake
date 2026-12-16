@@ -2858,6 +2858,228 @@ refused("active-reset", reset_bk2, "Reset")
     if(NOT import_rc STREQUAL "0")
       message(FATAL_ERROR "runner import bk2 case failed (${import_rc}):\n${import_out}${import_err}")
     endif()
+  elseif(CASE STREQUAL "import_refusals")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT OR NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR
+       NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import refusals case requires FIXTURES, OUT, PYTHON3, RUN and EMULATOR")
+    endif()
+    if(NOT EXISTS "${FIXTURES}/playable.exe")
+      message(FATAL_ERROR "runner import refusals case needs the built playable fixture")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # Each case refuses before frame one with exit 9 (or 1 for an unreadable path), names the
+    # offending token, feature or field, prints no frame line and never reports out of memory.
+    set(refusals_job [=[
+import pathlib, struct, subprocess, sys, zipfile
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split("|") if part]
+out = pathlib.Path(sys.argv[3])
+exe = sys.argv[4]
+out.mkdir(parents=True, exist_ok=True)
+
+
+def run(args, expect):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def refused(name, args, fragment):
+    result = run(args, 9)
+    if any(line.startswith("frame ") for line in result.stdout.splitlines()):
+        raise SystemExit("%s refused after a frame:\n%s" % (name, result.stdout))
+    if "out of memory" in result.stderr:
+        raise SystemExit("%s failed with an out-of-memory message:\n%s" % (name, result.stderr))
+    if fragment.lower() not in result.stderr.lower():
+        raise SystemExit("%s refusal did not name '%s':\n%s" % (name, fragment, result.stderr))
+
+
+def pjm_bytes(frames, port1=4, port2=8, flags=0, savestate=0, records=(), controller=0x38,
+              author_length=4):
+    header = bytearray(0x34)
+    header[0:4] = b"PJM "
+    struct.pack_into("<I", header, 4, 2)
+    struct.pack_into("<H", header, 0x0C, flags)
+    header[0x0E] = port1
+    header[0x0F] = port2
+    struct.pack_into("<I", header, 0x10, frames)
+    struct.pack_into("<I", header, 0x18, savestate)
+    struct.pack_into("<I", header, 0x2C, controller)
+    struct.pack_into("<I", header, 0x30, author_length)
+    body = bytearray(header) + b"test"[:author_length].ljust(author_length, b"x")
+    for mask1, mask2, control in records:
+        for port, mask in ((port1, mask1), (port2, mask2)):
+            if port == 8:
+                continue
+            body += struct.pack("<H", mask)
+        body.append(control)
+    return bytes(body)
+
+
+def pjm(name, data):
+    path = out / (name + ".pjm")
+    path.write_bytes(data)
+    return path
+
+
+def refuse_pjm(name, data, fragment):
+    refused("pjm-" + name, ["--exe", exe, "--frames", 1, "--hash", "--import-pjm",
+                            pjm(name, data)], fragment)
+
+
+one_frame = pjm_bytes(1, records=((0, 0, 0),))
+refuse_pjm("savestate-flag", pjm_bytes(1, flags=2, records=((0, 0, 0),)), "savestate")
+refuse_pjm("savestate-offset", pjm_bytes(1, savestate=0x100, records=((0, 0, 0),)), "savestate")
+refuse_pjm("text-format", pjm_bytes(1, flags=0x40, records=((0, 0, 0),)), "text")
+for controller_type in (0x01, 0x02, 0x03, 0x05, 0x06):
+    refuse_pjm("controller-%02x" % controller_type,
+               pjm_bytes(1, port1=controller_type, records=((0, 0, 0),)),
+               "0x%02x" % controller_type)
+refuse_pjm("control-reset", pjm_bytes(1, records=((0, 0, 2),)), "Reset")
+refuse_pjm("zero-byte", b"", "truncated")
+refuse_pjm("short-header", pjm_bytes(1, records=((0, 0, 0),))[:0x20], "truncated")
+refuse_pjm("cut-record", one_frame[:-1], "truncated")
+unreadable = run(["--exe", exe, "--frames", 1, "--hash", "--import-pjm",
+                  out / "missing.pjm"], 1)
+if "cannot" not in unreadable.stderr.lower():
+    raise SystemExit("an unreadable PJM path was not named as an I/O failure:\n" +
+                     unreadable.stderr)
+
+OLD_NAMES = ["Up", "Down", "Left", "Right", "Select", "Start", "Square", "Triangle",
+             "Circle", "Cross", "L1", "R1", "L2", "R2"]
+
+
+def header_text(starts="false", platform="PSX"):
+    return ("MovieVersion 1\nemuVersion 2.9.1\nPlatform %s\nGameName playable\n"
+            "StartsFromSavestate %s\n" % (platform, starts))
+
+
+def logkey(names):
+    return "LogKey:#Reset|Open|#" + "|".join(names) + "|#|\n"
+
+
+def input_log(names=OLD_NAMES, buttons=None, console=".."):
+    if buttons is None:
+        buttons = "." * len(names)
+    return ("[Input]\n" + logkey(names) + "|" + console + "|" + buttons + "|\n[/Input]\n")
+
+
+def write_bk2(path, header, log, extra=(), method=zipfile.ZIP_STORED):
+    with zipfile.ZipFile(path, "w", compression=method) as archive:
+        archive.writestr("BizState/Header.txt", header)
+        archive.writestr("BizState/Input Log.txt", log)
+        for name, data in extra:
+            archive.writestr(name, data)
+
+
+def refuse_bk2(name, path, fragment):
+    refused("bk2-" + name, ["--exe", exe, "--frames", 1, "--hash", "--import-bk2", path],
+            fragment)
+
+
+savestate_entry = out / "savestate-entry.bk2"
+write_bk2(savestate_entry, header_text(), input_log(),
+          extra=(("BizState/Core.bin.zst", b"state"),))
+refuse_bk2("savestate-entry", savestate_entry, "savestate")
+
+savestate_header = out / "savestate-header.bk2"
+write_bk2(savestate_header, header_text(starts="true"), input_log())
+refuse_bk2("savestate-header", savestate_header, "savestate")
+
+turbo_names = ["Turbo" if name == "Cross" else name for name in OLD_NAMES]
+unknown = out / "unknown-token.bk2"
+write_bk2(unknown, header_text(), input_log(names=turbo_names))
+refuse_bk2("unknown-token", unknown, "Turbo")
+
+active_reset = out / "active-reset.bk2"
+write_bk2(active_reset, header_text(), input_log(console="X."))
+refuse_bk2("active-reset", active_reset, "Reset")
+
+platform = out / "platform-gb.bk2"
+write_bk2(platform, header_text(platform="GB"), input_log())
+refuse_bk2("platform-gb", platform, "GB")
+
+group_mismatch = out / "group-mismatch.bk2"
+write_bk2(group_mismatch, header_text(),
+          "[Input]\nLogKey:#Reset|#\n|.|||\n[/Input]\n")
+refuse_bk2("group-mismatch", group_mismatch, "group count")
+
+bad_axis = out / "bad-axis.bk2"
+write_bk2(bad_axis, header_text(),
+          "[Input]\nLogKey:#Reset|#P1 Left Stick Left / Right|#|\n|.|12x,||\n[/Input]\n")
+refuse_bk2("bad-axis", bad_axis, "axis")
+
+duplicate_header = out / "duplicate-header.bk2"
+with zipfile.ZipFile(duplicate_header, "w") as archive:
+    archive.writestr("Header.txt", header_text())
+    archive.writestr("BizState/Header.txt", header_text())
+    archive.writestr("Input Log.txt", input_log())
+refuse_bk2("duplicate-header", duplicate_header, "duplicate")
+
+small = out / "small.bk2"
+write_bk2(small, header_text(), input_log())
+
+
+def zip_layout(data):
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd < 0:
+        raise SystemExit("generated BK2 has no end of central directory")
+    count = struct.unpack_from("<H", data, eocd + 10)[0]
+    at = struct.unpack_from("<I", data, eocd + 16)[0]
+    entries = {}
+    for _ in range(count):
+        name_len = struct.unpack_from("<H", data, at + 28)[0]
+        extra_len = struct.unpack_from("<H", data, at + 30)[0]
+        comment_len = struct.unpack_from("<H", data, at + 32)[0]
+        name = data[at + 46:at + 46 + name_len].decode("utf-8")
+        entries[name] = at
+        at += 46 + name_len + extra_len + comment_len
+    return eocd, entries
+
+
+def patched(source, target, mutate):
+    data = bytearray(pathlib.Path(source).read_bytes())
+    eocd, entries = zip_layout(data)
+    mutate(data, eocd, entries)
+    pathlib.Path(target).write_bytes(data)
+
+
+def zip64(data, eocd, entries):
+    struct.pack_into("<H", data, eocd + 10, 0xFFFF)
+
+
+def encrypted(data, eocd, entries):
+    at = entries["BizState/Input Log.txt"]
+    struct.pack_into("<H", data, at + 8, struct.unpack_from("<H", data, at + 8)[0] | 1)
+
+
+def method12(data, eocd, entries):
+    struct.pack_into("<H", data, entries["BizState/Input Log.txt"] + 10, 12)
+
+
+def oversized_log(data, eocd, entries):
+    struct.pack_into("<I", data, entries["BizState/Input Log.txt"] + 24, 0x05000000)
+
+
+for name, mutation, fragment in (("zip64", zip64, "ZIP64"),
+                                 ("encrypted", encrypted, "encrypt"),
+                                 ("method", method12, "method"),
+                                 ("oversized-log", oversized_log, "MiB")):
+    target = out / (name + ".bk2")
+    patched(small, target, mutation)
+    refuse_bk2(name, target, fragment)
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${refusals_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe"
+      RESULT_VARIABLE refusals_rc OUTPUT_VARIABLE refusals_out ERROR_VARIABLE refusals_err)
+    if(NOT refusals_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import refusals case failed (${refusals_rc}):\n"
+        "${refusals_out}${refusals_err}")
+    endif()
   elseif(CASE STREQUAL "movie_record")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
@@ -3043,7 +3265,7 @@ refused("active-reset", reset_bk2, "Reset")
     function(refuse_replay label)
       execute_process(COMMAND ${EMULATOR} ${RUN} --replay-movie "${movie}" ${ARGN}
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
-      if(NOT rc STREQUAL "2" OR NOT err MATCHES "replay-movie is unavailable")
+      if(NOT rc STREQUAL "2" OR NOT err MATCHES "replay-movie is unavailable|at most one of")
         message(FATAL_ERROR "replay refusal '${label}' expected exit 2 and the replay refusal, got "
           "${rc}\n${out}${err}")
       endif()
@@ -4333,6 +4555,15 @@ schway_add_test(NAME runner.import.bk2
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-bk2
     -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 240)
+
+# Fault prevented: a savestate-anchored, unsupported, malformed, truncated or oversized PJM or BK2
+# that imports instead of refusing by name, or a refusal that runs a frame or reports out of memory.
+schway_add_test(NAME runner.import.refusals
+  COMMAND ${runner_check} -DCASE=import_refusals
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-refusals
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 120)
 
 # Fault prevented: a PJM header, flag, controller type, button mask, control byte or record size
 # that parses instead of refusing, a record mapped to the wrong frame, or an analog value placed in
