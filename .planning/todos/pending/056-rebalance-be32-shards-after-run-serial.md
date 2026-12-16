@@ -46,6 +46,12 @@ deterministic split over test-name order over a hand-tuned list, and keep the tw
 Because `broad` is the variable lane, the split should also be measured over at least two hosted runs before its
 bounds are trusted.
 
+Measured again after phase 23, in run 49749958344: `be32 (broad)` 85.5 min against `be32 (media)` 23.6 min, so
+about 62 minutes of media capacity is idle. Broad's JUnit artifact reports 741 cases and 272.4 min of test time;
+the cases to move first are the two import cases (65.1 min) and the four `fixtures.playable.*` cases (46.1 min),
+which is about 111 minutes of work — roughly 34 minutes of broad's wall time at its measured parallelism. Both
+shards already run the same qemu lane, so the move costs nothing.
+
 ## Acceptance Criteria
 
 - The `be32` shards are split deterministically and both finish within a few minutes of each other on a normal
