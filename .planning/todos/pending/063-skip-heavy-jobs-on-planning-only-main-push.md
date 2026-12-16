@@ -38,6 +38,19 @@ branch of the condition, so it does not depend on this one.
 - The required `CI required` aggregate still reports on every push, so branch protection is satisfied.
 - The change records the measured job-minutes and wall time it removes, from the run that carries it.
 
+## Implementation
+
+Landed: the clause is gone from all eight heavy jobs, and the rollup allows a matrix skip on a direct main
+push when `heavy == "false"`. A called run is unaffected because its classifier fails closed (`CALL_REF`
+set), so the release lane still takes the full matrix — the route controls assert that as
+`called-release`. `tests/cmake/ci_route_controls.cmake` now expects `main-docs-classified-light` and
+`main-release-metadata-classified-light` to skip and still pass the rollup, and the rejection case moved to
+`main-heavy-skipped-without-proof`.
+
+Still open: the hosted proof. This change is itself a release input, so the merge that carries it takes the
+heavy path. Close this todo once a following `.planning/`-only merge to `main` runs no heavy job, and record
+that run's URL here.
+
 ## Binding
 
 Bind to the same run as todos 053, 056 and 062 — all four touch the routing projection, so one hosted run
