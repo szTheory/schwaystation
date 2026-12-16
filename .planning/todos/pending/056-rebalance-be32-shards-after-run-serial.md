@@ -55,6 +55,20 @@ the cases to move first are the two import cases (65.1 min) and the four `fixtur
 which is about 111 minutes of work — roughly 34 minutes of broad's wall time at its measured parallelism. Both
 shards already run the same qemu lane, so the move costs nothing.
 
+## Implementation
+
+The media selector now matches the two `libretro` cases plus every `runner.import.*` and
+`fixtures.playable.*` case — 14 tests, verified against the real test names — and `broad` excludes exactly
+that pattern, so the partition stays exact and the `hash-equality` merge still checks the union against the
+whole portable inventory. `runner.hashes_file` stays in `broad`, which is the only shard that uploads
+`hashes-be32`, so the hash comparison is unchanged. `RUN_SERIAL` is already off on the powerpc lane, so the
+moved cases run concurrently there.
+
+Predicted from the measured split: broad drops about 111 of its 272.4 test-minutes (roughly 49 minutes of wall
+at 3.3x), media rises to about 42 minutes with `runner.import.bk2` as its longest single case, so the critical
+path should fall from 85 to about 50 minutes. The hosted changed-head run decides whether that holds; record
+both shard wall times and the critical path from it.
+
 ## Acceptance Criteria
 
 - The `be32` shards are split deterministically and both finish within a few minutes of each other on a normal
