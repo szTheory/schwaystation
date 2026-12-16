@@ -317,6 +317,54 @@ int main(void)
     schway__input_movie movie;
     schway__import_error error;
 
+    /* A NULL path is an invalid argument, named as such, and allocates nothing. */
+    {
+        CHECK_EQ_U64(import(NULL, &movie, &error), SCHWAY__IMPORT_INVALID);
+        expect_message(&error, "invalid importer argument");
+        CHECK_EQ_U64(movie.count, 0u);
+        CHECK(movie.events == NULL);
+        CHECK_EQ_U64(import_bk2(NULL, &movie, &error), SCHWAY__IMPORT_INVALID);
+        expect_message(&error, "invalid importer argument");
+        CHECK_EQ_U64(movie.count, 0u);
+        CHECK(movie.events == NULL);
+    }
+
+    /* One record is exactly one frame-1 event. */
+    {
+        const uint16_t masks1[1] = {0x4000u};
+        const uint16_t masks2[1] = {0u};
+        size_t size = standard_pjm(buffer, masks1, masks2, 1u, 0x08u);
+        CHECK(write_file(path, buffer, size));
+        CHECK_EQ_U64(import(path, &movie, &error), SCHWAY__IMPORT_OK);
+        CHECK_EQ_U64(movie.count, 1u);
+        if (movie.count == 1u) {
+            CHECK_EQ_U64(movie.events[0].frame, 1u);
+            CHECK_EQ_HEX(movie.events[0].input.buttons[0], 0x4000u);
+        }
+        schway__inputs_release(&movie);
+    }
+
+    /* A 34-byte zero-frame header and a frame count that would overflow the record product are
+       both refused by the frame count, never read as a short file. */
+    {
+        header(buffer, 0u, 0u, 0x04u, 0x08u, 0x34u, 0u, 0u);
+        CHECK(write_file(path, buffer, 0x34u));
+        CHECK_EQ_U64(import(path, &movie, &error), SCHWAY__IMPORT_INVALID);
+        header(buffer, 0xFFFFFFFFu, 0u, 0x04u, 0x08u, 0x34u, 0u, 0u);
+        CHECK(write_file(path, buffer, 0x34u));
+        CHECK_EQ_U64(import(path, &movie, &error), SCHWAY__IMPORT_INVALID);
+    }
+
+    /* The record width comes from the declared controller type: a standard port needs two bytes
+       per record, so a one-byte record is a width/count overrun, not another controller type. */
+    {
+        header(buffer, 1u, 0u, 0x04u, 0x08u, 0x34u, 0u, 0u);
+        CHECK(write_file(path, buffer, 0x35u));
+        CHECK_EQ_U64(import(path, &movie, &error), SCHWAY__IMPORT_INVALID);
+        CHECK(strstr(error.message, "truncat") != NULL);
+        CHECK(strstr(error.message, "0x07") == NULL);
+    }
+
     /* Two distinct records map to frames 1 and 2. */
     {
         const uint16_t masks1[2] = {0u, 0x4000u}; /* neutral, Cross */
@@ -543,6 +591,56 @@ int main(void)
             CHECK_EQ_U64(import_bk2(bk2_path, &movie, &error), SCHWAY__IMPORT_OK);
             CHECK_EQ_U64(movie.count, 2u);
             schway__inputs_release(&movie);
+        }
+
+        /* An empty zip, a one-frame movie and a LogKey whose group count disagrees with its
+           delimiters each have one defined outcome. */
+        {
+            zip_init(&zip);
+            zip_finish(&zip);
+            CHECK(write_file(bk2_path, zip.bytes, zip.size));
+            CHECK_EQ_U64(import_bk2(bk2_path, &movie, &error), SCHWAY__IMPORT_INVALID);
+            expect_message(&error, "no entries");
+
+            const uint16_t masks[1] = {0x4000u};
+            old_log(bk2_log, sizeof bk2_log, masks, 1u, 0);
+            zip_init(&zip);
+            CHECK(zip_add(&zip, "Header.txt", BK2_HEADER));
+            CHECK(zip_add(&zip, "Input Log.txt", bk2_log));
+            write_zip(&zip, bk2_path, &written);
+            CHECK(written);
+            CHECK_EQ_U64(import_bk2(bk2_path, &movie, &error), SCHWAY__IMPORT_OK);
+            CHECK_EQ_U64(movie.count, 1u);
+            if (movie.count == 1u) {
+                CHECK_EQ_U64(movie.events[0].frame, 1u);
+                CHECK_EQ_HEX(movie.events[0].input.buttons[0], 0x4000u);
+            }
+            schway__inputs_release(&movie);
+
+            static const char mismatch_log[] =
+                "[Input]\nLogKey:#Reset|#\n|.|||\n[/Input]\n";
+            zip_init(&zip);
+            CHECK(zip_add(&zip, "Header.txt", BK2_HEADER));
+            CHECK(zip_add(&zip, "Input Log.txt", mismatch_log));
+            write_zip(&zip, bk2_path, &written);
+            CHECK(written);
+            CHECK_EQ_U64(import_bk2(bk2_path, &movie, &error), SCHWAY__IMPORT_INVALID);
+            expect_message(&error, "group count");
+        }
+
+        /* A value above the axis maximum is refused rather than clamped or wrapped. */
+        {
+            static const char over_log[] =
+                "[Input]\n" BK2_AXIS_LOGKEY
+                "|.|65536,0,0,0,||\n"
+                "[/Input]\n";
+            zip_init(&zip);
+            CHECK(zip_add(&zip, "Header.txt", BK2_HEADER));
+            CHECK(zip_add(&zip, "Input Log.txt", over_log));
+            write_zip(&zip, bk2_path, &written);
+            CHECK(written);
+            CHECK_EQ_U64(import_bk2(bk2_path, &movie, &error), SCHWAY__IMPORT_INVALID);
+            expect_message(&error, "65535");
         }
 
         /* Identical consecutive records collapse to one frame-1 event. */

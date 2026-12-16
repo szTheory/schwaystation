@@ -225,7 +225,7 @@ schway__import_status schway__import_pjm(const char *path, schway__input_movie *
                                          schway__import_error *error)
 {
     if (path == NULL || out == NULL) {
-        return invalid(error, 0u, "invalid PJM import argument");
+        return invalid(error, 0u, "invalid importer argument");
     }
     out->events = NULL;
     out->count = 0u;
@@ -1159,7 +1159,7 @@ schway__import_status schway__import_bk2(const char *path, schway__input_movie *
                                          schway__import_error *error)
 {
     if (path == NULL || out == NULL) {
-        return invalid(error, 0u, "invalid BK2 import argument");
+        return invalid(error, 0u, "invalid importer argument");
     }
     out->events = NULL;
     out->count = 0u;
