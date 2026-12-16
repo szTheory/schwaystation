@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 23
 current_phase_name: BK2 and PJM import
 status: executing
-stopped_at: Completed 23-02-PLAN.md
-last_updated: "2026-12-16T01:25:17.210Z"
+stopped_at: Completed 23-03-PLAN.md
+last_updated: "2026-12-16T01:37:24.048Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 23 execution started
-state_head: 49fbc806b9f5fff8a29353128739adf3ceebbadd
+state_head: e1fbc850755bed1bf2021a9242002d2098b8f326
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 22
-  completed_plans: 20
+  completed_plans: 21
   percent: 75
 ---
 
@@ -44,7 +44,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 23 (BK2 and PJM import) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-12-15 — Phase 23 execution started
 
@@ -90,6 +90,7 @@ Progress: [████████░░] 75%
 | Phase 21 P07 | 8min | 3 tasks | 3 files |
 | Phase 23 P01 | 25min | 3 tasks | 7 files |
 | Phase 23 P02 | 35min | 3 tasks | 6 files |
+| Phase 23 P03 | 15min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,7 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 23]: BK2 entries are matched by basename, decoded into a caller-owned buffer of the declared size, and refused by name for savestate, ZIP64, encryption, method or size.
 - [Phase 23]: The LogKey maps control names, not column positions; an axis column above 255 is treated as 0..65535 and rescaled by one round-half-up formula.
 - [Phase 23]: An empty BK2 port group maps to no device, which keeps the imported digital schedule equal to the native p2=. run.
+- [Phase 23]: The importers now prove every savestate, unsupported, malformed, truncated and oversized refusal end to end, and the runner accepts exactly one input source per run with --record-movie outside the count
 
 ### Pending Todos
 
@@ -151,7 +153,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-16T01:25:17.111Z
-Stopped at: Completed 23-02-PLAN.md
+Last session: 2026-12-16T01:37:23.954Z
+Stopped at: Completed 23-03-PLAN.md
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
