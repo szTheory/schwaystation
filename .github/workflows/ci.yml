@@ -6,7 +6,11 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    # No `edited`. The concurrency group cancels the in-flight heavy run on any trigger, so a title or body
+    # edit used to restart the whole 45-80 minute matrix just to re-check a title, and it left a second run
+    # for the same head that made the Main duplicate proof fail closed. The title is validated before the
+    # pull request is opened, and `gh run rerun` re-checks it if it ever needs re-checking.
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -69,7 +73,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - name: Cheap source, inventory and route preflight
         run: |
           set -eu
@@ -265,7 +269,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - name: Configure the GPU reference inventory
         run: >-
           cmake -S . -B build/gpu-reference -G Ninja
@@ -302,7 +306,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - id: identity
         run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Build and verify pinned OpenBIOS
@@ -351,7 +355,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - run: cmake --workflow --preset hygiene
       - name: Every test ran
         run: cmake -DJUNIT=build/hygiene/junit.xml -DINVENTORY=tests/inventory/hygiene.txt -P tests/cmake/check_junit.cmake
@@ -369,7 +373,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - name: Conventional Commit title, no skip token
         env:
           GH_TOKEN: ${{ github.token }}
@@ -435,7 +439,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: openbios-cache
         with:
@@ -449,12 +453,9 @@ jobs:
           # OpenBIOS source and the pinned toolchain, both identical across attempts.
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
-      - name: Require this run's OpenBIOS cache
-        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
-        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
-        # with no cache at all, which is the fault this guards.
-        if: steps.openbios-cache.outputs.cache-matched-key == ''
-        run: exit 1
+      # No guard step here. The copy and the cmake/OpenBIOS.cmake digest check below already fail on a
+      # missing or wrong cache, and a guard keyed on cache-hit/cache-matched-key is attempt-scoped state
+      # that breaks the documented retry path.
       - name: Copy OpenBIOS into this build tree
         run: |
           mkdir -p "build/${{ matrix.preset }}/openbios"
@@ -605,7 +606,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: openbios-cache
         with:
@@ -619,12 +620,9 @@ jobs:
           # OpenBIOS source and the pinned toolchain, both identical across attempts.
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
-      - name: Require this run's OpenBIOS cache
-        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
-        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
-        # with no cache at all, which is the fault this guards.
-        if: steps.openbios-cache.outputs.cache-matched-key == ''
-        run: exit 1
+      # No guard step here. The copy and the cmake/OpenBIOS.cmake digest check below already fail on a
+      # missing or wrong cache, and a guard keyed on cache-hit/cache-matched-key is attempt-scoped state
+      # that breaks the documented retry path.
       - name: Copy OpenBIOS into this build tree
         run: |
           mkdir -p build/asan/openbios
@@ -694,7 +692,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - run: cmake --workflow --preset nofp
       - name: Every test ran
         run: cmake -DJUNIT=build/nofp/junit.xml -DINVENTORY=tests/inventory/nofp.txt -P tests/cmake/check_junit.cmake
@@ -724,7 +722,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: openbios-cache
         with:
@@ -738,12 +736,9 @@ jobs:
           # OpenBIOS source and the pinned toolchain, both identical across attempts.
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
-      - name: Require this run's OpenBIOS cache
-        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
-        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
-        # with no cache at all, which is the fault this guards.
-        if: steps.openbios-cache.outputs.cache-matched-key == ''
-        run: exit 1
+      # No guard step here. The copy and the cmake/OpenBIOS.cmake digest check below already fail on a
+      # missing or wrong cache, and a guard keyed on cache-hit/cache-matched-key is attempt-scoped state
+      # that breaks the documented retry path.
       - name: Copy OpenBIOS into this build tree
         run: |
           mkdir -p build/be32/openbios
@@ -813,7 +808,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: be32-junit-broad
@@ -862,7 +857,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.ref || '' }}
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: openbios-cache
         with:
@@ -876,12 +871,9 @@ jobs:
           # OpenBIOS source and the pinned toolchain, both identical across attempts.
           restore-keys: |
             openbios-${{ github.repository }}-${{ github.run_id }}-
-      - name: Require this run's OpenBIOS cache
-        # A retry restores an earlier attempt's cache through restore-keys, and only an exact key sets
-        # cache-hit; cache-matched-key is set by either. Requiring a matched key still rejects a run
-        # with no cache at all, which is the fault this guards.
-        if: steps.openbios-cache.outputs.cache-matched-key == ''
-        run: exit 1
+      # No guard step here. The copy and the cmake/OpenBIOS.cmake digest check below already fail on a
+      # missing or wrong cache, and a guard keyed on cache-hit/cache-matched-key is attempt-scoped state
+      # that breaks the documented retry path.
       - name: Copy OpenBIOS into this build tree
         run: |
           mkdir -p build/wasm32/openbios
