@@ -24,12 +24,11 @@ enum {
     PJM_HEADER_MIN = 0x034
 };
 
-/* Header flag bits. Source: PSXjin PsxCommon.h MOVIE_FLAG_*, cited in 23-RESEARCH.md section 1. */
+/* Header flag bits. Source: PSXjin PsxCommon.h MOVIE_FLAG_*. */
 #define PJM_FLAG_FROM_SAVESTATE 0x0002u
 #define PJM_FLAG_TEXT_FORMAT 0x0040u
 
-/* Controller type codes. Source: PSXjin PSEmu_Plugin_Defs.h PSE_PAD_TYPE_*, cited in
-   23-RESEARCH.md section 1. */
+/* Controller type codes. Source: PSXjin PSEmu_Plugin_Defs.h PSE_PAD_TYPE_*. */
 #define PJM_PAD_STANDARD 0x04u
 #define PJM_PAD_ANALOG 0x07u
 #define PJM_PAD_NONE 0x08u
@@ -110,7 +109,7 @@ static schway__import_status read_file(const char *path, const char *kind, uint8
 }
 
 /* The bytes one port costs in a frame record, or 0 when the type is unsupported. Source:
-   23-RESEARCH.md section 1, per-frame records. */
+   TASVideos "EmulatorResources/PSXjin/PJM", per-frame records. */
 static uint32_t port_width(uint8_t type)
 {
     switch (type) {
@@ -142,7 +141,7 @@ static void read_port(uint8_t type, const uint8_t *bytes, uint16_t *mask, uint8_
 
 /* The documented glyph order, mapped to the active-high bits the shared parser accepts. The PJM
    button mask uses the same layout with bits 1 and 2 of byte 0 undefined. Source:
-   docs/runner.md "Input scripts"; 23-RESEARCH.md section 1. */
+   docs/runner.md "Input scripts". */
 static const struct {
     char glyph;
     uint16_t bit;
@@ -180,7 +179,7 @@ static void format_port(char *out, size_t capacity, uint8_t type, uint16_t mask,
 }
 
 /* Names the first set control function so a refusal says what the movie asks for. Bit order from
-   PsxCommon.h MOVIE_CTRL_*, cited in 23-RESEARCH.md section 1. */
+   PSXjin PsxCommon.h MOVIE_CTRL_*. */
 static const char *control_name(uint8_t control, char *scratch, size_t capacity)
 {
     static const char *const names[] = {
@@ -544,7 +543,7 @@ static schway__import_status bk2_parse_logkey(char *logkey, bk2_group groups[BK2
             } else {
                 /* Both documented BizHawk PSX name sets: the older Octoshock names and the current
                    Nymashock schema, which also spells the face buttons as symbols. Source:
-                   BizHawk PSXSchema.cs and Nymashock.cs at fc90c78, cited in 23-RESEARCH.md. */
+                   BizHawk PSXSchema.cs and Nymashock.cs at fc90c78. */
                 static const struct {
                     const char *name;
                     uint16_t bit;
