@@ -102,6 +102,45 @@ phase. Refresh the `workload_sha256` fingerprint from the measuring run when the
   that was never cancelled: about fifteen minutes of fuzzing and benches on a runner, competing with the CI run
   that actually gates the merge. It now mirrors `ci.yml`, cancelling in progress for pull requests only.
 
+### Profile after phase 23, 2026-12-16
+
+Sources: run 49749958344 (main, first attempt, green) and the `be32-junit-broad` artifact of run 49736841180.
+
+- **`be32` is still 100 percent of the critical path, and the shard split is now badly unbalanced.** In
+  49749958344 `be32 (broad)` took 85.5 min and `be32 (media)` 23.6 min. The media shard runs exactly two
+  tests — its selector is `-R '^libretro[.](host|input[.]movies)$'` — so it holds about 62 minutes of idle
+  capacity while broad runs 741 cases. The next job is windows-arm64 at 22.7 min, then asan 21.4,
+  windows-x64 19.8 and macos-x64 18.8; all of them are off the path.
+- **What is inside broad.** Its JUnit artifact reports 741 cases, 272.4 min of test time and 82m54s of wall
+  time, so about 3.3 tests run concurrently. The longest cases are `runner.import.bk2` 39.7 min,
+  `runner.import.pjm` 25.4, `fixtures.playable.disc` 16.6, `runner.disc.legacy` 14.2,
+  `fixtures.playable.controls` 13.3, `runner.hashes_file` 12.7, `fixtures.playable.repeat` 11.7 and
+  `spu.fixture` 9.7. The two import cases are 24 percent of the shard's test time; they cost 161 s and 98 s
+  on the native lane, so qemu-user is the multiplier, not the work.
+- **Nothing is removable on evidence.** The eight longest cases each assert a distinct behaviour; the lever
+  is where they run, not whether they run. The cheap cases are already cheap (`runner.import.unit` is 0.03 s).
+- **Time to first signal is poor for compile errors.** In run 49700558388 `nofp` reached the GCC compile
+  error 13 s after its job started, yet 23 jobs ran on: the run still cost 23.5 min of wall clock and 96.7
+  job-minutes to report a one-line warning. Nothing in the matrix can be cancelled by a sibling's failure.
+- **A planning-only push to `main` still runs the matrix.** Run 49889391213 changed only `.planning/STATE.md`
+  and one todo, `changes` classified it in seconds, and 10 heavy jobs started anyway, because every heavy
+  job's condition carries `(push && refs/heads/main)`. That clause overrides a confident `heavy=false`.
+
+Ranked, cheapest first:
+
+1. **Todo 056 — rebalance the shards.** Move the two import cases and the four `fixtures.playable.*` cases
+   into `media`: that is about 111 of broad's 272.4 test minutes, roughly 34 minutes of wall at its measured
+   parallelism, so the critical path should fall from about 85 to about 57 minutes while media rises to meet
+   it. No extra runner, no lost case. Measure both shards and the critical path on the changed head.
+2. **Todo 062 — a compile-only preflight that gates the heavy matrix.** About 4-5 minutes on one Linux GCC
+   lane, started alongside `changes` and `openbios`, stops a broken run in minutes instead of letting the
+   matrix finish. Trade-off: it adds its own duration to every green run's critical path.
+3. Todo 063 — drop the `(push && refs/heads/main)` clause's effect on a confident `heavy=false`. It is the
+   cheapest of the four: no new job, no added latency, and it removes about 97 job-minutes per planning-only
+   merge.
+4. Todo 053 — the metric stays vulnerable to the shard's 2x variance until 056 lands. Do 053 and 056 in the
+   same run so `workload_sha256` is re-pinned once.
+
 ### Pre-push procedure for a CI-touching change
 
 Six failed pushes cost about 370 minutes of pipeline wall clock in one session, and the root cause was a

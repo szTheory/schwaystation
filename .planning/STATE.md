@@ -44,9 +44,10 @@ Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
 Next: phases 20, 21 and 22 still carry **stale** verification reports — covered source changed after each
 verifier ran — so `/gsd-execute-phase 20` (then 21, then 22) must refresh them before the v4.0 milestone
-audit. Do not run the milestone lifecycle until all four are shipped and released. The next CI improvement
-is the timed test breakdown in `be32 (broad)`, recorded as todo 061: the two phase-23 import tests are now
-its first and second longest cases, 39.7 and 25.4 minutes of a 272.4-minute test total.
+audit. Do not run the milestone lifecycle until all four are shipped and released. The next CI work is the
+`be32` rebalance, recorded as todos 053, 056, 061, 062 and 063: `broad` ran 85.5 minutes against `media` 23.6 in run
+49749958344, and the two phase-23 import tests are now broad's first and second longest cases at 39.7 and
+25.4 minutes of a 272.4-minute test total. `.planning/AUTONOMOUS.md` carries the measured profile.
 
 ## Project Reference
 
