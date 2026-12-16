@@ -138,6 +138,50 @@
 - Local evidence (full workflow, 772 tests plus 8 release tests, the host integration, the media parity reproduction) preceded every hosted run.
 - Timeline: v0.17.0 (Phase 17) → v0.18.0 (Phase 18) → v0.19.0 (Phase 19, 2026-12-10).
 
+## Milestone: v4.0 — States and movies
+
+**Shipped:** 2026-12-16 (package v0.23.0)
+**Phases:** 4 | **Plans:** 22 | **Tasks:** 58
+
+### What Was Built
+
+- A fixed-size, fully validated format-22 state with a 24-byte header, a behaviour-revision word, one `schway_state_visit` walk behind save, load, size and hash, and cards outside the ordinary state with an explicit cards-included mode (STATE-01..06).
+- libretro serialization, RetroArch rewind and run-ahead behind measured claims, and runner continuation from a saved state with the visible-state hash as the oracle (SERIAL-01/02, REWIND-01/02, CONTINUE-01).
+- An own frame-exact version-1 movie: record, strict identity-checked replay to the same frame, audio and state hashes, and an integer-time summary plus input display (MOVIE-01/02/05).
+- BizHawk BK2 and PSXjin PJM import as ordinary input sources, re-timed to our frame boundaries, with every unsupported, malformed or savestate-anchored movie refused by name before frame one (MOVIE-03/04).
+
+### What Worked
+
+- The verification owner's `stale` route (`execute-phase` → resume-at-gates) re-ran the four verifiers without re-executing a single plan, so refreshing four stale reports cost four subagent runs and no rework.
+- One full `cmake --workflow --preset ci` at HEAD served as the regression gate for all four re-verifications instead of four identical suites.
+- The milestone audit's independent integration pass found the real seam risk — the runner's copied 24-byte header bound — which no phase-level verifier had flagged.
+- Measuring the pipeline before changing it paid twice: the `be32` JUnit artifact identified the two import cases as the shard's new first and second longest, and the routing finding came with the exact mechanism (the receipt hardcodes `heavy:true`, so a light PR never produces one).
+
+### What Was Inefficient
+
+- Phase 23's ship took four hosted rounds, because the macOS `ci` preset is Clang-only and cannot see a GCC-only `-Wformat-truncation`, a cross-compiled emulator-list split, or the WASM size bound. Each round is about 97 job-minutes.
+- Raising the import tests' own timeouts pushed the ASan lane past its 38-minute job cap, which cancelled the lane and blocked the first release publish. The budget fix then could not republish the stuck draft, because `release-ci` only runs when release-please reports `release_created`.
+- A `.planning/`-only ship-note push to `main` ran the full matrix, twice in one session, before the routing fix landed.
+
+### Patterns Established
+
+- Probe the GCC and cross-compiled lanes locally before the first push of a phase branch: `gcc:15` in Docker over the changed translation units, and a `-DEMULATOR="<wrapper>|-L|/tmp"` run of the CMake test scripts.
+- A test-timeout increase is also a job-budget change; check the lane's `timeout-minutes` whenever a per-test allowance grows.
+- A stuck draft release recovers with "re-run failed jobs" on the original run, never by merging a workflow fix.
+- Quality bounds move as a one-percent band around a hosted producer measurement, with the run URL in the reasons list.
+
+### Key Lessons
+
+1. A local green suite proves one compiler and one platform; the matrix proves the rest. Say which lane a piece of evidence came from.
+2. Ask what a failure cost before fixing only the symptom: a 13-second compile error still cost 96.7 job-minutes because nothing could stop its siblings.
+3. When a lane's budget is raised for one reason, re-check the lane's own ceiling; the second-order failure lands one release later.
+
+### Cost Observations
+
+- The critical path stayed `be32 (broad)` at 85.5 minutes against `media` at 23.6; the rebalance landed at the milestone close, not inside it.
+- Three completed matrix rounds were spent on phase 23's ship before the fourth passed, plus two planning-only `main` runs at ~97 job-minutes each.
+- Timeline: v0.20.0 (Phase 20, 2026-12-12) → v0.21.0 (Phase 21) → v0.22.0 (Phase 22) → v0.23.0 (Phase 23, 2026-12-16).
+
 ## Cross-Milestone Trends
 
 All three milestones used per-phase pull requests and automated releases, and every phase ended in a published package. CI lanes changed between milestones (v1.0's early runs, v2.0's BE32-heavy matrix, v3.0's added host integration and 78-minute BE32 shard), so the available timings still do not support a comparable trend in Actions cost or critical-path duration. The critical-path quality gate deferred its comparison from Phase 18 onward; `SEED-261210-ci-critical-path-refresh` keeps the measured evidence for the next workflow change.

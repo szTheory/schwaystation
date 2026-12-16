@@ -37,19 +37,32 @@ and the [v3.0 audit](milestones/v3.0-MILESTONE-AUDIT.md) records the quality-gat
 game does not imply broad library compatibility; the required-capability matrix still governs public compatibility
 claims and libretro remains experimental.
 
-## Current Milestone: v4.0 States and movies
+The v4.0 milestone, “States and movies,” completed across phases 20–23 and 22 plans, released as v0.23.0. The core
+now owns one fixed-size validated state that backs libretro serialization, RetroArch rewind and run-ahead, runner
+continuation and the movie format's identity check; the runner records, replays and imports frame-exact movies.
+The [v4.0 audit](milestones/v4.0-MILESTONE-AUDIT.md) records no blockers and carries its tech debt forward. No next
+milestone is active; the directions that remain are seeds and horizons in `.planning/seeds/` and
+`.planning/PRODUCT-ROADMAP.md`.
 
-**Goal:** A player or TAS author can save, restore, rewind and replay a session deterministically, and Playstead can
-continue a session from a saved state.
+## Completed Milestone: v4.0 States and movies
 
-**Target features:**
-- A fixed-size, fully validated save state (64-byte header, CRC-32, disc identity and behaviour revision, under
-  4 MiB) with memory cards outside it by default and a TAS mode that includes them.
-- libretro serialization with the `deterministic` claim staged behind its tests.
-- Measured rewind and run-ahead in RetroArch, within the existing end-to-end line budget.
-- An own frame-exact text movie format with lag frames, plus BK2 and PJM import; emulated-time and input display in
+**Goal (met):** A player or TAS author can save, restore, rewind and replay a session deterministically, and
+Playstead can continue a session from a saved state. Shipped 2026-12-16 as v0.23.0; no next milestone is planned
+yet.
+
+**Delivered:**
+- A fixed-size format-22 state with a 24-byte header, CRC-32, disc identity and a behaviour-revision word, under
+  the 4 MiB ceiling, with memory cards outside it by default and an explicit cards-included mode for TAS use.
+- libretro serialization with the `deterministic` claim staged behind its tests, plus measured rewind and
+  run-ahead in RetroArch.
+- An own frame-exact version-1 movie format with lag frames and BK2/PJM import; emulated-time and input display in
   the runner.
-- The Playstead continuation adapter (`qualify`, `initial-run`, `continue`).
+- Runner continuation from a saved state with the visible-state hash as the oracle.
+
+The [v4.0 audit](milestones/v4.0-MILESTONE-AUDIT.md) records 16/16 requirements satisfied, 16/16 cross-phase
+edges wired and 6/6 flows complete, with tech debt carried rather than resolved: the cards-included API has no
+in-tree consumer yet, the runner copies the 24-byte header bound that `src/state.h` owns, and continuation
+combined with an input source is untested.
 
 ## Completed Milestone: v3.0 Prove a game plays
 
@@ -88,15 +101,14 @@ v0.19.0; no next milestone is planned yet.
 - ✓ Phase 17: TUNE-07–11 — current CI and workload evidence, scoped quality and timeout decisions, one measured improvement, and refreshed maintainer guidance — v3.0 verification.
 - ✓ Phase 18: PLAY-01–02 — an owned homebrew disc boots, responds to input, moves and sounds in hosted RetroArch with deterministic runner parity — v3.0; released as v0.18.0.
 - ✓ Phase 19: RETAIL-01 and COMPAT-04 — one retail title reaches interactive gameplay locally, recorded as one exact-scope compatibility row with libretro still experimental — v3.0; released as v0.19.0.
+- ✓ Phase 20: STATE-01–06 — a fixed-size format-22 state with a 24-byte header, behaviour revision, one visitor walk behind save/load/size/hash, and cards outside it by default with an explicit cards-included mode — v4.0; released as v0.20.0.
+- ✓ Phase 21: SERIAL-01–02, REWIND-01–02, CONTINUE-01 — libretro serialization with the `deterministic` claim behind its tests, measured rewind and run-ahead, and runner continuation from a saved state — v4.0; released as v0.21.0.
+- ✓ Phase 22: MOVIE-01–02, MOVIE-05 — a frame-exact version-1 movie that records and replays to the same hashes, with lag markers, emulated time and an input display — v4.0; released as v0.22.0.
+- ✓ Phase 23: MOVIE-03–04 — BizHawk BK2 and PSXjin PJM import re-timed to our frame boundaries, with every unsupported, malformed or savestate-anchored movie refused by name — v4.0; released as v0.23.0.
 
 ### Active
 
-- [ ] v4.0: A fixed-size, validated save state round-trips every device deterministically and survives a fresh
-  process, with cards outside it by default.
-- [ ] v4.0: libretro serialization carries the state and the `deterministic` claim is staged behind its tests.
-- [ ] v4.0: Rewind and run-ahead work in RetroArch within the e2e budget, with measured claims.
-- [ ] v4.0: A frame-exact movie format records and replays input with lag frames, with BK2 and PJM import.
-- [ ] v4.0: Playstead can continue a session from a saved state.
+- (none — no active milestone; the next one is defined by `/gsd-new-milestone`)
 
 ### Out of Scope
 
@@ -188,4 +200,4 @@ After each milestone:
 3. Lessons are exported to `.planning/LESSONS.md`.
 
 ---
-*Last updated: 2026-12-11 after v4.0 milestone start*
+*Last updated: 2026-12-16 after v4.0 milestone completion*

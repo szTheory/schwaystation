@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
 status: Awaiting next milestone
-stopped_at: Phase 23 released as v0.23.0 — phases 20-22 need re-verification before the v4.0 audit
+stopped_at: Milestone v4.0 complete and archived — no active milestone
 last_updated: "2026-12-16T23:00:06.486Z"
 last_activity: 2026-12-16
 last_activity_desc: Milestone v4.0 completed and archived
@@ -21,40 +21,33 @@ current_phase: 23
 
 ## Resume here (fresh context)
 
-**Phase 23 is shipped and released.** PR #74 (`09918804`) landed the runner-side importers for BizHawk BK2
-and PSXjin PJM movies: `runner/import.c`/`.h` read both formats as pure pre-instance translators and emit
-the shared input schedule, `--import-bk2` and `--import-pjm` run the ordinary frame loop, and every refusal
-exits 9 before frame one with its reason named. The contract is published in `docs/runner.md` and
-`docs/importing-movies.md`. Verification 16/16 `passed`; code review 0 critical, three warnings fixed
-(`2dde40ed`, `5c0f14e7`, `ade2455b`), four Info findings open in `23-REVIEW-DISPOSITION.md`.
+**Milestone v4.0 is complete and archived. There is no active milestone.** Four phases (20–23), 22 plans,
+58 tasks, shipped as package **v0.23.0**. All four phase verification reports were refreshed on 2026-12-16
+and read `passed`; the milestone audit is `.planning/milestones/v4.0-MILESTONE-AUDIT.md` (status
+`tech_debt`, no blockers).
 
-Ship cost four hosted rounds, because the macOS `ci` preset cannot see the GCC or cross-compiled lanes.
-The fixes are in the merge: `1ebb2a5e` (GCC `-Wformat-truncation`), `dc1f5be1` (the import tests split the
-emulator list on `;`), `5954b7dd` (import test timeouts), `cf696f1a` (`size.wasm` band 1,055,000–1,077,000
-around the hosted measurement 1,066,074). PR #76 then raised the ASan lane's job cap to 60 minutes
-(`6f8d62eb`); that lane had cancelled at 38 minutes and blocked the first release attempt.
-
-Release: PR #75 merged as `5eb9c220`; **v0.23.0 is published, immutable and latest** (2026-12-16
-08:36:54Z, 19 attested assets). Follow-up CI on `6f8d62eb` passed on its first attempt — `asan` 21m26s,
-hash equality green, `CI required` green — and the release follow-up is closed. The owner verified the
-published Linux x64 libretro archive against `SHA256SUMS` (core plus `.info`). No Deck smoke was needed for
-this gate; a Ridge Racer CHD playtest stays a separate live run for pacing, audio or controller evidence.
+The archive holds `milestones/v4.0-ROADMAP.md`, `milestones/v4.0-REQUIREMENTS.md`, the audit, and
+`milestones/v4.0-phases/` with every phase document. `REQUIREMENTS.md` was removed from the planning root;
+the next milestone defines its own through `/gsd-new-milestone`.
 
 Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
-Next: phases 20, 21 and 22 still carry **stale** verification reports — covered source changed after each
-verifier ran — so `/gsd-execute-phase 20` (then 21, then 22) must refresh them before the v4.0 milestone
-audit. Do not run the milestone lifecycle until all four are shipped and released. The next CI work is the
-`be32` rebalance, recorded as todos 053, 056, 061, 062 and 063: `broad` ran 85.5 minutes against `media` 23.6 in run
-49749958344, and the two phase-23 import tests are now broad's first and second longest cases at 39.7 and
-25.4 minutes of a 272.4-minute test total. `.planning/AUTONOMOUS.md` carries the measured profile.
+Closeout was `override_closeout`: 11 items acknowledged and deferred (seven todos, four dormant seeds) and
+52 carried forward from earlier closes, all listed in the Deferred Items table below. The milestone audit
+recommended exactly this — complete the milestone, carry the debt in the backlog.
+
+Two pieces of work were in flight at the close and are not part of v4.0: PR #82 moves the import and
+playable fixture cases into the idle `be32` shard (todo 056), and the CI profile in
+`.planning/AUTONOMOUS.md` carries the measured plan for todos 053, 061 and 062. The single code-level
+finding worth acting on from the audit is the runner's copied 24-byte header bound in `runner/main.c`,
+which no test ties to `src/state.h`.
 
 ## Project Reference
 
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 23 — BK2 and PJM import
+**Current focus:** Planning the next milestone — `/gsd-new-milestone`
 
 ## Current Position
 
