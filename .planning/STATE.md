@@ -5,11 +5,11 @@ milestone_name: States and movies
 current_phase: 23
 current_phase_name: BK2 and PJM import
 status: planning
-stopped_at: Phase 22 complete, ready to plan Phase 23
-last_updated: "2026-12-14T22:07:18.702Z"
+stopped_at: Phase 23 context gathered
+last_updated: "2026-12-16T00:11:37.926Z"
 last_activity: 2026-12-14
 last_activity_desc: "Phase 22 shipped as PR #65"
-state_head: d291ed09d3494667a2ae7d550fcec1e905453550
+state_head: be24a4328fa78ee23338f4457491914271657e25
 progress:
   total_phases: 4
   completed_phases: 3
@@ -145,7 +145,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T09:52:44.532Z
-Stopped at: Phase 22 complete, ready to plan Phase 23
+Last session: 2026-12-16T00:11:37.572Z
+Stopped at: Phase 23 context gathered
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
