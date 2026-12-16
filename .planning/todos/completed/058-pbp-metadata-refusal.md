@@ -1,6 +1,6 @@
 ---
 title: "Diagnose the Ridge Racer (USA) PBP metadata refusal"
-status: pending
+status: completed
 priority: P2
 resolves_phase: 22
 source: "Owner Steam Deck test, 2026-12-15, v0.22.0"
@@ -122,3 +122,14 @@ staged copies were converted to BIN/CUE and CHD. The owner keeps the PBP private
 ## Binding
 
 Bind this to the phase that next touches the PBP or disc-admission path.
+
+## Outcome (2026-12-16)
+
+Landed as PR #71, squash `8aaa72a2`. The two size-word comparisons are gone; admission now depends on the
+bounds and the positional layout only. Covered by `disc.image.pbp_metadata` (a valid fixture with both words set
+to other values must map identically, and restoring the comparison makes it fail) and `disc.image.pbp_bounds`
+(a TOC whose A1 advertises BCD 14 returns UNSUPPORTED).
+
+**The owner's 14-track file is still refused**, now correctly: `SCHWAY_DISC_IMAGE_UNSUPPORTED` at the A1
+single-track check rather than a misleading metadata error. Admitting it is multi-track support, tracked
+separately as todo 059.
