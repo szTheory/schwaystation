@@ -14,15 +14,15 @@ test card, described in
 ## Synopsis
 
 ```text
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N] [--tty]
                   [--patch FILE [--patch-source-sha256 HEX]]
-                  [--stop-on mailbox] [--inputs FILE] [--cheat CODE ...] [--hash] [--hash-audio]
+                  [--stop-on mailbox] [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--cheat CODE ...] [--hash] [--hash-audio]
                   [--trace first-fault|iohist|iohist-cumulative] (BIOS-disc requires --frames N, not --bench)
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --exe FILE [--frames N] [--tty] [--stop-on mailbox]
-                  [--trace first-fault] [--no-stop-on-fault] [--inputs FILE] [--save-dir DIR]
+                  [--trace first-fault] [--no-stop-on-fault] [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--save-dir DIR]
                   [--memcard-names basename|serial] [--serial SERIAL] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--input-display]
 schwaystation-run --probe FILE [--metadata-ledger CSV --metadata-dat DAT]
 schwaystation-run --help | --version
@@ -51,10 +51,14 @@ schwaystation-run --help | --version
 | `--hash-vram` | After the last frame, print the SHA-256 of all VRAM words as row-major little-endian RGB555 with bit 15 cleared. |
 | `--hash-state` | After the last frame, print the SHA-256 of the saved [machine state](#frame-hash). Unavailable with `--disc`. |
 | `--inputs FILE` | Parse and apply bounded controller and disc controls at frame boundaries, then report lag frames. Give it once. See [Input scripts](#input-scripts). |
-| `--record-movie FILE` | Record this run's consumed input, identities and hashes as one version-1 movie and write it atomically. Optional with `--inputs`; an idle run is valid. Refused with `--cheat`, `--load-state` and `--patch`. Give it once. See [Movies](#movies). |
-| `--replay-movie FILE` | Replay a recorded movie as the only input source. Refused with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` and `--stop-on`. The content, BIOS or disc must match the recorded identity. `--frames` is optional: absent replays the movie's own length, a smaller value replays a prefix, and a larger value is a usage error. Give it once. See [Movies](#movies). |
-| `--input-display` | With a movie option, print a baseline `input` line at the first frame and then one line per change to the effective controller, lid or disc state. |
+| `--import-bk2 FILE` | Import a BizHawk BK2 movie as the run's input schedule: one source record is applied before each frame latch, and lag frames are reported. The schedule may be persisted with `--record-movie`. Refused with `--inputs`, `--import-pjm` and `--replay-movie`. Give it once. See [Importing BK2 and PJM](#importing-bk2-and-pjm). |
+| `--import-pjm FILE` | Import a PSXjin PJM movie as the run's input schedule: one source record is applied before each frame latch, and lag frames are reported. The schedule may be persisted with `--record-movie`. Refused with `--inputs`, `--import-bk2` and `--replay-movie`. Give it once. See [Importing BK2 and PJM](#importing-bk2-and-pjm). |
+| `--record-movie FILE` | Record this run's consumed input, identities and hashes as one version-1 movie and write it atomically. Optional with `--inputs` or an import; an idle run is valid. Refused with `--cheat`, `--load-state` and `--patch`. Give it once. See [Movies](#movies). |
+| `--replay-movie FILE` | Replay a recorded movie as the only input source. Refused with `--inputs`, an import, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` and `--stop-on`. The content, BIOS or disc must match the recorded identity. `--frames` is optional: absent replays the movie's own length, a smaller value replays a prefix, and a larger value is a usage error. Give it once. See [Movies](#movies). |
+| `--input-display` | With a movie option or an import, print a baseline `input` line at the first frame and then one line per change to the effective controller, lid or disc state. |
 | `--save-dir DIR` | Load and save all eight card sockets under DIR. The directory must exist; missing card files start as formatted blank cards. Give it once. See [Memory cards](#runner-memory-cards). |
+| `--multitap-port1 MODE` | Enable or disable the four-device multitap on physical controller port 1. MODE is `enabled` or `disabled`; both ports default to `disabled`. The selection is applied at every frame latch. Give it once. |
+| `--multitap-port2 MODE` | Enable or disable the four-device multitap on physical controller port 2. MODE is `enabled` or `disabled`; both ports default to `disabled`. The selection is applied at every frame latch. Give it once. |
 | `--memcard-names MODE` | Use `basename` (default) or opt into `serial` naming to select the basename used for all eight card socket paths. Serial naming resolves the title serial from an executable or the first disc member. Give it once. |
 | `--serial SERIAL` | Keep this literal, validated card basename with `--memcard-names serial`. It overrides serial extraction and content hashing. |
 | `--cheat CODE` | Add one enabled GameShark entry. Repeat up to 32 times; entries run in command-line order at the start of each frame. Invalid or unsupported text rejects the invocation before the run starts. See [GameShark cheats](cheats.md). |
@@ -63,6 +67,9 @@ schwaystation-run --help | --version
 | `--load-state FILE` | Load one ordinary save state before frame 1 and continue after the frame it holds. Needs an explicit `--frames N` and `--save-dir`; refused with `--bench`, `--probe` or `--state-at-frame`. Give it once. |
 | `--probe FILE` | Print PS-EXE or disc metadata as `key=value` lines, and exit. See [Probe](#probe). Give it once. |
 | `--metadata-ledger CSV` and `--metadata-dat DAT` | Supply both bounded lookup files to `--probe`; identity is shown only after an exact DAT and passing-ledger match. |
+| `--library-inventory DAT` | Count DAT game occurrences and print the aggregate inventory. An inventory is not playability evidence. Cannot be combined with other modes. |
+| `--library-inventory-output FILE` | Write a private per-occurrence report with `--library-inventory`. |
+| `--library-evidence FILE` | Attach exact-occurrence evidence to the `--library-inventory` report. |
 | `--machine BOARD` | Select `pu7`, `pu8-early`, `pu8-late`, `pu18`, `pu20`, `pu22`, `pu23`, `pm41` or `pm41-2`, independently of region and title serial. Without this option the core's PU-18 default applies. |
 | `--region NAME` | `auto` (the default), `ntsc-u`, `ntsc-j` or `pal`: the console's region and its video timing. |
 | `--help` | Print the usage text and the exit statuses. Give it alone. |
@@ -76,8 +83,10 @@ a usage error and nothing runs; that includes a file name that does not follow `
 `--trace` with anything but `first-fault`, `iohist` or `iohist-cumulative`, `--hash-state` with `--disc`, `--serial` without serial naming, serial naming
 without `--save-dir`, or serial naming without either a standalone `--exe` or a literal `--serial`, a state option without
 `--save-dir`, both state options together, `--load-state` without an explicit `--frames` or with `--bench`, a state frame
-above `--frames`, `--record-movie` or `--replay-movie` twice, `--record-movie` and `--replay-movie` together,
-`--replay-movie` with `--inputs`, `--bench`, `--load-state`, `--patch`, `--cheat`, `--boot` or
+above `--frames`, `--inputs`, `--import-bk2` or `--import-pjm` twice, more than one input source among
+`--inputs`, `--import-bk2`, `--import-pjm` and `--replay-movie`, `--record-movie` or `--replay-movie` twice,
+`--record-movie` and `--replay-movie` together, `--replay-movie` with `--inputs` or an import, `--bench`,
+`--load-state`, `--patch`, `--cheat`, `--boot` or
 `--stop-on`, an explicit
 `--machine`, `--region` or multitap setting that disagrees with the movie's recorded profile, a `--frames` above
 the movie's own count, and any option this release does not have.
@@ -311,6 +320,19 @@ clock.
 Card naming is not recorded. A different card set is not an identity mismatch; it surfaces as a final-hash
 mismatch instead. A replay refuses a movie it cannot reproduce before any frame executes; the option rows and the
 usage errors below name each refusal.
+
+## Importing BK2 and PJM
+
+`--import-bk2 FILE` and `--import-pjm FILE` use another emulator's movie as this run's input source: the
+ordinary frame loop applies the translated schedule before each frame latch, so the run reaches the same
+frame, audio and state hashes as `--inputs`. Source record *i* applies before our frame *i+1*; `--frames` is
+required exactly as for `--inputs`, and an import plus `--record-movie` is replayed by `--replay-movie` to
+prove the sync. A refused movie exits 9 before any frame runs. An import is exclusive with `--inputs` and
+with `--replay-movie`.
+
+See [importing BK2 and PJM movies](importing-movies.md) for the BK2 container and LogKey grammar, both BizHawk
+control-name sets, the PJM header and controller codes, the one analog rescale, the size limits and every
+refusal.
 
 ## Runner memory cards
 
