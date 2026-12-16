@@ -21,17 +21,20 @@ progress:
 
 ## Resume here (fresh context)
 
-**Phase 20 context is gathered and ready for planning.** The discuss step confirmed that a six-pass state walk,
-public visitor, disc-identity matching, profile carry and hosted `state.bytes` producer already ship; Phase 20
-is a delta: a 24-byte header with a distinct behaviour revision and format 22, a size-tagged `schway_state_options`
-with a `_with` family, a cards-included mode for the two primary cards, a disc-mismatch override, full visitor
-coverage of the header, and a per-frame fork test. Decisions are in
-`.planning/phases/20-deterministic-save-state-format-and-visitor/20-CONTEXT.md`.
+**Phase 23 is complete and verified; the run stopped before ship.** Four plans landed the runner-side
+importers for BizHawk BK2 and PSXjin PJM movies: `runner/import.c`/`.h` read both formats as pure
+pre-instance translators and emit the shared input schedule, `--import-bk2` and `--import-pjm` run the
+ordinary frame loop, and every refusal exits 9 before frame one with its reason named. The contract is
+published in `docs/runner.md` and `docs/importing-movies.md`. Evidence: `cmake --workflow --preset ci`
+exit 0 (794/794 + 8/8), `runner.import.*` 5/5, verification 16/16 `passed`, code review 0 critical with
+three warnings fixed (`2dde40ed`, `5c0f14e7`, `ade2455b`) and four Info findings open in
+`23-REVIEW-DISPOSITION.md`.
 
 Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
-Next: `/gsd-plan-phase 20`. Plan 1 must land the CMake skeleton and the per-directory test inventories; the
-phase ends in one automated release.
+Next: `/gsd-ship 23`. Phases 20, 21 and 22 still carry **stale** verification reports — covered source
+changed after each verifier ran — so `/gsd-execute-phase 20` (then 21, then 22) must refresh them before
+the v4.0 milestone audit. Do not run the milestone lifecycle until all four are shipped and released.
 
 ## Project Reference
 
@@ -43,9 +46,9 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 23
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-15 — Phase 23 complete
+Plan: 4/4 complete
+Status: Verified — awaiting ship
+Last activity: 2026-12-15 — Phase 23 verified, 16/16 must-haves
 
 Progress: [██████████] 100%
 
