@@ -605,26 +605,30 @@ Every new test name goes into `tests/runner/inventory.txt` in sorted byte order 
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does the whole-game oracle run the disc or the exe?**
    - What we know: `playable.exe` is built and `playable.inputs` is the reference schedule; the RetroArch lane uses the disc.
    - What's unclear: whether the phase gate should match the disc lane exactly.
    - Recommendation: use `--exe playable.exe` for a fast, BIOS-free, deterministic gate; record the disc route as the existing integration lane, not a new gate.
+   - **RESOLVED:** the phase gate uses `--exe playable.exe` (plans 23-01 and 23-02); the disc lane stays the existing integration lane and is not duplicated as an import gate.
 
 2. **Should `--frames` be required with an import, or default to the movie length?**
    - What we know: D-01 says behave like `--inputs`; `--inputs` requires `--frames` unless `--exe`/`--bios` supplies the 600 default.
    - What's unclear: whether convenience justifies taking the length from the file.
    - Recommendation: keep `--inputs` semantics (explicit `--frames`); the importer still validates the whole file. Document that records past `--frames` are validated but not applied.
+   - **RESOLVED:** keep `--inputs` semantics with an explicit `--frames`; the importer validates the whole file and applies only records up to the requested frame count (plans 23-03 and 23-04).
 
 3. **Text PJM.**
    - What we know: the layout is pinned from source (15/33/12-byte records, 4-byte control field).
    - What's unclear: whether the criterion expects text PJM.
    - Recommendation: implement binary (the documented and common path); if budget allows, add the text parser using the pinned layout; otherwise refuse by name.
+   - **RESOLVED:** parse only the binary layout and refuse a text-format PJM by name, naming `text` (plans 23-01 and 23-03).
 
 4. **Lid/disc console controls.**
    - What we know: both formats carry them; our grammar supports `lid=`/`disc=`.
    - Recommendation: refuse non-zero control/console activity by name in the first implementation; add toggle tracking as a follow-on if a real movie needs it.
+   - **RESOLVED:** recognise the console controls, ignore them when inactive, and refuse any active value naming the control (plans 23-02 and 23-03).
 
 ---
 
