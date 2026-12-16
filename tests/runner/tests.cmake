@@ -2424,6 +2424,76 @@ if replayed != native:
 
 run(["--exe", exe, "--frames", 1, "--import-pjm", pjm, "--inputs", inputs], expect=2)
 run(["--exe", exe, "--import-pjm", pjm, "--replay-movie", movie], expect=2)
+
+
+def state_hash(args):
+    output = run(args).stdout
+    for line in output.splitlines():
+        fields = line.split()
+        if fields[:1] == ["state"] and "sha256" in fields:
+            return fields[-1]
+    raise SystemExit("missing a state digest in:\n" + output)
+
+
+# An analog movie's lx,ly,rx,ry values must land in the struct's RX,RY,LX,LY order, proven against
+# the equivalent native dualshock script at every frame, not only at the end.
+analog_axes = [(0, 255, 128, 64), (128, 128, 128, 128), (255, 0, 1, 254)]
+analog_records = [(0x0000, axes, 0x0000, (), 0) for axes in analog_axes]
+analog_pjm = out / "analog.pjm"
+analog_pjm.write_bytes(pjm_bytes(3, 7, 8, analog_records))
+analog_script = out / "analog.inputs"
+analog_script.write_text("".join(
+    "%d p1=dualshock:.:%d,%d,%d,%d p2=.\n" % ((index + 1,) + axes)
+    for index, axes in enumerate(analog_axes)))
+for frames in (1, 2, 3):
+    native_state = state_hash(["--exe", exe, "--frames", frames, "--inputs", analog_script,
+                               "--hash-state"])
+    imported_state = state_hash(["--exe", exe, "--frames", frames, "--import-pjm", analog_pjm,
+                                 "--hash-state"])
+    if native_state != imported_state:
+        raise SystemExit("analog axes diverged at frame %d: %s vs %s" %
+                         (frames, native_state, imported_state))
+
+# A three-record neutral, Cross, neutral movie is the native frame 1, 2, 3 script: the first button
+# edge must arrive at the same frame, not one before or after.
+edge_records = [(0x0000, (), 0x0000, (), 0), (0x4000, (), 0x0000, (), 0),
+                (0x0000, (), 0x0000, (), 0)]
+edge_pjm = out / "edge.pjm"
+edge_pjm.write_bytes(pjm_bytes(3, 4, 8, edge_records))
+edge_script = out / "edge.inputs"
+edge_script.write_text("1 p1=digital:.:128,128,128,128 p2=.\n"
+                       "2 p1=digital:X:128,128,128,128 p2=.\n"
+                       "3 p1=digital:.:128,128,128,128 p2=.\n")
+for frames in (1, 2):
+    native_state = state_hash(["--exe", exe, "--frames", frames, "--inputs", edge_script,
+                               "--hash-state"])
+    imported_state = state_hash(["--exe", exe, "--frames", frames, "--import-pjm", edge_pjm,
+                                 "--hash-state"])
+    if native_state != imported_state:
+        raise SystemExit("the first button edge diverged at frame %d: %s vs %s" %
+                         (frames, native_state, imported_state))
+
+# Moving Cross from source record 1 to record 2 (our frame 3) must change the frame-2 state, so a
+# mapping that applies record i at frame i or i+2 cannot pass.
+shifted_records = [(0x0000, (), 0x0000, (), 0), (0x0000, (), 0x0000, (), 0),
+                   (0x4000, (), 0x0000, (), 0)]
+shifted_pjm = out / "shifted.pjm"
+shifted_pjm.write_bytes(pjm_bytes(3, 4, 8, shifted_records))
+native_frame2 = state_hash(["--exe", exe, "--frames", 2, "--inputs", edge_script, "--hash-state"])
+shifted_frame2 = state_hash(["--exe", exe, "--frames", 2, "--import-pjm", shifted_pjm,
+                             "--hash-state"])
+if shifted_frame2 == native_frame2:
+    raise SystemExit("a two-frame record shift still matched the frame-2 state")
+
+# A file whose record area is short of its frame count refuses before frame one: exit 9, no frame
+# line, and a message naming the truncated record.
+truncated_pjm = out / "truncated.pjm"
+truncated_pjm.write_bytes(pjm_bytes(3, 4, 8, edge_records)[:-1])
+truncated = run(["--exe", exe, "--frames", 1, "--import-pjm", truncated_pjm, "--hash"], expect=9)
+if any(line.startswith("frame ") for line in truncated.stdout.splitlines()):
+    raise SystemExit("a truncated movie printed a frame line:\n" + truncated.stdout)
+if "truncat" not in truncated.stderr.lower():
+    raise SystemExit("a truncated movie did not name the record:\n" + truncated.stderr)
 ]=])
     execute_process(COMMAND "${PYTHON3}" -c "${import_job}"
         "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe" "${INPUTS}"
