@@ -124,7 +124,7 @@ command and exit status.
 **Success Criteria** (what must be TRUE):
   1. The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a whole-game reference run.
   2. The runner imports a PJM movie with the same re-timing, refuses a movie that starts from a savestate, and names the reason.
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans executed
 **Wave 1**
 - [x] 23-01-PLAN.md — PJM import end-to-end, build wiring and test inventories
 
@@ -135,7 +135,7 @@ command and exit status.
 - [x] 23-03-PLAN.md — Named refusals, CLI exclusivity and edge coverage
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 23-04-PLAN.md — Publish the import contract and run the phase gate
+- [x] 23-04-PLAN.md — Publish the import contract and run the phase gate
 
 ## Progress
 
@@ -144,7 +144,7 @@ command and exit status.
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
 | 21. Hosts save, rewind and continue | 7/7 | Complete    | 2026-12-14 |
 | 22. Movies record, replay and runner display | 6/6 | Complete    | 2026-12-14 |
-| 23. BK2 and PJM import | 3/4 | In Progress | - |
+| 23. BK2 and PJM import | 4/4 | In Progress | - |
 
 ## Completed milestones
 
