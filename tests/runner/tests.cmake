@@ -2312,7 +2312,7 @@ Path(sys.argv[2]).write_bytes(data)
 import pathlib, struct, subprocess, sys
 
 runner = sys.argv[1]
-emulator = [part for part in sys.argv[2].split("|") if part]
+emulator = [part for part in sys.argv[2].split(";") if part]
 out = pathlib.Path(sys.argv[3])
 exe = sys.argv[4]
 inputs = sys.argv[5]
@@ -2516,7 +2516,7 @@ if "truncat" not in truncated.stderr.lower():
 import pathlib, struct, subprocess, sys, zipfile
 
 runner = sys.argv[1]
-emulator = [part for part in sys.argv[2].split("|") if part]
+emulator = [part for part in sys.argv[2].split(";") if part]
 out = pathlib.Path(sys.argv[3])
 exe = sys.argv[4]
 inputs = sys.argv[5]
@@ -2876,7 +2876,7 @@ refused("active-reset", reset_bk2, "Reset")
 import pathlib, struct, subprocess, sys, zipfile
 
 runner = sys.argv[1]
-emulator = [part for part in sys.argv[2].split("|") if part]
+emulator = [part for part in sys.argv[2].split(";") if part]
 out = pathlib.Path(sys.argv[3])
 exe = sys.argv[4]
 out.mkdir(parents=True, exist_ok=True)
@@ -3097,7 +3097,7 @@ for name, mutation, fragment in (("zip64", zip64, "ZIP64"),
 import pathlib, struct, subprocess, sys, zipfile
 
 runner = sys.argv[1]
-emulator = [part for part in sys.argv[2].split("|") if part]
+emulator = [part for part in sys.argv[2].split(";") if part]
 out = pathlib.Path(sys.argv[3])
 out.mkdir(parents=True, exist_ok=True)
 
