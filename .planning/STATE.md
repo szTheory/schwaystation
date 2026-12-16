@@ -5,10 +5,10 @@ milestone_name: States and movies
 current_phase: 23
 status: completed
 stopped_at: Phase 23 complete — all phases complete
-last_updated: "2026-12-16T02:13:25.716Z"
+last_updated: "2026-12-16T02:19:07.242Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 23 complete
-state_head: 93bf6f2f0422200b118f4397fd93eaeec3bbb34e
+last_activity_desc: "Phase 23 shipped as PR #74"
+state_head: 732604be1ba27e664a1ea4f4294552ef0b4e8c6f
 progress:
   total_phases: 4
   completed_phases: 4
@@ -48,7 +48,7 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Phase: 23
 Plan: 4/4 complete
 Status: Verified — awaiting ship
-Last activity: 2026-12-15 — Phase 23 verified, 16/16 must-haves
+Last activity: 2026-12-15 -- Phase 23 shipped as PR #74
 
 Progress: [██████████] 100%
 
