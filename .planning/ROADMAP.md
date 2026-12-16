@@ -27,7 +27,7 @@ command and exit status.
 - [x] **Phase 20: Deterministic save state format and visitor** - A fixed-size, fully validated state round-trips the whole machine, with cards outside by default and a public field walk. (completed 2026-12-12)
 - [x] **Phase 21: Hosts save, rewind and continue** - libretro serialization, measured RetroArch rewind and run-ahead, and Playstead continuation from a saved state. (completed 2026-12-14)
 - [x] **Phase 22: Movies record, replay and runner display** - An own frame-exact text movie with lag frames, exact replay hashes, and emulated time and input display. (completed 2026-12-14)
-- [ ] **Phase 23: BK2 and PJM import** - BizHawk BK2 and PSXjin PJM movies re-timed against our frame boundaries and synced.
+- [x] **Phase 23: BK2 and PJM import** - BizHawk BK2 and PSXjin PJM movies re-timed against our frame boundaries and synced. (completed 2026-12-15)
 
 ## Phase Details
 
@@ -124,7 +124,18 @@ command and exit status.
 **Success Criteria** (what must be TRUE):
   1. The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a whole-game reference run.
   2. The runner imports a PJM movie with the same re-timing, refuses a movie that starts from a savestate, and names the reason.
-**Plans**: TBD
+**Plans:** 4/4 plans complete
+**Wave 1**
+- [x] 23-01-PLAN.md — PJM import end-to-end, build wiring and test inventories
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 23-02-PLAN.md — BK2 import end-to-end
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 23-03-PLAN.md — Named refusals, CLI exclusivity and edge coverage
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 23-04-PLAN.md — Publish the import contract and run the phase gate
 
 ## Progress
 
@@ -133,7 +144,7 @@ command and exit status.
 | 20. Deterministic save state format and visitor | 5/5 | Complete    | 2026-12-12 |
 | 21. Hosts save, rewind and continue | 7/7 | Complete    | 2026-12-14 |
 | 22. Movies record, replay and runner display | 6/6 | Complete    | 2026-12-14 |
-| 23. BK2 and PJM import | 0/TBD | Not started | - |
+| 23. BK2 and PJM import | 4/4 | Complete    | 2026-12-15 |
 
 ## Completed milestones
 

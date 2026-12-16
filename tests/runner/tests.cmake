@@ -2297,6 +2297,885 @@ Path(sys.argv[2]).write_bytes(data)
     if(NOT event_after_output STREQUAL event_repeat_output)
       message(FATAL_ERROR "replaying the same input movie changed its hashes")
     endif()
+  elseif(CASE STREQUAL "import_pjm")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED INPUTS OR NOT DEFINED OUT OR
+       NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import pjm case requires RUN, EMULATOR, FIXTURES, INPUTS, OUT and PYTHON3")
+    endif()
+    if(NOT EXISTS "${FIXTURES}/playable.exe" OR NOT EXISTS "${INPUTS}")
+      message(FATAL_ERROR "runner import pjm case needs the built playable fixture")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # Every generated file is written here; the imported schedule must reach the same frame,
+    # audio and state digests as the native --inputs run, then record and replay unchanged.
+    set(import_job [=[
+import pathlib, struct, subprocess, sys
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split(";") if part]
+out = pathlib.Path(sys.argv[3])
+exe = sys.argv[4]
+inputs = sys.argv[5]
+out.mkdir(parents=True, exist_ok=True)
+
+GLYPHS = {"U": 1 << 4, "D": 1 << 6, "L": 1 << 7, "R": 1 << 5, "S": 1 << 3, "s": 1 << 0,
+          "T": 1 << 12, "O": 1 << 13, "X": 1 << 14, "Q": 1 << 15, "1": 1 << 10,
+          "2": 1 << 11, "3": 1 << 8, "4": 1 << 9, "<": 1 << 1, ">": 1 << 2}
+
+
+def run(args, expect=0):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def digests(output):
+    found = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[0] in ("frame", "audio", "state") and "sha256" in fields:
+            found[fields[0]] = fields[-1]
+    if set(found) != {"frame", "audio", "state"}:
+        raise SystemExit("missing a frame, audio or state digest in:\n" + output)
+    return found
+
+
+def playable_masks(path):
+    records = {}
+    for raw in pathlib.Path(path).read_text().splitlines():
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        port = fields[1]
+        if not port.startswith("p1="):
+            raise SystemExit("the reference script is not p1-first: " + line)
+        _, buttons, _ = port[3:].split(":")
+        mask = 0
+        if buttons != ".":
+            for glyph in buttons:
+                mask |= GLYPHS[glyph]
+        records[int(fields[0])] = mask
+    return records
+
+
+def pjm_bytes(total, port1, port2, records):
+    header = bytearray(0x34)
+    header[0:4] = b"PJM "
+    struct.pack_into("<I", header, 4, 2)
+    struct.pack_into("<H", header, 0x0C, 0)
+    header[0x0E] = port1
+    header[0x0F] = port2
+    struct.pack_into("<I", header, 0x10, total)
+    struct.pack_into("<I", header, 0x2C, 0x38)
+    struct.pack_into("<I", header, 0x30, 4)
+    body = bytearray(header) + b"test"
+    for mask1, axes1, mask2, axes2, control in records:
+        for port_type, mask, axes in ((port1, mask1, axes1), (port2, mask2, axes2)):
+            if port_type == 8:
+                continue
+            body += struct.pack("<H", mask)
+            if port_type == 7:
+                body += bytes(axes)
+        body += bytes([control])
+    return bytes(body)
+
+
+masks = playable_masks(inputs)
+ordered = sorted(masks)
+records = []
+snapshot = 0
+for index in range(1501):
+    for frame in ordered:
+        if frame <= index + 1:
+            snapshot = masks[frame]
+    records.append((snapshot, (), 0, (), 0))
+pjm = out / "playable.pjm"
+pjm.write_bytes(pjm_bytes(1501, 4, 8, records))
+
+
+def hashed(args):
+    return digests(run(args).stdout)
+
+
+native = hashed(["--exe", exe, "--frames", 1501, "--inputs", inputs,
+                 "--hash", "--hash-audio", "--hash-state"])
+imported = hashed(["--exe", exe, "--frames", 1501, "--import-pjm", pjm,
+                   "--hash", "--hash-audio", "--hash-state"])
+if native != imported:
+    raise SystemExit("the imported schedule diverged from the native script:\n%s\n%s" %
+                     (native, imported))
+
+movie = out / "playable.movie"
+recorded = hashed(["--exe", exe, "--frames", 1501, "--import-pjm", pjm, "--record-movie", movie,
+                   "--hash", "--hash-audio", "--hash-state"])
+if recorded != native:
+    raise SystemExit("the recorded import diverged: %s vs %s" % (recorded, native))
+first_line = movie.read_text().splitlines()[0]
+if first_line != "schway-movie 1":
+    raise SystemExit("the import recording is not schway-movie 1: " + first_line)
+replayed = hashed(["--exe", exe, "--replay-movie", movie,
+                   "--hash", "--hash-audio", "--hash-state"])
+if replayed != native:
+    raise SystemExit("the replay of the import diverged: %s vs %s" % (replayed, native))
+
+run(["--exe", exe, "--frames", 1, "--import-pjm", pjm, "--inputs", inputs], expect=2)
+run(["--exe", exe, "--import-pjm", pjm, "--replay-movie", movie], expect=2)
+
+
+def state_hash(args):
+    output = run(args).stdout
+    for line in output.splitlines():
+        fields = line.split()
+        if fields[:1] == ["state"] and "sha256" in fields:
+            return fields[-1]
+    raise SystemExit("missing a state digest in:\n" + output)
+
+
+# An analog movie's lx,ly,rx,ry values must land in the struct's RX,RY,LX,LY order, proven against
+# the equivalent native dualshock script at every frame, not only at the end.
+analog_axes = [(0, 255, 128, 64), (128, 128, 128, 128), (255, 0, 1, 254)]
+analog_records = [(0x0000, axes, 0x0000, (), 0) for axes in analog_axes]
+analog_pjm = out / "analog.pjm"
+analog_pjm.write_bytes(pjm_bytes(3, 7, 8, analog_records))
+analog_script = out / "analog.inputs"
+analog_script.write_text("".join(
+    "%d p1=dualshock:.:%d,%d,%d,%d p2=.\n" % ((index + 1,) + axes)
+    for index, axes in enumerate(analog_axes)))
+for frames in (1, 2, 3):
+    native_state = state_hash(["--exe", exe, "--frames", frames, "--inputs", analog_script,
+                               "--hash-state"])
+    imported_state = state_hash(["--exe", exe, "--frames", frames, "--import-pjm", analog_pjm,
+                                 "--hash-state"])
+    if native_state != imported_state:
+        raise SystemExit("analog axes diverged at frame %d: %s vs %s" %
+                         (frames, native_state, imported_state))
+
+# A three-record neutral, Cross, neutral movie is the native frame 1, 2, 3 script: the first button
+# edge must arrive at the same frame, not one before or after.
+edge_records = [(0x0000, (), 0x0000, (), 0), (0x4000, (), 0x0000, (), 0),
+                (0x0000, (), 0x0000, (), 0)]
+edge_pjm = out / "edge.pjm"
+edge_pjm.write_bytes(pjm_bytes(3, 4, 8, edge_records))
+edge_script = out / "edge.inputs"
+edge_script.write_text("1 p1=digital:.:128,128,128,128 p2=.\n"
+                       "2 p1=digital:X:128,128,128,128 p2=.\n"
+                       "3 p1=digital:.:128,128,128,128 p2=.\n")
+for frames in (1, 2):
+    native_state = state_hash(["--exe", exe, "--frames", frames, "--inputs", edge_script,
+                               "--hash-state"])
+    imported_state = state_hash(["--exe", exe, "--frames", frames, "--import-pjm", edge_pjm,
+                                 "--hash-state"])
+    if native_state != imported_state:
+        raise SystemExit("the first button edge diverged at frame %d: %s vs %s" %
+                         (frames, native_state, imported_state))
+
+# Moving Cross from source record 1 to record 2 (our frame 3) must change the frame-2 state, so a
+# mapping that applies record i at frame i or i+2 cannot pass.
+shifted_records = [(0x0000, (), 0x0000, (), 0), (0x0000, (), 0x0000, (), 0),
+                   (0x4000, (), 0x0000, (), 0)]
+shifted_pjm = out / "shifted.pjm"
+shifted_pjm.write_bytes(pjm_bytes(3, 4, 8, shifted_records))
+native_frame2 = state_hash(["--exe", exe, "--frames", 2, "--inputs", edge_script, "--hash-state"])
+shifted_frame2 = state_hash(["--exe", exe, "--frames", 2, "--import-pjm", shifted_pjm,
+                             "--hash-state"])
+if shifted_frame2 == native_frame2:
+    raise SystemExit("a two-frame record shift still matched the frame-2 state")
+
+# A file whose record area is short of its frame count refuses before frame one: exit 9, no frame
+# line, and a message naming the truncated record.
+truncated_pjm = out / "truncated.pjm"
+truncated_pjm.write_bytes(pjm_bytes(3, 4, 8, edge_records)[:-1])
+truncated = run(["--exe", exe, "--frames", 1, "--import-pjm", truncated_pjm, "--hash"], expect=9)
+if any(line.startswith("frame ") for line in truncated.stdout.splitlines()):
+    raise SystemExit("a truncated movie printed a frame line:\n" + truncated.stdout)
+if "truncat" not in truncated.stderr.lower():
+    raise SystemExit("a truncated movie did not name the record:\n" + truncated.stderr)
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${import_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe" "${INPUTS}"
+      RESULT_VARIABLE import_rc OUTPUT_VARIABLE import_out ERROR_VARIABLE import_err)
+    if(NOT import_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import pjm case failed (${import_rc}):\n${import_out}${import_err}")
+    endif()
+  elseif(CASE STREQUAL "import_bk2")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED INPUTS OR NOT DEFINED OUT OR
+       NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import bk2 case requires RUN, EMULATOR, FIXTURES, INPUTS, OUT and PYTHON3")
+    endif()
+    if(NOT EXISTS "${FIXTURES}/playable.exe" OR NOT EXISTS "${INPUTS}")
+      message(FATAL_ERROR "runner import bk2 case needs the built playable fixture")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # A stored BizState/-prefixed BK2 is the tracer slice: the older BizHawk standard names drive
+    # the same 1501-frame schedule as the native --inputs run, then record and replay identically.
+    set(import_job [=[
+import pathlib, struct, subprocess, sys, zipfile
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split(";") if part]
+out = pathlib.Path(sys.argv[3])
+exe = sys.argv[4]
+inputs = sys.argv[5]
+out.mkdir(parents=True, exist_ok=True)
+
+GLYPHS = {"U": 1 << 4, "D": 1 << 6, "L": 1 << 7, "R": 1 << 5, "S": 1 << 3, "s": 1 << 0,
+          "T": 1 << 12, "O": 1 << 13, "X": 1 << 14, "Q": 1 << 15, "1": 1 << 10,
+          "2": 1 << 11, "3": 1 << 8, "4": 1 << 9, "<": 1 << 1, ">": 1 << 2}
+
+OLD_NAMES = ["Up", "Down", "Left", "Right", "Select", "Start", "Square", "Triangle",
+             "Circle", "Cross", "L1", "R1", "L2", "R2"]
+NAME_BITS = {"Up": 1 << 4, "Down": 1 << 6, "Left": 1 << 7, "Right": 1 << 5,
+             "Select": 1 << 0, "Start": 1 << 3, "Square": 1 << 15, "Triangle": 1 << 12,
+             "Circle": 1 << 13, "Cross": 1 << 14, "L1": 1 << 10, "R1": 1 << 11,
+             "L2": 1 << 8, "R2": 1 << 9}
+
+CURRENT_BUTTONS = ["D-Pad Up", "D-Pad Down", "D-Pad Left", "D-Pad Right", "Start", "Select",
+                   "□", "△", "○", "X", "L1", "R1", "L2", "R2",
+                   "Left Stick, Button", "Right Stick, Button", "L3", "R3"]
+CURRENT_AXES = ["Left Stick Left / Right", "Left Stick Up / Down",
+                "Right Stick Left / Right", "Right Stick Up / Down"]
+CURRENT_BITS = {"D-Pad Up": 1 << 4, "D-Pad Down": 1 << 6, "D-Pad Left": 1 << 7,
+                "D-Pad Right": 1 << 5, "Start": 1 << 3, "Select": 1 << 0,
+                "□": 1 << 15, "△": 1 << 12, "○": 1 << 13, "X": 1 << 14,
+                "L1": 1 << 10, "R1": 1 << 11, "L2": 1 << 8, "R2": 1 << 9,
+                "Left Stick, Button": 1 << 1, "Right Stick, Button": 1 << 2,
+                "L3": 1 << 1, "R3": 1 << 2}
+GLYPH_ORDER = [(1 << 4, "U"), (1 << 6, "D"), (1 << 7, "L"), (1 << 5, "R"), (1 << 3, "S"),
+               (1 << 0, "s"), (1 << 12, "T"), (1 << 13, "O"), (1 << 14, "X"),
+               (1 << 15, "Q"), (1 << 10, "1"), (1 << 11, "2"), (1 << 8, "3"),
+               (1 << 9, "4"), (1 << 1, "<"), (1 << 2, ">")]
+
+
+def run(args, expect=0):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def digests(output):
+    found = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[0] in ("frame", "audio", "state") and "sha256" in fields:
+            found[fields[0]] = fields[-1]
+    if set(found) != {"frame", "audio", "state"}:
+        raise SystemExit("missing a frame, audio or state digest in:\n" + output)
+    return found
+
+
+def printed_frame(result):
+    return any(line.startswith("frame ") for line in result.stdout.splitlines())
+
+
+def playable_masks(path):
+    records = {}
+    for raw in pathlib.Path(path).read_text().splitlines():
+        line = raw.split("#")[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        port = fields[1]
+        if not port.startswith("p1="):
+            raise SystemExit("the reference script is not p1-first: " + line)
+        _, buttons, _ = port[3:].split(":")
+        mask = 0
+        if buttons != ".":
+            for glyph in buttons:
+                mask |= GLYPHS[glyph]
+        records[int(fields[0])] = mask
+    return records
+
+
+def header_text(starts="false"):
+    return ("MovieVersion 1\nemuVersion 2.9.1\nPlatform PSX\nGameName playable\n"
+            "StartsFromSavestate %s\n" % starts)
+
+
+def logkey(names):
+    return "LogKey:#Reset|Open|#" + "|".join(names) + "|#|\n"
+
+
+def input_log(masks, names):
+    lines = ["[Input]\n", logkey(names)]
+    for mask in masks:
+        p1 = "".join("X" if mask & NAME_BITS[name] else "." for name in names)
+        lines.append("|..|" + p1 + "|\n")
+    lines.append("[/Input]\n")
+    return "".join(lines)
+
+
+def write_bk2(path, header, log, extra=(), omit_log=False, include_header=True,
+              method=zipfile.ZIP_STORED):
+    with zipfile.ZipFile(path, "w", compression=method) as archive:
+        if include_header:
+            archive.writestr("BizState/Header.txt", header)
+        if not omit_log:
+            archive.writestr("BizState/Input Log.txt", log)
+        for name, data in extra:
+            archive.writestr(name, data)
+
+
+masks = playable_masks(inputs)
+ordered = sorted(masks)
+schedule = []
+snapshot = 0
+for index in range(1501):
+    for frame in ordered:
+        if frame <= index + 1:
+            snapshot = masks[frame]
+    schedule.append(snapshot)
+
+bk2 = out / "playable.bk2"
+write_bk2(bk2, header_text(), input_log(schedule, OLD_NAMES))
+
+
+def hashed(args):
+    return digests(run(args).stdout)
+
+
+native = hashed(["--exe", exe, "--frames", 1501, "--inputs", inputs,
+                 "--hash", "--hash-audio", "--hash-state"])
+imported = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", bk2,
+                   "--hash", "--hash-audio", "--hash-state"])
+if native != imported:
+    raise SystemExit("the imported BK2 diverged from the native script:\n%s\n%s" %
+                     (native, imported))
+
+movie = out / "playable.movie"
+recorded = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", bk2,
+                   "--record-movie", movie, "--hash", "--hash-audio", "--hash-state"])
+if recorded != native:
+    raise SystemExit("the recorded BK2 import diverged: %s vs %s" % (recorded, native))
+if movie.read_text().splitlines()[0] != "schway-movie 1":
+    raise SystemExit("the BK2 import recording is not schway-movie 1")
+replayed = hashed(["--exe", exe, "--replay-movie", movie,
+                   "--hash", "--hash-audio", "--hash-state"])
+if replayed != native:
+    raise SystemExit("the replay of the BK2 import diverged: %s vs %s" % (replayed, native))
+
+run(["--exe", exe, "--frames", 1, "--import-bk2", bk2, "--inputs", inputs], expect=2)
+run(["--exe", exe, "--frames", 1, "--import-bk2", bk2,
+     "--import-pjm", out / "playable.pjm"], expect=2)
+run(["--exe", exe, "--import-bk2", bk2, "--replay-movie", movie], expect=2)
+
+
+def refused(name, path, fragment):
+    result = run(["--exe", exe, "--frames", 1, "--import-bk2", path, "--hash"], expect=9)
+    if printed_frame(result):
+        raise SystemExit("%s refused after a frame:\n%s" % (name, result.stdout))
+    # Match the refusal message only: the generated fixture path is part of stderr, and several
+    # fixtures are named after their expected token.
+    message = result.stderr.replace(str(path), "")
+    if fragment.lower() not in message.lower():
+        raise SystemExit("%s refusal did not name '%s':\n%s" %
+                         (name, fragment, result.stderr))
+
+
+missing_log = out / "missing-log.bk2"
+write_bk2(missing_log, header_text(), "", omit_log=True)
+refused("missing-input-log", missing_log, "input log")
+
+unknown = out / "unknown-name.bk2"
+write_bk2(unknown, header_text(), input_log(schedule[:1], OLD_NAMES).replace("Cross", "Bogus"))
+refused("unknown-token", unknown, "Bogus")
+
+savestate = out / "savestate.bk2"
+write_bk2(savestate, header_text(), input_log(schedule[:1], OLD_NAMES),
+          extra=(("BizState/Core.bin.zst", b"state"),))
+refused("savestate-entry", savestate, "savestate")
+
+# DEFLATE entries and BizState/ paths import to the same schedule as the stored archive.
+deflate = out / "playable-deflate.bk2"
+write_bk2(deflate, header_text(), input_log(schedule, OLD_NAMES),
+          method=zipfile.ZIP_DEFLATED)
+deflate_hashes = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", deflate,
+                         "--hash", "--hash-audio", "--hash-state"])
+if deflate_hashes != native:
+    raise SystemExit("the DEFLATE BK2 diverged: %s vs %s" % (deflate_hashes, native))
+
+
+def current_logkey():
+    names = ["P1 " + name for name in CURRENT_BUTTONS]
+    axes = ["P1 " + name for name in CURRENT_AXES]
+    return ("LogKey:#Reset|Power|Open Tray|Close Tray|Disk Index|#"
+            + "|".join(names + axes) + "|#|\n")
+
+
+def current_input_log(records):
+    lines = ["[Input]\n", current_logkey()]
+    for mask, axes in records:
+        buttons = "".join("X" if mask & CURRENT_BITS[name] else "." for name in CURRENT_BUTTONS)
+        axis_text = ",".join(str(value) for value in axes) + ","
+        lines.append("|....0,|" + buttons + axis_text + "||\n")
+    lines.append("[/Input]\n")
+    return "".join(lines)
+
+
+def glyphs(mask):
+    return "".join(glyph for bit, glyph in GLYPH_ORDER if mask & bit) or "."
+
+
+def current_script(records):
+    lines = []
+    previous = None
+    for index, (mask, axes) in enumerate(records):
+        snapshot = (mask, tuple(axes))
+        if previous == snapshot:
+            continue
+        previous = snapshot
+        lines.append("%d p1=dualshock:%s:%d,%d,%d,%d p2=.\n" %
+                     (index + 1, glyphs(mask), axes[0], axes[1], axes[2], axes[3]))
+    return "".join(lines)
+
+
+def axis_values(frame):
+    if frame >= 1000:
+        return (255, 0, 1, 254)
+    if frame >= 520:
+        return (100, 150, 200, 50)
+    return (128, 128, 128, 128)
+
+
+current_records = [(schedule[index], axis_values(index + 1)) for index in range(1501)]
+current_bk2 = out / "current.bk2"
+write_bk2(current_bk2, header_text(), current_input_log(current_records),
+          method=zipfile.ZIP_DEFLATED)
+current_native = out / "current.inputs"
+current_native.write_text(current_script(current_records))
+current_imported = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", current_bk2,
+                           "--hash", "--hash-audio", "--hash-state"])
+current_reference = hashed(["--exe", exe, "--frames", 1501, "--inputs", current_native,
+                            "--hash", "--hash-audio", "--hash-state"])
+if current_imported != current_reference:
+    raise SystemExit("the current-name dualshock BK2 diverged: %s vs %s" %
+                     (current_imported, current_reference))
+
+
+def state_hash(args):
+    output = run(args).stdout
+    for line in output.splitlines():
+        fields = line.split()
+        if fields[:1] == ["state"] and "sha256" in fields:
+            return fields[-1]
+    raise SystemExit("missing a state digest in:\n" + output)
+
+
+# A three-record neutral, Cross, neutral movie must match the native script at frames 1 and 2,
+# and a one-record shift must change the frame-2 state.
+edge_bk2 = out / "edge.bk2"
+write_bk2(edge_bk2, header_text(), input_log([0, 0x4000, 0], OLD_NAMES))
+edge_script = out / "edge.inputs"
+edge_script.write_text("1 p1=digital:.:128,128,128,128 p2=.\n"
+                       "2 p1=digital:X:128,128,128,128 p2=.\n")
+for frames in (1, 2):
+    native_state = state_hash(["--exe", exe, "--frames", frames, "--inputs", edge_script,
+                               "--hash-state"])
+    imported_state = state_hash(["--exe", exe, "--frames", frames, "--import-bk2", edge_bk2,
+                                 "--hash-state"])
+    if native_state != imported_state:
+        raise SystemExit("the BK2 first-edge state diverged at frame %d: %s vs %s" %
+                         (frames, native_state, imported_state))
+shifted_bk2 = out / "shifted.bk2"
+write_bk2(shifted_bk2, header_text(), input_log([0, 0, 0x4000], OLD_NAMES))
+native_frame2 = state_hash(["--exe", exe, "--frames", 2, "--inputs", edge_script, "--hash-state"])
+shifted_frame2 = state_hash(["--exe", exe, "--frames", 2, "--import-bk2", shifted_bk2,
+                             "--hash-state"])
+if shifted_frame2 == native_frame2:
+    raise SystemExit("a one-record BK2 shift still matched the frame-2 state")
+
+# Named refusals for hostile or unsupported zip metadata. Each patch edits one central-directory
+# field of an otherwise valid archive.
+small = out / "small.bk2"
+write_bk2(small, header_text(), input_log([0], OLD_NAMES))
+
+
+def zip_layout(data):
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd < 0:
+        raise SystemExit("generated BK2 has no end of central directory")
+    count = struct.unpack_from("<H", data, eocd + 10)[0]
+    at = struct.unpack_from("<I", data, eocd + 16)[0]
+    entries = {}
+    for _ in range(count):
+        name_len = struct.unpack_from("<H", data, at + 28)[0]
+        extra_len = struct.unpack_from("<H", data, at + 30)[0]
+        comment_len = struct.unpack_from("<H", data, at + 32)[0]
+        name = data[at + 46:at + 46 + name_len].decode("utf-8")
+        entries[name] = at
+        at += 46 + name_len + extra_len + comment_len
+    return eocd, entries
+
+
+def patched(source, target, mutate):
+    data = bytearray(pathlib.Path(source).read_bytes())
+    eocd, entries = zip_layout(data)
+    mutate(data, eocd, entries)
+    pathlib.Path(target).write_bytes(data)
+
+
+def zip64(data, eocd, entries):
+    struct.pack_into("<H", data, eocd + 10, 0xFFFF)
+
+
+def encrypted(data, eocd, entries):
+    at = entries["BizState/Input Log.txt"]
+    struct.pack_into("<H", data, at + 8, struct.unpack_from("<H", data, at + 8)[0] | 1)
+
+
+def method12(data, eocd, entries):
+    struct.pack_into("<H", data, entries["BizState/Input Log.txt"] + 10, 12)
+
+
+def oversized_log(data, eocd, entries):
+    struct.pack_into("<I", data, entries["BizState/Input Log.txt"] + 24, 0x05000000)
+
+
+def oversized_header(data, eocd, entries):
+    struct.pack_into("<I", data, entries["BizState/Header.txt"] + 24, 0x00020000)
+
+
+for name, mutation, fragment in (("zip64", zip64, "ZIP64"),
+                                 ("encrypted", encrypted, "encrypt"),
+                                 ("method", method12, "method"),
+                                 ("oversized-log", oversized_log, "MiB"),
+                                 ("oversized-header", oversized_header, "64 KiB")):
+    target = out / (name + ".bk2")
+    patched(small, target, mutation)
+    refused(name, target, fragment)
+
+reset_log = "[Input]\n" + logkey(OLD_NAMES) + "|X.|" + "." * len(OLD_NAMES) + "||\n[/Input]\n"
+reset_bk2 = out / "reset.bk2"
+write_bk2(reset_bk2, header_text(), reset_log)
+refused("active-reset", reset_bk2, "Reset")
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${import_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe" "${INPUTS}"
+      RESULT_VARIABLE import_rc OUTPUT_VARIABLE import_out ERROR_VARIABLE import_err)
+    if(NOT import_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import bk2 case failed (${import_rc}):\n${import_out}${import_err}")
+    endif()
+  elseif(CASE STREQUAL "import_refusals")
+    if(NOT DEFINED FIXTURES OR NOT DEFINED OUT OR NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR
+       NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import refusals case requires FIXTURES, OUT, PYTHON3, RUN and EMULATOR")
+    endif()
+    if(NOT EXISTS "${FIXTURES}/playable.exe")
+      message(FATAL_ERROR "runner import refusals case needs the built playable fixture")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # Each case refuses before frame one with exit 9 (or 1 for an unreadable path), names the
+    # offending token, feature or field, prints no frame line and never reports out of memory.
+    set(refusals_job [=[
+import pathlib, struct, subprocess, sys, zipfile
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split(";") if part]
+out = pathlib.Path(sys.argv[3])
+exe = sys.argv[4]
+out.mkdir(parents=True, exist_ok=True)
+
+
+def run(args, expect):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def refused(name, args, fragment):
+    result = run(args, 9)
+    if any(line.startswith("frame ") for line in result.stdout.splitlines()):
+        raise SystemExit("%s refused after a frame:\n%s" % (name, result.stdout))
+    if "out of memory" in result.stderr:
+        raise SystemExit("%s failed with an out-of-memory message:\n%s" % (name, result.stderr))
+    # Match the refusal message only: the generated fixture path is part of stderr, and several
+    # fixtures are named after their expected token.
+    message = result.stderr.replace(str(args[-1]), "")
+    if fragment.lower() not in message.lower():
+        raise SystemExit("%s refusal did not name '%s':\n%s" % (name, fragment, result.stderr))
+
+
+def pjm_bytes(frames, port1=4, port2=8, flags=0, savestate=0, records=(), controller=0x38,
+              author_length=4):
+    header = bytearray(0x34)
+    header[0:4] = b"PJM "
+    struct.pack_into("<I", header, 4, 2)
+    struct.pack_into("<H", header, 0x0C, flags)
+    header[0x0E] = port1
+    header[0x0F] = port2
+    struct.pack_into("<I", header, 0x10, frames)
+    struct.pack_into("<I", header, 0x18, savestate)
+    struct.pack_into("<I", header, 0x2C, controller)
+    struct.pack_into("<I", header, 0x30, author_length)
+    body = bytearray(header) + b"test"[:author_length].ljust(author_length, b"x")
+    for mask1, mask2, control in records:
+        for port, mask in ((port1, mask1), (port2, mask2)):
+            if port == 8:
+                continue
+            body += struct.pack("<H", mask)
+        body.append(control)
+    return bytes(body)
+
+
+def pjm(name, data):
+    path = out / (name + ".pjm")
+    path.write_bytes(data)
+    return path
+
+
+def refuse_pjm(name, data, fragment):
+    refused("pjm-" + name, ["--exe", exe, "--frames", 1, "--hash", "--import-pjm",
+                            pjm(name, data)], fragment)
+
+
+one_frame = pjm_bytes(1, records=((0, 0, 0),))
+refuse_pjm("savestate-flag", pjm_bytes(1, flags=2, records=((0, 0, 0),)), "savestate")
+refuse_pjm("savestate-offset", pjm_bytes(1, savestate=0x100, records=((0, 0, 0),)), "savestate")
+refuse_pjm("text-format", pjm_bytes(1, flags=0x40, records=((0, 0, 0),)), "text")
+for controller_type in (0x01, 0x02, 0x03, 0x05, 0x06):
+    refuse_pjm("controller-%02x" % controller_type,
+               pjm_bytes(1, port1=controller_type, records=((0, 0, 0),)),
+               "0x%02x" % controller_type)
+refuse_pjm("control-reset", pjm_bytes(1, records=((0, 0, 1),)), "Reset")
+refuse_pjm("zero-byte", b"", "truncated")
+refuse_pjm("short-header", pjm_bytes(1, records=((0, 0, 0),))[:0x20], "truncated")
+refuse_pjm("cut-record", one_frame[:-1], "truncated")
+unreadable = run(["--exe", exe, "--frames", 1, "--hash", "--import-pjm",
+                  out / "missing.pjm"], 1)
+if "cannot" not in unreadable.stderr.lower():
+    raise SystemExit("an unreadable PJM path was not named as an I/O failure:\n" +
+                     unreadable.stderr)
+
+OLD_NAMES = ["Up", "Down", "Left", "Right", "Select", "Start", "Square", "Triangle",
+             "Circle", "Cross", "L1", "R1", "L2", "R2"]
+
+
+def header_text(starts="false", platform="PSX"):
+    return ("MovieVersion 1\nemuVersion 2.9.1\nPlatform %s\nGameName playable\n"
+            "StartsFromSavestate %s\n" % (platform, starts))
+
+
+def logkey(names):
+    return "LogKey:#Reset|Open|#" + "|".join(names) + "|#|\n"
+
+
+def input_log(names=OLD_NAMES, buttons=None, console=".."):
+    if buttons is None:
+        buttons = "." * len(names)
+    return ("[Input]\n" + logkey(names) + "|" + console + "|" + buttons + "|\n[/Input]\n")
+
+
+def write_bk2(path, header, log, extra=(), method=zipfile.ZIP_STORED):
+    with zipfile.ZipFile(path, "w", compression=method) as archive:
+        archive.writestr("BizState/Header.txt", header)
+        archive.writestr("BizState/Input Log.txt", log)
+        for name, data in extra:
+            archive.writestr(name, data)
+
+
+def refuse_bk2(name, path, fragment):
+    refused("bk2-" + name, ["--exe", exe, "--frames", 1, "--hash", "--import-bk2", path],
+            fragment)
+
+
+savestate_entry = out / "savestate-entry.bk2"
+write_bk2(savestate_entry, header_text(), input_log(),
+          extra=(("BizState/Core.bin.zst", b"state"),))
+refuse_bk2("savestate-entry", savestate_entry, "savestate")
+
+savestate_header = out / "savestate-header.bk2"
+write_bk2(savestate_header, header_text(starts="true"), input_log())
+refuse_bk2("savestate-header", savestate_header, "savestate")
+
+turbo_names = ["Turbo" if name == "Cross" else name for name in OLD_NAMES]
+unknown = out / "unknown-token.bk2"
+write_bk2(unknown, header_text(), input_log(names=turbo_names))
+refuse_bk2("unknown-token", unknown, "Turbo")
+
+active_reset = out / "active-reset.bk2"
+write_bk2(active_reset, header_text(), input_log(console="X."))
+refuse_bk2("active-reset", active_reset, "Reset")
+
+platform = out / "platform-gb.bk2"
+write_bk2(platform, header_text(platform="GB"), input_log())
+refuse_bk2("platform-gb", platform, "GB")
+
+group_mismatch = out / "group-mismatch.bk2"
+write_bk2(group_mismatch, header_text(),
+          "[Input]\nLogKey:#Reset|#\n|.|||\n[/Input]\n")
+refuse_bk2("group-mismatch", group_mismatch, "group count")
+
+bad_axis = out / "bad-axis.bk2"
+write_bk2(bad_axis, header_text(),
+          "[Input]\nLogKey:#Reset|#P1 Left Stick Left / Right|#|\n|.|12x,||\n[/Input]\n")
+refuse_bk2("bad-axis", bad_axis, "axis")
+
+duplicate_header = out / "duplicate-header.bk2"
+with zipfile.ZipFile(duplicate_header, "w") as archive:
+    archive.writestr("Header.txt", header_text())
+    archive.writestr("BizState/Header.txt", header_text())
+    archive.writestr("Input Log.txt", input_log())
+refuse_bk2("duplicate-header", duplicate_header, "duplicate")
+
+small = out / "small.bk2"
+write_bk2(small, header_text(), input_log())
+
+
+def zip_layout(data):
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd < 0:
+        raise SystemExit("generated BK2 has no end of central directory")
+    count = struct.unpack_from("<H", data, eocd + 10)[0]
+    at = struct.unpack_from("<I", data, eocd + 16)[0]
+    entries = {}
+    for _ in range(count):
+        name_len = struct.unpack_from("<H", data, at + 28)[0]
+        extra_len = struct.unpack_from("<H", data, at + 30)[0]
+        comment_len = struct.unpack_from("<H", data, at + 32)[0]
+        name = data[at + 46:at + 46 + name_len].decode("utf-8")
+        entries[name] = at
+        at += 46 + name_len + extra_len + comment_len
+    return eocd, entries
+
+
+def patched(source, target, mutate):
+    data = bytearray(pathlib.Path(source).read_bytes())
+    eocd, entries = zip_layout(data)
+    mutate(data, eocd, entries)
+    pathlib.Path(target).write_bytes(data)
+
+
+def zip64(data, eocd, entries):
+    struct.pack_into("<H", data, eocd + 10, 0xFFFF)
+
+
+def encrypted(data, eocd, entries):
+    at = entries["BizState/Input Log.txt"]
+    struct.pack_into("<H", data, at + 8, struct.unpack_from("<H", data, at + 8)[0] | 1)
+
+
+def method12(data, eocd, entries):
+    struct.pack_into("<H", data, entries["BizState/Input Log.txt"] + 10, 12)
+
+
+def oversized_log(data, eocd, entries):
+    struct.pack_into("<I", data, entries["BizState/Input Log.txt"] + 24, 0x05000000)
+
+
+for name, mutation, fragment in (("zip64", zip64, "ZIP64"),
+                                 ("encrypted", encrypted, "encrypt"),
+                                 ("method", method12, "method"),
+                                 ("oversized-log", oversized_log, "MiB")):
+    target = out / (name + ".bk2")
+    patched(small, target, mutation)
+    refuse_bk2(name, target, fragment)
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${refusals_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe"
+      RESULT_VARIABLE refusals_rc OUTPUT_VARIABLE refusals_out ERROR_VARIABLE refusals_err)
+    if(NOT refusals_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import refusals case failed (${refusals_rc}):\n"
+        "${refusals_out}${refusals_err}")
+    endif()
+  elseif(CASE STREQUAL "import_cli")
+    if(NOT DEFINED OUT OR NOT DEFINED PYTHON3 OR NOT DEFINED RUN OR NOT DEFINED EMULATOR)
+      message(FATAL_ERROR "runner import cli case requires OUT, PYTHON3, RUN and EMULATOR")
+    endif()
+    file(MAKE_DIRECTORY "${OUT}")
+    # One input source at a time; --frames is still required without --exe or --bios; and
+    # --record-movie stays an output that an import may accompany.
+    set(cli_job [=[
+import pathlib, struct, subprocess, sys, zipfile
+
+runner = sys.argv[1]
+emulator = [part for part in sys.argv[2].split(";") if part]
+out = pathlib.Path(sys.argv[3])
+out.mkdir(parents=True, exist_ok=True)
+
+
+def run(args, expect):
+    command = emulator + [runner] + [str(argument) for argument in args]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != expect:
+        raise SystemExit(" ".join(command) + ": expected exit %d, got %d\n%s%s" %
+                         (expect, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def usage_refused(name, args):
+    result = run(args, 2)
+    if "usage" not in result.stderr.lower():
+        raise SystemExit("%s was not refused with a usage message:\n%s" % (name, result.stderr))
+    if any(line.startswith("frame ") for line in result.stdout.splitlines()):
+        raise SystemExit("%s printed a frame line before refusing:\n%s" % (name, result.stdout))
+
+
+pjm = out / "one.pjm"
+header = bytearray(0x34)
+header[0:4] = b"PJM "
+struct.pack_into("<I", header, 4, 2)
+header[0x0E] = 4
+header[0x0F] = 8
+struct.pack_into("<I", header, 0x10, 1)
+struct.pack_into("<I", header, 0x2C, 0x38)
+struct.pack_into("<I", header, 0x30, 4)
+pjm.write_bytes(bytes(header) + b"test" + struct.pack("<H", 0) + b"\x00")
+
+bk2 = out / "one.bk2"
+with zipfile.ZipFile(bk2, "w", compression=zipfile.ZIP_STORED) as archive:
+    archive.writestr("Header.txt",
+                     "MovieVersion 1\nPlatform PSX\nStartsFromSavestate false\n")
+    archive.writestr("Input Log.txt",
+                     "[Input]\nLogKey:#Reset|#Up|Down|Left|Right|Select|Start|Square|"
+                     "Triangle|Circle|Cross|L1|R1|L2|R2|#|\n|.|..............||\n[/Input]\n")
+
+inputs = out / "one.inputs"
+inputs.write_text("1 p1=digital:.:128,128,128,128 p2=.\n")
+base = ["--frames", 1]
+
+usage_refused("inputs+pjm", base + ["--inputs", inputs, "--import-pjm", pjm])
+usage_refused("inputs+bk2", base + ["--inputs", inputs, "--import-bk2", bk2])
+usage_refused("imports-together", base + ["--import-pjm", pjm, "--import-bk2", bk2])
+usage_refused("pjm-twice", base + ["--import-pjm", pjm, "--import-pjm", pjm])
+usage_refused("bk2-twice", base + ["--import-bk2", bk2, "--import-bk2", bk2])
+usage_refused("pjm+replay", base + ["--import-pjm", pjm,
+                                    "--replay-movie", out / "missing.movie"])
+usage_refused("bk2+replay", base + ["--import-bk2", bk2,
+                                    "--replay-movie", out / "missing.movie"])
+usage_refused("pjm-no-value", ["--frames", 1, "--import-pjm"])
+usage_refused("bk2-no-value", ["--frames", 1, "--import-bk2"])
+usage_refused("pjm+probe", ["--probe", out / "missing.exe", "--import-pjm", pjm])
+usage_refused("bk2+probe", ["--probe", out / "missing.exe", "--import-bk2", bk2])
+usage_refused("pjm-no-frames", ["--import-pjm", pjm])
+usage_refused("bk2-no-frames", ["--import-bk2", bk2])
+
+movie = out / "imported.movie"
+run(["--frames", 3, "--import-pjm", pjm, "--record-movie", movie], 0)
+first_line = movie.read_text().splitlines()[0]
+if first_line != "schway-movie 1":
+    raise SystemExit("the imported recording is not schway-movie 1: " + first_line)
+above = run(["--frames", 3, "--import-pjm", pjm, "--hash"], 0)
+if "frame 3 sha256" not in above.stdout:
+    raise SystemExit("a --frames above the imported movie's length did not run:\n" + above.stdout)
+bk2_above = run(["--frames", 2, "--import-bk2", bk2, "--hash"], 0)
+if "frame 2 sha256" not in bk2_above.stdout:
+    raise SystemExit("a --frames above the imported BK2's length did not run:\n" + bk2_above.stdout)
+]=])
+    execute_process(COMMAND "${PYTHON3}" -c "${cli_job}"
+        "${RUN}" "${EMULATOR}" "${OUT}"
+      RESULT_VARIABLE cli_rc OUTPUT_VARIABLE cli_out ERROR_VARIABLE cli_err)
+    if(NOT cli_rc STREQUAL "0")
+      message(FATAL_ERROR "runner import cli case failed (${cli_rc}):\n${cli_out}${cli_err}")
+    endif()
   elseif(CASE STREQUAL "movie_record")
     if(NOT DEFINED FIXTURES OR NOT DEFINED OUT)
       message(FATAL_ERROR "runner movie record case requires FIXTURES and OUT")
@@ -2482,7 +3361,7 @@ Path(sys.argv[2]).write_bytes(data)
     function(refuse_replay label)
       execute_process(COMMAND ${EMULATOR} ${RUN} --replay-movie "${movie}" ${ARGN}
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
-      if(NOT rc STREQUAL "2" OR NOT err MATCHES "replay-movie is unavailable")
+      if(NOT rc STREQUAL "2" OR NOT err MATCHES "replay-movie is unavailable|at most one of")
         message(FATAL_ERROR "replay refusal '${label}' expected exit 2 and the replay refusal, got "
           "${rc}\n${out}${err}")
       endif()
@@ -3558,7 +4437,7 @@ add_executable(schwaystation-test-run-stop ${SCHWAYSTATION_RUNNER_SOURCES})
 target_include_directories(schwaystation-test-run-stop PRIVATE ${SCHWAYSTATION_RUNNER_INCLUDE}
   ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(schwaystation-test-run-stop PRIVATE schwaystation::schwaystation
-  schwaystation-host schwaystation_disc_image)
+  schwaystation-host schwaystation_disc_image schwaystation_pbp_miniz)
 target_compile_definitions(schwaystation-test-run-stop PRIVATE _POSIX_C_SOURCE=200809L
   SCHWAY_RUN_RAISE_AT=5 SCHWAY_RUN_TEST_HOOKS=1 SCHWAY_HOST_CARD_TESTING=1)
 set_target_properties(schwaystation-test-run-stop PROPERTIES
@@ -3662,6 +4541,20 @@ set_target_properties(schwaystation-test-movie PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 schway_warnings(schwaystation-test-movie)
 
+# The PJM importer, tested directly: it links the reader and the shared input grammar with no core
+# instance.
+add_executable(schwaystation-test-import
+  ${CMAKE_CURRENT_LIST_DIR}/test_import.c
+  ${PROJECT_SOURCE_DIR}/runner/import.c
+  ${PROJECT_SOURCE_DIR}/runner/inputs.c)
+target_include_directories(schwaystation-test-import PRIVATE
+  ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/runner)
+target_link_libraries(schwaystation-test-import PRIVATE
+  schwaystation::schwaystation schwaystation_disc_image schwaystation_pbp_miniz)
+set_target_properties(schwaystation-test-import PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+schway_warnings(schwaystation-test-import)
+
 # Fault prevented: a movie whose header, body, lag markers or trailer drift from what the reader
 # accepts, or a shared-grammar line that does not parse back to the same snapshot.
 schway_add_test(NAME runner.movie.format
@@ -3736,6 +4629,58 @@ schway_add_test(NAME runner.movie.disc_prefix
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -DOUT=${PROJECT_BINARY_DIR}/tests/runner-movie
     -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 300)
+
+# Fault prevented: a PJM translation that maps a source record to the wrong frame, reorders the
+# axes, or stops an imported run from recording and replaying the same frame, audio and state
+# hashes, or accepts a second input source beside the import.
+# The case runs the 1501-frame schedule four times (native, imported, record, replay), so the
+# allowance covers the ASan lane's three-times scale under its parallel test load and the slower
+# Intel macOS runner; the ASan lane timed this out at its former 540 s allowance.
+schway_add_test(NAME runner.import.pjm
+  COMMAND ${runner_check} -DCASE=import_pjm
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-pjm
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 300)
+
+# Fault prevented: a BK2 Input Log mapped to the wrong frame, a LogKey name mapped by column
+# position instead of by name, a savestate-anchored zip accepted, or an imported run that cannot
+# record and replay the same frame, audio and state hashes.
+# The case is the heaviest in the suite: the ASan lane timed it out at its former 720 s allowance
+# (three times 240) and the Intel macOS runner at 240 s, so the base allowance carries headroom
+# for both without exceeding the ASan job's own budget.
+schway_add_test(NAME runner.import.bk2
+  COMMAND ${runner_check} -DCASE=import_bk2
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-bk2
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 420)
+
+# Fault prevented: a savestate-anchored, unsupported, malformed, truncated or oversized PJM or BK2
+# that imports instead of refusing by name, or a refusal that runs a frame or reports out of memory.
+schway_add_test(NAME runner.import.refusals
+  COMMAND ${runner_check} -DCASE=import_refusals
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-refusals
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 120)
+
+# Fault prevented: two input sources accepted at once, an import or replay accepted without
+# --frames, or --record-movie refused when it accompanies an import.
+schway_add_test(NAME runner.import.cli
+  COMMAND ${runner_check} -DCASE=import_cli
+    -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-cli
+    -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 60)
+
+# Fault prevented: a PJM header, flag, controller type, button mask, control byte or record size
+# that parses instead of refusing, a record mapped to the wrong frame, or an analog value placed in
+# the wrong struct axis slot.
+schway_add_test(NAME runner.import.unit
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-import>
+  LABELS portable runner TIMEOUT 10)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format

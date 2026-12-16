@@ -3,57 +3,59 @@ gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
 current_phase: 23
-current_phase_name: BK2 and PJM import
-status: planning
-stopped_at: Phase 22 complete, ready to plan Phase 23
-last_updated: "2026-12-14T22:07:18.702Z"
-last_activity: 2026-12-14
-last_activity_desc: "Phase 22 shipped as PR #65"
-state_head: d291ed09d3494667a2ae7d550fcec1e905453550
+status: completed
+stopped_at: Phase 23 complete — all phases complete
+last_updated: "2026-12-16T02:19:07.242Z"
+last_activity: 2026-12-15
+last_activity_desc: "Phase 23 shipped as PR #74"
+state_head: 732604be1ba27e664a1ea4f4294552ef0b4e8c6f
 progress:
   total_phases: 4
-  completed_phases: 3
-  total_plans: 18
-  completed_plans: 18
-  percent: 75
+  completed_phases: 4
+  total_plans: 22
+  completed_plans: 22
+  percent: 100
 ---
 
 # Project State
 
 ## Resume here (fresh context)
 
-**Phase 20 context is gathered and ready for planning.** The discuss step confirmed that a six-pass state walk,
-public visitor, disc-identity matching, profile carry and hosted `state.bytes` producer already ship; Phase 20
-is a delta: a 24-byte header with a distinct behaviour revision and format 22, a size-tagged `schway_state_options`
-with a `_with` family, a cards-included mode for the two primary cards, a disc-mismatch override, full visitor
-coverage of the header, and a per-frame fork test. Decisions are in
-`.planning/phases/20-deterministic-save-state-format-and-visitor/20-CONTEXT.md`.
+**Phase 23 is complete and verified; the run stopped before ship.** Four plans landed the runner-side
+importers for BizHawk BK2 and PSXjin PJM movies: `runner/import.c`/`.h` read both formats as pure
+pre-instance translators and emit the shared input schedule, `--import-bk2` and `--import-pjm` run the
+ordinary frame loop, and every refusal exits 9 before frame one with its reason named. The contract is
+published in `docs/runner.md` and `docs/importing-movies.md`. Evidence: `cmake --workflow --preset ci`
+exit 0 (794/794 + 8/8), `runner.import.*` 5/5, verification 16/16 `passed`, code review 0 critical with
+three warnings fixed (`2dde40ed`, `5c0f14e7`, `ade2455b`) and four Info findings open in
+`23-REVIEW-DISPOSITION.md`.
 
 Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
-Next: `/gsd-plan-phase 20`. Plan 1 must land the CMake skeleton and the per-directory test inventories; the
-phase ends in one automated release.
+Next: `/gsd-ship 23`. Phases 20, 21 and 22 still carry **stale** verification reports — covered source
+changed after each verifier ran — so `/gsd-execute-phase 20` (then 21, then 22) must refresh them before
+the v4.0 milestone audit. Do not run the milestone lifecycle until all four are shipped and released.
 
 ## Project Reference
 
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 21 — Hosts save, rewind and continue
+**Current focus:** Phase 23 — BK2 and PJM import
 
 ## Current Position
 
-Phase: 23 — BK2 and PJM import
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-14 -- Phase 22 shipped as PR #65
+Phase: 23
+Plan: 4/4 complete
+Status: Verified — awaiting ship
+Last activity: 2026-12-15 -- Phase 23 shipped as PR #74
 
-Progress: [████████░░] 75%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 30 in this milestone
+- Total plans completed: 34 in this milestone
 - Average duration: —
 - Total execution time: —
 
@@ -68,6 +70,7 @@ Progress: [████████░░] 75%
 | 20 | 5 | - | - |
 | 21 | 7 | - | - |
 | 22 | 6 | - | - |
+| 23 | 4 | - | - |
 
 **Recent Trend:** — (new milestone)
 
@@ -88,6 +91,10 @@ Progress: [████████░░] 75%
 | Phase 21 P05 | 3min | 2 tasks | 6 files |
 | Phase 21 P06 | 96 | 3 tasks | 4 files |
 | Phase 21 P07 | 8min | 3 tasks | 3 files |
+| Phase 23 P01 | 25min | 3 tasks | 7 files |
+| Phase 23 P02 | 35min | 3 tasks | 6 files |
+| Phase 23 P03 | 15min | 3 tasks | 5 files |
+| Phase 23 P04 | 5min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -125,6 +132,12 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 21]: Plan 21-07 proved a paused RetroArch REWIND with the gpu_motion guest frame counter at 0x80011004 (sequence 7,21,57,60,60,59,57,56; counter A 57 to counter B 56), leaving only build/frames/rewind-proof.txt with exit 0
 - [Phase 21]: Plan 21-07 keeps REWIND-01 complete on the measured paused-rewind decrease plus the recorded save/load cost and the gating run-ahead check; the claim is not broadened to an unpaused session, a hosted rewind gate or netplay
 - [Phase 21]: docs/libretro.md now tells a player rewind needs at least eight 3,774,446-byte states (about 40 MiB) because the 20 MiB default holds about five, and that run-ahead's ~52 ms save-plus-load cost makes it a low-frame-rate option
+- [Phase 23]: PJM import is a pure pre-instance reader that emits canonical input-script lines and re-parses them, so the shared grammar owns glyph validation and the RX,RY,LX,LY reorder
+- [Phase 23]: BK2 entries are matched by basename, decoded into a caller-owned buffer of the declared size, and refused by name for savestate, ZIP64, encryption, method or size.
+- [Phase 23]: The LogKey maps control names, not column positions; an axis column above 255 is treated as 0..65535 and rescaled by one round-half-up formula.
+- [Phase 23]: An empty BK2 port group maps to no device, which keeps the imported digital schedule equal to the native p2=. run.
+- [Phase 23]: The importers now prove every savestate, unsupported, malformed, truncated and oversized refusal end to end, and the runner accepts exactly one input source per run with --record-movie outside the count
+- [Phase 23]: Published the BK2 and PJM import contract in docs/runner.md and checked it against --help with a two-way sorted-set comparison.
 
 ### Pending Todos
 
@@ -145,7 +158,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-14T09:52:44.532Z
-Stopped at: Phase 22 complete, ready to plan Phase 23
+Last session: 2026-12-16T01:46:01.699Z
+Stopped at: Phase 23 complete — all phases complete
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).

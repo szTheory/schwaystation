@@ -1,6 +1,6 @@
 ---
 title: "Stop exact quality bounds from costing a CI round on every code change"
-status: pending
+status: completed
 priority: P1
 resolves_phase: 22
 source: "Phase 22 ship and PR #70, runs 49405040619, 49414314577, 49424692896, 49611551785"
@@ -60,3 +60,14 @@ gets smaller.
 ## Binding
 
 Bind this to the next phase that touches CI, alongside todo 053. Do not fold it into a product phase.
+
+## Outcome (2026-12-16)
+
+Landed as PR #71, squash `8aaa72a2`. `ir_per_frame.testcard` is 1604000-1636000, `gpu_motion`
+137000000-139800000 and `size.wasm` 1036000-1057000 — about one percent around the last hosted measurement.
+`quality_controls.cmake` rejects an exact pair on those three metrics, so the churn cannot return quietly, and
+the guard tolerates the supported `unbounded` shape. `state.bytes` stays exact because it is the serialized
+contract.
+
+Verified: current values pass, +2 percent fails above the ceiling, a truncated 900000-byte module fails below the
+floor, and restoring an exact pair fails the policy test.
