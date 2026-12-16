@@ -133,7 +133,13 @@ five help-only names; this plan added those five rows plus the two import rows.
 
 ## Deviations from Plan
 
-None - plan executed exactly as written. Tasks 2 and 3 made no file change, so they have no commit of their
+The phase-level `docs.budgets` gate failed after this plan's first commit: publishing the whole import
+reference in `docs/runner.md` took it to 66,510 bytes against the 61,440 budget. The reference moved to a new
+topic page, `docs/importing-movies.md`, and `docs/runner.md` keeps a short section that states the two options,
+the one-record-per-frame re-timing, the exit-9 refusal and the exclusivity, then links to the page. The budget
+is unchanged — the gate was not widened. `README.md` gained one docs-list line for the new page.
+
+Tasks 2 and 3 made no file change, so they have no commit of their
 own; their evidence is the table above.
 
 ## Issues Encountered
