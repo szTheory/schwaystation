@@ -5,16 +5,16 @@ milestone_name: States and movies
 current_phase: 23
 current_phase_name: BK2 and PJM import
 status: executing
-stopped_at: Phase 23 context gathered
-last_updated: "2026-12-16T01:03:08.912Z"
-last_activity: 2026-12-14
-last_activity_desc: "Phase 22 shipped as PR #65"
-state_head: 6f80687694659a50746acf564819cc8f4baf8372
+stopped_at: Completed 23-01-PLAN.md
+last_updated: "2026-12-16T01:12:33.748Z"
+last_activity: 2026-12-15
+last_activity_desc: Phase 23 execution started
+state_head: f4e3214f8e9a8978881239ec1d610e11ec678fac
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 22
-  completed_plans: 18
+  completed_plans: 19
   percent: 75
 ---
 
@@ -39,14 +39,14 @@ phase ends in one automated release.
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** PlayStation games behave as they do on the console, identically on every platform, from a small MIT-licensed C library that any host can embed.
-**Current focus:** Phase 21 — Hosts save, rewind and continue
+**Current focus:** Phase 23 — BK2 and PJM import
 
 ## Current Position
 
-Phase: 23 (BK2 and PJM import) — READY TO EXECUTE
-Plan: Not started
+Phase: 23 (BK2 and PJM import) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
-Last activity: 2026-12-14 -- Phase 22 shipped as PR #65
+Last activity: 2026-12-15 — Phase 23 execution started
 
 Progress: [████████░░] 75%
 
@@ -88,6 +88,7 @@ Progress: [████████░░] 75%
 | Phase 21 P05 | 3min | 2 tasks | 6 files |
 | Phase 21 P06 | 96 | 3 tasks | 4 files |
 | Phase 21 P07 | 8min | 3 tasks | 3 files |
+| Phase 23 P01 | 25min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,7 @@ Decisions are logged in PROJECT.md Key Decisions table. Recent decisions affecti
 - [Phase 21]: Plan 21-07 proved a paused RetroArch REWIND with the gpu_motion guest frame counter at 0x80011004 (sequence 7,21,57,60,60,59,57,56; counter A 57 to counter B 56), leaving only build/frames/rewind-proof.txt with exit 0
 - [Phase 21]: Plan 21-07 keeps REWIND-01 complete on the measured paused-rewind decrease plus the recorded save/load cost and the gating run-ahead check; the claim is not broadened to an unpaused session, a hosted rewind gate or netplay
 - [Phase 21]: docs/libretro.md now tells a player rewind needs at least eight 3,774,446-byte states (about 40 MiB) because the 20 MiB default holds about five, and that run-ahead's ~52 ms save-plus-load cost makes it a low-frame-rate option
+- [Phase 23]: PJM import is a pure pre-instance reader that emits canonical input-script lines and re-parses them, so the shared grammar owns glyph validation and the RX,RY,LX,LY reorder
 
 ### Pending Todos
 
@@ -145,7 +147,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-16T00:11:37.572Z
-Stopped at: Phase 23 context gathered
+Last session: 2026-12-16T01:12:33.654Z
+Stopped at: Completed 23-01-PLAN.md
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
