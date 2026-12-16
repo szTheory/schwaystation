@@ -5,6 +5,10 @@ planted: 2026-12-11
 planted_during: v0.19.0 Steam Deck smoke test
 trigger_when: the next phase that touches display enable, scanout or SPU output
 scope: small
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
+  status: dormant
 ---
 
 # SEED-261211: Frogger boots to a black picture while audio continues

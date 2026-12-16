@@ -6,6 +6,9 @@ resolves_phase: 22
 source: "Owner Steam Deck PBP report and PR #70, 2026-12-15"
 created: 2026-12-15
 theme: disc
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal

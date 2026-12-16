@@ -6,6 +6,9 @@ resolves_phase: null
 source: "Owner Steam Deck report, 2026-12-14"
 created: 2026-12-14
 theme: compatibility
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal
