@@ -1094,7 +1094,9 @@ static schway__import_status bk2_parse_input_log(const uint8_t *text, size_t siz
             return status;
         }
         char glyphs[2][24];
-        char ports[2][64];
+        /* Wide enough for the longest port text GCC can prove: "dualshock:" plus 23 glyphs
+           plus four 20-digit unsigned longs. A shorter buffer trips -Wformat-truncation. */
+        char ports[2][128];
         for (size_t port = 0u; port < 2u; port++) {
             size_t group_index = port + 1u;
             int present = group_index < group_count && groups[group_index].count != 0u;
@@ -1103,6 +1105,7 @@ static schway__import_status bk2_parse_input_log(const uint8_t *text, size_t siz
                 continue;
             }
             bk2_format_glyphs(snapshot.mask[port], glyphs[port], sizeof glyphs[port]);
+            int port_written = 0;
             if (groups[group_index].has_axis) {
                 uint32_t axes[4];
                 for (size_t axis = 0u; axis < 4u; axis++) {
@@ -1111,13 +1114,17 @@ static schway__import_status bk2_parse_input_log(const uint8_t *text, size_t siz
                                                       column_max[port][axis])
                                      : 128u;
                 }
-                (void)snprintf(ports[port], sizeof ports[port],
-                               "dualshock:%s:%lu,%lu,%lu,%lu", glyphs[port],
-                               (unsigned long)axes[0], (unsigned long)axes[1],
-                               (unsigned long)axes[2], (unsigned long)axes[3]);
+                port_written = snprintf(ports[port], sizeof ports[port],
+                                        "dualshock:%s:%lu,%lu,%lu,%lu", glyphs[port],
+                                        (unsigned long)axes[0], (unsigned long)axes[1],
+                                        (unsigned long)axes[2], (unsigned long)axes[3]);
             } else {
-                (void)snprintf(ports[port], sizeof ports[port],
-                               "digital:%s:128,128,128,128", glyphs[port]);
+                port_written = snprintf(ports[port], sizeof ports[port],
+                                        "digital:%s:128,128,128,128", glyphs[port]);
+            }
+            if (port_written < 0 || (size_t)port_written >= sizeof ports[port]) {
+                free(events);
+                return invalid(error, record_number, "BK2 port is too long to translate");
             }
         }
         char record_line[384];
