@@ -4,11 +4,11 @@ milestone: v4.0
 milestone_name: States and movies
 current_phase: 23
 status: completed
-stopped_at: Phase 23 complete — all phases complete
-last_updated: "2026-12-16T02:19:07.242Z"
-last_activity: 2026-12-15
-last_activity_desc: "Phase 23 shipped as PR #74"
-state_head: 732604be1ba27e664a1ea4f4294552ef0b4e8c6f
+stopped_at: Phase 23 released as v0.23.0 — phases 20-22 need re-verification before the v4.0 audit
+last_updated: "2026-12-16T19:41:45.000Z"
+last_activity: 2026-12-16
+last_activity_desc: "Phase 23 shipped as PR #74 and released as v0.23.0"
+state_head: 6f8d62eb9e534cf18fdc375f02c8f90d8c7bcc3c
 progress:
   total_phases: 4
   completed_phases: 4
@@ -21,20 +21,32 @@ progress:
 
 ## Resume here (fresh context)
 
-**Phase 23 is complete and verified; the run stopped before ship.** Four plans landed the runner-side
-importers for BizHawk BK2 and PSXjin PJM movies: `runner/import.c`/`.h` read both formats as pure
-pre-instance translators and emit the shared input schedule, `--import-bk2` and `--import-pjm` run the
-ordinary frame loop, and every refusal exits 9 before frame one with its reason named. The contract is
-published in `docs/runner.md` and `docs/importing-movies.md`. Evidence: `cmake --workflow --preset ci`
-exit 0 (794/794 + 8/8), `runner.import.*` 5/5, verification 16/16 `passed`, code review 0 critical with
-three warnings fixed (`2dde40ed`, `5c0f14e7`, `ade2455b`) and four Info findings open in
-`23-REVIEW-DISPOSITION.md`.
+**Phase 23 is shipped and released.** PR #74 (`09918804`) landed the runner-side importers for BizHawk BK2
+and PSXjin PJM movies: `runner/import.c`/`.h` read both formats as pure pre-instance translators and emit
+the shared input schedule, `--import-bk2` and `--import-pjm` run the ordinary frame loop, and every refusal
+exits 9 before frame one with its reason named. The contract is published in `docs/runner.md` and
+`docs/importing-movies.md`. Verification 16/16 `passed`; code review 0 critical, three warnings fixed
+(`2dde40ed`, `5c0f14e7`, `ade2455b`), four Info findings open in `23-REVIEW-DISPOSITION.md`.
+
+Ship cost four hosted rounds, because the macOS `ci` preset cannot see the GCC or cross-compiled lanes.
+The fixes are in the merge: `1ebb2a5e` (GCC `-Wformat-truncation`), `dc1f5be1` (the import tests split the
+emulator list on `;`), `5954b7dd` (import test timeouts), `cf696f1a` (`size.wasm` band 1,055,000–1,077,000
+around the hosted measurement 1,066,074). PR #76 then raised the ASan lane's job cap to 60 minutes
+(`6f8d62eb`); that lane had cancelled at 38 minutes and blocked the first release attempt.
+
+Release: PR #75 merged as `5eb9c220`; **v0.23.0 is published, immutable and latest** (2026-12-16
+08:36:54Z, 19 attested assets). Follow-up CI on `6f8d62eb` passed on its first attempt — `asan` 21m26s,
+hash equality green, `CI required` green — and the release follow-up is closed. The owner verified the
+published Linux x64 libretro archive against `SHA256SUMS` (core plus `.info`). No Deck smoke was needed for
+this gate; a Ridge Racer CHD playtest stays a separate live run for pacing, audio or controller evidence.
 
 Runtime/model for this step: Claude Code / `@preset/ivs-flash-sticky`.
 
-Next: `/gsd-ship 23`. Phases 20, 21 and 22 still carry **stale** verification reports — covered source
-changed after each verifier ran — so `/gsd-execute-phase 20` (then 21, then 22) must refresh them before
-the v4.0 milestone audit. Do not run the milestone lifecycle until all four are shipped and released.
+Next: phases 20, 21 and 22 still carry **stale** verification reports — covered source changed after each
+verifier ran — so `/gsd-execute-phase 20` (then 21, then 22) must refresh them before the v4.0 milestone
+audit. Do not run the milestone lifecycle until all four are shipped and released. The next CI improvement
+is the timed test breakdown in `be32 (broad)`, recorded as todo 061: the two phase-23 import tests are now
+its first and second longest cases, 39.7 and 25.4 minutes of a 272.4-minute test total.
 
 ## Project Reference
 
@@ -47,8 +59,8 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 Phase: 23
 Plan: 4/4 complete
-Status: Verified — awaiting ship
-Last activity: 2026-12-15 -- Phase 23 shipped as PR #74
+Status: Released — v0.23.0 published, follow-up CI green
+Last activity: 2026-12-16 -- Phase 23 shipped as PR #74 and released as v0.23.0
 
 Progress: [██████████] 100%
 
