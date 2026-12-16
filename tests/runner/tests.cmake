@@ -2670,7 +2670,10 @@ def refused(name, path, fragment):
     result = run(["--exe", exe, "--frames", 1, "--import-bk2", path, "--hash"], expect=9)
     if printed_frame(result):
         raise SystemExit("%s refused after a frame:\n%s" % (name, result.stdout))
-    if fragment.lower() not in result.stderr.lower():
+    # Match the refusal message only: the generated fixture path is part of stderr, and several
+    # fixtures are named after their expected token.
+    message = result.stderr.replace(str(path), "")
+    if fragment.lower() not in message.lower():
         raise SystemExit("%s refusal did not name '%s':\n%s" %
                          (name, fragment, result.stderr))
 
@@ -2894,7 +2897,10 @@ def refused(name, args, fragment):
         raise SystemExit("%s refused after a frame:\n%s" % (name, result.stdout))
     if "out of memory" in result.stderr:
         raise SystemExit("%s failed with an out-of-memory message:\n%s" % (name, result.stderr))
-    if fragment.lower() not in result.stderr.lower():
+    # Match the refusal message only: the generated fixture path is part of stderr, and several
+    # fixtures are named after their expected token.
+    message = result.stderr.replace(str(args[-1]), "")
+    if fragment.lower() not in message.lower():
         raise SystemExit("%s refusal did not name '%s':\n%s" % (name, fragment, result.stderr))
 
 
