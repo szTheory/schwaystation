@@ -125,7 +125,6 @@ command and exit status.
   1. The runner imports a BK2 movie, re-times its inputs against our frame boundaries, and syncs a whole-game reference run.
   2. The runner imports a PJM movie with the same re-timing, refuses a movie that starts from a savestate, and names the reason.
 **Plans:** 4 plans
-
 **Wave 1**
 - [ ] 23-01-PLAN.md — PJM import end-to-end, build wiring and test inventories
 
