@@ -1,6 +1,6 @@
 ---
 title: "Cut be32 (broad) wall time from its timed test breakdown"
-status: pending
+status: completed
 priority: P1
 resolves_phase: 23
 source: "Phase 23 ship, PR #76 run 49736841180 be32-junit-broad artifact and follow-up run 49749958344"
@@ -65,3 +65,10 @@ two cases whose native-lane wall time is 98 s and 161 s, so the multiplier is th
 Bind this to the first phase that changes CI routing or the be32 matrix, together with todo 053 (make the
 critical-path metric robust to this shard's variance) and todo 056 (rebalance the shards). Todo 053 is the
 metric; this one is the workload, and doing both in one run re-pins `workload_sha256` once.
+
+## Result
+
+Closed by the same change. The breakdown this todo carried (741 cases, 272.4 test-minutes, the two import
+cases at 39.7 and 25.4) identified exactly the cases that moved in PR #82, and broad's wall time fell from
+85.5 to 44.3 minutes on run 49919984839. No test was removed; the inventory and the hash-equality check are
+unchanged.

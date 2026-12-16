@@ -128,10 +128,13 @@ Sources: run 49749958344 (main, first attempt, green) and the `be32-junit-broad`
 
 Ranked, cheapest first:
 
-1. **Todo 056 — rebalance the shards.** Move the two import cases and the four `fixtures.playable.*` cases
-   into `media`: that is about 111 of broad's 272.4 test minutes, roughly 34 minutes of wall at its measured
-   parallelism, so the critical path should fall from about 85 to about 57 minutes while media rises to meet
-   it. No extra runner, no lost case. Measure both shards and the critical path on the changed head.
+1. **Done** — todos 056 and 061 landed as PR #82 (`46df392f`). The media selector now matches the two
+   `libretro` cases plus every `runner.import.*` and `fixtures.playable.*` case, and broad excludes exactly
+   that pattern. Measured on run 49919984839: `be32 (broad)` 85.5 → **44.3 min**, `be32 (media)` 23.6 →
+   **52.6 min**, and the whole-run critical path 3209 s, about 33 minutes shorter than the 85-minute pole it
+   replaced. The prediction held in shape and missed in detail: the pole did move to media, but media landed
+   at 52.6 rather than the predicted ~42, because `runner.import.bk2` alone is 39.7 minutes there. That makes
+   media the next target, and splitting the two import cases across shards is the obvious next lever.
 2. **Todo 062 — a compile-only preflight that gates the heavy matrix.** About 4-5 minutes on one Linux GCC
    lane, started alongside `changes` and `openbios`, stops a broken run in minutes instead of letting the
    matrix finish. Trade-off: it adds its own duration to every green run's critical path.
