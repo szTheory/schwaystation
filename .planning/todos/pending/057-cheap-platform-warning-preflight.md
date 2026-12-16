@@ -6,6 +6,9 @@ resolves_phase: 22
 source: "Phase 22 ship, runs 49405040619, 49414314577, 49424692896, 49432618152"
 created: 2026-12-15
 theme: ci
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal

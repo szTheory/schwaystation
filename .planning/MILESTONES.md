@@ -1,5 +1,45 @@
 # Project Milestones: schwaystation
 
+## v4.0 States and movies (Shipped: 2026-12-16)
+
+**Phases completed:** 4 phases, 22 plans, 58 tasks
+
+**Key accomplishments:**
+- Format-22 states now carry a 24-byte header with a distinct behaviour-revision word, and schway_state_visit reproduces the saved buffer except the CRC slot.
+- A no-content instance and the spu_tone fixture both continue a saved state exactly as the uninterrupted run for 30 frames, comparing frame hash, PCM bytes and body bytes with an empty audio ring at every compared frame.
+- A behaviour-revision mismatch now has its own status and API 12, and every state entry point has a validated `_with` twin whose disc override loads without adopting the saved identity.
+- An explicit `SCHWAY_STATE_INCLUDE_CARDS` mode now round-trips both primary memory cards' raw bytes and fresh bits inside a 262,152-byte section, selects itself with a format high bit, and refuses a cross-mode load before any byte applies.
+- The guides now describe the shipped 24-byte format-22 contract, the decision records name the explicit cards mode, the local state producer measured 3,757,758 bytes, and the full local CI is green; the two `quality.json` bound reasons await the hosted run.
+- Every-frame libretro envelope round-trip proven against a reference instance, with the phase's later test names seeded and the stale claim comment removed.
+- The exact `savestate = "true"` / `savestate_features = "deterministic"` claim is published only behind the checker and the three tests it names, documented with its envelope composition and netplay caveat, within the declared 5,500-line repository-check ceiling.
+- Both the library and the libretro module prove that a valid load and a refused load allocate nothing, with test-only counters and a documented contract.
+- The runner writes one ordinary state after a chosen frame and continues from it at the saved frame plus one, reaching the uninterrupted baseline's frame and state hashes while both cards persist in the save directory.
+- RetroArch is proven to run the core one frame ahead with deterministic states on a cheap EXE, and the exact 3,774,446-byte envelope plus its measured save/load cost are documented as the supported claim.
+- RetroArch rewind and run-ahead support is documented at the strength the evidence carries, the paused-screenshot probe failure is recorded as an exact evidence gap, and the CI workload fingerprint now tracks changed-head run 49240420552 on a fully green local phase gate.
+- A bounded local NCI counter-oracle probe proved a paused RetroArch REWIND restores an earlier guest state (frame counter 57 to 56), and the guide now states the eight-state rewind buffer and the ~52 ms run-ahead cost.
+- A pure version-1 movie text module with an exported shared input grammar, strict line-numbered reader, identity check, unit target and exit status 9.
+- The runner records its own frame-exact version-1 movie from the resolved profile, the consumed input prefix, lag markers and a complete hash trailer, written atomically after every way the loop can end.
+- `--replay-movie` validates and identity-checks a recorded movie before any frame, then replays it through the shared input applier to the same frame, audio and state hashes or refuses with a named exit 9.
+- A recorded or replayed session prints one integer-time `movie frames/time/lag` summary, and `--input-display` prints a frame-1 baseline plus one line per real controller, lid or disc change.
+- The runner guide now publishes the version-1 movie as a hand-editable one-way contract, with the three options, the replay refusals, exit status 9 and the display lines documented to match what the runner prints.
+- A SIGTERM-truncated recording and a disc movie with lid and disc swaps both replay to the same frame, audio and state hashes, and the full ci workflow is green over all nine movie cases.
+- A PSXjin PJM movie now drives an ordinary runner run, syncing the first-party playable fixture to the native `--inputs` frame, audio and state hashes and recording a replayable `schway-movie 1` file.
+- A BizHawk BK2 zip now drives an ordinary runner run: its name-mapped Input Log syncs the first-party playable fixture to the native `--inputs` frame, audio and state hashes, records a replayable movie, and refuses every unsupported container or control feature before frame one.
+- Both importers now refuse every savestate-anchored, unsupported, malformed, truncated or oversized movie by name before frame one, and the runner accepts exactly one input source per run.
+- docs/runner.md now publishes the BK2 and PJM import contract — mapping tables, the one analog formula, size limits and every named refusal — the CLI and docs option sets agree, and the full import suite with the movie, input-script and exit-table regressions plus hygiene all pass.
+
+**Verification:** 16/16 requirements satisfied, 4/4 phases `passed`, 16/16 cross-phase edges wired, 6/6 end-to-end flows complete. Milestone audit status `tech_debt`: no blockers.
+
+**Closeout type:** `override_closeout`.
+
+**Known verification overrides:** 11 newly acknowledged, 52 carried forward (see [STATE.md Deferred Items](STATE.md#deferred-items)). The eleven are seven pending todos and four dormant seeds; the audit's recommendation was to complete the milestone and carry the debt in the backlog. Acknowledgment records deferral and does not resolve an item.
+
+**Technical debt carried:** the cards-included state API has no in-tree consumer; the runner copies the 24-byte header bound that `src/state.h` owns with no test tying them; continuation combined with an input source is untested; `docs/runner.md` overstates trailer comparison on a prefix replay; rewind rests on a recorded probe rather than a recurring gate; four Info-level review findings from phase 23 remain open as seeds. CI work continues as todos 053, 056, 057, 059, 061 and 062.
+
+**What's next:** no next milestone is active. `/gsd-new-milestone` defines v4.1's requirements and roadmap.
+
+---
+
 ## v3.0 Prove a game plays (Shipped: 2026-12-10)
 
 **Phases completed:** 3 phases, 73 plans, 73 tasks

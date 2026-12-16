@@ -6,6 +6,9 @@ resolves_phase: 23
 source: "Phase 23 ship, PR #76 run 49736841180 be32-junit-broad artifact and follow-up run 49749958344"
 created: 2026-12-16
 theme: ci
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal

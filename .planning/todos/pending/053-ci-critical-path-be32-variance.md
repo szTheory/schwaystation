@@ -6,6 +6,9 @@ resolves_phase: 21
 source: "Phase 21 ship, run 49331713573"
 created: 2026-12-14
 theme: ci
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal

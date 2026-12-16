@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: States and movies
-current_phase: 23
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 23 released as v0.23.0 — phases 20-22 need re-verification before the v4.0 audit
-last_updated: "2026-12-16T19:41:45.000Z"
+last_updated: "2026-12-16T23:00:06.486Z"
 last_activity: 2026-12-16
-last_activity_desc: "Phase 23 shipped as PR #74 and released as v0.23.0"
-state_head: 6f8d62eb9e534cf18fdc375f02c8f90d8c7bcc3c
+last_activity_desc: Milestone v4.0 completed and archived
+state_head: 31089b19ef1dfb75930636f9a7c2fb2eb91c526a
 progress:
   total_phases: 4
   completed_phases: 4
   total_plans: 22
   completed_plans: 22
   percent: 100
+current_phase: 23
 ---
 
 # Project State
@@ -58,12 +58,10 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 
 ## Current Position
 
-Phase: 23
-Plan: 4/4 complete
-Status: Released — v0.23.0 published, follow-up CI green
-Last activity: 2026-12-16 -- Phase 23 shipped as PR #74 and released as v0.23.0
-
-Progress: [██████████] 100%
+Phase: Milestone v4.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-16 — Milestone v4.0 completed and archived
 
 ## Performance Metrics
 
@@ -167,7 +165,17 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| *(none)* | | | | |
+| todos | 053-ci-critical-path-be32-variance.md | (presence-only) | 2026-12-16 | v4.0 |
+| todos | 055-pal-bios-display-and-intro-audio.md | (presence-only) | 2026-12-16 | v4.0 |
+| todos | 056-rebalance-be32-shards-after-run-serial.md | (presence-only) | 2026-12-16 | v4.0 |
+| todos | 057-cheap-platform-warning-preflight.md | (presence-only) | 2026-12-16 | v4.0 |
+| todos | 059-multitrack-pbp-support.md | (presence-only) | 2026-12-16 | v4.0 |
+| todos | 061-be32-broad-timed-test-breakdown.md | (presence-only) | 2026-12-16 | v4.0 |
+| todos | 062-fail-fast-compile-preflight.md | (presence-only) | 2026-12-16 | v4.0 |
+| seeds | SEED-261211-dec | dormant | 2026-12-16 | v4.0 |
+| seeds | SEED-261211-fro | dormant | 2026-12-16 | v4.0 |
+| seeds | SEED-261211-pbp | dormant | 2026-12-16 | v4.0 |
+| seeds | SEED-261211-rid | dormant | 2026-12-16 | v4.0 |
 
 ## Session Continuity
 
@@ -175,3 +183,7 @@ Last session: 2026-12-16T01:46:01.699Z
 Stopped at: Phase 23 complete — all phases complete
 Resume file: None
 Runtime/model: Claude Code / `@preset/ivs-flash-sticky`. Branch `phase/20-deterministic-save-state-format-and-visitor`; hosted code head 32c623e8 green (run 48944922720).
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

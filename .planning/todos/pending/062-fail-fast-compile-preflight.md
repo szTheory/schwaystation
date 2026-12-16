@@ -6,6 +6,9 @@ resolves_phase: 23
 source: "Phase 23 ship, run 49700558388 nofp job timings and run 49705045874 wasm32 failure"
 created: 2026-12-16
 theme: ci
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal

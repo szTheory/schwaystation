@@ -6,6 +6,9 @@ resolves_phase: 22
 source: "Phase 22 ship, run 49240420552 be32 job logs"
 created: 2026-12-14
 theme: ci
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
 ---
 
 ## Goal

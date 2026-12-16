@@ -5,6 +5,10 @@ planted: 2026-12-11
 planted_during: v0.19.0 Steam Deck smoke test
 trigger_when: the next phase that touches CD-ROM streaming, the sector scheduler, or the budget stop
 scope: medium
+audit_acknowledged:
+  milestone: v4.0
+  at: 2026-12-16
+  status: dormant
 ---
 
 # SEED-261211: Two retail titles stall during disc streaming
