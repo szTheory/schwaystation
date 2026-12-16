@@ -1,6 +1,6 @@
 ---
 title: "Let a planning-only push to main skip the heavy matrix"
-status: pending
+status: completed
 priority: P2
 resolves_phase: 23
 source: "Phase 23 close-out, main run 49889391213 on d986c4de"
@@ -47,9 +47,16 @@ set), so the release lane still takes the full matrix — the route controls ass
 `main-release-metadata-classified-light` to skip and still pass the rollup, and the rejection case moved to
 `main-heavy-skipped-without-proof`.
 
-Still open: the hosted proof. This change is itself a release input, so the merge that carries it takes the
-heavy path. Close this todo once a following `.planning/`-only merge to `main` runs no heavy job, and record
-that run's URL here.
+## Result
+
+Proven on run [49918631608](https://github.com/szTheory/schwaystation/actions/runs/49918631608), the main push
+on `539b20cb`. `changes` classified the diff light; `nofp`, `gpu-reference`, `openbios`, `build`, `be32`,
+`wasm32`, `asan` and `hash-equality` all skipped; `CI required` passed. The run finished in **81 seconds**
+against the **85 minutes and 96.7 job-minutes** measured on `d986c4de` in run 49889391213.
+
+Two consequences worth keeping in mind: the same guarantee now depends on `scripts/classify-changes.sh`
+staying fail-closed for any diff it cannot fully read, and a called release run is still always heavy because
+its classifier fails closed on `CALL_REF`.
 
 ## Binding
 
