@@ -3796,6 +3796,20 @@ set_target_properties(schwaystation-test-movie PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
 schway_warnings(schwaystation-test-movie)
 
+# The PJM importer, tested directly: it links the reader and the shared input grammar with no core
+# instance.
+add_executable(schwaystation-test-import
+  ${CMAKE_CURRENT_LIST_DIR}/test_import.c
+  ${PROJECT_SOURCE_DIR}/runner/import.c
+  ${PROJECT_SOURCE_DIR}/runner/inputs.c)
+target_include_directories(schwaystation-test-import PRIVATE
+  ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/runner)
+target_link_libraries(schwaystation-test-import PRIVATE
+  schwaystation::schwaystation schwaystation_disc_image schwaystation_pbp_miniz)
+set_target_properties(schwaystation-test-import PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/tests)
+schway_warnings(schwaystation-test-import)
+
 # Fault prevented: a movie whose header, body, lag markers or trailer drift from what the reader
 # accepts, or a shared-grammar line that does not parse back to the same snapshot.
 schway_add_test(NAME runner.movie.format
@@ -3881,6 +3895,13 @@ schway_add_test(NAME runner.import.pjm
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-pjm
     -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
+
+# Fault prevented: a PJM header, flag, controller type, button mask, control byte or record size
+# that parses instead of refusing, a record mapped to the wrong frame, or an analog value placed in
+# the wrong struct axis slot.
+schway_add_test(NAME runner.import.unit
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-import>
+  LABELS portable runner TIMEOUT 10)
 
 # The trace record formatter, tested directly: it links the formatter alone, with no instance.
 add_executable(schwaystation-test-trace-format
