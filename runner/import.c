@@ -542,21 +542,46 @@ static schway__import_status bk2_parse_logkey(char *logkey, bk2_group groups[BK2
                     mapped = 1;
                 }
             } else {
+                /* Both documented BizHawk PSX name sets: the older Octoshock names and the current
+                   Nymashock schema, which also spells the face buttons as symbols. Source:
+                   BizHawk PSXSchema.cs and Nymashock.cs at fc90c78, cited in 23-RESEARCH.md. */
                 static const struct {
                     const char *name;
                     uint16_t bit;
                 } port_buttons[] = {
-                    {"Up", 1u << 4},       {"Down", 1u << 6},     {"Left", 1u << 7},
-                    {"Right", 1u << 5},    {"Select", 1u << 0},   {"Start", 1u << 3},
-                    {"Square", 1u << 15},  {"Triangle", 1u << 12}, {"Circle", 1u << 13},
-                    {"Cross", 1u << 14},   {"L1", 1u << 10},      {"R1", 1u << 11},
-                    {"L2", 1u << 8},       {"R2", 1u << 9},
+                    {"Up", 1u << 4},        {"Down", 1u << 6},      {"Left", 1u << 7},
+                    {"Right", 1u << 5},     {"D-Pad Up", 1u << 4},  {"D-Pad Down", 1u << 6},
+                    {"D-Pad Left", 1u << 7}, {"D-Pad Right", 1u << 5},
+                    {"Select", 1u << 0},    {"Start", 1u << 3},
+                    {"Square", 1u << 15},   {"Triangle", 1u << 12}, {"Circle", 1u << 13},
+                    {"Cross", 1u << 14},    {"X", 1u << 14},
+                    {"\xE2\x96\xA1", 1u << 15}, {"\xE2\x96\xB3", 1u << 12},
+                    {"\xE2\x97\x8B", 1u << 13},
+                    {"L1", 1u << 10},       {"R1", 1u << 11},       {"L2", 1u << 8},
+                    {"R2", 1u << 9},        {"L3", 1u << 1},        {"R3", 1u << 2},
+                    {"Left Stick, Button", 1u << 1}, {"Right Stick, Button", 1u << 2},
                 };
-                for (size_t i = 0u; i < sizeof port_buttons / sizeof port_buttons[0]; i++) {
+                static const struct {
+                    const char *name;
+                    int axis;
+                } port_axes[] = {
+                    {"LStick X", 0}, {"LStick Y", 1}, {"RStick X", 2}, {"RStick Y", 3},
+                    {"Left Stick Left / Right", 0}, {"Left Stick Up / Down", 1},
+                    {"Right Stick Left / Right", 2}, {"Right Stick Up / Down", 3},
+                };
+                for (size_t i = 0u; i < sizeof port_axes / sizeof port_axes[0]; i++) {
+                    if (strcmp(name, port_axes[i].name) == 0) {
+                        control.axis = 1;
+                        control.script_axis = port_axes[i].axis;
+                        mapped = 1;
+                        break;
+                    }
+                }
+                for (size_t i = 0u; !mapped && i < sizeof port_buttons / sizeof port_buttons[0];
+                     i++) {
                     if (strcmp(name, port_buttons[i].name) == 0) {
                         control.bit = port_buttons[i].bit;
                         mapped = 1;
-                        break;
                     }
                 }
             }

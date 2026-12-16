@@ -2513,7 +2513,7 @@ if "truncat" not in truncated.stderr.lower():
     # A stored BizState/-prefixed BK2 is the tracer slice: the older BizHawk standard names drive
     # the same 1501-frame schedule as the native --inputs run, then record and replay identically.
     set(import_job [=[
-import pathlib, subprocess, sys, zipfile
+import pathlib, struct, subprocess, sys, zipfile
 
 runner = sys.argv[1]
 emulator = [part for part in sys.argv[2].split("|") if part]
@@ -2532,6 +2532,22 @@ NAME_BITS = {"Up": 1 << 4, "Down": 1 << 6, "Left": 1 << 7, "Right": 1 << 5,
              "Select": 1 << 0, "Start": 1 << 3, "Square": 1 << 15, "Triangle": 1 << 12,
              "Circle": 1 << 13, "Cross": 1 << 14, "L1": 1 << 10, "R1": 1 << 11,
              "L2": 1 << 8, "R2": 1 << 9}
+
+CURRENT_BUTTONS = ["D-Pad Up", "D-Pad Down", "D-Pad Left", "D-Pad Right", "Start", "Select",
+                   "□", "△", "○", "X", "L1", "R1", "L2", "R2",
+                   "Left Stick, Button", "Right Stick, Button", "L3", "R3"]
+CURRENT_AXES = ["Left Stick Left / Right", "Left Stick Up / Down",
+                "Right Stick Left / Right", "Right Stick Up / Down"]
+CURRENT_BITS = {"D-Pad Up": 1 << 4, "D-Pad Down": 1 << 6, "D-Pad Left": 1 << 7,
+                "D-Pad Right": 1 << 5, "Start": 1 << 3, "Select": 1 << 0,
+                "□": 1 << 15, "△": 1 << 12, "○": 1 << 13, "X": 1 << 14,
+                "L1": 1 << 10, "R1": 1 << 11, "L2": 1 << 8, "R2": 1 << 9,
+                "Left Stick, Button": 1 << 1, "Right Stick, Button": 1 << 2,
+                "L3": 1 << 1, "R3": 1 << 2}
+GLYPH_ORDER = [(1 << 4, "U"), (1 << 6, "D"), (1 << 7, "L"), (1 << 5, "R"), (1 << 3, "S"),
+               (1 << 0, "s"), (1 << 12, "T"), (1 << 13, "O"), (1 << 14, "X"),
+               (1 << 15, "Q"), (1 << 10, "1"), (1 << 11, "2"), (1 << 8, "3"),
+               (1 << 9, "4"), (1 << 1, "<"), (1 << 2, ">")]
 
 
 def run(args, expect=0):
@@ -2595,8 +2611,9 @@ def input_log(masks, names):
     return "".join(lines)
 
 
-def write_bk2(path, header, log, extra=(), omit_log=False, include_header=True):
-    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+def write_bk2(path, header, log, extra=(), omit_log=False, include_header=True,
+              method=zipfile.ZIP_STORED):
+    with zipfile.ZipFile(path, "w", compression=method) as archive:
         if include_header:
             archive.writestr("BizState/Header.txt", header)
         if not omit_log:
@@ -2670,6 +2687,170 @@ savestate = out / "savestate.bk2"
 write_bk2(savestate, header_text(), input_log(schedule[:1], OLD_NAMES),
           extra=(("BizState/Core.bin.zst", b"state"),))
 refused("savestate-entry", savestate, "savestate")
+
+# DEFLATE entries and BizState/ paths import to the same schedule as the stored archive.
+deflate = out / "playable-deflate.bk2"
+write_bk2(deflate, header_text(), input_log(schedule, OLD_NAMES),
+          method=zipfile.ZIP_DEFLATED)
+deflate_hashes = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", deflate,
+                         "--hash", "--hash-audio", "--hash-state"])
+if deflate_hashes != native:
+    raise SystemExit("the DEFLATE BK2 diverged: %s vs %s" % (deflate_hashes, native))
+
+
+def current_logkey():
+    names = ["P1 " + name for name in CURRENT_BUTTONS]
+    axes = ["P1 " + name for name in CURRENT_AXES]
+    return ("LogKey:#Reset|Power|Open Tray|Close Tray|Disk Index|#"
+            + "|".join(names + axes) + "|#|\n")
+
+
+def current_input_log(records):
+    lines = ["[Input]\n", current_logkey()]
+    for mask, axes in records:
+        buttons = "".join("X" if mask & CURRENT_BITS[name] else "." for name in CURRENT_BUTTONS)
+        axis_text = ",".join(str(value) for value in axes) + ","
+        lines.append("|....0,|" + buttons + axis_text + "||\n")
+    lines.append("[/Input]\n")
+    return "".join(lines)
+
+
+def glyphs(mask):
+    return "".join(glyph for bit, glyph in GLYPH_ORDER if mask & bit) or "."
+
+
+def current_script(records):
+    lines = []
+    previous = None
+    for index, (mask, axes) in enumerate(records):
+        snapshot = (mask, tuple(axes))
+        if previous == snapshot:
+            continue
+        previous = snapshot
+        lines.append("%d p1=dualshock:%s:%d,%d,%d,%d p2=.\n" %
+                     (index + 1, glyphs(mask), axes[0], axes[1], axes[2], axes[3]))
+    return "".join(lines)
+
+
+def axis_values(frame):
+    if frame >= 1000:
+        return (255, 0, 1, 254)
+    if frame >= 520:
+        return (100, 150, 200, 50)
+    return (128, 128, 128, 128)
+
+
+current_records = [(schedule[index], axis_values(index + 1)) for index in range(1501)]
+current_bk2 = out / "current.bk2"
+write_bk2(current_bk2, header_text(), current_input_log(current_records),
+          method=zipfile.ZIP_DEFLATED)
+current_native = out / "current.inputs"
+current_native.write_text(current_script(current_records))
+current_imported = hashed(["--exe", exe, "--frames", 1501, "--import-bk2", current_bk2,
+                           "--hash", "--hash-audio", "--hash-state"])
+current_reference = hashed(["--exe", exe, "--frames", 1501, "--inputs", current_native,
+                            "--hash", "--hash-audio", "--hash-state"])
+if current_imported != current_reference:
+    raise SystemExit("the current-name dualshock BK2 diverged: %s vs %s" %
+                     (current_imported, current_reference))
+
+
+def state_hash(args):
+    output = run(args).stdout
+    for line in output.splitlines():
+        fields = line.split()
+        if fields[:1] == ["state"] and "sha256" in fields:
+            return fields[-1]
+    raise SystemExit("missing a state digest in:\n" + output)
+
+
+# A three-record neutral, Cross, neutral movie must match the native script at frames 1 and 2,
+# and a one-record shift must change the frame-2 state.
+edge_bk2 = out / "edge.bk2"
+write_bk2(edge_bk2, header_text(), input_log([0, 0x4000, 0], OLD_NAMES))
+edge_script = out / "edge.inputs"
+edge_script.write_text("1 p1=digital:.:128,128,128,128 p2=.\n"
+                       "2 p1=digital:X:128,128,128,128 p2=.\n")
+for frames in (1, 2):
+    native_state = state_hash(["--exe", exe, "--frames", frames, "--inputs", edge_script,
+                               "--hash-state"])
+    imported_state = state_hash(["--exe", exe, "--frames", frames, "--import-bk2", edge_bk2,
+                                 "--hash-state"])
+    if native_state != imported_state:
+        raise SystemExit("the BK2 first-edge state diverged at frame %d: %s vs %s" %
+                         (frames, native_state, imported_state))
+shifted_bk2 = out / "shifted.bk2"
+write_bk2(shifted_bk2, header_text(), input_log([0, 0, 0x4000], OLD_NAMES))
+native_frame2 = state_hash(["--exe", exe, "--frames", 2, "--inputs", edge_script, "--hash-state"])
+shifted_frame2 = state_hash(["--exe", exe, "--frames", 2, "--import-bk2", shifted_bk2,
+                             "--hash-state"])
+if shifted_frame2 == native_frame2:
+    raise SystemExit("a one-record BK2 shift still matched the frame-2 state")
+
+# Named refusals for hostile or unsupported zip metadata. Each patch edits one central-directory
+# field of an otherwise valid archive.
+small = out / "small.bk2"
+write_bk2(small, header_text(), input_log([0], OLD_NAMES))
+
+
+def zip_layout(data):
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd < 0:
+        raise SystemExit("generated BK2 has no end of central directory")
+    count = struct.unpack_from("<H", data, eocd + 10)[0]
+    at = struct.unpack_from("<I", data, eocd + 16)[0]
+    entries = {}
+    for _ in range(count):
+        name_len = struct.unpack_from("<H", data, at + 28)[0]
+        extra_len = struct.unpack_from("<H", data, at + 30)[0]
+        comment_len = struct.unpack_from("<H", data, at + 32)[0]
+        name = data[at + 46:at + 46 + name_len].decode("utf-8")
+        entries[name] = at
+        at += 46 + name_len + extra_len + comment_len
+    return eocd, entries
+
+
+def patched(source, target, mutate):
+    data = bytearray(pathlib.Path(source).read_bytes())
+    eocd, entries = zip_layout(data)
+    mutate(data, eocd, entries)
+    pathlib.Path(target).write_bytes(data)
+
+
+def zip64(data, eocd, entries):
+    struct.pack_into("<H", data, eocd + 10, 0xFFFF)
+
+
+def encrypted(data, eocd, entries):
+    at = entries["BizState/Input Log.txt"]
+    struct.pack_into("<H", data, at + 8, struct.unpack_from("<H", data, at + 8)[0] | 1)
+
+
+def method12(data, eocd, entries):
+    struct.pack_into("<H", data, entries["BizState/Input Log.txt"] + 10, 12)
+
+
+def oversized_log(data, eocd, entries):
+    struct.pack_into("<I", data, entries["BizState/Input Log.txt"] + 24, 0x05000000)
+
+
+def oversized_header(data, eocd, entries):
+    struct.pack_into("<I", data, entries["BizState/Header.txt"] + 24, 0x00020000)
+
+
+for name, mutation, fragment in (("zip64", zip64, "ZIP64"),
+                                 ("encrypted", encrypted, "encrypt"),
+                                 ("method", method12, "method"),
+                                 ("oversized-log", oversized_log, "MiB"),
+                                 ("oversized-header", oversized_header, "64 KiB")):
+    target = out / (name + ".bk2")
+    patched(small, target, mutation)
+    refused(name, target, fragment)
+
+reset_log = "[Input]\n" + logkey(OLD_NAMES) + "|X.|" + "." * len(OLD_NAMES) + "||\n[/Input]\n"
+reset_bk2 = out / "reset.bk2"
+write_bk2(reset_bk2, header_text(), reset_log)
+refused("active-reset", reset_bk2, "Reset")
 ]=])
     execute_process(COMMAND "${PYTHON3}" -c "${import_job}"
         "${RUN}" "${EMULATOR}" "${OUT}" "${FIXTURES}/playable.exe" "${INPUTS}"
