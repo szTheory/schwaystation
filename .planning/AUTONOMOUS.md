@@ -185,6 +185,20 @@ git diff -U0 origin/main...HEAD -- '*.c' '*.h' | \
 The first two greps would have caught three of the four compiler rounds in minutes. The third flags an
 array-bounded parameter, which is what GCC 15 rejected; it is a review flag, not a proof.
 
+**A timeout comes from a measured duration, never from an observed timeout.** Phase 23 raised
+`runner.import.bk2` to 420 s because it had *timed out* at 240 s; the actual measurement was 404.79 s on
+macos-x64, so the new cap carried 15 seconds of headroom and failed on the next slow host pool (run
+49931325370). Measure the case on the slowest lane it runs on, then set roughly 1.5x that figure. Remember
+that a per-test timeout is multiplied by the lane's `SCHWAYSTATION_TIMEOUT_SCALE` (8 on be32, 5 on wasm32,
+3 on asan), so raising a base also raises that lane's job budget — check the lane's `timeout-minutes` in the
+same change.
+
+**The macOS `ci` preset is Clang-only, so a green local run proves nothing about the GCC or cross-compiled
+lanes.** Before the first push of a phase branch, compile the changed translation units with `gcc:15` in
+Docker under the workflow's own warning set, and run the affected CMake test scripts with
+`-DEMULATOR="<wrapper>|-L|/tmp"` (a wrapper that consumes `-L <dir>` then execs) to exercise the exact argv
+shape the cross-compiled lanes use.
+
 **For anything touching cache or attempt semantics there is no local proof.** Either remove the dependency or
 prove it with a real retry. Never with `act --list`.
 
