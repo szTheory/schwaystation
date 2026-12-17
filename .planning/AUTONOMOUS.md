@@ -205,6 +205,11 @@ shape the cross-compiled lanes use.
 **For anything touching cache or attempt semantics there is no local proof.** Either remove the dependency or
 prove it with a real retry. Never with `act --list`.
 
+**Do not stack two heavy pull requests.** Measured on run 49952762922, which overlapped run 49946696744: every
+earlier run started each job within 90 seconds, and this one had `build (macos-x64)` waiting 8.2 minutes and
+`macos-arm64` 6.9 before a runner was free. The macOS pool is the constraint, so a second matrix opened while
+one is in flight pays several minutes on its own critical path and slows both. Land one, then open the next.
+
 **Queue time is now a real part of the critical path and is not visible in the job timings.** The runners are
 GitHub-hosted (`total_count: 0` self-hosted), and one run sat queued for more than fifteen minutes before starting.
 When reviewing wall clock, measure queued-to-started as well as started-to-finished, or the workflow itself will

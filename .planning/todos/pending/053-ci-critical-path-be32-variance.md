@@ -45,3 +45,27 @@ repository's code, sets its duration.
 The script is part of the workload projection, so changing it invalidates `workload_sha256` and needs one hosted
 run to re-pin. Bind this to the first phase that changes CI routing or the timing producer; do not change it as
 bookkeeping during an unrelated ship.
+
+## Measured since, 2026-12-16
+
+After the be32 rebalance (PR #82) and the timeout headroom (PR #87), the shard has two samples at two
+fingerprints:
+
+| Run | `be32 (broad)` | `be32 (media)` | Critical path | Fingerprint |
+|---|---|---|---|---|
+| 49919984839 | 44.3 min | 52.6 min | 3209 s | `2e258a84…` |
+| 49946696744 | 64.7 min | 71.4 min | 4313 s | `80a84fb8…` |
+
+Both passed; the 1.4x swing between them is the same host variance as before, now spread across two shards
+instead of concentrated in one.
+
+**The fingerprint moved between those two runs because PR #87 changed two test timeouts.** That is the sharper
+problem this todo should also solve: *any* change to the workload projection invalidates `workload_sha256`, and
+refreshing it needs a `quality.json` change, which is a root file, which the classifier marks heavy, which costs
+a full matrix. So a one-line timeout tweak buys two matrices — one to measure, one to record the measurement.
+That is exactly the shape todo 060 fixed for the quality bounds.
+
+**The stored fingerprint on `main` is therefore stale right now** (`2e258a84…` recorded, `80a84fb8…` measured),
+so the next run reports "comparison deferred" and the gate silently stops comparing. Refresh it from the run
+that carries the fix, and consider whether the fingerprint belongs in the projection at all: if it only guards
+against comparing unlike workloads, it could be derived at compare time rather than stored.
