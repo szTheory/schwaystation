@@ -205,6 +205,25 @@ shape the cross-compiled lanes use.
 **For anything touching cache or attempt semantics there is no local proof.** Either remove the dependency or
 prove it with a real retry. Never with `act --list`.
 
+**Spend CI minutes on the highest-value tests. This is a standing instruction, not a one-off review.** Rank
+cases by measured duration and ask of the slowest ones what fault each prevents and whether that fault can
+occur in the lane it runs in. The measured curve is steep: in `be32 (broad)`'s JUnit artifact (run 49736841180),
+15 of 741 cases were 183.1 of 272.4 test-minutes — 2 percent of the cases, 67 percent of the time — and the
+top five were 109.2 minutes. For every case near the top, choose one:
+
+- **split** it, so its independent assertions run concurrently (todo 068 is the worked example: five sequential
+  1501-frame runs, four of them independent);
+- **tier** it — a case that proves platform portability does not need all six build legs, and one that proves a
+  rare fault belongs in Nightly;
+- **convert** it: once an exploratory check has produced its finding, replace it with a targeted assertion that
+  costs seconds. This is why the fuzz and vector corpora live in Nightly, and why a one-off probe is recorded as
+  a command and an exit status rather than kept as a per-push case;
+- **delete** it, when nothing it catches is reachable any more.
+
+Exploratory work — fuzzing, property sweeps, generated-input sweeps — runs periodically or locally, never in the
+per-push path, and its findings become targeted specs. Batching small changes into one pull request is the same
+principle applied to PRs: each one pays a full matrix whatever its size.
+
 **Do not stack two heavy pull requests.** Measured on run 49952762922, which overlapped run 49946696744: every
 earlier run started each job within 90 seconds, and this one had `build (macos-x64)` waiting 8.2 minutes and
 `macos-arm64` 6.9 before a runner was free. The macOS pool is the constraint, so a second matrix opened while
