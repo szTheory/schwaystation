@@ -34,8 +34,8 @@ schway_add_test(NAME ci.triage
   LABELS policy TIMEOUT 30)
 
 # Fault prevented: repeated lesson IDs or prose hiding distinct findings in the ledger.
-# The ledger lives in the private planning repository, so a clean clone and CI do not have it; the check runs
-# in full wherever .planning/ is present, which is the local full gate.
+# The ledger lives in the private planning repository, so a clean clone and CI do not have it. The test registers
+# only where it exists; the CI inventories allow it absent, and the local full gate runs it.
 if(EXISTS ${PROJECT_SOURCE_DIR}/.planning/LESSONS.md)
   schway_add_test(NAME policy.lessons_unique
     COMMAND ${CMAKE_COMMAND} -DLEDGER=${PROJECT_SOURCE_DIR}/.planning/LESSONS.md
