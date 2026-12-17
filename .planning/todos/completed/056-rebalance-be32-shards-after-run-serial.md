@@ -1,6 +1,6 @@
 ---
 title: "Rebalance the be32 shards once the media lane stops serializing"
-status: pending
+status: completed
 priority: P2
 resolves_phase: 22
 source: "Phase 22 ship, run 49240420552 be32 job logs"
@@ -83,3 +83,18 @@ both shard wall times and the critical path from it.
 
 Bind this to the phase that first changes the BE32 shard topology, immediately after todo 054 lands, so the
 before/after measurement is one hosted run rather than a separate ship.
+
+## Result
+
+Landed as PR #82 (`46df392f`). Measured on run 49919984839, the first changed-head run under the new split:
+
+| Shard | Before (49749958344) | After (49919984839) |
+|---|---|---|
+| `be32 (broad)` | 85.5 min | 44.3 min |
+| `be32 (media)` | 23.6 min | 52.6 min |
+| Whole-run critical path | ~5100 s | 3209 s |
+
+The pole moved from broad to media, as predicted; the magnitude missed, because `runner.import.bk2` alone is
+39.7 minutes and now sits entirely in media. Media is the next target: splitting the two import cases across
+the shards is the obvious lever. The 2100-5200 s bounds are unchanged — one sample at a new fingerprint is not
+evidence for tightening, and todo 053 owns that.
