@@ -32,6 +32,8 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
    - `prepare`: exactly the 18 zips, every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
    - `upload`, then `actions/attest` over `SHA256SUMS`;
    - `attested`: each zip's attestation verifies from `refs/heads/main`, and a copy with one byte flipped does not;
+   - the release body must also carry the compatibility block from `docs/release-notes.md`, so a pinned embedder
+     can read a release and learn whether the API, ABI, behaviour revision, video format or audio timing moved;
    - publish the draft as the latest release, by ID;
    - `verify`: `attested` again, `gh release verify`, 19 non-empty assets, and every zip downloaded from the
      release's `releases/download/<tag>/` URL matches `SHA256SUMS` and verifies as signed by `release.yml` from
@@ -140,7 +142,26 @@ Every phase ends in a release, and the release pull request is never held. Befor
 - no pull request labelled `autorelease: pending` is open (`gh pr list --label 'autorelease: pending'` prints
   nothing), so no release is stuck behind a red check;
 - the latest release is the expected version with 19 assets:
-  `gh release view --json tagName,assets --jq '.tagName, (.assets | length)'`.
+  `gh release view --json tagName,assets --jq '.tagName, (.assets | length)'`;
+- `docs/release-notes.md` states the current compatibility position, and was updated in the pull request that
+  moved any of its five lines. A release that carries the block but not the change is worse than one that
+  carries neither, because it reads as a guarantee.
+
+## Compatibility for embedders
+
+A third party can pin a release and build against it. What they may rely on:
+
+- **API** — `SCHWAY_API_VERSION` in `include/schwaystation.h` is append-only: a version adds names or size-tagged
+  fields, so a program built against an earlier header runs unchanged.
+- **ABI** — every boundary struct starts with a `uint32_t size`; a caller passes its own size and the library
+  reads or writes `min(caller, library)`.
+- **Behaviour revision** — a state is accepted only on an exact match, so a revision that moves invalidates
+  saved states and recorded movies. This is the line an embedder must read before upgrading.
+- **Video and audio** — the pixel layout and the sample timing are fixed by `docs/embedding.md` and stated in
+  every release's compatibility block.
+
+Every release body carries the block defined in `docs/release-notes.md`. Asset names carry no version, so pin
+the tag URL and `SHA256SUMS` (or the attestation), never `releases/latest`.
 
 ## Withdrawing a release
 
