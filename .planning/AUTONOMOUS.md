@@ -57,6 +57,12 @@ job only when the changed files cannot affect it, trim matrix legs only when req
 and tune timeouts from measured runs. Never trade away check quality, required cases or coverage. Apply a safe
 fix within the current step; record larger work as one todo tied to the phase that first needs it (rule 7).
 
+**Before any release, update `docs/release-notes.md`.** A third party may pin a release and build against it, so
+every release body must state whether the API, ABI, behaviour revision, video format or audio timing moved.
+Change the file in the same pull request as the change it describes, and put its block in the release body.
+Automating that append is todo 070: the first attempt broke the rehearsal in `verify`, so it is not something to
+re-attempt blind.
+
 ### Measured CI profile, 2026-12-14
 
 Re-measure before acting; these are the numbers the current bounds were set from. Sources: runs 49240420552,
