@@ -34,10 +34,16 @@ schway_add_test(NAME ci.triage
   LABELS policy TIMEOUT 30)
 
 # Fault prevented: repeated lesson IDs or prose hiding distinct findings in the ledger.
-schway_add_test(NAME policy.lessons_unique
-  COMMAND ${CMAKE_COMMAND} -DLEDGER=${PROJECT_SOURCE_DIR}/.planning/LESSONS.md
-    -P ${policy_scripts}/lessons_unique.cmake
-  LABELS policy TIMEOUT 10)
+# The ledger lives in the private planning repository, so a clean clone and CI do not have it. The test registers
+# only where it exists; the CI inventories allow it absent, and the local full gate runs it.
+if(EXISTS ${PROJECT_SOURCE_DIR}/.planning/LESSONS.md)
+  schway_add_test(NAME policy.lessons_unique
+    COMMAND ${CMAKE_COMMAND} -DLEDGER=${PROJECT_SOURCE_DIR}/.planning/LESSONS.md
+      -P ${policy_scripts}/lessons_unique.cmake
+    LABELS policy TIMEOUT 10)
+else()
+  list(APPEND SCHWAYSTATION_OPTIONAL_UNREGISTERED_TESTS policy.lessons_unique)
+endif()
 schway_add_test(NAME policy.lessons_unique.self_test
   COMMAND ${CMAKE_COMMAND} -DSELF_TEST=${PROJECT_BINARY_DIR}/policy/lessons
     -P ${policy_scripts}/lessons_unique.cmake

@@ -43,9 +43,7 @@
 compile_commands.json
 
 # GSD and agent state that is local to one machine
-/.planning/state.json
-/.planning/milestone.lock
-/.planning/research/.cache/
+/.planning/
 /.gsd/
 /.claude/worktrees/
 /.claude/settings.local.json
