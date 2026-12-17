@@ -205,6 +205,12 @@ shape the cross-compiled lanes use.
 **For anything touching cache or attempt semantics there is no local proof.** Either remove the dependency or
 prove it with a real retry. Never with `act --list`.
 
+**Cheap signal before expensive work.** A red check discovered by one job in 70 seconds is a fix; the same red
+check discovered by 23 jobs after twenty minutes is an hour of runner time and a stalled loop. Every cheap
+static check — `changes`, `title`, `hygiene`, and a compile-only preflight — must complete before any expensive
+lane starts, even though serialising them adds about 70 seconds to a green run. Measure the graph, not the
+intent: today `hygiene` and `title` gate nothing, so a repo-check failure still runs the whole matrix.
+
 **Spend CI minutes on the highest-value tests. This is a standing instruction, not a one-off review.** Rank
 cases by measured duration and ask of the slowest ones what fault each prevents and whether that fault can
 occur in the lane it runs in. The measured curve is steep: in `be32 (broad)`'s JUnit artifact (run 49736841180),

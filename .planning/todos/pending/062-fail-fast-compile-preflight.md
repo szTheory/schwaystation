@@ -41,3 +41,24 @@ cheap part first and gates the rest.
 
 Bind to the same run as todos 053 and 056 — all three change the routing projection, so one hosted run
 re-pins `workload_sha256` for all of them. Do not land this alone during an unrelated ship.
+
+## Widened, 2026-12-17: cheap signal must gate expensive work
+
+The current graph starts the expensive lanes after `changes` (7 s) and `openbios` (38 s). **Nothing depends on
+`hygiene` (70 s) or `title` (5 s)**, so a repo-check failure still lets the whole matrix run to completion.
+
+| Job | Cost | Gates today | Should gate |
+|---|---|---|---|
+| `changes` | 7 s | everything | everything |
+| `openbios` | 38 s | build, asan, be32, wasm32 | same |
+| `title` | 5 s | nothing | the matrix |
+| `hygiene` | 70 s | nothing | the matrix |
+| compile-only preflight | ~4–5 min | nothing yet | the matrix |
+
+The rule this todo should enforce: **every cheap static check completes before any expensive lane starts**, and a
+compile-only preflight sits between them. Serialising the cheap tier costs about 70 seconds on a green run and
+can save an hour on a red one — the failure that costs most is the one discovered by 23 jobs at once.
+
+Watch the coupling: `hash-equality`'s `needs: [changes, build, be32, wasm32]` is asserted verbatim by
+`tests/cmake/workflows.cmake:80`, so any change to that list needs the control updated in the same commit, and
+`ci-required`'s dependency set must keep matching its rollup.
