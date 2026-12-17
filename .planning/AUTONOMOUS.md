@@ -57,6 +57,12 @@ job only when the changed files cannot affect it, trim matrix legs only when req
 and tune timeouts from measured runs. Never trade away check quality, required cases or coverage. Apply a safe
 fix within the current step; record larger work as one todo tied to the phase that first needs it (rule 7).
 
+**Before any release, update `docs/release-notes.md`.** A third party may pin a release and build against it, so
+every release body must state whether the API, ABI, behaviour revision, video format or audio timing moved.
+`scripts/publish.sh` refuses to publish when a line is missing, so a stale file blocks the release rather than
+shipping a body that answers none of the questions. Change the file in the same pull request as the change it
+describes.
+
 ### Measured CI profile, 2026-12-14
 
 Re-measure before acting; these are the numbers the current bounds were set from. Sources: runs 49240420552,

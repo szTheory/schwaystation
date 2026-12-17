@@ -763,6 +763,13 @@ an unknown one included, and never `NULL`.
 built with), `abi`, `behaviour_revision` (raised when the same inputs give different frames, audio or states) and
 `state_format`.
 
+**Before upgrading a pinned build, read the release's compatibility block.** Every release body carries one,
+generated from `docs/release-notes.md`, stating whether the API, ABI, behaviour revision, video format and audio
+timing changed. The behaviour revision is the one that matters most: a state or a recorded movie is accepted only
+on an exact match, so a revision that moved invalidates both. `docs/maintaining.md` § "Compatibility for
+embedders" states what a pinned consumer may rely on; asset names carry no version, so pin the tag URL and
+`SHA256SUMS` rather than `releases/latest`.
+
 `SCHWAY_API_VERSION` is 12. A version only appends names or size-tagged fields, so a program built against an earlier header runs unchanged.
 Version 3 added `SCHWAY_FAULT_DMA`; version 4 added read-only `schway_span` memory views, card loading and card
 generation queries, plus copied BIOS loading and SHA-256 reporting. Version 5 added the host-supplied disc and TOC
