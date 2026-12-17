@@ -1,8 +1,9 @@
 # Release-notes compatibility block
 
-Every release body carries the block below. `scripts/publish.sh` appends it to the draft before the release is
-published, and refuses to publish when a line is missing, so an embedder can read one release and learn whether
-anything they depend on moved.
+Every release body must carry the block below, so an embedder can read one release and learn whether anything
+they depend on moved. The block is maintained here; automation that appends it to the published body is recorded
+as a todo rather than guessed at (see `.planning/todos/pending/`), because the first attempt broke the release
+rehearsal and the release path is the wrong place to experiment.
 
 **Update this file in the same pull request as any change to one of the five lines.** If nothing moved, leave
 the line saying `unchanged` and carry the same version forward — that sentence is the answer a pinned consumer
@@ -35,6 +36,5 @@ is looking for, and it is worth stating every release rather than leaving it out
 
 ## Where it appears
 
-`docs/maintaining.md` § "How a release happens" carries the step that enforces this, and the release body is the
-only place a consumer sees it: `CHANGELOG.md` is generated from commit subjects and cannot carry prose that no
-commit wrote.
+`docs/maintaining.md` § "How a release happens" carries the step. The release body is the only place a consumer
+sees it: `CHANGELOG.md` is generated from commit subjects and cannot carry prose that no commit wrote.

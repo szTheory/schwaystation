@@ -32,9 +32,8 @@ Nobody tags or uploads by hand. `.github/workflows/release.yml` runs on every pu
    - `prepare`: exactly the 18 zips, every build leg's recorded commit equal to the release commit, `SHA256SUMS`;
    - `upload`, then `actions/attest` over `SHA256SUMS`;
    - `attested`: each zip's attestation verifies from `refs/heads/main`, and a copy with one byte flipped does not;
-   - `upload` also appends the compatibility block from `docs/release-notes.md` to the draft body, and refuses
-     to publish when one of its five lines is missing, so a pinned embedder can read a release and learn
-     whether the API, ABI, behaviour revision, video format or audio timing moved;
+   - the release body must also carry the compatibility block from `docs/release-notes.md`, so a pinned embedder
+     can read a release and learn whether the API, ABI, behaviour revision, video format or audio timing moved;
    - publish the draft as the latest release, by ID;
    - `verify`: `attested` again, `gh release verify`, 19 non-empty assets, and every zip downloaded from the
      release's `releases/download/<tag>/` URL matches `SHA256SUMS` and verifies as signed by `release.yml` from

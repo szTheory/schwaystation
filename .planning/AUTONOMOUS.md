@@ -59,9 +59,9 @@ fix within the current step; record larger work as one todo tied to the phase th
 
 **Before any release, update `docs/release-notes.md`.** A third party may pin a release and build against it, so
 every release body must state whether the API, ABI, behaviour revision, video format or audio timing moved.
-`scripts/publish.sh` refuses to publish when a line is missing, so a stale file blocks the release rather than
-shipping a body that answers none of the questions. Change the file in the same pull request as the change it
-describes.
+Change the file in the same pull request as the change it describes, and put its block in the release body.
+Automating that append is todo 070: the first attempt broke the rehearsal in `verify`, so it is not something to
+re-attempt blind.
 
 ### Measured CI profile, 2026-12-14
 

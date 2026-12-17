@@ -626,59 +626,6 @@ schway_add_test(NAME policy.publish_set.self_test
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
 
-# Fault prevented: a release published with no compatibility block, so a pinned embedder cannot learn that an
-# API, ABI, behaviour revision, video or audio detail moved. upload must append the block from
-# docs/release-notes.md to the draft before publishing, and must refuse when a line is missing rather than
-# publish a body that answers none of the questions.
-set(hygiene_notes ${PROJECT_BINARY_DIR}/hygiene/publish-notes)
-file(REMOVE_RECURSE ${hygiene_notes})
-file(MAKE_DIRECTORY ${hygiene_notes}/bin ${hygiene_notes}/dist ${hygiene_notes}/full/docs ${hygiene_notes}/short/docs)
-foreach(c runner library libretro)
-  foreach(o linux macos windows)
-    foreach(a x64 arm64)
-      file(WRITE ${hygiene_notes}/dist/schwaystation-${c}-${o}-${a}.zip "${c}-${o}-${a}\n")
-    endforeach()
-  endforeach()
-endforeach()
-file(WRITE ${hygiene_notes}/dist/SHA256SUMS "fixture\n")
-file(WRITE ${hygiene_notes}/full/docs/release-notes.md
-  "### Compatibility\n- **API:** 12 — unchanged.\n- **ABI:** 1 — unchanged.\n- **Behaviour revision:** 21 — unchanged.\n- **Video format:** unchanged.\n- **Audio timing:** unchanged.\n")
-file(WRITE ${hygiene_notes}/short/docs/release-notes.md
-  "### Compatibility\n- **API:** 12 — unchanged.\n- **ABI:** 1 — unchanged.\n")
-file(WRITE ${hygiene_notes}/bin/gh [=[
-#!/bin/sh
-echo "gh $*" >> "$STUB_LOG"
-case "$*" in
-  *tag_name*) echo fixture-release ;;
-  *PATCH*) echo patched >> "$STUB_LOG" ;;
-esac
-]=])
-file(CHMOD ${hygiene_notes}/bin/gh
-  FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-set(hygiene_notes_ok [=[
-export STUB_LOG=$2/gh.log PATH="$2/bin:$PATH" GITHUB_REPOSITORY=fixture/fixture
-cd "$1" || exit 1
-: > "$STUB_LOG"
-sh "$3" upload fixture-release 7 "$2/dist" > /dev/null || exit 1
-grep -q patched "$STUB_LOG" || exit 1
-echo "policy.publish_notes: the compatibility block was appended before publish"
-]=])
-schway_add_test(NAME policy.publish_notes
-  COMMAND ${SCHWAYSTATION_SH} -c "${hygiene_notes_ok}" sh ${hygiene_notes}/full
-    ${hygiene_notes} ${CMAKE_SOURCE_DIR}/scripts/publish.sh
-  LABELS hygiene policy TIMEOUT 30)
-set(hygiene_notes_cmd ${CMAKE_COMMAND} -E env
-  "STUB_LOG=${hygiene_notes}/gh.log" "PATH=${hygiene_notes}/bin:$ENV{PATH}"
-  GITHUB_REPOSITORY=fixture/fixture ${SCHWAYSTATION_SH} -c
-  "cd \"$1\" || exit 1\nsh \"$2\" upload fixture-release 7 \"$3/dist\""
-  sh ${hygiene_notes}/short ${CMAKE_SOURCE_DIR}/scripts/publish.sh ${hygiene_notes})
-string(REPLACE ";" "$<SEMICOLON>" hygiene_notes_cmd "${hygiene_notes_cmd}")
-schway_add_test(NAME policy.publish_notes.self_test
-  COMMAND ${CMAKE_COMMAND} "-DCMD=${hygiene_notes_cmd}" -DCODE=1
-    "-DREGEX=publish: docs/release-notes.md has no Behaviour revision line"
-    -P ${hygiene_scripts}/expect_fail.cmake
-  LABELS hygiene policy TIMEOUT 30)
-
 # Fault prevented: a release that verifies against a pull request's
 # attestation. verify on a release tag with a pull request's ref must refuse
 # before any network call.

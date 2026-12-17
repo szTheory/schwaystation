@@ -52,7 +52,6 @@ prepare() {
 upload() {
   found=$(gh api "repos/$REPO/releases/$2" --jq .tag_name)
   [ "$found" = "$1" ] || fail "release $2 is $found, not $1"
-  block=$(cat docs/release-notes.md) && for h in API ABI "Behaviour revision" "Video format" "Audio timing"; do printf '%s\n' "$block" | grep -q "^- \*\*$h:\*\*" || fail "docs/release-notes.md has no $h line"; done && body=$(gh api "repos/$REPO/releases/$2" --jq .body) && case "$body" in *"### Compatibility"*) ;; *) gh api -X PATCH "repos/$REPO/releases/$2" -f body="$(printf '%s\n\n%s' "$body" "$(printf '%s\n' "$block" | sed -n '/^### Compatibility$/,$p')")" > /dev/null || fail "cannot add the compatibility block to release $2" ;; esac
   old=$(gh api "repos/$REPO/releases/$2/assets?per_page=100" --jq '.[] | "\(.id) \(.name)"')
   for n in $(names) SHA256SUMS; do
     for id in $(printf '%s\n' "$old" | awk -v n="$n" '$2 == n { print $1 }'); do
