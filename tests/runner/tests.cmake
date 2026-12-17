@@ -4633,30 +4633,31 @@ schway_add_test(NAME runner.movie.disc_prefix
 # Fault prevented: a PJM translation that maps a source record to the wrong frame, reorders the
 # axes, or stops an imported run from recording and replaying the same frame, audio and state
 # hashes, or accepts a second input source beside the import.
-# The case runs the 1501-frame schedule four times (native, imported, record, replay), so the
-# allowance covers the ASan lane's three-times scale under its parallel test load and the slower
-# Intel macOS runner; the ASan lane timed this out at its former 540 s allowance.
+# The case runs the 1501-frame schedule four times (native, imported, record, replay). Measured
+# 230.68 s on macos-x64 and 1544.45 s on the be32 media shard (runs 49919984839), so 420 s is 1.8x
+# the native figure and 2.2x the be32 worst case after the lane's eight-times scale.
 schway_add_test(NAME runner.import.pjm
   COMMAND ${runner_check} -DCASE=import_pjm
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
     -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-pjm
     -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
-  LABELS portable runner TIMEOUT 300)
+  LABELS portable runner TIMEOUT 420)
 
 # Fault prevented: a BK2 Input Log mapped to the wrong frame, a LogKey name mapped by column
 # position instead of by name, a savestate-anchored zip accepted, or an imported run that cannot
 # record and replay the same frame, audio and state hashes.
-# The case is the heaviest in the suite: the ASan lane timed it out at its former 720 s allowance
-# (three times 240) and the Intel macOS runner at 240 s, so the base allowance carries headroom
-# for both without exceeding the ASan job's own budget.
+# The heaviest case in the suite. Measured 404.79 s on macos-x64 and 2319.95 s on the be32 media
+# shard (run 49919984839); the previous 420 s base left 15 s of headroom on macos-x64 and the lane
+# timed out there and on be32 (run 49931325370) when the host pool ran 1.65x slower. 600 s is 1.48x
+# the native figure and 4800 s after the lane's eight-times scale is 1.25x the be32 worst case.
 schway_add_test(NAME runner.import.bk2
   COMMAND ${runner_check} -DCASE=import_bk2
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
     -DINPUTS=${PROJECT_SOURCE_DIR}/tests/fixtures/playable.inputs
     -DOUT=${PROJECT_BINARY_DIR}/tests/runner-import-bk2
     -DPYTHON3=${Python3_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_FILE}
-  LABELS portable runner TIMEOUT 420)
+  LABELS portable runner TIMEOUT 600)
 
 # Fault prevented: a savestate-anchored, unsupported, malformed, truncated or oversized PJM or BK2
 # that imports instead of refusing by name, or a refusal that runs a frame or reports out of memory.
