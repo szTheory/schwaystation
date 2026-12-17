@@ -48,3 +48,13 @@ keeps every lane.
 The critical path is the feedback loop; Actions cost is not, and this milestone's measured wins (routing fix,
 be32 rebalance) were both wall-clock wins. Revisit when a phase's work is genuinely cost-bound, or when a
 docs-plus-tests change paying for the WASM lane becomes annoying enough to matter.
+
+## Measured addition, 2026-12-17
+
+The allowlist is narrower than it looks. `scripts/classify-changes.sh` treats only `.planning/*`,
+`docs/testing.md` and `docs/maintaining.md` as light; **every other `docs/*` page makes a change heavy**. So a PR
+that edits `docs/embedding.md` or adds a new page runs the full matrix — 70 minutes for prose that cannot alter
+the build.
+
+The one thing those pages can break is `docs.budgets` and `docs.api_names`, both seconds. Routing a docs-only
+diff to just those two, plus the required aggregate, would take such a PR from ~70 minutes to about two.
