@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.18.0](https://github.com/szTheory/schwaystation/compare/v0.18.0...v0.18.0) (2026-12-18)
+
+
+### Features
+
+* add ECM and CloneCD disc image support ([#36](https://github.com/szTheory/schwaystation/issues/36)) ([480af29](https://github.com/szTheory/schwaystation/commit/480af294a11c6f4023c6650f852edc04cfcfe232))
+* add PlayStation patches, cheats, and compatibility evidence ([#46](https://github.com/szTheory/schwaystation/issues/46)) ([084a164](https://github.com/szTheory/schwaystation/commit/084a16425da2bdd0622f984a7251540660e8a30d))
+* add SBI and LibCrypt support ([#38](https://github.com/szTheory/schwaystation/issues/38)) ([28d1e66](https://github.com/szTheory/schwaystation/commit/28d1e666619dcb10e8829085702b4b9818e0c214))
+* **controllers:** add multitap and special controller support ([#42](https://github.com/szTheory/schwaystation/issues/42)) ([8b24068](https://github.com/szTheory/schwaystation/commit/8b24068cacbfcc80c1b35feda0ba44550b90ea94))
+* **discs:** add disc boot, XA/CD-DA, MDEC and disk control ([#22](https://github.com/szTheory/schwaystation/issues/22)) ([7b3e7ba](https://github.com/szTheory/schwaystation/commit/7b3e7ba82fc2862416036fb4ba109fcbefc09f69))
+* **disc:** support CHD images ([#32](https://github.com/szTheory/schwaystation/issues/32)) ([7626138](https://github.com/szTheory/schwaystation/commit/76261387d0da29ce55da0038426ee9258ac88f55))
+* **hosts:** save, rewind and continue ([#63](https://github.com/szTheory/schwaystation/issues/63)) ([57dd274](https://github.com/szTheory/schwaystation/commit/57dd2740ae67ef425ca4269bab0caa2a97c60c0e))
+* **input:** add GunCon and Justifier support ([#44](https://github.com/szTheory/schwaystation/issues/44)) ([c8131b0](https://github.com/szTheory/schwaystation/commit/c8131b0553e1f83db3d07675fa26cca42e536329))
+* **libretro:** add verified per-game card saves ([#30](https://github.com/szTheory/schwaystation/issues/30)) ([fcd8df2](https://github.com/szTheory/schwaystation/commit/fcd8df2d76b5de0ac6befa10345da274f125d5ec))
+* match the GTE hardware cases and add DMA and timers ([#12](https://github.com/szTheory/schwaystation/issues/12)) ([91a467f](https://github.com/szTheory/schwaystation/commit/91a467fa0a1179a2d0eba699d70f33fa251adea8))
+* **media:** support PBP disc images ([#34](https://github.com/szTheory/schwaystation/issues/34)) ([d5b68c7](https://github.com/szTheory/schwaystation/commit/d5b68c77ee32506a80f9fd473b6ee5214143d99f))
+* **movies:** import BizHawk BK2 and PSXjin PJM movies ([#74](https://github.com/szTheory/schwaystation/issues/74)) ([0e496ba](https://github.com/szTheory/schwaystation/commit/0e496ba810aeb145aeb19212d29c60af58354e9e))
+* **movies:** record, replay and display runner sessions ([#65](https://github.com/szTheory/schwaystation/issues/65)) ([d152881](https://github.com/szTheory/schwaystation/commit/d1528810e101a987800859d0f9730dba342ad093))
+* **phase-04:** games play in RetroArch ([#14](https://github.com/szTheory/schwaystation/issues/14)) ([bd611f2](https://github.com/szTheory/schwaystation/commit/bd611f214ecd9f66a45e7d6f88411cc147ee6937))
+* **phase17:** expose exact linked WASI module size ([#50](https://github.com/szTheory/schwaystation/issues/50)) ([12aa393](https://github.com/szTheory/schwaystation/commit/12aa393061d0aeb84248c5b59d0dc93b6f90538a))
+* **profile:** support regions, board revisions, and fast boot ([#40](https://github.com/szTheory/schwaystation/issues/40)) ([4915dbf](https://github.com/szTheory/schwaystation/commit/4915dbf91ff891d603bef2859c95868c12792ff1))
+* publish the weekly triage artifact ([#28](https://github.com/szTheory/schwaystation/issues/28)) ([e7cd6ff](https://github.com/szTheory/schwaystation/commit/e7cd6ffc2da81f65dc88f04596740affffd1dfce))
+* **retail:** one retail game plays locally ([#55](https://github.com/szTheory/schwaystation/issues/55)) ([77d56da](https://github.com/szTheory/schwaystation/commit/77d56da505a1b39f92eb38d20e144ad6d83b35b2))
+* run PS-EXEs on a vector-exact R3000A CPU ([#8](https://github.com/szTheory/schwaystation/issues/8)) ([576b84c](https://github.com/szTheory/schwaystation/commit/576b84cdbbe3c6065b01f07ae93a44f2996a3f49))
+* ship the test-card core and automated releases ([#4](https://github.com/szTheory/schwaystation/issues/4)) ([b236055](https://github.com/szTheory/schwaystation/commit/b2360555c081a16cf79f692321ba89bd1836bb60))
+* **spu:** match console audio across hosts ([#18](https://github.com/szTheory/schwaystation/issues/18)) ([0553907](https://github.com/szTheory/schwaystation/commit/05539074c8c39a3c286de5210122202f4d0d03ef))
+* **state:** deterministic save state format and visitor ([#61](https://github.com/szTheory/schwaystation/issues/61)) ([18f6ff5](https://github.com/szTheory/schwaystation/commit/18f6ff5184a043ff70b4e5ba65bf45c08d2d859f))
+
+
+### Bug Fixes
+
+* **libretro:** name the reason a content load fails ([#58](https://github.com/szTheory/schwaystation/issues/58)) ([ab8de7d](https://github.com/szTheory/schwaystation/commit/ab8de7d82e61f64a23702a43952c854db50453ef))
+* **pbp:** admit other tools' PSAR size words, plus four CI fixes ([#71](https://github.com/szTheory/schwaystation/issues/71)) ([c7c5623](https://github.com/szTheory/schwaystation/commit/c7c5623804b7863d8058f3d349031a6a7a9b7ef8))
+
+
+### Documentation
+
+* **release:** document phase version overrides ([5c14572](https://github.com/szTheory/schwaystation/commit/5c14572a748af6bd09cf4a4a005938e7d94ef856))
+
 ## [0.18.0](https://github.com/szTheory/schwaystation/compare/v0.23.0...v0.18.0) (2026-12-18)
 
 
