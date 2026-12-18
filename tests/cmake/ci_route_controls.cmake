@@ -161,7 +161,8 @@ else()
   set(host_path_separator ":")
 endif()
 file(MAKE_DIRECTORY "${BIN}")
-set(proof_root "${BIN}/main-proof")
+get_filename_component(proof_bin "${BIN}" ABSOLUTE)
+set(proof_root "${proof_bin}/main-proof")
 file(REMOVE_RECURSE "${proof_root}")
 file(MAKE_DIRECTORY "${proof_root}/repo" "${proof_root}/bin" "${proof_root}/api" "${proof_root}/artifact" "${proof_root}/tmp")
 function(git_capture output)
@@ -218,7 +219,6 @@ if(NOT rc EQUAL 0)
   message(FATAL_ERROR "ci.main_tree_proof: receipt producer rejected a valid synthetic PR checkout")
 endif()
 
-set(run_head "${checkout_sha}")
 file(WRITE "${proof_root}/api/push-commit.json"
   "{\"sha\":\"${push_sha}\",\"tree\":{\"sha\":\"${tree_sha}\"},\"parents\":[{\"sha\":\"${base_sha}\"}]}")
 file(WRITE "${proof_root}/api/checkout-commit.json"
@@ -228,16 +228,16 @@ file(WRITE "${proof_root}/api/pr.json"
   "{\"number\":17,\"state\":\"closed\",\"merged_at\":\"2026-12-04T00:00:00Z\",\"merge_commit_sha\":\"${push_sha}\",\"head\":{\"repo\":{\"full_name\":\"fixture/project\"},\"ref\":\"feature\",\"sha\":\"${head_sha}\"},\"base\":{\"repo\":{\"full_name\":\"fixture/project\"},\"ref\":\"main\",\"sha\":\"${base_sha}\"}}")
 file(WRITE "${proof_root}/api/workflow.json" "{\"id\":100,\"path\":\".github/workflows/ci.yml\",\"name\":\"CI\"}")
 file(WRITE "${proof_root}/api/runs.json"
-  "[{\"total_count\":1,\"workflow_runs\":[{\"id\":300,\"workflow_id\":100,\"event\":\"pull_request\",\"name\":\"CI\",\"path\":\".github/workflows/ci.yml@refs/pull/17/merge\",\"repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"head_repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"pull_requests\":[{\"number\":17,\"head\":{\"repo\":{\"full_name\":\"fixture/project\"},\"ref\":\"feature\",\"sha\":\"${head_sha}\"},\"base\":{\"repo\":{\"full_name\":\"fixture/project\"},\"ref\":\"main\",\"sha\":\"${base_sha}\"}}]}]}]")
+  "[{\"total_count\":1,\"workflow_runs\":[{\"id\":300,\"workflow_id\":100,\"event\":\"pull_request\",\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"head_repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"head_sha\":\"${head_sha}\",\"head_branch\":\"feature\",\"pull_requests\":[]}]}]")
 file(WRITE "${proof_root}/api/run.json"
-  "{\"id\":300,\"workflow_id\":100,\"event\":\"pull_request\",\"name\":\"CI\",\"path\":\".github/workflows/ci.yml@refs/pull/17/merge\",\"repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"head_repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"pull_requests\":[{\"number\":17,\"head\":{\"repo\":{\"full_name\":\"fixture/project\"},\"ref\":\"feature\",\"sha\":\"${head_sha}\"},\"base\":{\"repo\":{\"full_name\":\"fixture/project\"},\"ref\":\"main\",\"sha\":\"${base_sha}\"}}],\"head_sha\":\"${run_head}\",\"status\":\"completed\",\"conclusion\":\"success\",\"run_attempt\":1}")
+  "{\"id\":300,\"workflow_id\":100,\"event\":\"pull_request\",\"name\":\"CI\",\"path\":\".github/workflows/ci.yml\",\"repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"head_repository\":{\"id\":99,\"full_name\":\"fixture/project\"},\"head_sha\":\"${head_sha}\",\"head_branch\":\"feature\",\"pull_requests\":[],\"status\":\"completed\",\"conclusion\":\"success\",\"run_attempt\":1}")
 file(WRITE "${proof_root}/api/attempt.json"
   "{\"id\":300,\"run_attempt\":1,\"status\":\"completed\",\"conclusion\":\"success\",\"run_started_at\":\"2026-12-04T00:00:00Z\"}")
 
 set(job_names changes hygiene title gpu-reference openbios "build (linux-x64)" "build (linux-arm64)"
   "build (macos-arm64)" "build (macos-x64)" "build (windows-x64)" "build (windows-arm64)"
-  asan nofp "be32 (broad)" "be32 (media)" wasm32 hash-equality perf rehearsal cleanup "CI required"
-  "PR tested checkout receipt")
+  asan "nofp (ubuntu-26.04)" "nofp (ubuntu-26.04-arm)" "be32 (broad)" "be32 (media)" wasm32
+  hash-equality perf rehearsal cleanup "CI required" "PR tested checkout receipt")
 set(job_json "")
 foreach(job IN LISTS job_names)
   set(conclusion success)
@@ -306,7 +306,7 @@ function(prepare_artifact case filter)
   if(digest_invalid)
     set(digest 0000000000000000000000000000000000000000000000000000000000000000)
   endif()
-  set(artifact "{\"id\":44,\"name\":\"${name}\",\"expired\":${expired},\"size_in_bytes\":${size},\"digest\":\"sha256:${digest}\",\"created_at\":\"${created}\",\"workflow_run\":{\"id\":300,\"repository_id\":99,\"head_repository_id\":99,\"head_sha\":\"${run_head}\"}}")
+  set(artifact "{\"id\":44,\"name\":\"${name}\",\"expired\":${expired},\"size_in_bytes\":${size},\"digest\":\"sha256:${digest}\",\"created_at\":\"${created}\",\"workflow_run\":{\"id\":300,\"repository_id\":99,\"head_repository_id\":99,\"head_sha\":\"${head_sha}\"}}")
   if(total EQUAL 2)
     file(WRITE "${proof_root}/api/artifacts.json" "[{\"total_count\":2,\"artifacts\":[${artifact},${artifact}]}]")
   else()
@@ -333,6 +333,9 @@ case "$endpoint" in
       run-missing) jq '.[0].total_count=0 | .[0].workflow_runs=[]' "$STUB_DIR/runs.json" ;;
       run-ambiguous) jq '.[0].total_count=2 | .[0].workflow_runs += [.[0].workflow_runs[0] | .id=301]' "$STUB_DIR/runs.json" ;;
       runs-truncated) jq '.[0].total_count=2' "$STUB_DIR/runs.json" ;;
+      prs-populated) jq '.[0].workflow_runs[0].pull_requests=[{number:17,head:{sha:.[0].workflow_runs[0].head_sha}}]' "$STUB_DIR/runs.json" ;;
+      head-branch-null) jq '.[0].workflow_runs[0].head_branch=null' "$STUB_DIR/runs.json" ;;
+      runs-head-mismatch) jq '.[0].workflow_runs[0].head_sha="1111111111111111111111111111111111111111"' "$STUB_DIR/runs.json" ;;
       *) cat "$STUB_DIR/runs.json" ;;
     esac ;;
   */actions/workflows/ci.yml)
@@ -342,8 +345,9 @@ case "$endpoint" in
     case "${STUB_CASE-}" in
       job-failed) jq '.[0].jobs |= map(if .name=="build (linux-x64)" then .conclusion="failure" else . end)' "$STUB_DIR/jobs.json" ;;
       job-cancelled) jq '.[0].jobs |= map(if .name=="build (linux-x64)" then .conclusion="cancelled" else . end)' "$STUB_DIR/jobs.json" ;;
-      job-skipped) jq '.[0].jobs |= map(if .name=="nofp" then .conclusion="skipped" else . end)' "$STUB_DIR/jobs.json" ;;
-      job-missing) jq '.[0].total_count-=1 | .[0].jobs |= map(select(.name!="nofp"))' "$STUB_DIR/jobs.json" ;;
+      job-skipped) jq '.[0].jobs |= map(if .name=="nofp (ubuntu-26.04)" then .conclusion="skipped" else . end)' "$STUB_DIR/jobs.json" ;;
+      job-missing) jq '.[0].total_count-=1 | .[0].jobs |= map(select(.name!="hygiene"))' "$STUB_DIR/jobs.json" ;;
+      nofp-leg-missing) jq '.[0].total_count-=1 | .[0].jobs |= map(select(.name!="nofp (ubuntu-26.04-arm)"))' "$STUB_DIR/jobs.json" ;;
       release-inputs) jq '.[0].jobs |= map(if .name=="rehearsal" or .name=="cleanup" then .conclusion="success" else . end)' "$STUB_DIR/jobs.json" ;;
       jobs-truncated) jq '.[0].total_count += 1' "$STUB_DIR/jobs.json" ;;
       *) cat "$STUB_DIR/jobs.json" ;;
@@ -355,7 +359,13 @@ case "$endpoint" in
       *) cat "$STUB_DIR/attempt.json" ;;
     esac ;;
   */actions/runs/300/artifacts?*) cat "$STUB_DIR/artifacts.json" ;;
-  */actions/runs/300) cat "$STUB_DIR/run.json" ;;
+  */actions/runs/300)
+    case "${STUB_CASE-}" in
+      prs-populated) jq '.pull_requests=[{number:17,head:{sha:.head_sha}}]' "$STUB_DIR/run.json" ;;
+      head-branch-null) jq '.head_branch=null' "$STUB_DIR/run.json" ;;
+      run-head-mismatch) jq '.head_sha="1111111111111111111111111111111111111111"' "$STUB_DIR/run.json" ;;
+      *) cat "$STUB_DIR/run.json" ;;
+    esac ;;
   */actions/artifacts/44/zip) cat "$STUB_DIR/artifact.zip" ;;
   *) exit 1 ;;
 esac
@@ -407,6 +417,11 @@ run_check(jobs-truncated push refs/heads/main "" "" . false)
 run_check(runs-truncated push refs/heads/main "" "" . false)
 run_check(run-missing push refs/heads/main "" "" . false)
 run_check(run-ambiguous push refs/heads/main "" "" . false)
+run_check(prs-populated push refs/heads/main "" "" . true)
+run_check(head-branch-null push refs/heads/main "" "" . true)
+run_check(runs-head-mismatch push refs/heads/main "" "" . false)
+run_check(run-head-mismatch push refs/heads/main "" "" . false)
+run_check(nofp-leg-missing push refs/heads/main "" "" . false)
 run_check(workflow-identity push refs/heads/main "" "" . false)
 run_check(attempt-unavailable push refs/heads/main "" "" . false)
 run_check(attempt-missing push refs/heads/main "" "" . false)
