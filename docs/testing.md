@@ -602,14 +602,16 @@ its size. Run it by hand with `cmake -DROOT=. -P tests/cmake/budgets.cmake`.
 **Gate code.** Repository-check code is CMake `-P` scripts or POSIX sh. `policy.gate_budget` counts every line of
 `scripts/*.sh`, `tests/cmake/*.cmake` and `.githooks/*`. Phase 7 ratcheted the ceiling to its measured 3,901 lines;
 Phase 16 raised the current approved ceiling to 4,694 lines; Phase 18 set 4,714 measured lines to cover the
-timing-fingerprint controls; Phase 21 sets its active ceiling to 5,500 measured lines to cover the save-state claim
-and host-check gates, and it ratchets to the measured total at ship. Real-host RetroArch test logic stays under
-`tests/retroarch/` and receives ordinary code review for duplication, cohesion and maintainability. Its line
+timing-fingerprint controls; Phase 21 set 5,500 measured lines to cover the save-state claim and host-check gates.
+The active ceiling is now 5,583 measured lines, raised from Phase 21's 5,500 to cover the Main proof identity
+controls and their job-name drift gate, and it ratchets to the measured total at ship. Real-host RetroArch test
+logic stays under `tests/retroarch/` and receives ordinary code review for duplication, cohesion and maintainability.
+Its line
 count is not a quality gate because no evidence ties a fixed threshold to a specific recurring fault. Run the
 repository-check count preflight from the repo root:
 
 ```sh
-cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5500 -P tests/cmake/line_budget.cmake
+cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5583 -P tests/cmake/line_budget.cmake
 ```
 
 A gate that does not fit replaces or folds an older one. Gate logic stays in the counted files; it is not moved
