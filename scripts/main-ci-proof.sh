@@ -236,7 +236,6 @@ check() {
     (.checkout.tree|type=="string" and test("^[0-9a-f]{40}$")) and
     (.release_inputs|type=="boolean")
   ' >/dev/null 2>&1; then proof_false receipt_identity; fi
-  base_sha=$(printf '%s\n' "$proof" | jq -r '.pr.base.sha')
   if ! printf '%s\n' "$run" | jq -e --arg repo "$repo" --arg head "$pr_head" '
     .event == "pull_request" and .repository.full_name == $repo and
     .head_repository.full_name == $repo and .head_sha == $head
