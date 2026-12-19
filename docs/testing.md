@@ -138,13 +138,13 @@ OpenBIOS/GCC pins. Each consumer restores that exact key, fails on a miss, and c
 no cross-run fallback; the cache service applies its normal retention and eviction policy. Packaging installs only
 the library, runner and libretro components, so firmware never enters a product archive.
 
-Each media consumer builds the pinned x86_64 FFmpeg 8.0.3/psxavenc closure and generates its own media under its
-job's `build/` directory. Before CMake configure, the helper checks the LGPL-only encoder identity, verifies all
-four media file hashes against the frozen baseline and checks the authored source counts. The six build-matrix
-legs register `fixtures.disc.media_reproducible`; Linux x64 imports the authenticated historical text hashes and
-performs independent A/B generations and fixture builds, while the other five legs skip only that duplicate A/B
-test after their local hashes have passed. The media and historical-baseline bytes are never uploaded as Actions
-artifacts.
+The run builds the pinned x86_64 FFmpeg 8.0.3/psxavenc closure and the native CHD fixture tool once; ASan, BE32
+and WASI restore them, while the six build-matrix legs still generate their own media per host for the
+cross-compiler hash-equality proof. The helper checks the encoder identity, verifies all four media hashes
+against the frozen baseline and checks the source counts. The build legs register
+`fixtures.disc.media_reproducible` as before; Linux x64 runs independent A/B generations, while the other five
+skip that duplicate A/B test after their local hashes pass. No media bytes are uploaded as Actions
+artifacts; [maintaining.md](maintaining.md) has the handoff.
 
 `built.openbios.shell` boots the checked image in NTSC-U to frame 240 and checks the independently inspected
 shell-frame hash. `built.openbios.shell_controls` boots it for one frame under NTSC-J and PAL, then rejects a
@@ -609,7 +609,7 @@ and maintainability; its line count is not a quality gate, because no evidence t
 specific recurring fault. Run the repository-check count preflight from the repo root:
 
 ```sh
-cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5584 -P tests/cmake/line_budget.cmake
+cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5590 -P tests/cmake/line_budget.cmake
 ```
 
 A gate that does not fit replaces or folds an older one. Gate logic stays in the counted files; it is not moved
