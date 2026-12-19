@@ -12,7 +12,7 @@
   "ci": {
     "critical_path_s": {
       "floor": 2100,
-      "ceiling": 6000
+      "ceiling": 5200
     },
     "structural_path_s": {
       "floor": 600,
