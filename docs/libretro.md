@@ -144,3 +144,50 @@ state-cost` and also printed `serialize_size=3774446`. Both p50 values exceed th
 save or a load costs more than one frame of host work; the producer is a documented measurement, not a CI timing
 gate. `state.bytes` (3,757,758) is the only CI-enforced half of this claim, and the cards-included size
 (+262,152 bytes) is not folded into the ordinary-state figure.
+
+## Deck slow-motion checklist
+
+A game that feels slow on a Steam Deck is more often a frontend setting than a core compute shortfall. Measure
+first, then change settings cheapest first. The first step is measurement, not a setting change. For Ridge Racer
+(USA, NTSC):
+
+```sh
+schwaystation-run --machine pu18 --region ntsc-u --bios /path/to/scph5501.bin --disc /path/to/RidgeRacerUSA.cue --bench 600 --timing
+```
+
+and for Fighting Force (Europe, PAL):
+
+```sh
+schwaystation-run --machine pu18 --region pal --bios /path/to/scph5502.bin --disc /path/to/FightingForceEurope.cue --bench 600 --timing
+```
+
+Read three things from the report. `emulated_us_per_frame` is the console's own frame time: `16718` microseconds
+for NTSC and `20102` for PAL. `speed_permille` is emulated time divided by measured host time, so `1000` means the
+run took exactly as long as the console would have. The host percentiles (`p50_us` to `max_us`) are what the host
+actually spent per frame; compare them with the frame budget, 16.7 ms for NTSC and 20.1 ms for PAL. If the host
+percentiles sit under the budget and the Deck still feels slow, the core is keeping up and the frontend is the
+place to look.
+
+The checks, cheapest first:
+
+1. **Per-game refresh and framerate cap, and the TDP limit.** A 40 Hz or 30 Hz cap with VSync is the top suspect:
+   it delivers fewer frames than the console's 59.82 or 49.75 per second, which reads as slow motion rather than
+   choppy motion. Check RetroArch's per-core and per-game video overrides for a refresh or frame-rate cap, then the
+   Steam Deck's per-game TDP limit. The core's `throttle mode=` log line names a frontend cap directly (see
+   [timing diagnostics](#timing-diagnostics)).
+2. **Run-ahead, rewind and frame delay.** A save plus a load costs about 52 ms per presented frame on this
+   producer, so run-ahead is a low-frame-rate option here, not a 60 fps feature; turn it off to test. Rewind
+   serializes every frame and needs at least about 30.2 MB of buffer, more than the 20 MiB default.
+3. **Presentation.** Try another video driver, disable shaders, and use integer scaling. These change how a frame
+   reaches the panel, not how long the core takes to produce it.
+4. **Audio driver and resampler.** Try another audio driver and disable the resampler.
+5. **Storage.** A CHD is decompressed while it streams, and a cue with its tracks on a slow SD card can stall a
+   load. Move the content to the internal drive or to an uncompressed cue and tracks.
+6. **Core compute.** Only when the timing report's host percentiles exceed the frame budget is the core the
+   shortfall. Record the report before changing anything.
+
+A PAL title runs at 49.75 fields per second, so set the panel to 50 Hz. 50 fps on a 60 Hz panel is choppy by
+design, not a core fault. The `fps=49.750` field in the load-time contract line confirms the selected region.
+
+The report's derivation and the log lines it pairs with are in [timing diagnostics](#timing-diagnostics) and
+[the timing block](runner-timing.md).
