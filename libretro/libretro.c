@@ -7,9 +7,9 @@
  * retro_load_game(NULL) keeps the built-in test-card path unless the frontend
  * explicitly selects a BIOS relative to its system directory. Audio is the
  * core's own silent pairs, exactly as many per frame as its clock gives, so
- * a frontend that paces on audio runs at the core's rate. The av_info
- * divisions are the only floating point in the shipped code; the core itself
- * is integer only. */
+ * a frontend that paces on audio runs at the core's rate. The adapter converts
+ * a few derived values to double for the frontend — av_info, the timing
+ * contract line and the throttle log — and the core itself is integer only. */
 #include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>

@@ -42,9 +42,10 @@ Each content load writes one contract line to the frontend log, for example:
 schwaystation: content profile region=ntsc-u source=serial probe=ok board=pu18 fps=59.817 sample_rate=44100 performance_level=8
 ```
 
-The line names the selected region, the board, the core's exact frame rate and sample rate, and the
+The line names the selected region, the board, the core's frame rate and sample rate, and the
 performance level the core asks for. The level is advisory: RetroArch records it and does not enforce
-it. The fields are stable key=value tokens; no path or disc identity appears in the line.
+it. The fields are stable key=value tokens; no path or disc identity appears in the line. The rate is
+the core's rational rounded to three decimals, not an exact decimal.
 
 The core also queries the frontend's throttle state at the end of every delivered frame. When the
 frontend supports `RETRO_ENVIRONMENT_GET_THROTTLE_STATE` and the mode changes, the core logs one line:
@@ -187,7 +188,7 @@ The checks, cheapest first:
    shortfall. Record the report before changing anything.
 
 A PAL title runs at 49.75 fields per second, so set the panel to 50 Hz. 50 fps on a 60 Hz panel is choppy by
-design, not a core fault. The `fps=49.750` field in the load-time contract line confirms the selected region.
+design, not a core fault. The `fps=49.747` field in the load-time contract line confirms the selected region.
 
 The report's derivation and the log lines it pairs with are in [timing diagnostics](#timing-diagnostics) and
 [the timing block](runner-timing.md).
