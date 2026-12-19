@@ -1281,8 +1281,12 @@ jobs:
   checkout-proof:
     name: PR tested checkout receipt
     needs: [changes, ci-required]
+    # always() so this job is decided by its own terms. Without it a run whose
+    # release-input jobs were skipped (rehearsal, cleanup) skipped this one too,
+    # and main then had no receipt to reuse: run 50424782793 proved every heavy
+    # lane and main repeated the work. The gates below still decide.
     if: >-
-      github.event_name == 'pull_request' && !inputs.ref &&
+      always() && github.event_name == 'pull_request' && !inputs.ref &&
       needs.changes.outputs.heavy == 'true' && needs['ci-required'].result == 'success' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.base.repo.full_name == github.repository &&
