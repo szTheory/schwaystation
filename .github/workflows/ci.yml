@@ -92,7 +92,7 @@ jobs:
           set -eu
           cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
           cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
-          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5582 -P tests/cmake/line_budget.cmake
+          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5584 -P tests/cmake/line_budget.cmake
           for inventory in tests/inventory/*.txt tests/disc/inventory.txt tests/fuzz/inventory.txt tests/release/inventory.txt; do
             LC_ALL=C sort -cu "$inventory"
           done
@@ -398,7 +398,7 @@ jobs:
             sh scripts/check-title.sh "$title"
 
   build:
-    needs: [changes, openbios]
+    needs: [changes, hygiene, openbios]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -605,7 +605,7 @@ jobs:
         timeout-minutes: 9  # 2 x 250 s = 8.3 min; slowest measured step 4m10s (Phase 18), 3m38s on run 48636104729
 
   asan:
-    needs: [changes, openbios]
+    needs: [changes, hygiene, openbios]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -710,7 +710,7 @@ jobs:
 
   # 32-bit big-endian PowerPC under qemu-ppc: private broad/media partitions.
   be32:
-    needs: [changes, openbios]
+    needs: [changes, hygiene, openbios]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -857,7 +857,7 @@ jobs:
 
   # The WebAssembly lane participates in the same required hash comparison.
   wasm32:
-    needs: [changes, openbios]
+    needs: [changes, hygiene, openbios]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
