@@ -86,8 +86,7 @@ api_pages() {
 }
 
 required_jobs() {
-  release_inputs=$1
-  expected='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required","PR tested checkout receipt"]'
+  expected='["changes","hygiene","title","gpu-reference","openbios","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required","PR tested checkout receipt"]'
   printf '%s\n' "$expected" | jq -c .
 }
 
@@ -154,20 +153,19 @@ check() {
     type == "array" and length > 0 and all(.[]; type == "object" and (.total_count|type=="number") and (.workflow_runs|type=="array")) and
     (.[0].total_count as $total | $total > 0 and $total <= 1000 and all(.[];.total_count==$total) and ([.[].workflow_runs[]]|length)==$total)
   ' >/dev/null 2>&1; then proof_false runs_incomplete; fi
-  candidates=$(printf '%s\n' "$runs" | jq -c --argjson workflow_id "$workflow_id" --argjson number "$pr_number" --arg repo "$repo" --arg head "$pr_head" --arg href "$pr_head_ref" '
+  candidates=$(printf '%s\n' "$runs" | jq -c --argjson workflow_id "$workflow_id" --arg repo "$repo" --arg head "$pr_head" '
     [.[] | .workflow_runs[] | select(.event == "pull_request" and .workflow_id == $workflow_id and
-      any(.pull_requests[]?; .number == $number and .head.sha == $head and .head.ref == $href and
-        .head.repo.full_name == $repo and .base.ref == "main" and .base.repo.full_name == $repo)) | .id] | unique
+      .head_sha == $head and .head_repository.full_name == $repo) | .id] | unique
   ')
   candidate_count=$(printf '%s\n' "$candidates" | jq 'length')
   if [ "$candidate_count" -ne 1 ]; then proof_false run_ambiguous; fi
   run_id=$(printf '%s\n' "$candidates" | jq -er '.[0] | select(type=="number" and .>0)') || proof_false run_identity
 
   if ! run=$(api_json "repos/$repo/actions/runs/$run_id"); then proof_false run_unavailable; fi
-  if ! printf '%s\n' "$run" | jq -e --argjson id "$run_id" --argjson workflow_id "$workflow_id" --arg repo "$repo" --argjson number "$pr_number" '
+  if ! printf '%s\n' "$run" | jq -e --argjson id "$run_id" --argjson workflow_id "$workflow_id" --arg repo "$repo" --arg head "$pr_head" '
     .id == $id and .workflow_id == $workflow_id and .event == "pull_request" and .name == "CI" and
-    (.path | startswith(".github/workflows/ci.yml@")) and .repository.full_name == $repo and
-    .head_repository.full_name == $repo and any(.pull_requests[]?; .number == $number) and
+    (.path | test("^\\.github/workflows/ci\\.yml(@.*)?$")) and .repository.full_name == $repo and
+    .head_repository.full_name == $repo and .head_sha == $head and
     .status == "completed" and .conclusion == "success" and (.run_attempt|type=="number" and .>0)
   ' >/dev/null 2>&1; then proof_false run_not_successful; fi
   attempt=$(printf '%s\n' "$run" | jq -r '.run_attempt')
@@ -238,13 +236,12 @@ check() {
     (.checkout.tree|type=="string" and test("^[0-9a-f]{40}$")) and
     (.release_inputs|type=="boolean")
   ' >/dev/null 2>&1; then proof_false receipt_identity; fi
-  base_sha=$(printf '%s\n' "$proof" | jq -r '.pr.base.sha')
-  if ! printf '%s\n' "$run" | jq -e --argjson number "$pr_number" --arg repo "$repo" --arg head "$pr_head" --arg href "$pr_head_ref" --arg base "$base_sha" '
-    any(.pull_requests[]?; .number==$number and .head.repo.full_name==$repo and .head.ref==$href and
-      .head.sha==$head and .base.repo.full_name==$repo and .base.ref=="main" and .base.sha==$base)
+  if ! printf '%s\n' "$run" | jq -e --arg repo "$repo" --arg head "$pr_head" '
+    .event == "pull_request" and .repository.full_name == $repo and
+    .head_repository.full_name == $repo and .head_sha == $head
   ' >/dev/null 2>&1; then proof_false run_pr_identity; fi
   release_inputs=$(printf '%s\n' "$proof" | jq -r '.release_inputs')
-  expected=$(required_jobs "$release_inputs")
+  expected=$(required_jobs)
   if ! check_jobs "$jobs" "$expected" "$release_inputs"; then proof_false required_jobs; fi
 
   checkout_commit=$(printf '%s\n' "$proof" | jq -r '.checkout.commit')

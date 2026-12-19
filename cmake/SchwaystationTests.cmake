@@ -15,12 +15,21 @@
 # exits 0: the command runs through tests/cmake/expect_fail.cmake with CODE 0,
 # because CTest's own pass-regex property would override a non-zero exit.
 function(schway_add_test)
-  cmake_parse_arguments(PARSE_ARGV 0 T "" "NAME;TIMEOUT;COST;PASS_REGEX" "COMMAND;LABELS")
+  cmake_parse_arguments(PARSE_ARGV 0 T "" "NAME;TIMEOUT;COST;BE32_COST;PASS_REGEX" "COMMAND;LABELS")
   if(NOT T_NAME OR NOT T_COMMAND OR NOT T_LABELS OR NOT T_TIMEOUT)
     message(FATAL_ERROR "schway_add_test: NAME, COMMAND, LABELS and TIMEOUT are required")
   endif()
   if(NOT DEFINED T_COST)
     set(T_COST 1)
+  endif()
+  # BE32_COST is the case's measured seconds on the be32 media shard, used only when the lane asks
+  # for it (SCHWAYSTATION_TEST_COST, set by the be32 presets). COST orders tests under -j, and only
+  # the be32 shard is long enough for packing to matter: run 50360753693 measured be32 (media) at
+  # 3226 s in registration order and 2604 s longest-first, so about 10 minutes of its four slots sat
+  # idle. It stays lane-scoped because libretro.input.movies is RUN_SERIAL on every other lane, and
+  # scheduling it first there would idle three slots for its whole run.
+  if(DEFINED T_BE32_COST AND SCHWAYSTATION_TEST_COST)
+    set(T_COST ${T_BE32_COST})
   endif()
   math(EXPR timeout "${T_TIMEOUT} * ${SCHWAYSTATION_TIMEOUT_SCALE}")
   if(DEFINED T_PASS_REGEX)

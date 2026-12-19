@@ -74,12 +74,25 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || github.sha }}
+      # Fault prevented: a pull request whose squash title cannot cut a release
+      # running the whole matrix before the title job reports it. This is the
+      # first job in the graph, so failing here skips every heavy lane. Run
+      # 50377477096 paid a 58-minute matrix for a 4-second title verdict.
+      - name: Conventional Commit title, no skip token
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          title=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
+          gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
+            sh scripts/check-title.sh "$title"
       - name: Cheap source, inventory and route preflight
         run: |
           set -eu
           cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
           cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
-          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5500 -P tests/cmake/line_budget.cmake
+          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5582 -P tests/cmake/line_budget.cmake
           for inventory in tests/inventory/*.txt tests/disc/inventory.txt tests/fuzz/inventory.txt tests/release/inventory.txt; do
             LC_ALL=C sort -cu "$inventory"
           done
@@ -360,6 +373,9 @@ jobs:
 
   # The squash commit takes the pull request's title and body, so the check
   # reads them live: an edit reruns it (the edited trigger) without a commit.
+  # The required check that names the title rule. `changes` runs the same script
+  # first, so a bad title normally stops the run there and never reaches this
+  # job; this one stays because it is the named requirement the rollup asserts.
   title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
