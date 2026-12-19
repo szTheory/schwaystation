@@ -609,7 +609,7 @@ and maintainability; its line count is not a quality gate, because no evidence t
 specific recurring fault. Run the repository-check count preflight from the repo root:
 
 ```sh
-cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5582 -P tests/cmake/line_budget.cmake
+cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5584 -P tests/cmake/line_budget.cmake
 ```
 
 A gate that does not fit replaces or folds an older one. Gate logic stays in the counted files; it is not moved
