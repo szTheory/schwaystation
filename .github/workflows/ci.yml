@@ -381,6 +381,37 @@ jobs:
       - name: Build every target, keep going
         run: cmake --build --preset ci --parallel 4 -- -k 0
 
+  # Warning-as-error gate for the platform macOS cannot reproduce: one Windows MSVC
+  # configure and build with tests off and keep-going, so one run names every failing
+  # translation unit instead of costing a full matrix round per warning. It runs in
+  # parallel with the matrix, uploads nothing, and runs no test.
+  warnings:
+    needs: changes
+    if: >-
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
+    runs-on: windows-2025
+    timeout-minutes: 15  # provisional; 0 comparable samples, use the next ordinary successful or failed attempt.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - name: MSVC environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          & "$env:WINDIR\System32\cmd.exe" /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
+            ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
+      - name: Configure with tests off
+        run: cmake --preset ci-msvc -DSCHWAYSTATION_BUILD_TESTS=OFF
+      - name: Build every target, keep going
+        run: cmake --build --preset ci-msvc --parallel 4 -- -k 0
+
   # One producer for the run-local fixture media and CHD tool that the four ubuntu consumer lanes need.
   # The six build legs keep generating their own: their per-host generation is part of the cross-compiler
   # hash-equality proof, so sharing into them would weaken it. Measured on run 50448963859: asan 87 s,
@@ -1293,7 +1324,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [changes, hygiene, title, gpu-reference, openbios, fixture-media, compile-preflight, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]
+    needs: [changes, hygiene, title, gpu-reference, openbios, fixture-media, compile-preflight, warnings, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]
     runs-on: ubuntu-26.04
     timeout-minutes: 1  # 1-minute setup floor; 2 x 3 s (2 samples); [run 44337684558](https://github.com/szTheory/schwaystation/actions/runs/44337684558), provisional
     permissions:
@@ -1313,8 +1344,8 @@ jobs:
           # QUALITY_CI_ROLLUP_BEGIN
           set -e
           echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" --arg release_inputs "$RELEASE_INPUTS" --arg duplicate_proof "$DUPLICATE_PROOF" --arg ref "$REF" '
-            def required: ["changes", "hygiene", "title", "gpu-reference", "openbios", "fixture-media", "compile-preflight", "build", "asan", "nofp", "be32", "wasm32", "hash-equality", "perf", "rehearsal", "cleanup"];
-            def matrix_job: IN("gpu-reference", "openbios", "fixture-media", "compile-preflight", "build", "asan", "nofp", "be32", "wasm32", "hash-equality");
+            def required: ["changes", "hygiene", "title", "gpu-reference", "openbios", "fixture-media", "compile-preflight", "warnings", "build", "asan", "nofp", "be32", "wasm32", "hash-equality", "perf", "rehearsal", "cleanup"];
+            def matrix_job: IN("gpu-reference", "openbios", "fixture-media", "compile-preflight", "warnings", "build", "asan", "nofp", "be32", "wasm32", "hash-equality");
             def release_job: IN("rehearsal", "cleanup");
             type == "object" and (keys | sort) == (required | sort) and
             ($heavy == "true" or $heavy == "false") and
