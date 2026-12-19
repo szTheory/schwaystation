@@ -13,8 +13,9 @@ if(EXISTS "${schway__chdtool_archive}")
   endif()
 endif()
 if(NOT schway__chdtool_archive_valid)
-  file(DOWNLOAD "${schway__chdtool_url}" "${schway__chdtool_archive}"
-    EXPECTED_HASH "SHA256=${schway__chdtool_sha256}" STATUS schway__chdtool_download_status)
+  include("${CMAKE_CURRENT_LIST_DIR}/PinnedDownload.cmake")
+  schway__download("${schway__chdtool_url}" "${schway__chdtool_archive}"
+    "${schway__chdtool_sha256}" schway__chdtool_download_status)
   list(GET schway__chdtool_download_status 0 schway__chdtool_download_code)
   if(NOT schway__chdtool_download_code EQUAL 0)
     file(REMOVE "${schway__chdtool_archive}")

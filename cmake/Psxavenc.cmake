@@ -48,8 +48,9 @@ if(EXISTS "${schway__psxavenc_archive}")
   endif()
 endif()
 if(NOT schway__psxavenc_have)
-  file(DOWNLOAD "${schway__psxavenc_url}" "${schway__psxavenc_archive}"
-    EXPECTED_HASH SHA256=${schway__psxavenc_sha256} STATUS schway__psxavenc_status)
+  include("${CMAKE_CURRENT_LIST_DIR}/PinnedDownload.cmake")
+  schway__download("${schway__psxavenc_url}" "${schway__psxavenc_archive}"
+    "${schway__psxavenc_sha256}" schway__psxavenc_status)
   list(GET schway__psxavenc_status 0 schway__psxavenc_code)
   if(NOT schway__psxavenc_code EQUAL 0)
     file(REMOVE "${schway__psxavenc_archive}")
