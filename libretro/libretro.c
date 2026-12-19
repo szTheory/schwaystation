@@ -10,6 +10,7 @@
  * a frontend that paces on audio runs at the core's rate. The av_info
  * divisions are the only floating point in the shipped code; the core itself
  * is integer only. */
+#include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -128,6 +129,9 @@ enum {
 };
 static uint32_t lr_frame_diagnostic_state;
 static uint32_t lr_frame_diagnostic_detail;
+/* The last frontend throttle mode seen, or UINT_MAX before the first
+   observation so the first poll always logs. */
+static unsigned lr_throttle_mode = UINT_MAX;
 
 static void lr_reset_frame_diagnostic(void)
 {
@@ -1236,6 +1240,7 @@ static void lr_card_sockets_load(const char *const paths[LR_CARD_ENDPOINT_COUNT]
 static void lr_unload(void)
 {
     lr_reset_frame_diagnostic();
+    lr_throttle_mode = UINT_MAX;
 #if defined(SCHWAYSTATION_LIBRETRO_TESTING)
     lr_test_diagnostics_mode = LR_TEST_DIAGNOSTICS_NORMAL;
 #endif
@@ -1820,6 +1825,47 @@ static void lr_log_frame_diagnostic(uint32_t state, uint32_t detail)
     lr_frame_diagnostic_detail = detail;
 }
 
+static const char *lr_throttle_name(unsigned mode)
+{
+    switch (mode) {
+    case RETRO_THROTTLE_NONE: return "none";
+    case RETRO_THROTTLE_FRAME_STEPPING: return "frame-stepping";
+    case RETRO_THROTTLE_FAST_FORWARD: return "fast-forward";
+    case RETRO_THROTTLE_SLOW_MOTION: return "slow-motion";
+    case RETRO_THROTTLE_REWINDING: return "rewinding";
+    case RETRO_THROTTLE_VSYNC: return "vsync";
+    case RETRO_THROTTLE_UNBLOCKED: return "unblocked";
+    default: return "unknown";
+    }
+}
+
+/* Queries the frontend's throttle mode once per delivered frame and logs one
+   line when it changes. A frontend that does not answer the experimental
+   query gets no line at all. The line carries only a fixed token and the
+   rate, never a frontend string (T-24-03). */
+static void lr_poll_throttle(void)
+{
+    struct retro_log_callback callback;
+    struct retro_throttle_state state;
+    if (env_cb == NULL) {
+        return;
+    }
+    memset(&state, 0, sizeof state);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_THROTTLE_STATE, &state)) {
+        return;
+    }
+    if (state.mode == lr_throttle_mode) {
+        return;
+    }
+    lr_throttle_mode = state.mode;
+    memset(&callback, 0, sizeof callback);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) || callback.log == NULL) {
+        return;
+    }
+    callback.log(RETRO_LOG_INFO, "schwaystation: throttle mode=%s rate=%.3f\n",
+                 lr_throttle_name(state.mode), (double)state.rate);
+}
+
 static void lr_log_region_disagreement(const schway__region_resolution *resolution,
                                        uint32_t selected_region)
 {
@@ -2327,6 +2373,7 @@ void retro_run(void)
     } else {
         lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_CALLBACK_MISSING, 0u);
     }
+    lr_poll_throttle();
 }
 
 static void lr_state_put_u16(uint8_t *bytes, uint16_t value)
