@@ -127,14 +127,13 @@
     {
       "name": "be32",
       "inherits": "base",
-      "$comment": "SCHWAYSTATION_TIMEOUT_SCALE 8: under qemu-ppc the seed's 43 shared tests took 6.7 times as long in total as on the Linux x64 leg (its runs 39336389305 and 39335167905), and the slowest up to 7.3 times. SCHWAYSTATION_TEST_COST turns on the measured BE32_COST hints: this shard is the only lane long enough for ctest packing to matter (run 50360753693 measured 3226 s in registration order against 2604 s longest-first).",
+      "$comment": "SCHWAYSTATION_TIMEOUT_SCALE 8: under qemu-ppc the seed's 43 shared tests took 6.7 times as long in total as on the Linux x64 leg (its runs 39336389305 and 39335167905), and the slowest up to 7.3 times.",
       "toolchainFile": "${sourceDir}/cmake/toolchains/ppc-linux-gnu.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
         "SCHWAYSTATION_TIMEOUT_SCALE": "8",
-        "SCHWAYSTATION_INVENTORY": "ci",
-        "SCHWAYSTATION_TEST_COST": "ON"
+        "SCHWAYSTATION_INVENTORY": "ci"
       }
     },
     {

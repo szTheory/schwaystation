@@ -454,13 +454,10 @@ add_custom_command(OUTPUT "${schway__playable_bin}"
 add_custom_target(schwaystation-playable-fixture ALL DEPENDS "${schway__playable_bin}")
 
 function(schway__playable_register_tests)
-  # Each row is case|timeout|be32 seconds. The be32 figures are run 50360753693's measured
-  # media-shard seconds, used as BE32_COST so the lane's four slots pack longest-first.
-  foreach(row IN ITEMS "direct|180|270" "controls|240|800" "disc|300|1000" "repeat|360|700")
+  foreach(row IN ITEMS "direct|180" "controls|240" "disc|300" "repeat|360")
     string(REPLACE "|" ";" fields "${row}")
     list(GET fields 0 case)
     list(GET fields 1 timeout)
-    list(GET fields 2 cost)
     # Fault prevented: the owned guest ignores controls, fails normal disc boot, or changes its frame/audio reference.
     schway_add_test(NAME fixtures.playable.${case}
       COMMAND ${CMAKE_COMMAND} -DCASE=playable_${case}
@@ -472,6 +469,6 @@ function(schway__playable_register_tests)
         -DEXPECTED_FILE=${PROJECT_SOURCE_DIR}/tests/built/expected.txt
         -DRUN=$<TARGET_FILE:schwaystation-run-test> "-DEMULATOR=${schway__probe_emulator}"
         -P ${PROJECT_SOURCE_DIR}/cmake/PlayableFixture.cmake
-      LABELS fixtures portable TIMEOUT ${timeout} BE32_COST ${cost})
+      LABELS fixtures portable TIMEOUT ${timeout})
   endforeach()
 endfunction()
