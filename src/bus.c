@@ -780,3 +780,6 @@ int schway__bus_fetch(schway *inst, uint32_t addr, uint32_t *word, uint32_t *cyc
 {
     return bus_access(inst, K_FETCH, addr, 4u, word, cycles);
 }
+
+/* probe: a float the integer-only scan must catch */
+static double schway__probe_value;
