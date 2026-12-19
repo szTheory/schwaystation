@@ -64,6 +64,9 @@
 #define LR_GUN_SOURCE_POINTER 2u
 #define LR_GUN_SOURCE_UNSUPPORTED 3u
 #define LR_ANALOG_TOGGLE_FRAMES 60u
+/* Advisory only: RetroArch logs the level and does not enforce it. The value
+   says this core asks for a mid-range host budget (L837). */
+#define LR_PERFORMANCE_LEVEL 8u
 #define LR_STATE_HEADER_SIZE 32u
 #define LR_STATE_VERSION 1u
 #define LR_STATE_CHECKSUM_OFFSET 20u
@@ -1755,8 +1758,12 @@ static void lr_log_content_profile(uint32_t region, const char *source,
         return;
     }
     callback.log(RETRO_LOG_INFO,
-                 "schwaystation: content profile region=%s source=%s probe=%s board=%s\n",
-                 lr_region_name(region), source, probe, lr_board_name(board));
+                 "schwaystation: content profile region=%s source=%s probe=%s board=%s "
+                 "fps=%.3f sample_rate=%.0f performance_level=%u\n",
+                 lr_region_name(region), source, probe, lr_board_name(board),
+                 (double)info.fps_num / (double)info.fps_den,
+                 (double)info.sample_rate_num / (double)info.sample_rate_den,
+                 (unsigned)LR_PERFORMANCE_LEVEL);
 }
 
 static void lr_log_frame_diagnostic(uint32_t state, uint32_t detail)
@@ -2755,6 +2762,10 @@ bool retro_load_game(const struct retro_game_info *game)
     }
     lr_apply_multitap_options();
     lr_memory_map_register();
+    {
+        unsigned level = LR_PERFORMANCE_LEVEL;
+        (void)env_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
+    }
     lr_log_content_profile(selected_region,
                            lr_region_source(&region_resolution, region_overridden),
                            disc_probe_attempted == 0 ? "not-attempted" :

@@ -517,6 +517,8 @@ static int input_capabilities_available = 1;
 static uint64_t input_capabilities = UINT64_C(1) << RETRO_DEVICE_LIGHTGUN;
 static unsigned log_calls;
 static int log_interface_available = 1;
+static unsigned performance_level_calls;
+static unsigned performance_level_value;
 static int rumble_available;
 static int rumble_axis_mode;
 static unsigned audio_tap_checks;
@@ -854,6 +856,13 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
             return false;
         }
         ((struct retro_log_callback *)data)->log = log_printf;
+        return true;
+    case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
+        if (data == NULL) {
+            return false;
+        }
+        performance_level_calls++;
+        performance_level_value = *(const unsigned *)data;
         return true;
     case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES:
         input_capabilities_calls++;
@@ -1509,6 +1518,11 @@ static void test_content_profile(const char *path, const char *bios_directory)
     CHECK(strstr(log_message, source) != NULL);
     CHECK(strstr(log_message, path) == NULL);
     CHECK(identity_serial[0] == '\0' || strstr(log_message, identity_serial) == NULL);
+    CHECK(strstr(log_message, "fps=59.817") != NULL);
+    CHECK(strstr(log_message, "sample_rate=44100") != NULL);
+    CHECK(strstr(log_message, "performance_level=8") != NULL);
+    CHECK_EQ_U64(performance_level_calls, 1u);
+    CHECK_EQ_U64(performance_level_value, 8u);
     memset(&av, 0, sizeof av);
     p_get_system_av_info(&av);
     check_av(&av, resolution.region);
@@ -1524,6 +1538,7 @@ static void test_content_profile(const char *path, const char *bios_directory)
     CHECK_EQ_U64(p_get_region(), RETRO_REGION_PAL);
     CHECK(strstr(log_message,
                  "content profile region=pal source=override probe=ok board=pm41") != NULL);
+    CHECK(strstr(log_message, "fps=49.747") != NULL);
     memset(&av, 0, sizeof av);
     p_get_system_av_info(&av);
     check_av(&av, SCHWAY_REGION_PAL);
