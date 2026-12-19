@@ -378,7 +378,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref || github.sha }}
-      - name: Build and verify x86_64 fixture media
+      - name: Build and verify the run-local fixture media
         run: tools/build-fixture-media.sh "build/fixture-media/phase18-media-tools" "build/fixture-media/disc-media"
       - name: Build native CHD fixture generator
         run: |
@@ -390,6 +390,7 @@ jobs:
           path: |
             build/fixture-media/disc-media
             build/chd-tool/tools/schwaystation-chd-tool
+            build/fixture-media/phase18-media-tools/encoder/source
           key: fixture-media-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The image has git and jq; configure finds them.
@@ -659,6 +660,7 @@ jobs:
           path: |
             build/fixture-media/disc-media
             build/chd-tool/tools/schwaystation-chd-tool
+            build/fixture-media/phase18-media-tools/encoder/source
           key: fixture-media-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}
           # A retry runs with a new run_attempt and does not re-run fixture-media, so the exact key
           # cannot exist. Fall back to any earlier attempt of this run.
@@ -782,6 +784,7 @@ jobs:
           path: |
             build/fixture-media/disc-media
             build/chd-tool/tools/schwaystation-chd-tool
+            build/fixture-media/phase18-media-tools/encoder/source
           key: fixture-media-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}
           # A retry runs with a new run_attempt and does not re-run fixture-media, so the exact key
           # cannot exist. Fall back to any earlier attempt of this run.
@@ -818,6 +821,11 @@ jobs:
           cmake -E make_directory build/be32/tests
           cmake -E copy build/chd-tool/tools/schwaystation-chd-tool build/be32/tests/schwaystation-chd-tool
           test -x build/be32/tests/schwaystation-chd-tool
+      # The psxavenc compatibility control inspects the run's verified pinned source tree.
+      - name: Copy the pinned encoder source for the compatibility control
+        run: >-
+          cmake -E copy_directory build/fixture-media/phase18-media-tools/encoder/source
+          build/be32/phase18-media-tools/encoder/source
       - name: Cross compiler and qemu-user
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-powerpc-linux-gnu g++-powerpc-linux-gnu qemu-user
       - name: Configure target and create checked CHD fixture
@@ -921,6 +929,7 @@ jobs:
           path: |
             build/fixture-media/disc-media
             build/chd-tool/tools/schwaystation-chd-tool
+            build/fixture-media/phase18-media-tools/encoder/source
           key: fixture-media-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}
           # A retry runs with a new run_attempt and does not re-run fixture-media, so the exact key
           # cannot exist. Fall back to any earlier attempt of this run.
@@ -961,6 +970,11 @@ jobs:
           cmake -E make_directory build/wasm32/tests
           cmake -E copy build/chd-tool/tools/schwaystation-chd-tool build/wasm32/tests/schwaystation-chd-tool
           test -x build/wasm32/tests/schwaystation-chd-tool
+      # The psxavenc compatibility control inspects the run's verified pinned source tree.
+      - name: Copy the pinned encoder source for the compatibility control
+        run: >-
+          cmake -E copy_directory build/fixture-media/phase18-media-tools/encoder/source
+          build/wasm32/phase18-media-tools/encoder/source
       - name: Configure, build and measure WASI runner before fixtures
         run: |
           set -eu
