@@ -519,6 +519,9 @@ static unsigned log_calls;
 static int log_interface_available = 1;
 static unsigned performance_level_calls;
 static unsigned performance_level_value;
+static int throttle_available;
+static unsigned throttle_mode = RETRO_THROTTLE_NONE;
+static float throttle_rate;
 static int rumble_available;
 static int rumble_axis_mode;
 static unsigned audio_tap_checks;
@@ -864,6 +867,15 @@ static bool RETRO_CALLCONV env(unsigned cmd, void *data)
         performance_level_calls++;
         performance_level_value = *(const unsigned *)data;
         return true;
+    case RETRO_ENVIRONMENT_GET_THROTTLE_STATE: {
+        struct retro_throttle_state *state = (struct retro_throttle_state *)data;
+        if (!throttle_available || state == NULL) {
+            return false;
+        }
+        state->mode = throttle_mode;
+        state->rate = throttle_rate;
+        return true;
+    }
     case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES:
         input_capabilities_calls++;
         if (!input_capabilities_available || data == NULL) {
@@ -1554,6 +1566,50 @@ static void test_content_profile(const char *path, const char *bios_directory)
                  SCHWAY__REGION_DISAGREES_SERIAL_DISC |
                      SCHWAY__REGION_DISAGREES_SERIAL_EXE |
                      SCHWAY__REGION_DISAGREES_DISC_EXE);
+}
+
+/* The throttle line appears once per mode change, and a frontend that does
+   not answer the query produces no line at all. */
+static void test_throttle_log(const char *exe)
+{
+    struct retro_game_info game;
+    unsigned logs_before;
+
+    memset(&game, 0, sizeof game);
+    game.path = exe;
+    option_value = "ntsc-u";
+    machine_option_value = "pu18";
+    bios_option_value = "none";
+    throttle_available = 1;
+    throttle_mode = RETRO_THROTTLE_SLOW_MOTION;
+    throttle_rate = 30.0f;
+    CHECK_EQ_U64(p_load_game(&game), 1u);
+
+    log_message[0] = '\0';
+    log_calls = 0u;
+    run_one();
+    CHECK(strstr(log_message, "throttle mode=slow-motion rate=30.000") != NULL);
+    logs_before = log_calls;
+    run_one();
+    CHECK_EQ_U64(log_calls, logs_before);
+
+    throttle_mode = RETRO_THROTTLE_VSYNC;
+    throttle_rate = 40.0f;
+    run_one();
+    CHECK(strstr(log_message, "throttle mode=vsync rate=40.000") != NULL);
+    CHECK_EQ_U64(log_calls, logs_before + 1u);
+
+    throttle_available = 0;
+    throttle_mode = RETRO_THROTTLE_REWINDING;
+    throttle_rate = 0.0f;
+    logs_before = log_calls;
+    run_one();
+    CHECK_EQ_U64(log_calls, logs_before);
+
+    p_unload_game();
+    throttle_available = 0;
+    throttle_mode = RETRO_THROTTLE_NONE;
+    throttle_rate = 0.0f;
 }
 
 static int test_path(char *path, size_t capacity, const char *directory, const char *name)
@@ -8415,6 +8471,7 @@ int main(int argc, char **argv)
     int content_pbp_mode = argc == 9 && strcmp(argv[2], "content-pbp") == 0;
     int content_legacy_mode = argc == 12 && strcmp(argv[2], "content-legacy") == 0;
     int content_profile_mode = argc == 6 && strcmp(argv[2], "content-profile") == 0;
+    int throttle_log_mode = argc == 4 && strcmp(argv[2], "throttle-log") == 0;
     int content_boot_mode = argc == 8 && strcmp(argv[2], "content-boot") == 0;
     int diagnostics_mode = argc == 4 && strcmp(argv[2], "diagnostics") == 0;
     int options_profile_mode = argc == 3 && strcmp(argv[2], "options-profile") == 0;
@@ -8444,7 +8501,7 @@ int main(int argc, char **argv)
     int rumble_guest_mode = argc == 4 && strcmp(argv[2], "rumble-guest") == 0;
     int rumble_controls_mode = argc == 4 && strcmp(argv[2], "rumble-controls") == 0;
 
-    if ((!audio_mode && !disc_audio_mode && !content_mode && !frame_budget_recovery_mode && !frame_budget_repeated_mode && !disc_control_mode && !content_chd_mode && !content_pbp_mode && !content_legacy_mode && !psexe_mode && !content_profile_mode && !content_boot_mode && !diagnostics_mode && !options_profile_mode && !input_descriptors_mode && !input_multitap_mode &&
+    if ((!audio_mode && !disc_audio_mode && !content_mode && !frame_budget_recovery_mode && !frame_budget_repeated_mode && !disc_control_mode && !content_chd_mode && !content_pbp_mode && !content_legacy_mode && !psexe_mode && !content_profile_mode && !throttle_log_mode && !content_boot_mode && !diagnostics_mode && !options_profile_mode && !input_descriptors_mode && !input_multitap_mode &&
          !input_special_mode && !input_lightgun_mode && !input_pointer_mode &&
          !input_gun_unavailable_mode &&
          !video_geometry_mode &&
@@ -8459,7 +8516,7 @@ int main(int argc, char **argv)
                         argv[5][0] == '\0')) ||
         (disc_audio_mode && (!valid_audio_region(argv[3]) || argv[4][0] == '\0' ||
                              argv[5][0] == '\0' || argv[6][0] == '\0')) ||
-        ((content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || video_geometry_mode || video_edges_mode || lifecycle_mode ||
+        ((content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || throttle_log_mode || content_boot_mode || video_geometry_mode || video_edges_mode || lifecycle_mode ||
           input_movies_mode || input_controls_mode || rumble_guest_mode || rumble_controls_mode ||
           card_persistence_mode || card_controls_mode || cards_multitap_mode ||
           state_deterministic_mode) &&
@@ -8492,6 +8549,7 @@ int main(int argc, char **argv)
                 "content-legacy <chd-enabled:0|1> <ecm> <ecm-cue> <ccd> <ccd-cue> "
                 "<invalid-ecm> <invalid-ccd> <bios-directory> <save-directory> | "
                 "content-profile <m3u> <bios-directory> <save-directory> | diagnostics <exe> | "
+                "throttle-log <exe> | "
                 "frame-budget-recovery|frame-budget-repeated <exe> | "
                 "content-boot <m3u> <selected-m3u> <selected-iso> "
                 "<bios-directory> <test-directory> | options-profile | "
@@ -8505,7 +8563,7 @@ int main(int argc, char **argv)
                 "state-no-alloc | state-cost\n");
         return 2;
     }
-    content_test = audio_mode || disc_audio_mode || content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
+    content_test = audio_mode || disc_audio_mode || content_mode || frame_budget_recovery_mode || frame_budget_repeated_mode || disc_control_mode || content_chd_mode || content_pbp_mode || content_legacy_mode || psexe_mode || content_profile_mode || throttle_log_mode || content_boot_mode || diagnostics_mode || video_geometry_mode || video_edges_mode || input_movies_mode ||
                    input_controls_mode || lifecycle_mode || card_persistence_mode ||
                    card_controls_mode || state_deterministic_mode;
     rumble_available = rumble_guest_mode || rumble_controls_mode;
@@ -8919,6 +8977,13 @@ int main(int argc, char **argv)
 
     if (input_controls_mode) {
         return test_input_controls(argv[3]);
+    }
+
+    if (throttle_log_mode) {
+        test_throttle_log(argv[3]);
+        p_deinit();
+        module_close();
+        CHECK_DONE();
     }
 
     if (content_mode) {

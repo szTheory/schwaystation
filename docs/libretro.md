@@ -34,6 +34,31 @@ marker; if none is known it uses NTSC-U/C. Conflicting hints are reported throug
 NTSC-J, or PAL overrides the inferred region. Machine and region are independent choices, and both take effect when
 content is loaded or reloaded. Region selection does not establish title compatibility.
 
+## Timing diagnostics
+
+Each content load writes one contract line to the frontend log, for example:
+
+```
+schwaystation: content profile region=ntsc-u source=serial probe=ok board=pu18 fps=59.817 sample_rate=44100 performance_level=8
+```
+
+The line names the selected region, the board, the core's exact frame rate and sample rate, and the
+performance level the core asks for. The level is advisory: RetroArch records it and does not enforce
+it. The fields are stable key=value tokens; no path or disc identity appears in the line.
+
+The core also queries the frontend's throttle state at the end of every delivered frame. When the
+frontend supports `RETRO_ENVIRONMENT_GET_THROTTLE_STATE` and the mode changes, the core logs one line:
+
+```
+schwaystation: throttle mode=slow-motion rate=30.000
+```
+
+The mode token is one of `none`, `frame-stepping`, `fast-forward`, `slow-motion`, `rewinding`,
+`vsync`, `unblocked`, or `unknown` for a value the core does not recognize. An unchanged mode logs
+nothing, and a frontend that does not answer the query produces no throttle line. A Deck log can
+therefore separate a frontend cap or latency feature from a core compute shortfall before any core
+change is considered.
+
 ## Controller input
 
 Supported controllers, including GunCon and Justifier mappings, are documented in [controllers](controllers.md).

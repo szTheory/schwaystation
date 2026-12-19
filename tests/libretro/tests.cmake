@@ -273,6 +273,15 @@ schway_add_test(NAME libretro.diagnostics
     ${PROJECT_BINARY_DIR}/fixtures/pad_counter.exe
   LABELS libretro portable TIMEOUT 60)
 
+# Fault prevented: the throttle line repeats on an unchanged frontend mode, is
+# absent on a mode change, or appears for a frontend that does not answer the
+# query.
+schway_add_test(NAME libretro.throttle.log
+  COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
+    $<TARGET_FILE:schwaystation_libretro> throttle-log
+    ${PROJECT_BINARY_DIR}/fixtures/pad_counter.exe
+  LABELS libretro portable TIMEOUT 60)
+
 # Fault prevented: a real guest GP1 reset can leave the adapter suppressing
 # output after a bounded frame stop, or deliver callbacks for the incomplete call.
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/tests/libretro-frame-budget-recovery)
