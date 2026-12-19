@@ -109,14 +109,14 @@ static void format(void)
                        "p99.999_us 40\n"
                        "max_us 40\n"
                        "max_rss_kib 123\n";
-    size_t len = schway__bench_format(buf, sizeof buf, us, 4u, 123u);
+    size_t len = schway__bench_format(buf, sizeof buf, us, 4u, 123u, NULL);
     CHECK_EQ_U64(len, strlen(want));
     CHECK(len == strlen(want) && strcmp(buf, want) == 0);
     if (len != strlen(want) || strcmp(buf, want) != 0) {
         fprintf(stderr, "want:\n%sgot:\n%.*s", want, (int)len, buf);
     }
     CHECK_EQ_U64(us[0], 10u);
-    CHECK_EQ_U64(schway__bench_format(buf, 20u, us, 4u, 123u), 0u);
+    CHECK_EQ_U64(schway__bench_format(buf, 20u, us, 4u, 123u, NULL), 0u);
 }
 
 /* A fresh process has no stop request; SIGINT records one. */
