@@ -80,6 +80,15 @@ Release added 24 minutes 25 seconds to the observed release duration. The eviden
 the completed [artifact-reuse review](../.planning/todos/completed/050-release-ci-artifact-reuse.md). Do not
 repeat a green full suite for bookkeeping when exact-head evidence already covers the unchanged checks.
 
+One job produces each run-local test input that several lanes need. `openbios` builds the pinned ROMs;
+`fixture-media` builds the pinned x86_64 FFmpeg/psxavenc closure, generates the four disc media files, verifies
+them against `tests/built/media-expected.txt` and builds the native CHD fixture tool. Both save under a
+run-scoped cache key (repository, run ID, attempt) with a same-run restore-key fallback for retries, and the
+ASan, BE32 and WASI lanes restore instead of repeating the work; a restored media directory is rejected at
+configure unless `media.sha256` matches every file. The six build-matrix legs never take the shared media,
+because their per-host generation is part of the cross-compiler hash-equality proof. On run 50448963859 the
+shared producer replaced 375 s of repeated media and tool builds with about 110 s of producer time.
+
 For a direct push to `main`, Main CI skips duplicate matrix jobs only when the `changes` job has successfully
 classified the exact commit and `main-ci-proof.sh` verifies a successful full PR run for that same tree. The proof
 is tied to the PR head, merge base and merge tree, run and attempt, successful conclusion, and complete required

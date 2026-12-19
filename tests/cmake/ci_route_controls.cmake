@@ -67,8 +67,8 @@ if(CASE STREQUAL "required_rollup")
   file(MAKE_DIRECTORY "${BIN}")
   set(rollup_script "${BIN}/production-rollup.sh")
   file(WRITE "${rollup_script}" "#!/bin/bash\nset -euo pipefail\n${rollup_step}\n")
-  set(job_keys changes hygiene title gpu-reference openbios build asan nofp be32 wasm32 hash-equality perf rehearsal cleanup)
-  set(matrix_keys gpu-reference openbios build asan nofp be32 wasm32 hash-equality)
+  set(job_keys changes hygiene title gpu-reference openbios fixture-media build asan nofp be32 wasm32 hash-equality perf rehearsal cleanup)
+  set(matrix_keys gpu-reference openbios fixture-media build asan nofp be32 wasm32 hash-equality)
   set(release_keys rehearsal cleanup)
   set(non_pr_skips title perf rehearsal cleanup)
   set(full_needs "{}")
@@ -234,7 +234,7 @@ file(WRITE "${proof_root}/api/run.json"
 file(WRITE "${proof_root}/api/attempt.json"
   "{\"id\":300,\"run_attempt\":1,\"status\":\"completed\",\"conclusion\":\"success\",\"run_started_at\":\"2026-12-04T00:00:00Z\"}")
 
-set(job_names changes hygiene title gpu-reference openbios "build (linux-x64)" "build (linux-arm64)"
+set(job_names changes hygiene title gpu-reference openbios fixture-media "build (linux-x64)" "build (linux-arm64)"
   "build (macos-arm64)" "build (macos-x64)" "build (windows-x64)" "build (windows-arm64)"
   asan "nofp (ubuntu-26.04)" "nofp (ubuntu-26.04-arm)" "be32 (broad)" "be32 (media)" wasm32
   hash-equality perf rehearsal cleanup "CI required" "PR tested checkout receipt")
