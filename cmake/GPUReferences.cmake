@@ -4,6 +4,7 @@
 # synthetic data or an unverified/stale capture instead of the pinned hardware
 # executable and PNG.
 
+include("${CMAKE_CURRENT_LIST_DIR}/PinnedDownload.cmake")
 set(SCHWAY__GPU_REFERENCE_MODULE "${CMAKE_CURRENT_LIST_FILE}")
 set(SCHWAY_GPU_REFERENCE_CASES
   clut-cache lines quad rectangles texture-overflow transparency triangle
@@ -16,11 +17,7 @@ function(schway__gpu_reference_fetch url destination sha256)
       return()
     endif()
   endif()
-  file(DOWNLOAD "${url}" "${destination}"
-    EXPECTED_HASH "SHA256=${sha256}"
-    STATUS fetch_status
-    INACTIVITY_TIMEOUT 30
-    TIMEOUT 120)
+  schway__download("${url}" "${destination}" "${sha256}" fetch_status)
   list(GET fetch_status 0 fetch_code)
   if(NOT fetch_code EQUAL 0)
     list(GET fetch_status 1 fetch_message)

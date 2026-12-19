@@ -6,16 +6,15 @@
 # Fault prevented: a tampered or wrongly pinned assembler accepted. A wrong
 # digest fails configure; no POSIX shell is needed, so every host builds it
 # the same way.
+include("${CMAKE_CURRENT_LIST_DIR}/PinnedDownload.cmake")
 if(CMAKE_SCRIPT_MODE_FILE)
   foreach(var URL SHA256 OUT)
     if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
       message(FATAL_ERROR "armips: -D${var} is required")
     endif()
   endforeach()
-  # A digest mismatch is a fatal error raised by file(DOWNLOAD) itself, before
-  # STATUS can be read, so this line is what names the check in the output.
   message(STATUS "armips: ${URL}: downloading, expecting SHA-256 ${SHA256}")
-  file(DOWNLOAD "${URL}" "${OUT}" EXPECTED_HASH SHA256=${SHA256} STATUS status)
+  schway__download("${URL}" "${OUT}" "${SHA256}" status)
   list(GET status 0 code)
   if(NOT code EQUAL 0)
     file(REMOVE "${OUT}")
@@ -58,8 +57,8 @@ if(EXISTS "${schway__armips_archive}")
 endif()
 if(NOT schway__armips_have)
   message(STATUS "armips: ${schway__armips_url}: downloading, expecting SHA-256 ${schway__armips_sha256}")
-  file(DOWNLOAD "${schway__armips_url}" "${schway__armips_archive}"
-    EXPECTED_HASH SHA256=${schway__armips_sha256} STATUS schway__armips_status)
+  schway__download("${schway__armips_url}" "${schway__armips_archive}"
+    "${schway__armips_sha256}" schway__armips_status)
   list(GET schway__armips_status 0 schway__armips_code)
   if(NOT schway__armips_code EQUAL 0)
     file(REMOVE "${schway__armips_archive}")

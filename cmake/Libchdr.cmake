@@ -25,8 +25,9 @@ if(EXISTS "${schway__libchdr_archive}")
   endif()
 endif()
 if(NOT schway__libchdr_valid)
-  file(DOWNLOAD "${schway__libchdr_url}" "${schway__libchdr_archive}"
-    EXPECTED_HASH "SHA256=${schway__libchdr_sha256}" STATUS schway__libchdr_status)
+  include("${CMAKE_CURRENT_LIST_DIR}/PinnedDownload.cmake")
+  schway__download("${schway__libchdr_url}" "${schway__libchdr_archive}"
+    "${schway__libchdr_sha256}" schway__libchdr_status)
   list(GET schway__libchdr_status 0 schway__libchdr_code)
   if(NOT schway__libchdr_code EQUAL 0)
     file(REMOVE "${schway__libchdr_archive}")
