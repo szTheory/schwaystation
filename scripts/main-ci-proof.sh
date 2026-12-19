@@ -86,7 +86,7 @@ api_pages() {
 }
 
 required_jobs() {
-  expected='["changes","hygiene","title","gpu-reference","openbios","fixture-media","compile-preflight","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required","PR tested checkout receipt"]'
+  expected='["changes","hygiene","title","gpu-reference","openbios","fixture-media","compile-preflight","warnings","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required","PR tested checkout receipt"]'
   printf '%s\n' "$expected" | jq -c .
 }
 
