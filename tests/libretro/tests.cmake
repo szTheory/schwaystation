@@ -170,7 +170,7 @@ foreach(case IN ITEMS "libretro.host;ntsc-u" "libretro.host.pal;pal")
         -DFIXTURE=${PROJECT_BINARY_DIR}/fixtures/spu_tone.exe
         -DTEST_DIR=${PROJECT_BINARY_DIR}/tests
         -P ${CMAKE_CURRENT_LIST_FILE}
-      LABELS libretro portable TIMEOUT 360 BE32_COST 1700)
+      LABELS libretro portable TIMEOUT 360)
   else()
     schway_add_test(NAME ${name}
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:schwaystation-test-libretro-host>
@@ -441,9 +441,7 @@ schway_add_test(NAME libretro.input.movies
     $<TARGET_FILE:schwaystation_libretro> input-movies ${PROJECT_BINARY_DIR}/fixtures/pad_counter.exe
   # Measured 1228.20 s on the be32 media shard (run 49919984839) and killed at 1920 s there when the
   # host pool ran 1.65x slower (run 49931325370); 360 s base is 2880 s after the lane's scale of 8.
-  # The 1330 s BE32_COST is run 50360753693's measured media-shard seconds; it is lane-scoped because
-  # RUN_SERIAL below makes scheduling this first on a native lane idle three of four slots.
-  LABELS libretro portable TIMEOUT 360 BE32_COST 1330)
+  LABELS libretro portable TIMEOUT 360)
 # Serialized everywhere except the BE32 lane. The property was added to capture one clean libretro.host
 # timing after runs 43271212007 and 43292417084 hit an old bound; nothing consumes that timing now
 # (libretro.state.cost is the documented cost producer). On the BE32 lane the media shard runs only this
