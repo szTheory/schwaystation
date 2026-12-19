@@ -2,15 +2,12 @@
 set(hygiene_scripts ${CMAKE_CURRENT_LIST_DIR}/../cmake)
 
 # Fault prevented: repository-check code growing past its budget. Every line
-# of the shell scripts, the CMake check scripts and the hooks counts, at most 5604 lines,
-# raised from Phase 21's 5500 for the Main proof identity drift gate, by two lines when
-# the heavy matrix started waiting on the cheap checks, by six lines for the run-local
-# fixture media producer the consumer lanes now share, by eleven lines for the
-# fail-fast compile preflight and its critical-path accounting, and by three lines for
-# the parallel Windows warning job's critical-path accounting.
+# of the shell scripts, the CMake check scripts and the hooks counts, at most 5417 lines,
+# ratcheted from 5604 when the structural-path redesign removed the workload-fingerprint
+# fixtures and their input-tree plumbing.
 schway_add_test(NAME policy.gate_budget
   COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR}
-    "-DPATTERNS=scripts/*.sh$<SEMICOLON>tests/cmake/*.cmake$<SEMICOLON>.githooks/*" -DLIMIT=5604
+    "-DPATTERNS=scripts/*.sh$<SEMICOLON>tests/cmake/*.cmake$<SEMICOLON>.githooks/*" -DLIMIT=5417
     -P ${hygiene_scripts}/line_budget.cmake
   LABELS hygiene policy TIMEOUT 30)
 set(hygiene_budget ${CMAKE_BINARY_DIR}/hygiene/line_budget_fixture)
