@@ -73,6 +73,7 @@ You bring your own BIOS and disc images, dumped from hardware you own; schwaysta
 ## Documentation
 
 - [docs/runner.md](docs/runner.md): `schwaystation-run` options, output, exit statuses and the test card.
+- [docs/libretro.md](docs/libretro.md): the libretro core, including the [Deck slow-motion checklist](docs/libretro.md#deck-slow-motion-checklist).
 - [docs/importing-movies.md](docs/importing-movies.md): importing BizHawk BK2 and PSXjin PJM movies.
 - [docs/embedding.md](docs/embedding.md): using the C library from CMake or pkg-config.
 - [docs/testing.md](docs/testing.md): building and running the tests.
