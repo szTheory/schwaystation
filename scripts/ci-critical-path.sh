@@ -44,7 +44,7 @@ jq -e --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg head 
     ($jobs | map(.head_sha) | unique | length) == 1)
 ' "$pages" >/dev/null 2>&1 || fail "malformed, stale, or incomplete pagination/jobs data"
 
-required='["changes","hygiene","title","gpu-reference","openbios","fixture-media","compile-preflight","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required"]'
+required='["changes","hygiene","title","gpu-reference","openbios","fixture-media","compile-preflight","warnings","build (linux-x64)","build (linux-arm64)","build (macos-arm64)","build (macos-x64)","build (windows-x64)","build (windows-arm64)","asan","nofp (ubuntu-26.04)","nofp (ubuntu-26.04-arm)","be32 (broad)","be32 (media)","wasm32","hash-equality","perf","rehearsal","cleanup","CI required"]'
 jq -e --argjson required "$required" '
   ([.[].jobs[].name] as $names | ($required - $names) == [] and ($names - $required) == [])
 ' "$pages" >/dev/null 2>&1 || fail "missing or unexpected required job identity"
@@ -69,7 +69,7 @@ jq -r '
 tr -d '\r' < "$tmp/job-times" > "$tmp/job-times.clean" && mv "$tmp/job-times.clean" "$tmp/job-times" || fail "could not normalize job timing output"
 ci_started=$(jq -r '[.[] | select(.name == "CI required")][0].started_at // ""' "$flat"); ci_started=${ci_started%"$carriage_return"}
 case "$ci_started" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) ;; *) fail "invalid current gate start time; bytes: $(printf '%s' "$ci_started" | od -An -tx1)";; esac
-d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_fixture_media= d_compile_preflight= d_asan=
+d_changes= d_hygiene= d_title= d_gpu= d_openbios= d_fixture_media= d_compile_preflight= d_warnings= d_asan=
 d_build_linux_x64= d_build_linux_arm64= d_build_macos_arm64= d_build_macos_x64=
 d_build_windows_x64= d_build_windows_arm64= d_nofp_linux= d_nofp_linux_arm=
 d_be32=0 d_wasm32= d_hash= d_perf= d_rehearsal= d_cleanup=
@@ -93,7 +93,7 @@ while IFS='|' read -r name status result value; do
     changes) d_changes=$value;; hygiene) d_hygiene=$value;; title) d_title=$value;;
     gpu-reference) d_gpu=$value;; openbios) d_openbios=$value;; asan) d_asan=$value;;
     fixture-media) d_fixture_media=$value;;
-    compile-preflight) d_compile_preflight=$value;;
+    compile-preflight) d_compile_preflight=$value;; warnings) d_warnings=$value;;
     'build (linux-x64)') d_build_linux_x64=$value;; 'build (linux-arm64)') d_build_linux_arm64=$value;;
     'build (macos-arm64)') d_build_macos_arm64=$value;; 'build (macos-x64)') d_build_macos_x64=$value;;
     'build (windows-x64)') d_build_windows_x64=$value;; 'build (windows-arm64)') d_build_windows_arm64=$value;;
@@ -126,11 +126,13 @@ through_be32=$((consumer_start + d_be32))
 through_wasm32=$((consumer_start + d_wasm32))
 through_hash=$(( $(printf '%s\n' "$through_build" "$through_be32" "$through_wasm32" | awk 'BEGIN { max = 0 } $1 > max { max = $1 } END { print max }') + d_hash ))
 through_perf=$((through_compile_preflight + d_perf))
+# The warning job waits only on changes; it never gates the heavy lanes.
+through_warnings=$((d_changes + d_warnings))
 through_rehearsal=$((through_build + d_rehearsal))
 through_cleanup=$((through_rehearsal + d_cleanup))
 critical_path=$(printf '%s\n' "$d_hygiene" "$d_title" "$((d_changes + d_gpu))" "$through_asan" "$through_nofp" \
   "$through_be32" "$through_wasm32" "$through_hash" "$through_perf" "$through_rehearsal" "$through_cleanup" \
-  "$through_compile_preflight" |
+  "$through_compile_preflight" "$through_warnings" |
   awk 'BEGIN { max = 0 } $1 > max { max = $1 } END { print max }')
 [ "$critical_path" -gt 0 ] || fail "critical path must be positive"
 
