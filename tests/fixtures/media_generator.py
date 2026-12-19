@@ -138,6 +138,19 @@ def run_capture(command, *, cwd=PROJECT_ROOT, env=None, timeout=180):
     raise AssertionError("unreachable GitHub API retry state")
 
 
+_LOG_FAULT = re.compile(r"(?i)\b(error|fatal|failed|not found|could not|no such|unable to)\b")
+
+
+def fault_lines(lines, limit=6):
+    """The lines that name a fault, so a nested configure's cause survives the tail.
+
+    A failing CMake configure ends with its include stack, so the last few lines
+    say only "Configuring incomplete"; the cause is further up the log.
+    """
+    faults = [line.strip() for line in lines if _LOG_FAULT.search(line)]
+    return faults[:limit] or [line.strip() for line in lines[-limit:]]
+
+
 def run_logged(command, log_path, *, cwd=PROJECT_ROOT, env=None):
     pathlib.Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -148,7 +161,7 @@ def run_logged(command, log_path, *, cwd=PROJECT_ROOT, env=None):
         raise MediaVerificationError(f"could not start {command[0]}: {error}") from error
     if result.returncode != 0:
         lines = pathlib.Path(log_path).read_text(encoding="utf-8", errors="replace").splitlines()
-        tail = " | ".join(lines[-6:])
+        tail = " | ".join(fault_lines(lines))
         raise MediaVerificationError(
             f"command failed ({result.returncode}): {command[0]}; log={pathlib.Path(log_path)}; {tail}"
         )
@@ -1129,6 +1142,21 @@ class MediaNormalizationTests(unittest.TestCase):
                     run_capture(command, timeout=10)
                 run.assert_called_once()
                 sleep.assert_not_called()
+
+    def test_failed_command_reports_the_fault_line_not_only_the_tail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log_path = pathlib.Path(directory) / "configure.log"
+            command = ["sh", "-c",
+                       "echo 'CMake Error at cmake/Psxavenc.cmake:51 (file):'; "
+                       "echo '  file DOWNLOAD error: 503 Service Unavailable'; "
+                       "echo 'tests/fixtures/tests.cmake:685 (include)'; "
+                       "echo '-- Configuring incomplete, errors occurred!'; exit 3"]
+            with self.assertRaises(MediaVerificationError) as raised:
+                run_logged(command, log_path)
+        message = str(raised.exception)
+        self.assertIn("command failed (3)", message)
+        self.assertIn("file DOWNLOAD error: 503", message)
+        self.assertNotIn("Configuring incomplete", message)
 
     def test_runtime_configuration_accepts_shell_quoted_component_lists(self):
         configuration = (
