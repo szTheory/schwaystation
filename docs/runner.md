@@ -15,9 +15,9 @@ test card, described in
 
 ```text
 schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]
-schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N] [--tty]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--timing] [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--save-dir DIR] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--hash-state] [--png N:FILE] [--state-at-frame N:FILE]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N [--timing]] [--tty] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-state]
+schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE --disc FILE [--boot full|fast] [--frames N | --bench N [--timing]] [--tty]
                   [--patch FILE [--patch-source-sha256 HEX]]
                   [--stop-on mailbox] [--inputs FILE] [--import-bk2 FILE] [--import-pjm FILE] [--cheat CODE ...] [--hash] [--hash-audio]
                   [--trace first-fault|iohist|iohist-cumulative] (BIOS-disc requires --frames N, not --bench)
@@ -34,6 +34,7 @@ schwaystation-run --help | --version
 |---|---|
 | `--frames N` | Run N frames, N from 1 to 1000000. Give either `--frames` or `--bench`, once. |
 | `--bench N` | Run N frames, time each one and print the [bench report](#bench-report). N is from 1 to 1000000. |
+| `--timing` | With `--bench`, append emulated ticks per frame, emulated microseconds per frame and effective speed; unavailable without `--bench`. |
 | `--bios FILE` | Load an exactly 524288-byte BIOS image, report its digest identity, then run it. Without `--frames` or `--bench` the run is 600 frames. Give it once. See [BIOS images](#bios-images). |
 | `--disc FILE` | Attach a supported CUE, ISO, M3U, unencrypted PBP, ECM or CloneCD image to a BIOS run. A `.cue` names BINARY or ECM track files; `.ccd` uses its same-stem `.img` and optional `.sub`; an `.m3u` selects initial disc 0. Needs `--bios`. Give it once. |
 | `--patch FILE` | Validate and apply one PPF1, PPF2, PPF3 or BPS patch to the supported raw CUE source before emulation. Needs `--disc`; unavailable with `--bench` and `--probe`. See [patches](patches.md). |
@@ -748,6 +749,8 @@ max_rss_kib 2496
 
 Only the time spent running each frame is measured, not hashing or writing files. The runner reads the host's
 monotonic clock; the core never reads a clock.
+
+`--timing` adds emulated work and effective speed to this report; see [the timing block](runner-timing.md).
 
 Each percentile is a nearest-rank sample with no interpolation: with n frames, the p-th percentile is the frame
 time at rank ⌈n × p⌉ in ascending order, so every value is a time that was measured. With one frame every line
