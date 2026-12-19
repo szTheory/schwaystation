@@ -749,3 +749,14 @@ schway_add_test(NAME policy.action_pins.self_test
     "-DREGEX=action_pins: sample.yml: uses: actions/checkout@v4.*action_pins: 1 uses: lines not pinned"
     -P ${hygiene_scripts}/expect_fail.cmake
   LABELS hygiene policy TIMEOUT 30)
+
+# Fault prevented: a detector that reports a clean result because it stopped
+# seeing. Each self-test plants the pattern the tool must find: a repeated
+# block for the audio detector, and a striped frame whose adjacent rows must
+# score high for the capture reader.
+schway_add_test(NAME tools.audio_repeat.self_test
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/audio-repeat.py --self-test
+  LABELS hygiene TIMEOUT 60)
+schway_add_test(NAME tools.boot_capture.self_test
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/boot-capture.py --self-test
+  LABELS hygiene TIMEOUT 60)
