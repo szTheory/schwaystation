@@ -531,7 +531,7 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
         --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 130 --test-race-trace
       RESULT_VARIABLE rt_rc OUTPUT_VARIABLE rt_out ERROR_VARIABLE rt_err)
     if(NOT rt_rc STREQUAL "0" OR
-       NOT rt_out MATCHES "race_trace call=60 frame=60 ticks=[0-9]+ istat=[0-9a-f]+ imask=[0-9a-f]+ beam=[0-9]+ disp=[01] vrange=[0-9a-f]+")
+       NOT rt_out MATCHES "race_trace call=60 frame=60 ticks=[0-9]+ istat=[0-9a-f]+ imask=[0-9a-f]+ beam=[0-9]+ disp=[01] vrange=[0-9a-f]+ poll_reads=[0-9]+ poll_ticks=[0-9]+ poll_pc=[0-9a-f]+ gp1_05=[0-9]+ gp1_05_changes=[0-9]+")
       message(FATAL_ERROR "runner race trace: expected the race_trace line, got exit ${rt_rc}\n${rt_out}${rt_err}")
     endif()
   elseif(CASE STREQUAL "disc_iohist")

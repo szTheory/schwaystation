@@ -3106,16 +3106,74 @@ static int run(const options *opt)
              schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
 #ifdef SCHWAY_RUN_TEST_HOOKS
         /* Test-hook race trace: the guest's interrupt state and the GPU beam at
-           each interval, so a missed vblank edge, an unserviced IRQ and a
-           post-vblank stall are distinguishable. */
-        if (opt->test_race_trace && (ran % 60u) == 0u) {
-            fprintf(stdout,
-                    "race_trace call=%u frame=%llu ticks=%llu istat=%08x imask=%08x "
-                    "beam=%u disp=%u vrange=%06x\n",
-                    ran, (unsigned long long)res.frame, (unsigned long long)res.ticks,
-                    (unsigned)inst->irq.stat, (unsigned)inst->irq.mask,
-                    (unsigned)inst->gpu.beam_line, (unsigned)inst->gpu.display_disabled,
-                    (unsigned)inst->gpu.vertical_range);
+           each interval, plus the guest ticks spent in the GPUSTAT polling loop
+           and the actual display-start changes. A missed vblank edge, an
+           unserviced IRQ, a post-vblank stall and a flip-path gate separate. */
+        if (opt->test_race_trace) {
+            static uint64_t rt_poll_ticks;
+            static uint64_t rt_poll_reads;
+            static uint32_t rt_poll_pc;
+            static uint32_t rt_gp1_05;
+            static uint32_t rt_gp1_05_changes;
+            static uint32_t rt_last_05;
+            schway_trace tr;
+            memset(&tr, 0, sizeof tr);
+            tr.size = (uint32_t)sizeof tr;
+            if (schway_get_trace(inst, 0u, &tr) == SCHWAY_STATUS_OK) {
+                uint64_t prev_cycle = 0u;
+                uint32_t prev_pc = 0u;
+                int have_prev = 0;
+                for (uint32_t i = 0u; i < tr.count; i++) {
+                    schway_trace r;
+                    memset(&r, 0, sizeof r);
+                    r.size = (uint32_t)sizeof r;
+                    if (schway_get_trace(inst, i, &r) != SCHWAY_STATUS_OK) {
+                        break;
+                    }
+                    if (r.frame != res.frame) {
+                        continue;
+                    }
+                    if ((r.addr & 0x1FFFFFFFu) != 0x1F801814u) {
+                        continue;
+                    }
+                    if (r.event == SCHWAY_TRACE_RD) {
+                        /* Consecutive reads at the same PC are polling-loop
+                           iterations; their gaps are the guest ticks spent in
+                           the loop. */
+                        if (have_prev != 0 && r.pc == prev_pc && r.cycle >= prev_cycle) {
+                            rt_poll_ticks += r.cycle - prev_cycle;
+                        }
+                        prev_cycle = r.cycle;
+                        prev_pc = r.pc;
+                        have_prev = 1;
+                        rt_poll_reads++;
+                        rt_poll_pc = r.pc;
+                    } else if (r.event == SCHWAY_TRACE_WR && (r.value >> 24) == 0x05u) {
+                        rt_gp1_05++;
+                        if (rt_gp1_05 == 1u || r.value != rt_last_05) {
+                            rt_gp1_05_changes++;
+                        }
+                        rt_last_05 = r.value;
+                    }
+                }
+            }
+            if ((ran % 60u) == 0u) {
+                fprintf(stdout,
+                        "race_trace call=%u frame=%llu ticks=%llu istat=%08x imask=%08x "
+                        "beam=%u disp=%u vrange=%06x poll_reads=%llu poll_ticks=%llu "
+                        "poll_pc=%08x gp1_05=%u gp1_05_changes=%u\n",
+                        ran, (unsigned long long)res.frame, (unsigned long long)res.ticks,
+                        (unsigned)inst->irq.stat, (unsigned)inst->irq.mask,
+                        (unsigned)inst->gpu.beam_line, (unsigned)inst->gpu.display_disabled,
+                        (unsigned)inst->gpu.vertical_range,
+                        (unsigned long long)rt_poll_reads, (unsigned long long)rt_poll_ticks,
+                        (unsigned)rt_poll_pc, (unsigned)rt_gp1_05,
+                        (unsigned)rt_gp1_05_changes);
+                rt_poll_reads = 0u;
+                rt_poll_ticks = 0u;
+                rt_gp1_05 = 0u;
+                rt_gp1_05_changes = 0u;
+            }
         }
 #endif
         /* Drain the ring once per consumed frame so the histogram is whole-run, not the tail. */
