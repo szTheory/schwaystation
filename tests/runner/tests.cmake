@@ -1506,6 +1506,17 @@ Path(sys.argv[2]).write_bytes(data)
        NOT disc_out MATCHES "speed_permille [0-9]+")
       message(FATAL_ERROR "BIOS-disc --bench 1 --timing: expected exit 0 and the timing block, got exit ${disc_rc}\n${disc_out}")
     endif()
+    # A run with a non-frame stop prints the stop-reason histogram on stderr, so
+    # a budget stop is distinguishable from a completed frame. The boot path
+    # stops a few times before the first completed frame; the count is tolerant
+    # because the fixture's exact boot length is not the contract.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --bench 30 --timing
+      RESULT_VARIABLE hist_rc OUTPUT_VARIABLE hist_out ERROR_VARIABLE hist_err)
+    if(NOT hist_rc STREQUAL "0" OR NOT hist_out MATCHES "frames 30" OR
+       NOT hist_err MATCHES "bench stops frame=[0-9]+ budget=[0-9]+ hook=[0-9]+ fault=[0-9]+")
+      message(FATAL_ERROR "BIOS-disc --bench 30: expected the stop-reason histogram, got exit ${hist_rc}\n${hist_out}\n${hist_err}")
+    endif()
   elseif(CASE STREQUAL "bench_bytes")
     # The sample buffer is sized exactly up to the cap; a count that is zero,
     # negative, missing or above the command line's limit is refused before

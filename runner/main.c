@@ -2988,6 +2988,13 @@ static int run(const options *opt)
         (opt->import_pjm != NULL || opt->import_bk2 != NULL) ? &imported : &movie;
     size_t lag_index = 0u; /* the next recorded lag marker a replay must match */
     const char *stop_reason = "frame"; /* the closed movie vocabulary, set at each loop exit */
+    /* --bench stop-reason histogram: a budget stop advances one frame of guest
+       ticks without completing a public frame, so a nonzero budget count during
+       a run means the GPU frame boundary is not reached within that frame. */
+    uint32_t bench_frame_stops = 0u;
+    uint32_t bench_budget_stops = 0u;
+    uint32_t bench_hook_stops = 0u;
+    uint32_t bench_fault_stops = 0u;
     schway_input input_snapshot;
     memset(&input_snapshot, 0, sizeof input_snapshot);
     input_snapshot.size = (uint32_t)sizeof input_snapshot;
@@ -3102,6 +3109,13 @@ static int run(const options *opt)
             host_ns_total += elapsed_ns;
             ticks_total += res.ticks - ticks_prev;
             ticks_prev = res.ticks;
+            switch (res.stop) {
+            case SCHWAY_STOP_FRAME: bench_frame_stops++; break;
+            case SCHWAY_STOP_BUDGET: bench_budget_stops++; break;
+            case SCHWAY_STOP_HOOK: bench_hook_stops++; break;
+            case SCHWAY_STOP_FAULT: bench_fault_stops++; break;
+            default: break;
+            }
         }
         if (res.stop == SCHWAY_STOP_FAULT) {
             stop_reason = "fault";
@@ -3388,6 +3402,12 @@ static int run(const options *opt)
         size_t len = schway__bench_format(report, sizeof report, samples, ran,
                                           schway__rss_max_kib(), opt->timing ? &timing : NULL);
         (void)fwrite(report, 1u, len, stdout);
+        if (bench_budget_stops != 0u || bench_hook_stops != 0u || bench_fault_stops != 0u) {
+            fprintf(stderr,
+                    "schwaystation-run: bench stops frame=%u budget=%u hook=%u fault=%u\n",
+                    (unsigned)bench_frame_stops, (unsigned)bench_budget_stops,
+                    (unsigned)bench_hook_stops, (unsigned)bench_fault_stops);
+        }
     }
     status = runner_cards_flush(opt, inst, &card_files, status);
     runner_cards_release(&card_files);
