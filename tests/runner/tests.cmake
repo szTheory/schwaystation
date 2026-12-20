@@ -1493,7 +1493,7 @@ Path(sys.argv[2]).write_bytes(data)
       message(FATAL_ERROR "--bench 1: expected exit 0 and seven equal times, got exit ${rc}\n${out}")
     endif()
     # A BIOS-disc run reports the same block from the same derivation path.
-    foreach(var BIOS FIXTURES)
+    foreach(var BIOS FIXTURES SCRIPT)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
         message(FATAL_ERROR "runner bench_format case requires ${var}")
       endif()
@@ -1517,6 +1517,11 @@ Path(sys.argv[2]).write_bytes(data)
        NOT hist_err MATCHES "bench stops frame=[0-9]+ budget=[0-9]+ hook=[0-9]+ fault=[0-9]+")
       message(FATAL_ERROR "BIOS-disc --bench 30: expected the stop-reason histogram, got exit ${hist_rc}\n${hist_out}\n${hist_err}")
     endif()
+    # The committed race-entry script exercises --bench, --timing and --inputs
+    # together: the lag line, the nine-line report and the four timing lines.
+    # expect_exit merges stderr, and a boot run prints the stop histogram there,
+    # so the pattern stops after the timing block instead of anchoring the end.
+    expect_exit(0 "^lag frames=[0-9]+\n${timed}" --bench 30 --timing --inputs "${SCRIPT}")
   elseif(CASE STREQUAL "bench_bytes")
     # The sample buffer is sized exactly up to the cap; a count that is zero,
     # negative, missing or above the command line's limit is refused before
@@ -4505,7 +4510,9 @@ schway_add_test(NAME runner.tty_sanitize
 schway_add_test(NAME runner.bench.format
   COMMAND ${bench_check} -DCASE=bench_format
     -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
-    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DSCRIPT=${PROJECT_SOURCE_DIR}/tests/fixtures/race-entry.inputs
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS bench portable runner TIMEOUT 30)
 
 # Fault prevented: a sample count whose buffer size wraps to a small

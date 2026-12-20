@@ -1,0 +1,20 @@
+# Deterministic, content-agnostic Start sequence for a countdown/first-race
+# segment measurement. One-based call numbers, applied before each frame latch.
+# Hold each press for ten calls and repeat over a window so boot drift does not
+# miss the title screen. The frames are tuned against the owner's disc and
+# frozen in the measurement command recorded in 25-MEASUREMENT.md.
+1 p1=digital:.:128,128,128,128 p2=.
+600 p1=digital:S:128,128,128,128 p2=.
+610 p1=digital:.:128,128,128,128 p2=.
+900 p1=digital:S:128,128,128,128 p2=.
+910 p1=digital:.:128,128,128,128 p2=.
+1200 p1=digital:S:128,128,128,128 p2=.
+1210 p1=digital:.:128,128,128,128 p2=.
+1500 p1=digital:S:128,128,128,128 p2=.
+1510 p1=digital:.:128,128,128,128 p2=.
+1800 p1=digital:S:128,128,128,128 p2=.
+1810 p1=digital:.:128,128,128,128 p2=.
+2100 p1=digital:S:128,128,128,128 p2=.
+2110 p1=digital:.:128,128,128,128 p2=.
+2400 p1=digital:S:128,128,128,128 p2=.
+2410 p1=digital:.:128,128,128,128 p2=.
