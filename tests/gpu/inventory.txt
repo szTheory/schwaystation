@@ -7,6 +7,7 @@ gpu.beam.reset_call_bound	gpu,portable
 gpu.beam.status_controls	gpu,portable
 gpu.beam.status_fields	gpu,portable
 gpu.decoder.fill_mmio	gpu,portable
+gpu.decoder.io_stats	gpu,portable
 gpu.decoder.partial_packet_reset	gpu,portable
 gpu.decoder.register_images	gpu,portable
 gpu.display.interlace_and_off	gpu,portable

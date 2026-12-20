@@ -147,6 +147,22 @@ struct schway__io_stats {
     uint64_t gp1_05_writes;
     uint64_t gp1_05_changes;
     uint32_t gp1_05_last;
+    /* What the polling loop is waiting on: the value the last read returned,
+       and how often each ready bit was set. A loop that spins with both ready
+       bits set is waiting on something other than GPU readiness. */
+    uint32_t gpustat_last_value;
+    uint64_t gpustat_reads_total;
+    uint64_t gpustat_b26_set;
+    uint64_t gpustat_b27_set;
+    uint64_t gpustat_b28_set;
+    /* A sampled register file from inside the loop, every 256th read, so the
+       compare and the mask the branch uses are visible without copying the
+       registers on every access. */
+    uint32_t gpustat_sample_regs[32];
+    uint32_t gpustat_sample_count;
+    uint32_t gpustat_sample_pc;
+    uint64_t gpustat_sample_tick;
+    uint32_t gpustat_sample_valid;
 };
 
 /* Host callbacks and their checked TOC are not serialized device state. */

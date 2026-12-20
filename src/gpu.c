@@ -1461,9 +1461,11 @@ static void gpu_gp1(schway *inst, uint32_t command, uint64_t tick)
 /* One GPU register access through the physical bus. */
 /* Records a GPUSTAT read for the test-hook runner. A read from the same
    program counter as the previous one is a polling-loop iteration, so the
-   ticks between them are the loop's time. Nothing in the machine reads these
-   counters (see schway__io_stats). */
-static void gpu_stats_poll(schway *inst, uint64_t tick)
+   ticks between them are the loop's time. The value the read returned, the
+   ready bits it carried, and a sampled register file say what the loop is
+   waiting on. Nothing in the machine reads these counters (see
+   schway__io_stats). */
+static void gpu_stats_poll(schway *inst, uint64_t tick, uint32_t value)
 {
     struct schway__io_stats *s = &inst->io_stats;
     if (s->gpustat_last_valid != 0u && inst->cpu.pc == s->gpustat_last_pc &&
@@ -1475,6 +1477,25 @@ static void gpu_stats_poll(schway *inst, uint64_t tick)
     s->gpustat_last_tick = tick;
     s->gpustat_last_pc = inst->cpu.pc;
     s->gpustat_last_valid = 1u;
+    s->gpustat_last_value = value;
+    s->gpustat_reads_total++;
+    if ((value & (1u << 26)) != 0u) {
+        s->gpustat_b26_set++;
+    }
+    if ((value & (1u << 27)) != 0u) {
+        s->gpustat_b27_set++;
+    }
+    if ((value & (1u << 28)) != 0u) {
+        s->gpustat_b28_set++;
+    }
+    s->gpustat_sample_count++;
+    if (s->gpustat_sample_count == 256u) {
+        s->gpustat_sample_count = 0u;
+        memcpy(s->gpustat_sample_regs, inst->cpu.r, sizeof s->gpustat_sample_regs);
+        s->gpustat_sample_pc = inst->cpu.pc;
+        s->gpustat_sample_tick = tick;
+        s->gpustat_sample_valid = 1u;
+    }
 }
 
 int schway__gpu_io(schway *inst, uint32_t wr, uint32_t addr, uint32_t width,
@@ -1499,7 +1520,7 @@ int schway__gpu_io(schway *inst, uint32_t wr, uint32_t addr, uint32_t width,
             return 1;
         }
         if (slot == 4u) {
-            gpu_stats_poll(inst, tick);
+            gpu_stats_poll(inst, tick, *value);
         }
         gpu_read_consume(inst, addr, width);
         gpu_update_dreq(inst);

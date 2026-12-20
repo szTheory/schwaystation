@@ -3177,6 +3177,42 @@ static int run(const options *opt)
                             (unsigned long long)(reads != 0u ? gap / reads : 0u));
                 }
                 fputc('\n', stdout);
+                /* What the loop is waiting on: the value its last read returned,
+                   how often each ready bit was set, the sampled register file and
+                   the instructions at the loop head. The ticks include the rest of
+                   the loop body, so the condition has to be read from here. */
+                {
+                    uint64_t reads_total = now.gpustat_reads_total - rt_prev.gpustat_reads_total;
+                    uint32_t pc = now.gpustat_poll_pc;
+                    uint32_t phys = pc & 0x1FFFFFFFu;
+                    fprintf(stdout,
+                            "race_loop pc=%08x reads=%llu value=%08x b26=%llu b27=%llu b28=%llu ",
+                            (unsigned)pc, (unsigned long long)reads_total,
+                            (unsigned)now.gpustat_last_value,
+                            (unsigned long long)(now.gpustat_b26_set - rt_prev.gpustat_b26_set),
+                            (unsigned long long)(now.gpustat_b27_set - rt_prev.gpustat_b27_set),
+                            (unsigned long long)(now.gpustat_b28_set - rt_prev.gpustat_b28_set));
+                    if (phys + 32u <= (uint32_t)SCHWAY__RAM_SIZE) {
+                        fprintf(stdout, "words=");
+                        for (uint32_t w = 0u; w < 8u; w++) {
+                            uint32_t word = 0u;
+                            memcpy(&word, &inst->bus.ram[phys + w * 4u], sizeof word);
+                            fprintf(stdout, "%s%08x", w == 0u ? "" : ",", (unsigned)word);
+                        }
+                        fputc(' ', stdout);
+                    }
+                    if (now.gpustat_sample_valid != 0u) {
+                        fprintf(stdout, "sample_pc=%08x regs=",
+                                (unsigned)now.gpustat_sample_pc);
+                        for (uint32_t r = 1u; r < 32u; r++) {
+                            fprintf(stdout, "%s%08x", r == 1u ? "" : ",",
+                                    (unsigned)now.gpustat_sample_regs[r]);
+                        }
+                    } else {
+                        fprintf(stdout, "sample=none");
+                    }
+                    fputc('\n', stdout);
+                }
                 memcpy(&rt_prev, &now, sizeof rt_prev);
                 rt_disp_start_changes = 0u;
             }

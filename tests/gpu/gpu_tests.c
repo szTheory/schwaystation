@@ -391,6 +391,45 @@ static void test_dma_ready_budget(void)
     schway_destroy(inst);
 }
 
+/* The test-hook observation counters are fed where the access happens. Two
+   GPUSTAT reads from one program counter are one polling-loop iteration, so the
+   loop time is the gap between them; a GP1 05h write that moves the display
+   start is a flip. None of it may reach the machine state. */
+static void test_io_stats(void)
+{
+    schway *inst = make_instance();
+    if (inst == NULL) {
+        return;
+    }
+    CHECK(inst->io_stats.gpustat_reads_total == 0u);
+
+    inst->cpu.pc = 0x8004E844u;
+    uint32_t first = read_port(inst, GP1);
+    CHECK(inst->io_stats.gpustat_reads_total == 1u);
+    CHECK(inst->io_stats.gpustat_poll_reads == 0u);
+    CHECK(inst->io_stats.gpustat_last_value == first);
+    CHECK(inst->io_stats.gpustat_poll_pc == 0u);
+
+    inst->cpu.pc = 0x8004E844u;
+    (void)read_port(inst, GP1);
+    CHECK(inst->io_stats.gpustat_reads_total == 2u);
+    CHECK(inst->io_stats.gpustat_poll_reads == 1u);
+    CHECK(inst->io_stats.gpustat_poll_pc == 0x8004E844u);
+    CHECK(inst->io_stats.gpustat_b26_set + inst->io_stats.gpustat_b28_set != 0u);
+
+    CHECK(inst->io_stats.gp1_05_writes == 0u);
+    write_port(inst, GP1, 0x05000000u);
+    CHECK(inst->io_stats.gp1_05_writes == 1u);
+    CHECK(inst->io_stats.gp1_05_changes == 1u);
+    write_port(inst, GP1, 0x05000000u);
+    CHECK(inst->io_stats.gp1_05_writes == 2u);
+    CHECK(inst->io_stats.gp1_05_changes == 1u);
+    write_port(inst, GP1, 0x05000800u);
+    CHECK(inst->io_stats.gp1_05_writes == 3u);
+    CHECK(inst->io_stats.gp1_05_changes == 2u);
+    schway_destroy(inst);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) {
@@ -409,6 +448,8 @@ int main(int argc, char **argv)
         test_state_cache_roundtrip();
     } else if (strcmp(argv[1], "dma_ready_budget") == 0) {
         test_dma_ready_budget();
+    } else if (strcmp(argv[1], "io_stats") == 0) {
+        test_io_stats();
     } else {
         fprintf(stderr, "unknown GPU case: %s\n", argv[1]);
         return 2;
