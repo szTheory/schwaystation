@@ -521,6 +521,19 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
 "
         "exit ${fault_hang_rc}, records ${fault_hang_trace_count}")
     endif()
+  elseif(CASE STREQUAL "race_trace")
+    foreach(var RUN_HOOKED BIOS FIXTURES)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner race trace case requires ${var}")
+      endif()
+    endforeach()
+    execute_process(COMMAND ${EMULATOR} "${RUN_HOOKED}" --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 130 --test-race-trace
+      RESULT_VARIABLE rt_rc OUTPUT_VARIABLE rt_out ERROR_VARIABLE rt_err)
+    if(NOT rt_rc STREQUAL "0" OR
+       NOT rt_out MATCHES "race_trace call=60 frame=60 ticks=[0-9]+ istat=[0-9a-f]+ imask=[0-9a-f]+ beam=[0-9]+ disp=[01] vrange=[0-9a-f]+")
+      message(FATAL_ERROR "runner race trace: expected the race_trace line, got exit ${rt_rc}\n${rt_out}${rt_err}")
+    endif()
   elseif(CASE STREQUAL "disc_iohist")
     foreach(var RUN BIOS FIXTURES)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
@@ -4318,6 +4331,17 @@ schway_add_test(NAME runner.disc.trace
     -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS portable runner TIMEOUT 180)
 set_tests_properties(runner.disc.trace PROPERTIES
+  FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
+
+# Fault prevented: the test-hook race trace not exposing the guest interrupt state and GPU beam at
+# each interval, so a missed vblank edge cannot be told from an unserviced IRQ or a post-vblank stall.
+schway_add_test(NAME runner.disc.race_trace
+  COMMAND ${runner_check} -DCASE=race_trace -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DRUN_HOOKED=$<TARGET_FILE:schwaystation-run-test>
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+set_tests_properties(runner.disc.race_trace PROPERTIES
   FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
 
 # Fault prevented: an aggregate-only device-register histogram that prints guest fields or bytes, is

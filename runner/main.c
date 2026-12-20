@@ -475,6 +475,7 @@ typedef struct options {
     int test_disc_identity_read_failure;
     int test_audio_failure;
     int test_patch_sector_zero;
+    int test_race_trace; /* --test-race-trace: I_STAT/I_MASK/beam per interval */
 #endif
 } options;
 
@@ -929,6 +930,11 @@ static int parse_options(int argc, char **argv, options *o)
                 return usage("give --test-patch-sector-zero once");
             }
             o->test_patch_sector_zero = 1;
+        } else if (strcmp(arg, "--test-race-trace") == 0) {
+            if (o->test_race_trace) {
+                return usage("give --test-race-trace once");
+            }
+            o->test_race_trace = 1;
 #endif
         } else if (strcmp(arg, "--png") == 0) {
             if (o->png_frame != 0u) {
@@ -3098,6 +3104,20 @@ static int run(const options *opt)
         res.size = (uint32_t)sizeof res;
         st = (opt->exe != NULL || bios_disc_trace) ?
              schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
+#ifdef SCHWAY_RUN_TEST_HOOKS
+        /* Test-hook race trace: the guest's interrupt state and the GPU beam at
+           each interval, so a missed vblank edge, an unserviced IRQ and a
+           post-vblank stall are distinguishable. */
+        if (opt->test_race_trace && (ran % 60u) == 0u) {
+            fprintf(stdout,
+                    "race_trace call=%u frame=%llu ticks=%llu istat=%08x imask=%08x "
+                    "beam=%u disp=%u vrange=%06x\n",
+                    ran, (unsigned long long)res.frame, (unsigned long long)res.ticks,
+                    (unsigned)inst->irq.stat, (unsigned)inst->irq.mask,
+                    (unsigned)inst->gpu.beam_line, (unsigned)inst->gpu.display_disabled,
+                    (unsigned)inst->gpu.vertical_range);
+        }
+#endif
         /* Drain the ring once per consumed frame so the histogram is whole-run, not the tail. */
         if (cumulative != NULL && schway__trace_cumulative_drain(cumulative, inst) != 0) {
             fprintf(stderr, "schwaystation-run: cannot read the trace ring\n");
