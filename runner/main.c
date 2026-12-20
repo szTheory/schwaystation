@@ -3116,6 +3116,13 @@ static int run(const options *opt)
             static uint32_t rt_gp1_05;
             static uint32_t rt_gp1_05_changes;
             static uint32_t rt_last_05;
+            /* The display start is a GPU field, not a trace record: the ring keeps
+               only a frame's tail, so counting flips from it undercounts. Reading
+               the field after every frame counts every flip exactly. */
+            static uint32_t rt_disp_start;
+            static uint32_t rt_disp_start_prev;
+            static uint32_t rt_disp_start_changes;
+            static int rt_disp_start_have;
             schway_trace tr;
             memset(&tr, 0, sizeof tr);
             tr.size = (uint32_t)sizeof tr;
@@ -3157,22 +3164,31 @@ static int run(const options *opt)
                     }
                 }
             }
+            rt_disp_start = inst->gpu.display_start;
+            if (rt_disp_start_have != 0 && rt_disp_start != rt_disp_start_prev) {
+                rt_disp_start_changes++;
+            }
+            rt_disp_start_prev = rt_disp_start;
+            rt_disp_start_have = 1;
             if ((ran % 60u) == 0u) {
                 fprintf(stdout,
                         "race_trace call=%u frame=%llu ticks=%llu istat=%08x imask=%08x "
                         "beam=%u disp=%u vrange=%06x poll_reads=%llu poll_ticks=%llu "
-                        "poll_pc=%08x gp1_05=%u gp1_05_changes=%u\n",
+                        "poll_pc=%08x gp1_05=%u gp1_05_changes=%u disp_start=%08x "
+                        "disp_start_changes=%u\n",
                         ran, (unsigned long long)res.frame, (unsigned long long)res.ticks,
                         (unsigned)inst->irq.stat, (unsigned)inst->irq.mask,
                         (unsigned)inst->gpu.beam_line, (unsigned)inst->gpu.display_disabled,
                         (unsigned)inst->gpu.vertical_range,
                         (unsigned long long)rt_poll_reads, (unsigned long long)rt_poll_ticks,
                         (unsigned)rt_poll_pc, (unsigned)rt_gp1_05,
-                        (unsigned)rt_gp1_05_changes);
+                        (unsigned)rt_gp1_05_changes, (unsigned)rt_disp_start,
+                        (unsigned)rt_disp_start_changes);
                 rt_poll_reads = 0u;
                 rt_poll_ticks = 0u;
                 rt_gp1_05 = 0u;
                 rt_gp1_05_changes = 0u;
+                rt_disp_start_changes = 0u;
             }
         }
 #endif
