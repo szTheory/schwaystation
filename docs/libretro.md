@@ -60,6 +60,12 @@ nothing, and a frontend that does not answer the query produces no throttle line
 therefore separate a frontend cap or latency feature from a core compute shortfall before any core
 change is considered.
 
+On a Steam Deck, the per-game TDP limit and the refresh-rate cap in the Quick Access Menu's Performance profile sit
+below RetroArch and never appear in the `throttle mode=` line. The TDP limit caps the APU's sustained power, so the
+host's per-frame presentation work, the Vulkan upload and the audio resampling, can miss the panel deadline while the
+core still produces each frame inside its budget; delivered FPS then falls below the nominal 59.82 and reads as slow
+motion. Compare the FPS overlay with the limit off and on before attributing the residual to the core.
+
 ## Controller input
 
 Supported controllers, including GunCon and Justifier mappings, are documented in [controllers](controllers.md).
