@@ -738,7 +738,7 @@ not replace the required hosted checks on the pull request and resulting `main` 
 `wasm32` became required after a successful run on `main`. Each workflow job timeout is derived from twice the
 slowest matching successful or failed duration, rounded up to minutes, with its established setup floor; the
 workflow comment names the extremal run and sample count. Values stay marked `provisional` below ten matching
-samples. For example, the current `asan` and `be32` bounds are 38 and 109 minutes, respectively, and remain
+samples. For example, the current `asan` and `be32` bounds are 60 and 157 minutes, respectively, and remain
 provisional; the complete per-job source cohort and formulas are in the [CI efficiency report](../.planning/milestones/v2.0-phases/07-faster-and-more-trustworthy-ci/07-CI-EFFICIENCY.md).
 `hygiene.timeout_comments` checks the evidence comment, and `policy.action_pins` checks that every action uses a
 full 40-hex commit with a `# v` comment.
