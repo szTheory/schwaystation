@@ -60,6 +60,18 @@ nothing, and a frontend that does not answer the query produces no throttle line
 therefore separate a frontend cap or latency feature from a core compute shortfall before any core
 change is considered.
 
+Every 60 delivered frames the core also logs one live-timing line:
+
+```
+schwaystation: timing calls=60 guest_frames=60 guest_ticks=33972228 distinct_frames=59 audio_pairs=44100
+```
+
+`calls` is the frontend calls in the interval, `guest_frames` and `guest_ticks` are the guest frames
+and emulated ticks those calls advanced, `distinct_frames` counts scanout pictures that changed, and
+`audio_pairs` is the stereo pairs queued. Read beside the frontend's FPS overlay, this separates a
+guest that advances one frame per call (a correct guest) from a handoff that presents duplicate
+frames (`distinct_frames` below `calls`) and from an audio clock that drifts or repeats.
+
 On a Steam Deck, the per-game TDP limit and the refresh-rate cap in the Quick Access Menu's Performance profile sit
 below RetroArch and never appear in the `throttle mode=` line. The TDP limit caps the APU's sustained power, so the
 host's per-frame presentation work, the Vulkan upload and the audio resampling, can miss the panel deadline while the

@@ -1606,6 +1606,21 @@ static void test_throttle_log(const char *exe)
     run_one();
     CHECK_EQ_U64(log_calls, logs_before);
 
+    /* The live-timing line reports one interval's guest frames, ticks, distinct
+       scanout frames and queued audio pairs, so a slow guest can be told apart
+       from a slow handoff. */
+    log_message[0] = '\0';
+    for (unsigned i = 0u; i < 60u; i++) {
+        run_one();
+    }
+    CHECK(strstr(log_message, "timing calls=60 guest_frames=") != NULL);
+    CHECK(strstr(log_message, "guest_frames=0 ") == NULL);
+    CHECK(strstr(log_message, "guest_ticks=") != NULL);
+    CHECK(strstr(log_message, "guest_ticks=0 ") == NULL);
+    CHECK(strstr(log_message, "distinct_frames=") != NULL);
+    CHECK(strstr(log_message, "distinct_frames=0 ") == NULL);
+    CHECK(strstr(log_message, "audio_pairs=") != NULL);
+
     p_unload_game();
     throttle_available = 0;
     throttle_mode = RETRO_THROTTLE_NONE;
