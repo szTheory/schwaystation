@@ -514,6 +514,29 @@ static void memctl_access(schway *inst, uint32_t kind, uint32_t idx, uint32_t ad
     }
 }
 
+/* Counts one I/O page access per device for the test-hook runner, and sums the
+   ticks between consecutive reads of the same device: a guest polling a
+   register shows up as one device with many reads and a large read_gap.
+   Nothing in the machine reads these counters (see schway__io_stats). */
+static void io_stats_note(schway *inst, uint32_t p, uint32_t wr, uint32_t cycles)
+{
+    uint32_t dev = schway__bus_device(p);
+    if (dev >= (uint32_t)SCHWAY__DEV_COUNT) {
+        return;
+    }
+    if (wr != 0u) {
+        inst->io_stats.writes[dev]++;
+        return;
+    }
+    uint64_t now = schway__sched_now(inst, cycles);
+    inst->io_stats.reads[dev]++;
+    if (inst->io_stats.last_read_valid[dev] != 0u && now >= inst->io_stats.last_read_tick[dev]) {
+        inst->io_stats.read_gap[dev] += now - inst->io_stats.last_read_tick[dev];
+    }
+    inst->io_stats.last_read_tick[dev] = now;
+    inst->io_stats.last_read_valid[dev] = 1u;
+}
+
 /* One access to the I/O page at physical address p. Documented devices not
    built yet are one switch case each; the holes between registers are bus
    errors. */
@@ -524,6 +547,7 @@ static int io_access(schway *inst, uint32_t kind, uint32_t addr, uint32_t p, uin
     uint32_t wr = kind == K_WRITE ? 1u : 0u;
     uint32_t v = wr != 0u ? *value : 0u;
     uint32_t port = SCHWAY__PORT_COUNT;
+    io_stats_note(inst, p, wr, *cycles);
     switch (slot) {
     case 0x00u:
     case 0x01u:

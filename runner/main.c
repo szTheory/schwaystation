@@ -3106,88 +3106,78 @@ static int run(const options *opt)
              schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
 #ifdef SCHWAY_RUN_TEST_HOOKS
         /* Test-hook race trace: the guest's interrupt state and the GPU beam at
-           each interval, plus the guest ticks spent in the GPUSTAT polling loop
-           and the actual display-start changes. A missed vblank edge, an
-           unserviced IRQ, a post-vblank stall and a flip-path gate separate. */
+           each interval, plus what the guest spends its time on. The counters
+           are taken at the access site in the core, not from the trace ring,
+           which keeps only a frame's tail and missed the polling loop entirely.
+           A missed vblank edge, an unserviced IRQ, a post-vblank stall and a
+           flip-path gate separate. */
         if (opt->test_race_trace) {
-            static uint64_t rt_poll_ticks;
-            static uint64_t rt_poll_reads;
-            static uint32_t rt_poll_pc;
-            static uint32_t rt_gp1_05;
-            static uint32_t rt_gp1_05_changes;
-            static uint32_t rt_last_05;
-            /* The display start is a GPU field, not a trace record: the ring keeps
-               only a frame's tail, so counting flips from it undercounts. Reading
-               the field after every frame counts every flip exactly. */
-            static uint32_t rt_disp_start;
+            /* Absolute core counters; the window reports the delta, so nothing
+               resets inside the core. */
+            static struct schway__io_stats rt_prev;
+            static int rt_prev_valid;
             static uint32_t rt_disp_start_prev;
-            static uint32_t rt_disp_start_changes;
             static int rt_disp_start_have;
-            schway_trace tr;
-            memset(&tr, 0, sizeof tr);
-            tr.size = (uint32_t)sizeof tr;
-            if (schway_get_trace(inst, 0u, &tr) == SCHWAY_STATUS_OK) {
-                uint64_t prev_cycle = 0u;
-                uint32_t prev_pc = 0u;
-                int have_prev = 0;
-                for (uint32_t i = 0u; i < tr.count; i++) {
-                    schway_trace r;
-                    memset(&r, 0, sizeof r);
-                    r.size = (uint32_t)sizeof r;
-                    if (schway_get_trace(inst, i, &r) != SCHWAY_STATUS_OK) {
-                        break;
-                    }
-                    if (r.frame != res.frame) {
-                        continue;
-                    }
-                    if ((r.addr & 0x1FFFFFFFu) != 0x1F801814u) {
-                        continue;
-                    }
-                    if (r.event == SCHWAY_TRACE_RD) {
-                        /* Consecutive reads at the same PC are polling-loop
-                           iterations; their gaps are the guest ticks spent in
-                           the loop. */
-                        if (have_prev != 0 && r.pc == prev_pc && r.cycle >= prev_cycle) {
-                            rt_poll_ticks += r.cycle - prev_cycle;
-                        }
-                        prev_cycle = r.cycle;
-                        prev_pc = r.pc;
-                        have_prev = 1;
-                        rt_poll_reads++;
-                        rt_poll_pc = r.pc;
-                    } else if (r.event == SCHWAY_TRACE_WR && (r.value >> 24) == 0x05u) {
-                        rt_gp1_05++;
-                        if (rt_gp1_05 == 1u || r.value != rt_last_05) {
-                            rt_gp1_05_changes++;
-                        }
-                        rt_last_05 = r.value;
-                    }
+            static uint64_t rt_disp_start_changes;
+            /* The devices the guest can poll, in the order the line prints them. */
+            static const struct {
+                uint32_t dev;
+                const char *name;
+            } rt_devices[] = {
+                { SCHWAY__DEV_IRQ, "irq" },     { SCHWAY__DEV_DMA, "dma" },
+                { SCHWAY__DEV_TIMER, "timer" }, { SCHWAY__DEV_CDROM, "cdrom" },
+                { SCHWAY__DEV_GPU, "gpu" },     { SCHWAY__DEV_SPU, "spu" },
+                { SCHWAY__DEV_SIO, "sio" },     { SCHWAY__DEV_MDEC, "mdec" },
+            };
+            struct schway__io_stats now;
+            memcpy(&now, &inst->io_stats, sizeof now);
+            /* The display start is a GPU field, not a trace record: the ring keeps
+               only a frame's tail, so counting flips from it undercounts. Sampling
+               the field every call counts every flip exactly. */
+            {
+                uint32_t disp_start = inst->gpu.display_start;
+                if (rt_disp_start_have != 0 && disp_start != rt_disp_start_prev) {
+                    rt_disp_start_changes++;
                 }
+                rt_disp_start_prev = disp_start;
+                rt_disp_start_have = 1;
             }
-            rt_disp_start = inst->gpu.display_start;
-            if (rt_disp_start_have != 0 && rt_disp_start != rt_disp_start_prev) {
-                rt_disp_start_changes++;
-            }
-            rt_disp_start_prev = rt_disp_start;
-            rt_disp_start_have = 1;
             if ((ran % 60u) == 0u) {
+                uint32_t disp_start = inst->gpu.display_start;
+                if (rt_prev_valid == 0) {
+                    memcpy(&rt_prev, &now, sizeof rt_prev);
+                    rt_prev_valid = 1;
+                }
                 fprintf(stdout,
                         "race_trace call=%u frame=%llu ticks=%llu istat=%08x imask=%08x "
-                        "beam=%u disp=%u vrange=%06x poll_reads=%llu poll_ticks=%llu "
-                        "poll_pc=%08x gp1_05=%u gp1_05_changes=%u disp_start=%08x "
-                        "disp_start_changes=%u\n",
+                        "beam=%u disp=%u vrange=%06x disp_start=%08x disp_start_changes=%llu "
+                        "gpustat_reads=%llu poll_reads=%llu poll_ticks=%llu poll_pc=%08x "
+                        "gp1_05=%llu gp1_05_changes=%llu io=",
                         ran, (unsigned long long)res.frame, (unsigned long long)res.ticks,
                         (unsigned)inst->irq.stat, (unsigned)inst->irq.mask,
                         (unsigned)inst->gpu.beam_line, (unsigned)inst->gpu.display_disabled,
-                        (unsigned)inst->gpu.vertical_range,
-                        (unsigned long long)rt_poll_reads, (unsigned long long)rt_poll_ticks,
-                        (unsigned)rt_poll_pc, (unsigned)rt_gp1_05,
-                        (unsigned)rt_gp1_05_changes, (unsigned)rt_disp_start,
-                        (unsigned)rt_disp_start_changes);
-                rt_poll_reads = 0u;
-                rt_poll_ticks = 0u;
-                rt_gp1_05 = 0u;
-                rt_gp1_05_changes = 0u;
+                        (unsigned)inst->gpu.vertical_range, (unsigned)disp_start,
+                        (unsigned long long)rt_disp_start_changes,
+                        (unsigned long long)(now.reads[SCHWAY__DEV_GPU] -
+                                             rt_prev.reads[SCHWAY__DEV_GPU]),
+                        (unsigned long long)(now.gpustat_poll_reads - rt_prev.gpustat_poll_reads),
+                        (unsigned long long)(now.gpustat_poll_ticks - rt_prev.gpustat_poll_ticks),
+                        (unsigned)now.gpustat_poll_pc,
+                        (unsigned long long)(now.gp1_05_writes - rt_prev.gp1_05_writes),
+                        (unsigned long long)(now.gp1_05_changes - rt_prev.gp1_05_changes));
+                /* Reads per device and the mean ticks between them: a register the
+                   guest polls every loop iteration shows many reads and a small
+                   mean, which names the loop the guest is spinning in. */
+                for (size_t d = 0u; d < sizeof rt_devices / sizeof rt_devices[0]; d++) {
+                    uint32_t dev = rt_devices[d].dev;
+                    uint64_t reads = now.reads[dev] - rt_prev.reads[dev];
+                    uint64_t gap = now.read_gap[dev] - rt_prev.read_gap[dev];
+                    fprintf(stdout, "%s%s=%llu/%llu", d == 0u ? "" : ",",
+                            rt_devices[d].name, (unsigned long long)reads,
+                            (unsigned long long)(reads != 0u ? gap / reads : 0u));
+                }
+                fputc('\n', stdout);
+                memcpy(&rt_prev, &now, sizeof rt_prev);
                 rt_disp_start_changes = 0u;
             }
         }

@@ -126,6 +126,29 @@ struct schway__trace_ring {
     uint32_t head, count;
 };
 
+/* Observation counters for the test-hook runner. They are not machine state:
+   nothing serializes, hashes or branches on them, and a load rebuilds none.
+   The trace ring keeps only a frame's tail, so a register counted where the
+   access happens is the only exact count. read_gap sums the ticks between
+   consecutive reads of one device, which is the loop time of a guest polling
+   that device. */
+struct schway__io_stats {
+    uint64_t reads[SCHWAY__DEV_COUNT];
+    uint64_t writes[SCHWAY__DEV_COUNT];
+    uint64_t read_gap[SCHWAY__DEV_COUNT];
+    uint64_t last_read_tick[SCHWAY__DEV_COUNT];
+    uint8_t last_read_valid[SCHWAY__DEV_COUNT];
+    uint64_t gpustat_poll_reads; /* GPUSTAT reads that repeat the previous read's program counter */
+    uint64_t gpustat_poll_ticks; /* the ticks between those repeats */
+    uint32_t gpustat_poll_pc;
+    uint64_t gpustat_last_tick;
+    uint32_t gpustat_last_pc;
+    uint32_t gpustat_last_valid;
+    uint64_t gp1_05_writes;
+    uint64_t gp1_05_changes;
+    uint32_t gp1_05_last;
+};
+
 /* Host callbacks and their checked TOC are not serialized device state. */
 struct schway__disc_host {
     schway_disc callbacks;
@@ -182,6 +205,7 @@ struct schway {
     /* Not saved: the host drains these, and a power reset empties them. */
     struct schway__tty tty;
     struct schway__trace_ring trace;
+    struct schway__io_stats io_stats; /* not saved: observation counters, see the struct */
     uint32_t exit_pending;      /* the guest wrote the exit port */
     uint32_t exit_code;         /* the byte it wrote */
     struct schway__disc_host disc_host;
