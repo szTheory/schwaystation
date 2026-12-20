@@ -1,8 +1,10 @@
-# Deterministic, content-agnostic Start sequence for a countdown/first-race
+# Deterministic, content-agnostic Start/Cross sequence for a countdown/first-race
 # segment measurement. One-based call numbers, applied before each frame latch.
-# Hold each press for ten calls and repeat over a window so boot drift does not
-# miss the title screen. The frames are tuned against the owner's disc and
-# frozen in the measurement command recorded in 25-MEASUREMENT.md.
+# Each press is held for ten calls and repeated over a window so boot drift does
+# not miss the title screen. These frames were frozen against the owner's disc on
+# 2026-12-20: call 4800 shows the starting grid and countdown lights, and the
+# 6000-call scripted run shows the first race with a live HUD and timer at 58.
+# The schedule is recorded in 25-MEASUREMENT.md.
 1 p1=digital:.:128,128,128,128 p2=.
 600 p1=digital:S:128,128,128,128 p2=.
 610 p1=digital:.:128,128,128,128 p2=.
@@ -18,3 +20,31 @@
 2110 p1=digital:.:128,128,128,128 p2=.
 2400 p1=digital:S:128,128,128,128 p2=.
 2410 p1=digital:.:128,128,128,128 p2=.
+2700 p1=digital:S:128,128,128,128 p2=.
+2710 p1=digital:.:128,128,128,128 p2=.
+2820 p1=digital:X:128,128,128,128 p2=.
+2830 p1=digital:.:128,128,128,128 p2=.
+3000 p1=digital:S:128,128,128,128 p2=.
+3010 p1=digital:.:128,128,128,128 p2=.
+3120 p1=digital:X:128,128,128,128 p2=.
+3130 p1=digital:.:128,128,128,128 p2=.
+3300 p1=digital:S:128,128,128,128 p2=.
+3310 p1=digital:.:128,128,128,128 p2=.
+3420 p1=digital:X:128,128,128,128 p2=.
+3430 p1=digital:.:128,128,128,128 p2=.
+3600 p1=digital:S:128,128,128,128 p2=.
+3610 p1=digital:.:128,128,128,128 p2=.
+3720 p1=digital:X:128,128,128,128 p2=.
+3730 p1=digital:.:128,128,128,128 p2=.
+3900 p1=digital:S:128,128,128,128 p2=.
+3910 p1=digital:.:128,128,128,128 p2=.
+4020 p1=digital:X:128,128,128,128 p2=.
+4030 p1=digital:.:128,128,128,128 p2=.
+4200 p1=digital:S:128,128,128,128 p2=.
+4210 p1=digital:.:128,128,128,128 p2=.
+4320 p1=digital:X:128,128,128,128 p2=.
+4330 p1=digital:.:128,128,128,128 p2=.
+4500 p1=digital:S:128,128,128,128 p2=.
+4510 p1=digital:.:128,128,128,128 p2=.
+4620 p1=digital:X:128,128,128,128 p2=.
+4630 p1=digital:.:128,128,128,128 p2=.
