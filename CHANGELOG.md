@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/szTheory/schwaystation/compare/v0.23.0...v0.23.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **testing:** correct the asan and be32 timeout values ([#106](https://github.com/szTheory/schwaystation/issues/106)) ([bf1c449](https://github.com/szTheory/schwaystation/commit/bf1c449bc4d13aa519db109195cadd42a6ed52a8))
+
 ## [0.23.0](https://github.com/szTheory/schwaystation/compare/v0.22.1...v0.23.0) (2026-12-16)
 
 
