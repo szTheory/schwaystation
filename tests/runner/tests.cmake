@@ -1467,11 +1467,22 @@ Path(sys.argv[2]).write_bytes(data)
     # every line present, in order, as a whole number. Times are never
     # compared, as they vary from run to run.
     unit(format)
+    unit(timing)
     set(num "[0-9]+")
     set(report "frames 30\np50_us ${num}\np90_us ${num}\np99_us ${num}\np99[.]9_us ${num}\n"
       "p99[.]99_us ${num}\np99[.]999_us ${num}\nmax_us ${num}\nmax_rss_kib ${num}\n")
     string(CONCAT report ${report})
     expect_exit(0 "^${report}$" --bench 30)
+    # --timing appends exactly four lines after the same nine.
+    set(timed "${report}ticks_total ${num}\nticks_per_frame 56620[34]\n"
+      "emulated_us_per_frame 16718\nspeed_permille ${num}\n")
+    string(CONCAT timed ${timed})
+    expect_exit(0 "^${timed}$" --bench 30 --timing)
+    # The PAL frame time comes from the core's rational, not a nominal 50 Hz.
+    expect_exit(0 "emulated_us_per_frame 20102\n" --region pal --bench 30 --timing)
+    # The modifier is refused without --bench and runs no frame.
+    refuse(--timing)
+    refuse(--frames 1 --timing)
     # One frame: every percentile is the one sample, so all seven times are
     # equal.
     execute_process(COMMAND ${EMULATOR} ${RUN} --bench 1 RESULT_VARIABLE rc OUTPUT_VARIABLE out)
@@ -1480,6 +1491,20 @@ Path(sys.argv[2]).write_bytes(data)
     list(LENGTH times n)
     if(NOT rc STREQUAL "0" OR NOT out MATCHES "^frames 1\n" OR NOT n EQUAL 1)
       message(FATAL_ERROR "--bench 1: expected exit 0 and seven equal times, got exit ${rc}\n${out}")
+    endif()
+    # A BIOS-disc run reports the same block from the same derivation path.
+    foreach(var BIOS FIXTURES)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner bench_format case requires ${var}")
+      endif()
+    endforeach()
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --bench 1 --timing
+      RESULT_VARIABLE disc_rc OUTPUT_VARIABLE disc_out ERROR_VARIABLE disc_out)
+    if(NOT disc_rc STREQUAL "0" OR NOT disc_out MATCHES "frames 1" OR
+       NOT disc_out MATCHES "emulated_us_per_frame 16718" OR
+       NOT disc_out MATCHES "speed_permille [0-9]+")
+      message(FATAL_ERROR "BIOS-disc --bench 1 --timing: expected exit 0 and the timing block, got exit ${disc_rc}\n${disc_out}")
     endif()
   elseif(CASE STREQUAL "bench_bytes")
     # The sample buffer is sized exactly up to the cap; a count that is zero,
@@ -4467,7 +4492,9 @@ schway_add_test(NAME runner.tty_sanitize
 # Fault prevented: a bench report missing a line, out of order or not in
 # whole units, so a script reading it misreads the times.
 schway_add_test(NAME runner.bench.format
-  COMMAND ${bench_check} -DCASE=bench_format -P ${CMAKE_CURRENT_LIST_FILE}
+  COMMAND ${bench_check} -DCASE=bench_format
+    -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS bench portable runner TIMEOUT 30)
 
 # Fault prevented: a sample count whose buffer size wraps to a small

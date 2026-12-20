@@ -109,14 +109,87 @@ static void format(void)
                        "p99.999_us 40\n"
                        "max_us 40\n"
                        "max_rss_kib 123\n";
-    size_t len = schway__bench_format(buf, sizeof buf, us, 4u, 123u);
+    size_t len = schway__bench_format(buf, sizeof buf, us, 4u, 123u, NULL);
     CHECK_EQ_U64(len, strlen(want));
     CHECK(len == strlen(want) && strcmp(buf, want) == 0);
     if (len != strlen(want) || strcmp(buf, want) != 0) {
         fprintf(stderr, "want:\n%sgot:\n%.*s", want, (int)len, buf);
     }
     CHECK_EQ_U64(us[0], 10u);
-    CHECK_EQ_U64(schway__bench_format(buf, 20u, us, 4u, 123u), 0u);
+    CHECK_EQ_U64(schway__bench_format(buf, 20u, us, 4u, 123u, NULL), 0u);
+
+    /* A non-NULL timing block appends exactly four lines after the nine. */
+    struct schway__bench_timing timing;
+    memset(&timing, 0, sizeof timing);
+    timing.ticks_total = 16986120u;
+    timing.ticks_per_frame = 566204u;
+    timing.emulated_us_per_frame = 16718u;
+    timing.speed_permille = 1000u;
+    const char *want_timed = "frames 4\n"
+                             "p50_us 20\n"
+                             "p90_us 40\n"
+                             "p99_us 40\n"
+                             "p99.9_us 40\n"
+                             "p99.99_us 40\n"
+                             "p99.999_us 40\n"
+                             "max_us 40\n"
+                             "max_rss_kib 123\n"
+                             "ticks_total 16986120\n"
+                             "ticks_per_frame 566204\n"
+                             "emulated_us_per_frame 16718\n"
+                             "speed_permille 1000\n";
+    len = schway__bench_format(buf, sizeof buf, us, 4u, 123u, &timing);
+    CHECK_EQ_U64(len, strlen(want_timed));
+    CHECK(len == strlen(want_timed) && strcmp(buf, want_timed) == 0);
+    if (len != strlen(want_timed) || strcmp(buf, want_timed) != 0) {
+        fprintf(stderr, "want:\n%sgot:\n%.*s", want_timed, (int)len, buf);
+    }
+}
+
+/* The timing block derives emulated time from the core's rational and speed
+   from measured host time, in integers, with zeros when a factor is absent. */
+static void timing(void)
+{
+    struct schway__bench_timing t;
+
+    /* NTSC 53693175/897619: 30 frames at console speed. */
+    schway__bench_derive_timing(16986120u, 30u, 501526000u, 53693175u, 897619u, &t);
+    CHECK_EQ_U64(t.ticks_total, 16986120u);
+    CHECK_EQ_U64(t.ticks_per_frame, 566204u);
+    CHECK_EQ_U64(t.emulated_us_per_frame, 16718u);
+    CHECK_EQ_U64(t.speed_permille, 1000u);
+
+    /* PAL 53203425/1069484: the rational gives 20102 microseconds. */
+    schway__bench_derive_timing(20424720u, 30u, 603053000u, 53203425u, 1069484u, &t);
+    CHECK_EQ_U64(t.ticks_total, 20424720u);
+    CHECK_EQ_U64(t.ticks_per_frame, 680824u);
+    CHECK_EQ_U64(t.emulated_us_per_frame, 20102u);
+    CHECK_EQ_U64(t.speed_permille, 1000u);
+
+    /* Doubling the measured host time halves the speed. */
+    schway__bench_derive_timing(16986120u, 30u, 1003052000u, 53693175u, 897619u, &t);
+    CHECK_EQ_U64(t.speed_permille, 500u);
+
+    /* Zero host time has no denominator, so speed is zero, not a divide. */
+    schway__bench_derive_timing(16986120u, 30u, 0u, 53693175u, 897619u, &t);
+    CHECK_EQ_U64(t.speed_permille, 0u);
+
+    /* Rounding to nearest: one tick over three frames averages to zero. */
+    schway__bench_derive_timing(1u, 3u, 1000000u, 53693175u, 897619u, &t);
+    CHECK_EQ_U64(t.ticks_per_frame, 0u);
+
+    /* Zero frames or a zero rational reports an all-zero block. */
+    schway__bench_derive_timing(100u, 0u, 1000000u, 53693175u, 897619u, &t);
+    CHECK_EQ_U64(t.ticks_total, 0u);
+    CHECK_EQ_U64(t.ticks_per_frame, 0u);
+    CHECK_EQ_U64(t.emulated_us_per_frame, 0u);
+    CHECK_EQ_U64(t.speed_permille, 0u);
+    schway__bench_derive_timing(100u, 30u, 1000000u, 0u, 897619u, &t);
+    CHECK_EQ_U64(t.ticks_total, 0u);
+    CHECK_EQ_U64(t.emulated_us_per_frame, 0u);
+    schway__bench_derive_timing(100u, 30u, 1000000u, 53693175u, 0u, &t);
+    CHECK_EQ_U64(t.ticks_total, 0u);
+    CHECK_EQ_U64(t.speed_permille, 0u);
 }
 
 /* A fresh process has no stop request; SIGINT records one. */
@@ -182,7 +255,7 @@ static void audio_hash(void)
 int main(int argc, char **argv)
 {
     if (argc != 2) {
-        fprintf(stderr, "usage: schwaystation-test-bench percentile|bytes|format|stop|tty_sanitize|audio_hash\n");
+        fprintf(stderr, "usage: schwaystation-test-bench percentile|bytes|format|timing|stop|tty_sanitize|audio_hash\n");
         return 2;
     }
     if (strcmp(argv[1], "percentile") == 0) {
@@ -191,6 +264,8 @@ int main(int argc, char **argv)
         bytes();
     } else if (strcmp(argv[1], "format") == 0) {
         format();
+    } else if (strcmp(argv[1], "timing") == 0) {
+        timing();
     } else if (strcmp(argv[1], "stop") == 0) {
         stop();
     } else if (strcmp(argv[1], "tty_sanitize") == 0) {

@@ -160,7 +160,7 @@ static void run_free(void *user, void *ptr, size_t size)
 
 static const char synopsis[] =
     "usage: schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --frames N [--inputs FILE] [--import-pjm FILE] [--import-bk2 FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE] [--load-state FILE] [--input-display]\n"
-    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--inputs FILE] [--import-pjm FILE] [--import-bk2 FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
+    "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bench N [--timing] [--inputs FILE] [--import-pjm FILE] [--import-bk2 FILE] [--record-movie FILE] [--replay-movie FILE] [--save-dir DIR] [--multitap-port1 enabled|disabled] [--multitap-port2 enabled|disabled] [--cheat CODE ...] [--hash] [--hash-audio] [--hash-vram] [--png N:FILE] [--state-at-frame N:FILE]\n";
 
 static const char synopsis_rest[] =
     "       schwaystation-run [--machine BOARD] [--region auto|ntsc-u|ntsc-j|pal] --bios FILE [--frames N | --bench N] [--tty]\n"
@@ -187,6 +187,8 @@ static const char synopsis_options[] =
     "  --region NAME      auto (default), ntsc-u, ntsc-j or pal\n"
     "  --frames N         run N frames (1 <= N <= 1000000)\n"
     "  --bench N          run N frames and report the time per frame\n"
+    "  --timing           with --bench, append emulated ticks per frame, emulated microseconds per frame\n"
+    "                    and effective speed against the core's frame-rate rational; needs --bench\n"
     "  --hash             print the SHA-256 of the last frame\n"
     "  --hash-audio      print the SHA-256 of the native PCM stream through the last frame\n"
     "  --hash-vram        print the SHA-256 of row-major little-endian VRAM RGB555 with bit 15 cleared\n"
@@ -410,6 +412,7 @@ static int parse_frame_spec(const char *text, uint32_t *frame, const char **path
 typedef struct options {
     uint32_t frames;
     int bench; /* --bench N rather than --frames N */
+    int timing; /* --timing: append the emulated timing block to the bench report */
     int hash;
     int hash_audio; /* --hash-audio: accumulated canonical LE stereo PCM */
     int hash_vram; /* --hash-vram: canonical whole-VRAM RGB555 bytes */
@@ -718,6 +721,11 @@ static int parse_options(int argc, char **argv, options *o)
             }
             o->frames_set = 1;
             i++;
+        } else if (strcmp(arg, "--timing") == 0) {
+            if (o->timing) {
+                return usage("give --timing once");
+            }
+            o->timing = 1;
         } else if (strcmp(arg, "--hash") == 0) {
             o->hash = 1;
         } else if (strcmp(arg, "--hash-audio") == 0) {
@@ -1121,6 +1129,9 @@ static int parse_options(int argc, char **argv, options *o)
         } else {
             return usage(arg[0] == '-' ? "unknown option" : "unexpected argument");
         }
+    }
+    if (o->timing && !o->bench) {
+        return usage("--timing needs --bench");
     }
     if (o->library_inventory != NULL || o->library_inventory_output != NULL ||
         o->library_evidence != NULL) {
@@ -2952,6 +2963,9 @@ static int run(const options *opt)
     tty.len = 0u;
     /* Only schway_run_frame is timed, not hashing or writing files. */
     uint32_t ran = 0;
+    uint64_t ticks_total = 0u;  /* emulated ticks advanced over the timed frames */
+    uint64_t ticks_prev = 0u;   /* schway_run_result.ticks is cumulative since power-on */
+    uint64_t host_ns_total = 0u; /* measured host time over the timed frames */
     uint32_t lag_frames = 0u;
     uint32_t exit_code = 0u; /* the byte the guest wrote to the exit port */
     int ended = 0;           /* the loop ended before the frame cap, by a stop of any kind */
@@ -3083,7 +3097,11 @@ static int run(const options *opt)
             status = SCHWAY__EXIT_FAILURE;
         }
         if (opt->bench) {
-            samples[ran] = schway__bench_us(schway__clock_ns() - start_ns);
+            uint64_t elapsed_ns = schway__clock_ns() - start_ns;
+            samples[ran] = schway__bench_us(elapsed_ns);
+            host_ns_total += elapsed_ns;
+            ticks_total += res.ticks - ticks_prev;
+            ticks_prev = res.ticks;
         }
         if (res.stop == SCHWAY_STOP_FAULT) {
             stop_reason = "fault";
@@ -3360,9 +3378,15 @@ static int run(const options *opt)
                                      audio_hex, status);
     }
     if (status == SCHWAY__EXIT_OK && opt->bench) {
-        char report[512];
-        size_t len =
-            schway__bench_format(report, sizeof report, samples, ran, schway__rss_max_kib());
+        char report[768];
+        struct schway__bench_timing timing;
+        memset(&timing, 0, sizeof timing);
+        if (opt->timing) {
+            schway__bench_derive_timing(ticks_total, ran, host_ns_total, display_fps_num,
+                                        display_fps_den, &timing);
+        }
+        size_t len = schway__bench_format(report, sizeof report, samples, ran,
+                                          schway__rss_max_kib(), opt->timing ? &timing : NULL);
         (void)fwrite(report, 1u, len, stdout);
     }
     status = runner_cards_flush(opt, inst, &card_files, status);

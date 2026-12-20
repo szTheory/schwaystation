@@ -602,14 +602,14 @@ its size. Run it by hand with `cmake -DROOT=. -P tests/cmake/budgets.cmake`.
 **Gate code.** Repository-check code is CMake `-P` scripts or POSIX sh. `policy.gate_budget` counts every line of
 `scripts/*.sh`, `tests/cmake/*.cmake` and `.githooks/*`. Phase 7 ratcheted the ceiling to 3,901 measured lines;
 Phase 16 raised it to 4,694; Phase 18 set 4,714 for the timing-fingerprint controls; Phase 21 set 5,500 for the
-save-state claim and host-check gates. The active ceiling is 5,582 measured lines, raised from 5,500 for the Main
-proof identity controls and their job-name drift gate, and it ratchets to the measured total at ship. Real-host
+save-state claim and host-check gates. The active ceiling is 5,417 measured lines, ratcheted from 5,604 when the
+structural-path redesign removed the workload-fingerprint fixtures. Real-host
 RetroArch test logic stays under `tests/retroarch/` and receives ordinary code review for duplication, cohesion
 and maintainability; its line count is not a quality gate, because no evidence ties a fixed threshold to a
 specific recurring fault. Run the repository-check count preflight from the repo root:
 
 ```sh
-cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5590 -P tests/cmake/line_budget.cmake
+cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5417 -P tests/cmake/line_budget.cmake
 ```
 
 A gate that does not fit replaces or folds an older one. Gate logic stays in the counted files; it is not moved
@@ -640,14 +640,14 @@ Current bounds and producer links are in [`quality.json`](../quality.json). The 
 records exact results, units, configurations and dates where available; the current hosted WASI check confirms the
 retained interval without exposing an exact byte count. The [Phase 7 baseline](../.planning/milestones/v2.0-phases/07-faster-and-more-trustworthy-ci/07-BASELINES.md)
 and [cohort](../.planning/milestones/v2.0-phases/07-faster-and-more-trustworthy-ci/07-CI-EFFICIENCY.md) retain historical samples.
-The active CI critical-path bound and fingerprint are in `quality.json`. The [Phase 17 cohort](../.planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-CI-EFFICIENCY.md)
+The active CI critical-path and structural-path bounds are in `quality.json`. The [Phase 17 cohort](../.planning/phases/17-a-measured-and-trustworthy-playability-baseline/17-CI-EFFICIENCY.md)
 has no repeated matching full-CI workload and establishes no current speedup.
 
 CI measures these through different live producers: the `perf` job checks the current fixture instructions;
 the Linux x64 build reads `state.stable_bytes`; the WASI lane measures the linked `schwaystation-run` module
 immediately after build and before its preflight and full portable suite; and
-`CI required` measures the longest completed path in the exact Actions attempt; only matching workload fingerprints
-are comparable. Its in-progress job has no completion time. PR #29's required run
+`CI required` measures the longest completed path in the exact Actions attempt and a structural path without be32.
+Its in-progress job has no completion time. PR #29's required run
 [44476990492](https://github.com/szTheory/schwaystation/actions/runs/44476990492) passed in about 70 seconds with
 heavy-matrix skips. Its merge-ref SHA is missing, so no speedup comparison follows; see [Phase 7's closeout](../.planning/milestones/v2.0-phases/07-faster-and-more-trustworthy-ci/07-DELIVERY-EVIDENCE.md).
 

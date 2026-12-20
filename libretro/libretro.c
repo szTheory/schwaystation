@@ -7,9 +7,10 @@
  * retro_load_game(NULL) keeps the built-in test-card path unless the frontend
  * explicitly selects a BIOS relative to its system directory. Audio is the
  * core's own silent pairs, exactly as many per frame as its clock gives, so
- * a frontend that paces on audio runs at the core's rate. The av_info
- * divisions are the only floating point in the shipped code; the core itself
- * is integer only. */
+ * a frontend that paces on audio runs at the core's rate. The adapter converts
+ * a few derived values to double for the frontend — av_info, the timing
+ * contract line and the throttle log — and the core itself is integer only. */
+#include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -64,6 +65,9 @@
 #define LR_GUN_SOURCE_POINTER 2u
 #define LR_GUN_SOURCE_UNSUPPORTED 3u
 #define LR_ANALOG_TOGGLE_FRAMES 60u
+/* Advisory only: RetroArch logs the level and does not enforce it. The value
+   says this core asks for a mid-range host budget (L837). */
+#define LR_PERFORMANCE_LEVEL 8u
 #define LR_STATE_HEADER_SIZE 32u
 #define LR_STATE_VERSION 1u
 #define LR_STATE_CHECKSUM_OFFSET 20u
@@ -125,6 +129,9 @@ enum {
 };
 static uint32_t lr_frame_diagnostic_state;
 static uint32_t lr_frame_diagnostic_detail;
+/* The last frontend throttle mode seen, or UINT_MAX before the first
+   observation so the first poll always logs. */
+static unsigned lr_throttle_mode = UINT_MAX;
 
 static void lr_reset_frame_diagnostic(void)
 {
@@ -1233,6 +1240,7 @@ static void lr_card_sockets_load(const char *const paths[LR_CARD_ENDPOINT_COUNT]
 static void lr_unload(void)
 {
     lr_reset_frame_diagnostic();
+    lr_throttle_mode = UINT_MAX;
 #if defined(SCHWAYSTATION_LIBRETRO_TESTING)
     lr_test_diagnostics_mode = LR_TEST_DIAGNOSTICS_NORMAL;
 #endif
@@ -1755,8 +1763,12 @@ static void lr_log_content_profile(uint32_t region, const char *source,
         return;
     }
     callback.log(RETRO_LOG_INFO,
-                 "schwaystation: content profile region=%s source=%s probe=%s board=%s\n",
-                 lr_region_name(region), source, probe, lr_board_name(board));
+                 "schwaystation: content profile region=%s source=%s probe=%s board=%s "
+                 "fps=%.3f sample_rate=%.0f performance_level=%u\n",
+                 lr_region_name(region), source, probe, lr_board_name(board),
+                 (double)info.fps_num / (double)info.fps_den,
+                 (double)info.sample_rate_num / (double)info.sample_rate_den,
+                 (unsigned)LR_PERFORMANCE_LEVEL);
 }
 
 static void lr_log_frame_diagnostic(uint32_t state, uint32_t detail)
@@ -1811,6 +1823,47 @@ static void lr_log_frame_diagnostic(uint32_t state, uint32_t detail)
     }
     lr_frame_diagnostic_state = state;
     lr_frame_diagnostic_detail = detail;
+}
+
+static const char *lr_throttle_name(unsigned mode)
+{
+    switch (mode) {
+    case RETRO_THROTTLE_NONE: return "none";
+    case RETRO_THROTTLE_FRAME_STEPPING: return "frame-stepping";
+    case RETRO_THROTTLE_FAST_FORWARD: return "fast-forward";
+    case RETRO_THROTTLE_SLOW_MOTION: return "slow-motion";
+    case RETRO_THROTTLE_REWINDING: return "rewinding";
+    case RETRO_THROTTLE_VSYNC: return "vsync";
+    case RETRO_THROTTLE_UNBLOCKED: return "unblocked";
+    default: return "unknown";
+    }
+}
+
+/* Queries the frontend's throttle mode once per delivered frame and logs one
+   line when it changes. A frontend that does not answer the experimental
+   query gets no line at all. The line carries only a fixed token and the
+   rate, never a frontend string (T-24-03). */
+static void lr_poll_throttle(void)
+{
+    struct retro_log_callback callback;
+    struct retro_throttle_state state;
+    if (env_cb == NULL) {
+        return;
+    }
+    memset(&state, 0, sizeof state);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_THROTTLE_STATE, &state)) {
+        return;
+    }
+    if (state.mode == lr_throttle_mode) {
+        return;
+    }
+    lr_throttle_mode = state.mode;
+    memset(&callback, 0, sizeof callback);
+    if (!env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) || callback.log == NULL) {
+        return;
+    }
+    callback.log(RETRO_LOG_INFO, "schwaystation: throttle mode=%s rate=%.3f\n",
+                 lr_throttle_name(state.mode), (double)state.rate);
 }
 
 static void lr_log_region_disagreement(const schway__region_resolution *resolution,
@@ -2320,6 +2373,7 @@ void retro_run(void)
     } else {
         lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_CALLBACK_MISSING, 0u);
     }
+    lr_poll_throttle();
 }
 
 static void lr_state_put_u16(uint8_t *bytes, uint16_t value)
@@ -2755,6 +2809,10 @@ bool retro_load_game(const struct retro_game_info *game)
     }
     lr_apply_multitap_options();
     lr_memory_map_register();
+    {
+        unsigned level = LR_PERFORMANCE_LEVEL;
+        (void)env_cb(RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL, &level);
+    }
     lr_log_content_profile(selected_region,
                            lr_region_source(&region_resolution, region_overridden),
                            disc_probe_attempted == 0 ? "not-attempted" :

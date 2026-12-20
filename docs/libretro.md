@@ -34,6 +34,32 @@ marker; if none is known it uses NTSC-U/C. Conflicting hints are reported throug
 NTSC-J, or PAL overrides the inferred region. Machine and region are independent choices, and both take effect when
 content is loaded or reloaded. Region selection does not establish title compatibility.
 
+## Timing diagnostics
+
+Each content load writes one contract line to the frontend log, for example:
+
+```
+schwaystation: content profile region=ntsc-u source=serial probe=ok board=pu18 fps=59.817 sample_rate=44100 performance_level=8
+```
+
+The line names the selected region, the board, the core's frame rate and sample rate, and the
+performance level the core asks for. The level is advisory: RetroArch records it and does not enforce
+it. The fields are stable key=value tokens; no path or disc identity appears in the line. The rate is
+the core's rational rounded to three decimals, not an exact decimal.
+
+The core also queries the frontend's throttle state at the end of every delivered frame. When the
+frontend supports `RETRO_ENVIRONMENT_GET_THROTTLE_STATE` and the mode changes, the core logs one line:
+
+```
+schwaystation: throttle mode=slow-motion rate=30.000
+```
+
+The mode token is one of `none`, `frame-stepping`, `fast-forward`, `slow-motion`, `rewinding`,
+`vsync`, `unblocked`, or `unknown` for a value the core does not recognize. An unchanged mode logs
+nothing, and a frontend that does not answer the query produces no throttle line. A Deck log can
+therefore separate a frontend cap or latency feature from a core compute shortfall before any core
+change is considered.
+
 ## Controller input
 
 Supported controllers, including GunCon and Justifier mappings, are documented in [controllers](controllers.md).
@@ -119,3 +145,50 @@ state-cost` and also printed `serialize_size=3774446`. Both p50 values exceed th
 save or a load costs more than one frame of host work; the producer is a documented measurement, not a CI timing
 gate. `state.bytes` (3,757,758) is the only CI-enforced half of this claim, and the cards-included size
 (+262,152 bytes) is not folded into the ordinary-state figure.
+
+## Deck slow-motion checklist
+
+A game that feels slow on a Steam Deck is more often a frontend setting than a core compute shortfall. Measure
+first, then change settings cheapest first. The first step is measurement, not a setting change. For Ridge Racer
+(USA, NTSC):
+
+```sh
+schwaystation-run --machine pu18 --region ntsc-u --bios /path/to/scph5501.bin --disc /path/to/RidgeRacerUSA.cue --bench 600 --timing
+```
+
+and for Fighting Force (Europe, PAL):
+
+```sh
+schwaystation-run --machine pu18 --region pal --bios /path/to/scph5502.bin --disc /path/to/FightingForceEurope.cue --bench 600 --timing
+```
+
+Read three things from the report. `emulated_us_per_frame` is the console's own frame time: `16718` microseconds
+for NTSC and `20102` for PAL. `speed_permille` is emulated time divided by measured host time, so `1000` means the
+run took exactly as long as the console would have. The host percentiles (`p50_us` to `max_us`) are what the host
+actually spent per frame; compare them with the frame budget, 16.7 ms for NTSC and 20.1 ms for PAL. If the host
+percentiles sit under the budget and the Deck still feels slow, the core is keeping up and the frontend is the
+place to look.
+
+The checks, cheapest first:
+
+1. **Per-game refresh and framerate cap, and the TDP limit.** A 40 Hz or 30 Hz cap with VSync is the top suspect:
+   it delivers fewer frames than the console's 59.82 or 49.75 per second, which reads as slow motion rather than
+   choppy motion. Check RetroArch's per-core and per-game video overrides for a refresh or frame-rate cap, then the
+   Steam Deck's per-game TDP limit. The core's `throttle mode=` log line names a frontend cap directly (see
+   [timing diagnostics](#timing-diagnostics)).
+2. **Run-ahead, rewind and frame delay.** A save plus a load costs about 52 ms per presented frame on this
+   producer, so run-ahead is a low-frame-rate option here, not a 60 fps feature; turn it off to test. Rewind
+   serializes every frame and needs at least about 30.2 MB of buffer, more than the 20 MiB default.
+3. **Presentation.** Try another video driver, disable shaders, and use integer scaling. These change how a frame
+   reaches the panel, not how long the core takes to produce it.
+4. **Audio driver and resampler.** Try another audio driver and disable the resampler.
+5. **Storage.** A CHD is decompressed while it streams, and a cue with its tracks on a slow SD card can stall a
+   load. Move the content to the internal drive or to an uncompressed cue and tracks.
+6. **Core compute.** Only when the timing report's host percentiles exceed the frame budget is the core the
+   shortfall. Record the report before changing anything.
+
+A PAL title runs at 49.75 fields per second, so set the panel to 50 Hz. 50 fps on a 60 Hz panel is choppy by
+design, not a core fault. The `fps=49.747` field in the load-time contract line confirms the selected region.
+
+The report's derivation and the log lines it pairs with are in [timing diagnostics](#timing-diagnostics) and
+[the timing block](runner-timing.md).

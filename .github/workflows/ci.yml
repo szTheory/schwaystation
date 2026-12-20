@@ -92,7 +92,7 @@ jobs:
           set -eu
           cmake -DMODE=pins -DDIR=.github/workflows -P tests/cmake/workflows.cmake
           cmake -DMODE=timeouts -DDIR=.github/workflows -P tests/cmake/workflows.cmake
-          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5590 -P tests/cmake/line_budget.cmake
+          cmake -DROOT=. '-DPATTERNS=scripts/*.sh;tests/cmake/*.cmake;.githooks/*' -DLIMIT=5417 -P tests/cmake/line_budget.cmake
           for inventory in tests/inventory/*.txt tests/disc/inventory.txt tests/fuzz/inventory.txt tests/release/inventory.txt; do
             LC_ALL=C sort -cu "$inventory"
           done
@@ -268,7 +268,7 @@ jobs:
   # Required renderer oracle: fetch the pinned captures and three source logs,
   # then run only the GPU reference tests. The CPU vector corpus stays nightly.
   gpu-reference:
-    needs: changes
+    needs: [changes, compile-preflight]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -358,6 +358,60 @@ jobs:
           enableCrossOsArchive: true
           key: openbios-${{ github.repository }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.identity.outputs.sha }}-nugget-9db6d88d23c4da7a39b1a4b9729f1e5fff80dec9-gcc-12.3.0-228f031a25cf2687d8845fd1421f625bafc211fa27da428e458e80d030a726f8
 
+  # Fail-fast compile gate: one Linux GCC configure and build with tests off, so
+  # a broken build stops the matrix in minutes instead of every heavy lane
+  # discovering the same compiler error. It runs no test and uploads nothing.
+  compile-preflight:
+    needs: changes
+    if: >-
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10  # provisional; 0 comparable samples, use the next ordinary successful or failed attempt.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Configure with tests off
+        run: cmake --preset ci -DSCHWAYSTATION_BUILD_TESTS=OFF
+      - name: Build every target, keep going
+        run: cmake --build --preset ci --parallel 4 -- -k 0
+
+  # Warning-as-error gate for the platform macOS cannot reproduce: one Windows MSVC
+  # configure and build with tests off and keep-going, so one run names every failing
+  # translation unit instead of costing a full matrix round per warning. It runs in
+  # parallel with the matrix, uploads nothing, and runs no test.
+  warnings:
+    needs: changes
+    if: >-
+      (needs.changes.outputs.heavy != 'false' ||
+      needs.changes.outputs.release_inputs != 'false' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') &&
+      (needs.changes.outputs.duplicate_proof != 'true' ||
+      github.event_name != 'push' || github.ref != 'refs/heads/main')
+    runs-on: windows-2025
+    timeout-minutes: 15  # provisional; 0 comparable samples, use the next ordinary successful or failed attempt.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - name: MSVC environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          & "$env:WINDIR\System32\cmd.exe" /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" |
+            ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV } }
+      - name: Configure with tests off
+        run: cmake --preset ci-msvc -DSCHWAYSTATION_BUILD_TESTS=OFF
+      - name: Build every target, keep going
+        run: cmake --build --preset ci-msvc --parallel 4 -- -k 0
+
   # One producer for the run-local fixture media and CHD tool that the four ubuntu consumer lanes need.
   # The six build legs keep generating their own: their per-host generation is part of the cross-compiler
   # hash-equality proof, so sharing into them would weaken it. Measured on run 50448963859: asan 87 s,
@@ -433,7 +487,7 @@ jobs:
             sh scripts/check-title.sh "$title"
 
   build:
-    needs: [changes, hygiene, openbios]
+    needs: [changes, hygiene, openbios, compile-preflight]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -640,7 +694,7 @@ jobs:
         timeout-minutes: 9  # 2 x 250 s = 8.3 min; slowest measured step 4m10s (Phase 18), 3m38s on run 48636104729
 
   asan:
-    needs: [changes, hygiene, openbios, fixture-media]
+    needs: [changes, hygiene, openbios, fixture-media, compile-preflight]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -725,7 +779,7 @@ jobs:
           "-DEXCLUDE=abi|release" -DALLOW_ABSENT=policy.lessons_unique -P tests/cmake/check_junit.cmake
 
   nofp:
-    needs: changes
+    needs: [changes, compile-preflight]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -750,7 +804,7 @@ jobs:
 
   # 32-bit big-endian PowerPC under qemu-ppc: private broad/media partitions.
   be32:
-    needs: [changes, hygiene, openbios, fixture-media]
+    needs: [changes, hygiene, openbios, fixture-media, compile-preflight]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -909,7 +963,7 @@ jobs:
 
   # The WebAssembly lane participates in the same required hash comparison.
   wasm32:
-    needs: [changes, hygiene, openbios, fixture-media]
+    needs: [changes, hygiene, openbios, fixture-media, compile-preflight]
     if: >-
       (needs.changes.outputs.heavy != 'false' ||
       needs.changes.outputs.release_inputs != 'false' ||
@@ -1012,7 +1066,7 @@ jobs:
           if-no-files-found: error
 
   perf:
-    needs: changes
+    needs: [changes, compile-preflight]
     if: ${{ !inputs.ref && needs.changes.outputs.heavy == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.control_ref != '')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10  # 10-minute allowance; run 44600162797 spent 5 min installing valgrind before timeout; last successful total was 108 s in run 44218206100, provisional
@@ -1270,7 +1324,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [changes, hygiene, title, gpu-reference, openbios, fixture-media, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]
+    needs: [changes, hygiene, title, gpu-reference, openbios, fixture-media, compile-preflight, warnings, build, asan, nofp, be32, wasm32, hash-equality, perf, rehearsal, cleanup]
     runs-on: ubuntu-26.04
     timeout-minutes: 1  # 1-minute setup floor; 2 x 3 s (2 samples); [run 44337684558](https://github.com/szTheory/schwaystation/actions/runs/44337684558), provisional
     permissions:
@@ -1290,8 +1344,8 @@ jobs:
           # QUALITY_CI_ROLLUP_BEGIN
           set -e
           echo "$NEEDS" | jq -e --arg event "$EVENT" --arg heavy "$HEAVY" --arg called "$CALLED" --arg release_inputs "$RELEASE_INPUTS" --arg duplicate_proof "$DUPLICATE_PROOF" --arg ref "$REF" '
-            def required: ["changes", "hygiene", "title", "gpu-reference", "openbios", "fixture-media", "build", "asan", "nofp", "be32", "wasm32", "hash-equality", "perf", "rehearsal", "cleanup"];
-            def matrix_job: IN("gpu-reference", "openbios", "fixture-media", "build", "asan", "nofp", "be32", "wasm32", "hash-equality");
+            def required: ["changes", "hygiene", "title", "gpu-reference", "openbios", "fixture-media", "compile-preflight", "warnings", "build", "asan", "nofp", "be32", "wasm32", "hash-equality", "perf", "rehearsal", "cleanup"];
+            def matrix_job: IN("gpu-reference", "openbios", "fixture-media", "compile-preflight", "warnings", "build", "asan", "nofp", "be32", "wasm32", "hash-equality");
             def release_job: IN("rehearsal", "cleanup");
             type == "object" and (keys | sort) == (required | sort) and
             ($heavy == "true" or $heavy == "false") and

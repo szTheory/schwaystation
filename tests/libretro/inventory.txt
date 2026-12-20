@@ -38,6 +38,7 @@ libretro.rumble.guest	libretro,portable
 libretro.state.cost	libretro,portable
 libretro.state.deterministic	libretro,portable
 libretro.state.no_alloc	libretro,portable
+libretro.throttle.log	libretro,portable
 libretro.vendored	libretro,portable
 libretro.vendored.self_test	libretro,portable
 libretro.video.geometry	libretro,portable
