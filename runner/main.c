@@ -3187,7 +3187,7 @@ static int run(const options *opt)
                     uint32_t phys = pc & 0x1FFFFFFFu;
                     fprintf(stdout,
                             "race_loop pc=%08x reads=%llu value=%08x b26=%llu b27=%llu b28=%llu "
-                            "changes=%llu field_toggles=%llu ",
+                            "changes=%llu field_toggles=%llu exits=%llu ",
                             (unsigned)pc, (unsigned long long)reads_total,
                             (unsigned)now.gpustat_last_value,
                             (unsigned long long)(now.gpustat_b26_set - rt_prev.gpustat_b26_set),
@@ -3196,7 +3196,8 @@ static int run(const options *opt)
                             (unsigned long long)(now.gpustat_value_changes -
                                                  rt_prev.gpustat_value_changes),
                             (unsigned long long)(now.gpustat_b31_changes -
-                                                 rt_prev.gpustat_b31_changes));
+                                                 rt_prev.gpustat_b31_changes),
+                            (unsigned long long)(now.gpustat_exits - rt_prev.gpustat_exits));
                     if (phys + 32u <= (uint32_t)SCHWAY__RAM_SIZE) {
                         fprintf(stdout, "words=");
                         for (uint32_t w = 0u; w < 8u; w++) {

@@ -167,6 +167,12 @@ struct schway__io_stats {
        exit count is the entry for the bit its mask selects, so the bit that
        actually releases the guest is the one that moves about once per frame. */
     uint64_t gpustat_bit_changes[32];
+    /* Taken against fall-through, without needing the mask: a read that repeats
+       the previous read's program counter is the branch taken (the loop went
+       round again); a read from a different program counter straight after such
+       a repeat is the loop left. exits is the loop's own exit count. */
+    uint64_t gpustat_exits;
+    uint32_t gpustat_last_was_repeat;
     /* A sampled register file from inside the loop, every 256th read, so the
        compare and the mask the branch uses are visible without copying the
        registers on every access. */
