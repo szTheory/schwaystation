@@ -494,6 +494,7 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.branch_slots[1].last_a == 0x11111111u);
     CHECK(inst->io_stats.branch_slots[1].last_b == 0x22222222u);
     CHECK(inst->io_stats.branch_slots[1].last_target == 0x8000100Cu);
+
     /* A fall-through takes no taken snapshot: its own taken fields stay zero,
        and the other slot's taken snapshot is untouched. */
     CHECK(inst->io_stats.branch_slots[1].taken_transitions == 0u);
@@ -515,6 +516,23 @@ static void test_io_stats(void)
     step_word(inst, 0x80001064u);
     CHECK(inst->io_stats.branch_watch_hits == 2u);
     CHECK(inst->io_stats.branch_unslotted == 0u);
+
+    /* The control the transition diagnosis depends on: the same branch, taken
+       once and then falling through. The taken snapshot must hold the values
+       from the taken commit while the last-hit fields move, otherwise a later
+       fall-through overwrites the very transition being read. */
+    inst->cpu.r[1] = 0x80000000u; /* negative, so BGEZ falls through */
+    inst->cpu.branch_take = 0u;
+    step_word(inst, 0x80001000u);
+    CHECK(inst->io_stats.branch_watch_hits == 3u);
+    CHECK(inst->io_stats.branch_slots[0].taken == 1u);
+    CHECK(inst->io_stats.branch_slots[0].fallthrough == 1u);
+    CHECK(inst->io_stats.branch_slots[0].taken_transitions == 1u);
+    CHECK(inst->io_stats.branch_slots[0].taken_a == 0x7FFFFFFFu);
+    CHECK(inst->io_stats.branch_slots[0].taken_b == 0u);
+    CHECK(inst->io_stats.branch_slots[0].taken_timer1 == timer1);
+    CHECK(inst->io_stats.branch_slots[0].taken_target == 0x80001008u);
+    CHECK(inst->io_stats.branch_slots[0].last_a == 0x80000000u);
     schway_destroy(inst);
 }
 
