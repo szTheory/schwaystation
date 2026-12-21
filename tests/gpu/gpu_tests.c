@@ -456,6 +456,11 @@ static void test_io_stats(void)
        the range never share a sum: an always-taken BGEZ and an
        always-falling-through BEQ, each with the operands it compared and where
        control went (the target when taken, pc+8 when not). */
+    /* Timer 1's COUNT is what a polling loop compares, so the counter keeps
+       the raw value the most recent read returned, and a taken branch
+       snapshots it. */
+    uint32_t timer1 = read_port(inst, 0x1F801110u);
+    CHECK(inst->io_stats.timer1_last_read == timer1);
     inst->io_stats.branch_watch_lo = 0x80001000u;
     inst->io_stats.branch_watch_hi = 0x80001000u + 96u;
     inst->cpu.r[1] = 0x7FFFFFFFu;
@@ -469,6 +474,13 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.branch_slots[0].last_a == 0x7FFFFFFFu);
     CHECK(inst->io_stats.branch_slots[0].last_b == 0u);
     CHECK(inst->io_stats.branch_slots[0].last_target == 0x80001008u);
+    /* The taken commit's own snapshot: operands, raw Timer 1 count and
+       destination. */
+    CHECK(inst->io_stats.branch_slots[0].taken_transitions == 1u);
+    CHECK(inst->io_stats.branch_slots[0].taken_a == 0x7FFFFFFFu);
+    CHECK(inst->io_stats.branch_slots[0].taken_b == 0u);
+    CHECK(inst->io_stats.branch_slots[0].taken_timer1 == timer1);
+    CHECK(inst->io_stats.branch_slots[0].taken_target == 0x80001008u);
 
     inst->cpu.r[2] = 0x11111111u;
     inst->cpu.r[3] = 0x22222222u;
@@ -482,6 +494,12 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.branch_slots[1].last_a == 0x11111111u);
     CHECK(inst->io_stats.branch_slots[1].last_b == 0x22222222u);
     CHECK(inst->io_stats.branch_slots[1].last_target == 0x8000100Cu);
+    /* A fall-through takes no taken snapshot: its own taken fields stay zero,
+       and the other slot's taken snapshot is untouched. */
+    CHECK(inst->io_stats.branch_slots[1].taken_transitions == 0u);
+    CHECK(inst->io_stats.branch_slots[1].taken_a == 0u);
+    CHECK(inst->io_stats.branch_slots[0].taken_transitions == 1u);
+    CHECK(inst->io_stats.branch_slots[0].taken_a == 0x7FFFFFFFu);
     /* The two branches are separate slots, not one sum. */
     CHECK(inst->io_stats.branch_slots[0].taken + inst->io_stats.branch_slots[1].taken == 1u);
 

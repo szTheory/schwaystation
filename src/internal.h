@@ -129,17 +129,22 @@ struct schway__trace_ring {
 /* The watched-branch table is small and fixed: a polling loop has a handful of
    conditional branches, and a range wider than this is a sign the watch is not
    aimed at one loop. */
-#define SCHWAY__IO_BRANCH_SLOTS 8u
+#define SCHWAY__IO_BRANCH_SLOTS 16u
 
 /* One watched conditional branch's own outcomes, keyed by its program counter.
    last_a and last_b are the comparison operands it committed with (the
    registers its rs and rt fields named; a zero where the form compares only rs
    or the coprocessor condition line), and last_target is where control went:
-   the branch target when taken, pc+8 when it fell through. */
+   the branch target when taken, pc+8 when it fell through. The taken_* fields
+   are a second snapshot written only when the branch commits taken, so the
+   operands, Timer 1 count and destination of the most recent taken commit stay
+   visible even after the last hit was a fall-through. */
 struct schway__io_branch_slot {
     uint32_t pc; /* zero while the slot is free */
     uint64_t taken, fallthrough;
     uint32_t last_a, last_b, last_target;
+    uint64_t taken_transitions;
+    uint32_t taken_a, taken_b, taken_timer1, taken_target;
 };
 
 /* Observation counters for the test-hook runner. They are not machine state:
@@ -207,6 +212,10 @@ struct schway__io_stats {
     struct schway__io_branch_slot branch_slots[SCHWAY__IO_BRANCH_SLOTS];
     uint64_t branch_unslotted; /* watched branches that found every slot taken */
     uint32_t branch_watch_hits; /* all watched conditional branches committed */
+    /* The raw count the most recent read of Timer 1's COUNT (1F801110h)
+       returned, so a branch snapshot can carry the value the loop tested
+       rather than a later proxy. */
+    uint32_t timer1_last_read;
 };
 
 /* Host callbacks and their checked TOC are not serialized device state. */

@@ -539,6 +539,19 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
       message(FATAL_ERROR "runner race trace: the loop line still carries the summed branch fields:
 ${rt_out}")
     endif()
+    # A per-branch line carries the most recent taken commit's operands, raw
+    # Timer 1 count and destination, so the exit transition is not hidden by a
+    # later fall-through. The fixture run need not reach a watched branch, so
+    # every line that does appear must use the full shape.
+    string(REPLACE "\n" ";" rt_lines "${rt_out}")
+    foreach(line IN LISTS rt_lines)
+      if(line MATCHES "^race_branch pc=")
+        if(NOT line MATCHES "^race_branch pc=[0-9a-f]+ taken=[0-9]+ fallthrough=[0-9]+ taken_transitions=[0-9]+ a=[0-9a-f]+ b=[0-9a-f]+ to=[0-9a-f]+ ta=[0-9a-f]+ tb=[0-9a-f]+ t1=[0-9a-f]+ tto=[0-9a-f]+$")
+          message(FATAL_ERROR "runner race trace: the branch line lacks the taken-commit fields:
+${line}")
+        endif()
+      endif()
+    endforeach()
   elseif(CASE STREQUAL "disc_iohist")
     foreach(var RUN BIOS FIXTURES)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")

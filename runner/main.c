@@ -3244,7 +3244,9 @@ static int run(const options *opt)
                        is taken against the previous snapshot, so nothing resets
                        inside the core. A slot is assigned the first time its
                        branch commits and keeps that program counter for the
-                       run. */
+                       run. The ta/tb/t1/tto fields are the most recent taken
+                       commit's operands, raw Timer 1 count and destination, so
+                       the exit transition is not hidden by later fall-throughs. */
                     for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS; i++) {
                         const struct schway__io_branch_slot *bs = &now.branch_slots[i];
                         const struct schway__io_branch_slot *prev = &rt_prev.branch_slots[i];
@@ -3252,15 +3254,22 @@ static int run(const options *opt)
                         uint64_t taken = bs->taken - (same != 0u ? prev->taken : 0u);
                         uint64_t fallthrough =
                             bs->fallthrough - (same != 0u ? prev->fallthrough : 0u);
+                        uint64_t taken_transitions =
+                            bs->taken_transitions -
+                            (same != 0u ? prev->taken_transitions : 0u);
                         if (bs->pc == 0u || (taken == 0u && fallthrough == 0u)) {
                             continue;
                         }
                         fprintf(stdout,
                                 "race_branch pc=%08x taken=%llu fallthrough=%llu "
-                                "a=%08x b=%08x to=%08x\n",
+                                "taken_transitions=%llu a=%08x b=%08x to=%08x "
+                                "ta=%08x tb=%08x t1=%08x tto=%08x\n",
                                 (unsigned)bs->pc, (unsigned long long)taken,
-                                (unsigned long long)fallthrough, (unsigned)bs->last_a,
-                                (unsigned)bs->last_b, (unsigned)bs->last_target);
+                                (unsigned long long)fallthrough,
+                                (unsigned long long)taken_transitions, (unsigned)bs->last_a,
+                                (unsigned)bs->last_b, (unsigned)bs->last_target,
+                                (unsigned)bs->taken_a, (unsigned)bs->taken_b,
+                                (unsigned)bs->taken_timer1, (unsigned)bs->taken_target);
                     }
                     {
                         uint64_t unslotted =

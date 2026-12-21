@@ -644,6 +644,14 @@ static int io_access(schway *inst, uint32_t kind, uint32_t addr, uint32_t p, uin
         port = SCHWAY__PORT_SPU;
         break;
     }
+    /* Timer 1's COUNT is filled in by the timer device above, so the raw value
+       the guest read is only available here, after the access: io_stats_note
+       runs before the switch, when a read's *value is still zero. The loop that
+       spins on this register compares the value, so a branch snapshot needs the
+       value itself, not the address or a later proxy. */
+    if (wr == 0u && p == 0x1F801110u) {
+        inst->io_stats.timer1_last_read = *value;
+    }
     if (port < SCHWAY__PORT_COUNT) {
         charge_port(&inst->bus, port, kind, width, cycles);
     } else {

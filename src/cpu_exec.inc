@@ -1056,6 +1056,14 @@ static uint32_t cpu_step(schway *inst)
         if (bs != NULL) {
             if (br.take != 0u) {
                 bs->taken++;
+                /* A taken commit is the loop's exit path: snapshot the operands,
+                   the raw Timer 1 count it had last read, and where it went, so
+                   the transition can be read without reconstructing it from a
+                   later fall-through's last-hit operands. */
+                bs->taken_transitions++;
+                cpu_branch_operands(op, rs, rt, &bs->taken_a, &bs->taken_b);
+                bs->taken_timer1 = inst->io_stats.timer1_last_read;
+                bs->taken_target = br.target;
             } else {
                 bs->fallthrough++;
             }
