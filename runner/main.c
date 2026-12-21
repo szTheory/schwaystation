@@ -3142,6 +3142,8 @@ static int run(const options *opt)
             if (now.gpustat_poll_pc != 0u) {
                 inst->io_stats.branch_watch_lo = now.gpustat_poll_pc;
                 inst->io_stats.branch_watch_hi = now.gpustat_poll_pc + 96u;
+                inst->cpu.watch_lo = now.gpustat_poll_pc;
+                inst->cpu.watch_hi = now.gpustat_poll_pc + 96u;
             }
             /* The display start is a GPU field, not a trace record: the ring keeps
                only a frame's tail, so counting flips from it undercounts. Sampling

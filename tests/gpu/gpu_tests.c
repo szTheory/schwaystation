@@ -466,6 +466,8 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.timer1_last_read == timer1);
     inst->io_stats.branch_watch_lo = 0x80001000u;
     inst->io_stats.branch_watch_hi = 0x80001000u + 96u;
+    inst->cpu.watch_lo = 0x80001000u;
+    inst->cpu.watch_hi = 0x80001000u + 96u;
     inst->cpu.r[1] = 0x7FFFFFFFu;
     put_word(inst, 0x80001000u, 0x04210001u); /* BGEZ r1, +1 */
     step_word(inst, 0x80001000u);

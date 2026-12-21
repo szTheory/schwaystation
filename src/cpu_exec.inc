@@ -1035,8 +1035,8 @@ static uint32_t cpu_step(schway *inst)
        matched to its own slot by program counter, so two branches in the
        watched range never share a sum. One compare when no watch is set;
        nothing in the machine reads these counters (see schway__io_stats). */
-    if (inst->io_stats.branch_watch_lo != 0u && pc >= inst->io_stats.branch_watch_lo &&
-        pc <= inst->io_stats.branch_watch_hi && br.slot != 0u &&
+    if (c->watch_lo != 0u && pc >= c->watch_lo &&
+        pc <= c->watch_hi && br.slot != 0u &&
         cpu_cond_branch(op) != 0u) {
         struct schway__io_branch_slot *bs = NULL;
         for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS && bs == NULL; i++) {
