@@ -284,10 +284,12 @@ struct schway {
     /* Not saved: the host drains these, and a power reset empties them. */
     struct schway__tty tty;
     struct schway__trace_ring trace;
-    struct schway__io_stats io_stats; /* not saved: observation counters, see the struct */
     uint32_t exit_pending;      /* the guest wrote the exit port */
     uint32_t exit_code;         /* the byte it wrote */
     struct schway__disc_host disc_host;
+    /* Not saved: observation counters, kept last so adding to them cannot move
+       a hot field and change the emulator's instruction count. */
+    struct schway__io_stats io_stats;
 };
 
 /* Frame cycles per region, numerator and denominator. */
