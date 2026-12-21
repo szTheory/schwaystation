@@ -160,6 +160,10 @@ struct schway__io_branch_slot {
    consecutive reads of one device, which is the loop time of a guest polling
    that device. */
 struct schway__io_stats {
+    /* 0 until a test hook asks for the counters. Every observer returns at
+       once while it is 0, so a production run pays one load and one branch
+       per access and the emulator's instruction count is unchanged. */
+    uint32_t enabled;
     uint64_t reads[SCHWAY__DEV_COUNT];
     uint64_t writes[SCHWAY__DEV_COUNT];
     uint64_t read_gap[SCHWAY__DEV_COUNT];

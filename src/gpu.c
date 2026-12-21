@@ -1468,6 +1468,9 @@ static void gpu_gp1(schway *inst, uint32_t command, uint64_t tick)
 static void gpu_stats_poll(schway *inst, uint64_t tick, uint32_t value)
 {
     struct schway__io_stats *s = &inst->io_stats;
+    if (s->enabled == 0u) {
+        return;
+    }
     if (s->gpustat_last_valid != 0u && inst->cpu.pc == s->gpustat_last_pc &&
         tick >= s->gpustat_last_tick) {
         s->gpustat_poll_ticks += tick - s->gpustat_last_tick;

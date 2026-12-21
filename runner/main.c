@@ -3099,6 +3099,11 @@ static int run(const options *opt)
             break;
         }
         uint64_t start_ns = opt->bench ? schway__clock_ns() : 0u;
+#ifdef SCHWAY_RUN_TEST_HOOKS
+        if (opt->test_race_trace) {
+            inst->io_stats.enabled = 1u;
+        }
+#endif
         schway_run_result res;
         memset(&res, 0, sizeof res);
         res.size = (uint32_t)sizeof res;

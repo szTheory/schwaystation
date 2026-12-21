@@ -418,6 +418,9 @@ static void test_io_stats(void)
         return;
     }
     CHECK(inst->io_stats.gpustat_reads_total == 0u);
+    /* The counters are off until a test hook asks for them, so a production run
+       pays nothing; this case is that hook. */
+    inst->io_stats.enabled = 1u;
 
     inst->cpu.pc = 0x8004E844u;
     uint32_t first = read_port(inst, GP1);
