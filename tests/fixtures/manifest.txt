@@ -1,24 +1,25 @@
 # Committed binary fixtures: path<TAB>source<TAB>pin<TAB>licence<TAB>sha256<TAB>notice. scripts/hygiene.sh admits a binary only if listed here.
-tests/vectors/r3000/sst-sample.bin	SingleStepTests/r3000 v1, first 100 cases of each file	51e227447d0b	MIT	d6ef9a9ce978c487d2065c60c7312959a8bb6ddbd67b19c8465d1e28557d5ffc	THIRD-PARTY-NOTICES.md
 src/stub_kernel.c	tests/fixtures/src/stub/stub.asm	-	MIT	745175ec67b65820b6800bc0efa1982605475672f985678dd1c93a505176392f	-
-tests/fixtures/src/gpu_motion.asm	schwaystation first-party fixture	-	MIT	c9af0565caa7a5786c270fde6aaf661faea346ed51f597294fc0d9e7bec7eb1f	-
-tests/fixtures/src/memcard_roundtrip.asm	schwaystation first-party fixture	-	MIT	9c8e9f07c963e3cb8c56a90fc56df8046ecb36f80f71e244d73c3da0a22ee8c0	-
-tests/fixtures/src/pocketstation_storage.asm	schwaystation first-party fixture	-	MIT	0bb48452d9222a57e8a0779d816164e075f9f37cb23b4a4008d4e79d7005459e	-
-tests/fixtures/src/pad_counter.asm	schwaystation first-party fixture	-	MIT	8520b66e145ae33ae44b7a30c0c4886adc97f32a1afe7cce90032f107ffb3057	-
-tests/fixtures/playable.inputs	schwaystation first-party fixture	-	MIT	d52e4c9bce35bde1093f9a3c9070b9dceec968b4b2f3bf53632407ae01ca4ef7	-
-tests/fixtures/race-entry.inputs	schwaystation first-party fixture	-	MIT	acb4d17a609f9eddaa5cc288593f327a3b583fdc53bad9b92ffed30927a3b440	-
-tests/fixtures/playable.xml	schwaystation first-party fixture	-	MIT	01b700a5c98054b0749927c00385dea7a9e3060d3dcb3656cb7999abf778b9db	-
-tests/fixtures/src/playable.asm	schwaystation first-party fixture	-	MIT	ddc8d7078ec5bf4a324ba3fa0272f30a58aa5a7e04103a0f158f08f26f304f98	-
-tests/fixtures/src/unbuilt.asm	schwaystation first-party fixture	-	MIT	9d73c6dedc765baf8720ee3feaea80ba49253fe37806ff4603780c8e372f39b2	-
-tests/fixtures/src/spu_blocks.inc	schwaystation first-party fixture	-	MIT	e19b56c175af6d3e42776ac9e10ad039abcd9a41572217016246c41fa1807f5a	-
-tests/fixtures/src/spu_tone.asm	schwaystation first-party fixture	-	MIT	7e463379e683d35d4fe1472d7e50d40a2312ac4d0978dee12e23a0cc2026c772	-
 tests/fixtures/disc_boot.xml	schwaystation first-party fixture	-	MIT	f49dc2c9a8ef20e96dabab412c96e728caf8a24343c66ce29de159d48aa1297e	-
 tests/fixtures/disc_boot_pbp.xml	schwaystation first-party fixture	-	MIT	e9769434dbfb1858383980f665e7c6e194ca676e267356c6d7f9d28b1963df34	-
 tests/fixtures/disc_boot_playlist.xml	schwaystation first-party fixture	-	MIT	205f6f192c48b0b58ff08e37078582a53d87a3ef4c56304a4e7aa37e41acae36	-
+tests/fixtures/ff-cold-boot.inputs	schwaystation first-party fixture	-	MIT	a104064384e80aa42b60f3fde140940df85ed5a52702bf0d78c209f3620d5409	-
+tests/fixtures/playable.inputs	schwaystation first-party fixture	-	MIT	d52e4c9bce35bde1093f9a3c9070b9dceec968b4b2f3bf53632407ae01ca4ef7	-
+tests/fixtures/playable.xml	schwaystation first-party fixture	-	MIT	01b700a5c98054b0749927c00385dea7a9e3060d3dcb3656cb7999abf778b9db	-
+tests/fixtures/race-entry.inputs	schwaystation first-party fixture	-	MIT	acb4d17a609f9eddaa5cc288593f327a3b583fdc53bad9b92ffed30927a3b440	-
 tests/fixtures/src/disc_boot.asm	schwaystation first-party fixture	-	MIT	d95be45fa5430014b119ebdd2a7e6603ceefaeccf52058b1cb3b8baa0a6b344d	-
 tests/fixtures/src/disc_boot.cnf	schwaystation first-party fixture	-	MIT	a3a9b3b4fa6a886b3704102fa9f641706f7a117cd6996c80e8846d8a32930a26	-
 tests/fixtures/src/disc_boot.sbi	schwaystation first-party fixture	-	MIT	8d80422239e2f6a211d7cfe0fb257543370f0c373fc973b1e550848e93bbeb90	-
-tests/vectors/gte/ps1tests-1150.bin	JaCzekanski/ps1-tests gte/test-all/tests.c, transcoded by tools/gte2bin.py	f727802fead1	MIT	e8a0e61a57a6582ac53d39b941eeaa83b87498444a3ada915d9de73d313dd9c2	THIRD-PARTY-NOTICES.md
+tests/fixtures/src/gpu_motion.asm	schwaystation first-party fixture	-	MIT	c9af0565caa7a5786c270fde6aaf661faea346ed51f597294fc0d9e7bec7eb1f	-
 tests/fixtures/src/gte_cases.inc	JaCzekanski/ps1-tests gte/test-all/tests.c, transcoded by tools/gte2bin.py	f727802fead1	MIT	22d83f53a818096106543758c20c8cab3218255af740faff37ff403b6e581220	THIRD-PARTY-NOTICES.md
+tests/fixtures/src/memcard_roundtrip.asm	schwaystation first-party fixture	-	MIT	9c8e9f07c963e3cb8c56a90fc56df8046ecb36f80f71e244d73c3da0a22ee8c0	-
+tests/fixtures/src/pad_counter.asm	schwaystation first-party fixture	-	MIT	8520b66e145ae33ae44b7a30c0c4886adc97f32a1afe7cce90032f107ffb3057	-
+tests/fixtures/src/playable.asm	schwaystation first-party fixture	-	MIT	ddc8d7078ec5bf4a324ba3fa0272f30a58aa5a7e04103a0f158f08f26f304f98	-
+tests/fixtures/src/pocketstation_storage.asm	schwaystation first-party fixture	-	MIT	0bb48452d9222a57e8a0779d816164e075f9f37cb23b4a4008d4e79d7005459e	-
+tests/fixtures/src/spu_blocks.inc	schwaystation first-party fixture	-	MIT	e19b56c175af6d3e42776ac9e10ad039abcd9a41572217016246c41fa1807f5a	-
+tests/fixtures/src/spu_tone.asm	schwaystation first-party fixture	-	MIT	7e463379e683d35d4fe1472d7e50d40a2312ac4d0978dee12e23a0cc2026c772	-
+tests/fixtures/src/unbuilt.asm	schwaystation first-party fixture	-	MIT	9d73c6dedc765baf8720ee3feaea80ba49253fe37806ff4603780c8e372f39b2	-
+tests/vectors/gte/ps1tests-1150.bin	JaCzekanski/ps1-tests gte/test-all/tests.c, transcoded by tools/gte2bin.py	f727802fead1	MIT	e8a0e61a57a6582ac53d39b941eeaa83b87498444a3ada915d9de73d313dd9c2	THIRD-PARTY-NOTICES.md
+tests/vectors/r3000/sst-sample.bin	SingleStepTests/r3000 v1, first 100 cases of each file	51e227447d0b	MIT	d6ef9a9ce978c487d2065c60c7312959a8bb6ddbd67b19c8465d1e28557d5ffc	THIRD-PARTY-NOTICES.md
 tools/gen_ccd.py	schwaystation first-party deterministic CloneCD fixture generator	-	MIT	dfd65b4e709cd2526fe924a85c46b0e517df33fdcce7927644caf29a9cc64acd	-
 tools/gen_ecm.py	schwaystation first-party deterministic ECM fixture generator	-	MIT	d5b1f7e3d01d56c3a8d96d68513c41b5523c6c3f50f585557c927d69c49f7d68	-
