@@ -3194,8 +3194,7 @@ static int run(const options *opt)
                     uint32_t phys = pc & 0x1FFFFFFFu;
                     fprintf(stdout,
                             "race_loop pc=%08x reads=%llu value=%08x b26=%llu b27=%llu b28=%llu "
-                            "changes=%llu field_toggles=%llu exits=%llu "
-                            "branch_taken=%llu branch_fallthrough=%llu branch_pc=%08x ",
+                            "changes=%llu field_toggles=%llu exits=%llu ",
                             (unsigned)pc, (unsigned long long)reads_total,
                             (unsigned)now.gpustat_last_value,
                             (unsigned long long)(now.gpustat_b26_set - rt_prev.gpustat_b26_set),
@@ -3205,11 +3204,7 @@ static int run(const options *opt)
                                                  rt_prev.gpustat_value_changes),
                             (unsigned long long)(now.gpustat_b31_changes -
                                                  rt_prev.gpustat_b31_changes),
-                            (unsigned long long)(now.gpustat_exits - rt_prev.gpustat_exits),
-                            (unsigned long long)(now.branch_taken - rt_prev.branch_taken),
-                            (unsigned long long)(now.branch_fallthrough -
-                                                 rt_prev.branch_fallthrough),
-                            (unsigned)now.branch_watch_pc);
+                            (unsigned long long)(now.gpustat_exits - rt_prev.gpustat_exits));
                     if (phys + 96u <= (uint32_t)SCHWAY__RAM_SIZE) {
                         fprintf(stdout, "words=");
                         for (uint32_t w = 0u; w < 24u; w++) {
@@ -3243,6 +3238,38 @@ static int run(const options *opt)
                         }
                     }
                     fputc('\n', stdout);
+                    /* Each watched branch's own outcomes, keyed by its program
+                       counter: the operands it compared and where control went
+                       (the target when taken, pc+8 when not). The window delta
+                       is taken against the previous snapshot, so nothing resets
+                       inside the core. A slot is assigned the first time its
+                       branch commits and keeps that program counter for the
+                       run. */
+                    for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS; i++) {
+                        const struct schway__io_branch_slot *bs = &now.branch_slots[i];
+                        const struct schway__io_branch_slot *prev = &rt_prev.branch_slots[i];
+                        uint32_t same = prev->pc == bs->pc ? 1u : 0u;
+                        uint64_t taken = bs->taken - (same != 0u ? prev->taken : 0u);
+                        uint64_t fallthrough =
+                            bs->fallthrough - (same != 0u ? prev->fallthrough : 0u);
+                        if (bs->pc == 0u || (taken == 0u && fallthrough == 0u)) {
+                            continue;
+                        }
+                        fprintf(stdout,
+                                "race_branch pc=%08x taken=%llu fallthrough=%llu "
+                                "a=%08x b=%08x to=%08x\n",
+                                (unsigned)bs->pc, (unsigned long long)taken,
+                                (unsigned long long)fallthrough, (unsigned)bs->last_a,
+                                (unsigned)bs->last_b, (unsigned)bs->last_target);
+                    }
+                    {
+                        uint64_t unslotted =
+                            now.branch_unslotted - rt_prev.branch_unslotted;
+                        if (unslotted != 0u) {
+                            fprintf(stdout, "race_branch_unslotted=%llu\n",
+                                    (unsigned long long)unslotted);
+                        }
+                    }
                 }
                 memcpy(&rt_prev, &now, sizeof rt_prev);
                 rt_disp_start_changes = 0u;

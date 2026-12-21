@@ -126,6 +126,22 @@ struct schway__trace_ring {
     uint32_t head, count;
 };
 
+/* The watched-branch table is small and fixed: a polling loop has a handful of
+   conditional branches, and a range wider than this is a sign the watch is not
+   aimed at one loop. */
+#define SCHWAY__IO_BRANCH_SLOTS 8u
+
+/* One watched conditional branch's own outcomes, keyed by its program counter.
+   last_a and last_b are the comparison operands it committed with (the
+   registers its rs and rt fields named; a zero where the form compares only rs
+   or the coprocessor condition line), and last_target is where control went:
+   the branch target when taken, pc+8 when it fell through. */
+struct schway__io_branch_slot {
+    uint32_t pc; /* zero while the slot is free */
+    uint64_t taken, fallthrough;
+    uint32_t last_a, last_b, last_target;
+};
+
 /* Observation counters for the test-hook runner. They are not machine state:
    nothing serializes, hashes or branches on them, and a load rebuilds none.
    The trace ring keeps only a frame's tail, so a register counted where the
@@ -184,11 +200,13 @@ struct schway__io_stats {
     /* A watched conditional branch's own outcomes, so a polling loop's exit is
        read from the branch that makes it rather than from a later access's
        program counter. The range is inclusive and zero until the runner sets
-       it; only a conditional branch in it is counted. */
+       it; only a conditional branch in it is counted. A watched branch is
+       matched to its own slot by program counter, so each branch in the range
+       keeps separate counts instead of sharing one sum. */
     uint32_t branch_watch_lo, branch_watch_hi;
-    uint64_t branch_taken, branch_fallthrough;
-    uint32_t branch_watch_pc;
-    uint32_t branch_watch_hits;
+    struct schway__io_branch_slot branch_slots[SCHWAY__IO_BRANCH_SLOTS];
+    uint64_t branch_unslotted; /* watched branches that found every slot taken */
+    uint32_t branch_watch_hits; /* all watched conditional branches committed */
 };
 
 /* Host callbacks and their checked TOC are not serialized device state. */

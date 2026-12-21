@@ -532,8 +532,12 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
       RESULT_VARIABLE rt_rc OUTPUT_VARIABLE rt_out ERROR_VARIABLE rt_err)
     if(NOT rt_rc STREQUAL "0" OR
        NOT rt_out MATCHES "race_trace call=60 frame=60 ticks=[0-9]+ istat=[0-9a-f]+ imask=[0-9a-f]+ beam=[0-9]+ disp=[01] vrange=[0-9a-f]+ disp_start=[0-9a-f]+ disp_start_changes=[0-9]+ gpustat_reads=[0-9]+ poll_reads=[0-9]+ poll_ticks=[0-9]+ poll_pc=[0-9a-f]+ gp1_05=[0-9]+ gp1_05_changes=[0-9]+ io=irq=[0-9]+/[0-9]+,dma=[0-9]+/[0-9]+,timer=[0-9]+/[0-9]+,cdrom=[0-9]+/[0-9]+,gpu=[0-9]+/[0-9]+,spu=[0-9]+/[0-9]+,sio=[0-9]+/[0-9]+,mdec=[0-9]+/[0-9]+" OR
-       NOT rt_out MATCHES "race_loop pc=[0-9a-f]+ reads=[0-9]+ value=[0-9a-f]+ b26=[0-9]+ b27=[0-9]+ b28=[0-9]+ changes=[0-9]+ field_toggles=[0-9]+ exits=[0-9]+ branch_taken=[0-9]+ branch_fallthrough=[0-9]+ branch_pc=[0-9a-f]+")
+       NOT rt_out MATCHES "race_loop pc=[0-9a-f]+ reads=[0-9]+ value=[0-9a-f]+ b26=[0-9]+ b27=[0-9]+ b28=[0-9]+ changes=[0-9]+ field_toggles=[0-9]+ exits=[0-9]+")
       message(FATAL_ERROR "runner race trace: expected the race_trace and race_loop lines, got exit ${rt_rc}\n${rt_out}${rt_err}")
+    endif()
+    if(rt_out MATCHES "branch_taken=")
+      message(FATAL_ERROR "runner race trace: the loop line still carries the summed branch fields:
+${rt_out}")
     endif()
   elseif(CASE STREQUAL "disc_iohist")
     foreach(var RUN BIOS FIXTURES)

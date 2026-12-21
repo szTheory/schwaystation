@@ -180,6 +180,26 @@ static uint32_t cpu_cond_branch(uint32_t op)
     return 0u;
 }
 
+/* The operands a conditional branch compares, as it commits them: the general
+   registers its rs and rt fields name. A REGIMM or BLEZ/BGTZ form compares
+   only rs, so the second operand reads zero; BCzF and BCzT compare the
+   coprocessor's condition line, not a general register, so both read zero
+   (docs/hardware/cpu.md, Branches and jumps). */
+static void cpu_branch_operands(uint32_t op, uint32_t rs, uint32_t rt, uint32_t *a, uint32_t *b)
+{
+    uint32_t opc = op >> 26;
+    if (opc == 0x04u || opc == 0x05u) { /* BEQ, BNE */
+        *a = rs;
+        *b = rt;
+    } else if (opc == 0x01u || opc == 0x06u || opc == 0x07u) { /* REGIMM, BLEZ, BGTZ */
+        *a = rs;
+        *b = 0u;
+    } else { /* BCzF, BCzT */
+        *a = 0u;
+        *b = 0u;
+    }
+}
+
 /* Whether an exception of this code, raised by the instruction at pc, ranks
    below an interrupt that is due on the same instruction. The order is data
    AdEL, AdES and DBE, overflow, interrupt, then SYSCALL, BREAK, RI and CpU,
@@ -1009,20 +1029,41 @@ static uint32_t cpu_step(schway *inst)
     c->branch_slot = br.slot;
     c->branch_take = br.take;
     c->branch_target = br.target;
-    /* Test-hook observation: count the watched conditional branch's outcomes
+    /* Test-hook observation: count each watched conditional branch's outcomes
        where the executor commits them, so the loop's exit is the branch's own
-       taken count rather than a later access's program counter. One compare
-       when no watch is set; nothing in the machine reads these counters (see
-       schway__io_stats). */
+       taken count rather than a later access's program counter. A branch is
+       matched to its own slot by program counter, so two branches in the
+       watched range never share a sum. One compare when no watch is set;
+       nothing in the machine reads these counters (see schway__io_stats). */
     if (inst->io_stats.branch_watch_lo != 0u && pc >= inst->io_stats.branch_watch_lo &&
         pc <= inst->io_stats.branch_watch_hi && br.slot != 0u &&
         cpu_cond_branch(op) != 0u) {
-        if (br.take != 0u) {
-            inst->io_stats.branch_taken++;
-        } else {
-            inst->io_stats.branch_fallthrough++;
+        struct schway__io_branch_slot *bs = NULL;
+        for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS && bs == NULL; i++) {
+            if (inst->io_stats.branch_slots[i].pc == pc) {
+                bs = &inst->io_stats.branch_slots[i];
+            }
         }
-        inst->io_stats.branch_watch_pc = pc;
+        if (bs == NULL) {
+            for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS; i++) {
+                if (inst->io_stats.branch_slots[i].pc == 0u) {
+                    bs = &inst->io_stats.branch_slots[i];
+                    bs->pc = pc;
+                    break;
+                }
+            }
+        }
+        if (bs != NULL) {
+            if (br.take != 0u) {
+                bs->taken++;
+            } else {
+                bs->fallthrough++;
+            }
+            cpu_branch_operands(op, rs, rt, &bs->last_a, &bs->last_b);
+            bs->last_target = br.take != 0u ? br.target : pc + 8u;
+        } else {
+            inst->io_stats.branch_unslotted++;
+        }
         inst->io_stats.branch_watch_hits++;
     }
     if (trapped == 0u) {

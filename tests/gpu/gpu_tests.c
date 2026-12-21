@@ -452,31 +452,51 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.gp1_05_writes == 3u);
     CHECK(inst->io_stats.gp1_05_changes == 2u);
 
-    /* The watched branch's outcomes are counted where the executor commits
-       them: an always-taken conditional branch (BEQ r0, r0) and an
-       always-falling-through one (BNE r0, r0) in the watched range. A jump in
-       the range always goes but is not conditional, so it counts as neither. */
+    /* Each watched branch keeps its own slot, so two conditional branches in
+       the range never share a sum: an always-taken BGEZ and an
+       always-falling-through BEQ, each with the operands it compared and where
+       control went (the target when taken, pc+8 when not). */
     inst->io_stats.branch_watch_lo = 0x80001000u;
     inst->io_stats.branch_watch_hi = 0x80001000u + 96u;
-    put_word(inst, 0x80001000u, 0x10000001u); /* BEQ r0, r0, +1 */
+    inst->cpu.r[1] = 0x7FFFFFFFu;
+    put_word(inst, 0x80001000u, 0x04210001u); /* BGEZ r1, +1 */
     step_word(inst, 0x80001000u);
-    CHECK(inst->io_stats.branch_taken == 1u);
-    CHECK(inst->io_stats.branch_fallthrough == 0u);
-    CHECK(inst->io_stats.branch_watch_pc == 0x80001000u);
     CHECK(inst->io_stats.branch_watch_hits == 1u);
-    put_word(inst, 0x80001004u, 0x14000001u); /* BNE r0, r0, +1 */
+    CHECK(inst->io_stats.branch_unslotted == 0u);
+    CHECK(inst->io_stats.branch_slots[0].pc == 0x80001000u);
+    CHECK(inst->io_stats.branch_slots[0].taken == 1u);
+    CHECK(inst->io_stats.branch_slots[0].fallthrough == 0u);
+    CHECK(inst->io_stats.branch_slots[0].last_a == 0x7FFFFFFFu);
+    CHECK(inst->io_stats.branch_slots[0].last_b == 0u);
+    CHECK(inst->io_stats.branch_slots[0].last_target == 0x80001008u);
+
+    inst->cpu.r[2] = 0x11111111u;
+    inst->cpu.r[3] = 0x22222222u;
+    inst->cpu.branch_take = 0u; /* a fresh fetch, not the previous branch's delay slot */
+    put_word(inst, 0x80001004u, 0x10430001u); /* BEQ r2, r3, +1 */
     step_word(inst, 0x80001004u);
-    CHECK(inst->io_stats.branch_taken == 1u);
-    CHECK(inst->io_stats.branch_fallthrough == 1u);
-    CHECK(inst->io_stats.branch_watch_pc == 0x80001004u);
+    CHECK(inst->io_stats.branch_watch_hits == 2u);
+    CHECK(inst->io_stats.branch_slots[1].pc == 0x80001004u);
+    CHECK(inst->io_stats.branch_slots[1].taken == 0u);
+    CHECK(inst->io_stats.branch_slots[1].fallthrough == 1u);
+    CHECK(inst->io_stats.branch_slots[1].last_a == 0x11111111u);
+    CHECK(inst->io_stats.branch_slots[1].last_b == 0x22222222u);
+    CHECK(inst->io_stats.branch_slots[1].last_target == 0x8000100Cu);
+    /* The two branches are separate slots, not one sum. */
+    CHECK(inst->io_stats.branch_slots[0].taken + inst->io_stats.branch_slots[1].taken == 1u);
+
+    /* A jump in the range always goes but is not conditional, so it counts as
+       neither and consumes no slot. */
     put_word(inst, 0x80001008u, 0x08000410u); /* J 80001040h */
     step_word(inst, 0x80001008u);
     CHECK(inst->io_stats.branch_watch_hits == 2u);
+    CHECK(inst->io_stats.branch_slots[2].pc == 0u);
     /* A conditional branch outside the range is not counted. */
+    inst->cpu.branch_take = 0u;
     put_word(inst, 0x80001064u, 0x10000001u); /* BEQ r0, r0, +1 */
     step_word(inst, 0x80001064u);
-    CHECK(inst->io_stats.branch_taken == 1u);
     CHECK(inst->io_stats.branch_watch_hits == 2u);
+    CHECK(inst->io_stats.branch_unslotted == 0u);
     schway_destroy(inst);
 }
 
