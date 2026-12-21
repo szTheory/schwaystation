@@ -3131,6 +3131,13 @@ static int run(const options *opt)
             };
             struct schway__io_stats now;
             memcpy(&now, &inst->io_stats, sizeof now);
+            /* Watch the branch that ends the polling loop: the loop head is the
+               GPUSTAT read's program counter, and its back edge lies within the
+               window of instructions printed below. */
+            if (now.gpustat_poll_pc != 0u) {
+                inst->io_stats.branch_watch_lo = now.gpustat_poll_pc;
+                inst->io_stats.branch_watch_hi = now.gpustat_poll_pc + 96u;
+            }
             /* The display start is a GPU field, not a trace record: the ring keeps
                only a frame's tail, so counting flips from it undercounts. Sampling
                the field every call counts every flip exactly. */
@@ -3187,7 +3194,8 @@ static int run(const options *opt)
                     uint32_t phys = pc & 0x1FFFFFFFu;
                     fprintf(stdout,
                             "race_loop pc=%08x reads=%llu value=%08x b26=%llu b27=%llu b28=%llu "
-                            "changes=%llu field_toggles=%llu exits=%llu ",
+                            "changes=%llu field_toggles=%llu exits=%llu "
+                            "branch_taken=%llu branch_fallthrough=%llu branch_pc=%08x ",
                             (unsigned)pc, (unsigned long long)reads_total,
                             (unsigned)now.gpustat_last_value,
                             (unsigned long long)(now.gpustat_b26_set - rt_prev.gpustat_b26_set),
@@ -3197,10 +3205,14 @@ static int run(const options *opt)
                                                  rt_prev.gpustat_value_changes),
                             (unsigned long long)(now.gpustat_b31_changes -
                                                  rt_prev.gpustat_b31_changes),
-                            (unsigned long long)(now.gpustat_exits - rt_prev.gpustat_exits));
-                    if (phys + 32u <= (uint32_t)SCHWAY__RAM_SIZE) {
+                            (unsigned long long)(now.gpustat_exits - rt_prev.gpustat_exits),
+                            (unsigned long long)(now.branch_taken - rt_prev.branch_taken),
+                            (unsigned long long)(now.branch_fallthrough -
+                                                 rt_prev.branch_fallthrough),
+                            (unsigned)now.branch_watch_pc);
+                    if (phys + 96u <= (uint32_t)SCHWAY__RAM_SIZE) {
                         fprintf(stdout, "words=");
-                        for (uint32_t w = 0u; w < 8u; w++) {
+                        for (uint32_t w = 0u; w < 24u; w++) {
                             uint32_t word = 0u;
                             memcpy(&word, &inst->bus.ram[phys + w * 4u], sizeof word);
                             fprintf(stdout, "%s%08x", w == 0u ? "" : ",", (unsigned)word);

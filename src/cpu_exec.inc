@@ -162,6 +162,24 @@ static void cpu_branch_set(struct cpu_branch *b, uint32_t take, uint32_t target)
     b->target = target;
 }
 
+/* Whether a committed branch record is a conditional branch. The record alone
+   cannot say, because J, JAL, JR and JALR set one too and always go. The
+   compare forms are REGIMM (BLTZ, BGEZ and their link forms), BEQ, BNE, BLEZ
+   and BGTZ, and the coprocessor's BCzF and BCzT (rs 8 with bit 31 clear)
+   (docs/hardware/cpu.md, Branches and jumps). */
+static uint32_t cpu_cond_branch(uint32_t op)
+{
+    uint32_t opc = op >> 26;
+    if (opc == 0x01u || (opc >= 0x04u && opc <= 0x07u)) {
+        return 1u;
+    }
+    if (opc == 0x11u || opc == 0x13u || opc == 0x31u || opc == 0x33u ||
+        opc == 0x39u || opc == 0x3Bu) {
+        return ((op >> 21) & 31u) == 8u && (op >> 31) == 0u ? 1u : 0u;
+    }
+    return 0u;
+}
+
 /* Whether an exception of this code, raised by the instruction at pc, ranks
    below an interrupt that is due on the same instruction. The order is data
    AdEL, AdES and DBE, overflow, interrupt, then SYSCALL, BREAK, RI and CpU,
@@ -991,6 +1009,22 @@ static uint32_t cpu_step(schway *inst)
     c->branch_slot = br.slot;
     c->branch_take = br.take;
     c->branch_target = br.target;
+    /* Test-hook observation: count the watched conditional branch's outcomes
+       where the executor commits them, so the loop's exit is the branch's own
+       taken count rather than a later access's program counter. One compare
+       when no watch is set; nothing in the machine reads these counters (see
+       schway__io_stats). */
+    if (inst->io_stats.branch_watch_lo != 0u && pc >= inst->io_stats.branch_watch_lo &&
+        pc <= inst->io_stats.branch_watch_hi && br.slot != 0u &&
+        cpu_cond_branch(op) != 0u) {
+        if (br.take != 0u) {
+            inst->io_stats.branch_taken++;
+        } else {
+            inst->io_stats.branch_fallthrough++;
+        }
+        inst->io_stats.branch_watch_pc = pc;
+        inst->io_stats.branch_watch_hits++;
+    }
     if (trapped == 0u) {
         c->pc = next;
     }

@@ -181,6 +181,14 @@ struct schway__io_stats {
     uint32_t gpustat_sample_pc;
     uint64_t gpustat_sample_tick;
     uint32_t gpustat_sample_valid;
+    /* A watched conditional branch's own outcomes, so a polling loop's exit is
+       read from the branch that makes it rather than from a later access's
+       program counter. The range is inclusive and zero until the runner sets
+       it; only a conditional branch in it is counted. */
+    uint32_t branch_watch_lo, branch_watch_hi;
+    uint64_t branch_taken, branch_fallthrough;
+    uint32_t branch_watch_pc;
+    uint32_t branch_watch_hits;
 };
 
 /* Host callbacks and their checked TOC are not serialized device state. */

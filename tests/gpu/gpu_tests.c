@@ -60,6 +60,22 @@ static uint32_t read_port(schway *inst, uint32_t addr)
     return value;
 }
 
+/* Writes one word of RAM through the uncached segment, emptying the
+   instruction cache so a rewritten word is fetched again. */
+static void put_word(schway *inst, uint32_t addr, uint32_t word)
+{
+    uint32_t cycles = 0u;
+    memset(inst->cpu.icache_valid, 0, sizeof inst->cpu.icache_valid);
+    CHECK(schway__bus_write(inst, 0xA0000000u | (addr & 0x1FFFFFFFu), 4u, word, &cycles) == 0);
+}
+
+/* Runs the instruction at pc through the executor the run loop uses. */
+static void step_word(schway *inst, uint32_t pc)
+{
+    inst->cpu.pc = pc;
+    schway__cpu_step_one(inst, NULL);
+}
+
 static void put_le32(uint8_t *p, uint32_t value)
 {
     p[0] = (uint8_t)value;
@@ -435,6 +451,32 @@ static void test_io_stats(void)
     write_port(inst, GP1, 0x05000800u);
     CHECK(inst->io_stats.gp1_05_writes == 3u);
     CHECK(inst->io_stats.gp1_05_changes == 2u);
+
+    /* The watched branch's outcomes are counted where the executor commits
+       them: an always-taken conditional branch (BEQ r0, r0) and an
+       always-falling-through one (BNE r0, r0) in the watched range. A jump in
+       the range always goes but is not conditional, so it counts as neither. */
+    inst->io_stats.branch_watch_lo = 0x80001000u;
+    inst->io_stats.branch_watch_hi = 0x80001000u + 96u;
+    put_word(inst, 0x80001000u, 0x10000001u); /* BEQ r0, r0, +1 */
+    step_word(inst, 0x80001000u);
+    CHECK(inst->io_stats.branch_taken == 1u);
+    CHECK(inst->io_stats.branch_fallthrough == 0u);
+    CHECK(inst->io_stats.branch_watch_pc == 0x80001000u);
+    CHECK(inst->io_stats.branch_watch_hits == 1u);
+    put_word(inst, 0x80001004u, 0x14000001u); /* BNE r0, r0, +1 */
+    step_word(inst, 0x80001004u);
+    CHECK(inst->io_stats.branch_taken == 1u);
+    CHECK(inst->io_stats.branch_fallthrough == 1u);
+    CHECK(inst->io_stats.branch_watch_pc == 0x80001004u);
+    put_word(inst, 0x80001008u, 0x08000410u); /* J 80001040h */
+    step_word(inst, 0x80001008u);
+    CHECK(inst->io_stats.branch_watch_hits == 2u);
+    /* A conditional branch outside the range is not counted. */
+    put_word(inst, 0x80001064u, 0x10000001u); /* BEQ r0, r0, +1 */
+    step_word(inst, 0x80001064u);
+    CHECK(inst->io_stats.branch_taken == 1u);
+    CHECK(inst->io_stats.branch_watch_hits == 2u);
     schway_destroy(inst);
 }
 
