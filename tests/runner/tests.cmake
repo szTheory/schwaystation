@@ -546,7 +546,7 @@ ${rt_out}")
     string(REPLACE "\n" ";" rt_lines "${rt_out}")
     foreach(line IN LISTS rt_lines)
       if(line MATCHES "^race_branch pc=")
-        if(NOT line MATCHES "^race_branch pc=[0-9a-f]+ taken=[0-9]+ fallthrough=[0-9]+ taken_transitions=[0-9]+ a=[0-9a-f]+ b=[0-9a-f]+ to=[0-9a-f]+ ta=[0-9a-f]+ tb=[0-9a-f]+ t1=[0-9a-f]+ tto=[0-9a-f]+$")
+        if(NOT line MATCHES "^race_branch pc=[0-9a-f]+ taken=[0-9]+ fallthrough=[0-9]+ taken_transitions=[0-9]+ a=[0-9a-f]+ b=[0-9a-f]+ to=[0-9a-f]+ ta=[0-9a-f]+ tb=[0-9a-f]+ t1=[0-9a-f]+ tto=[0-9a-f]+ period_mean=[0-9]+ period_min=[0-9]+ period_max=[0-9]+$")
           message(FATAL_ERROR "runner race trace: the branch line lacks the taken-commit fields:
 ${line}")
         endif()

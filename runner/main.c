@@ -3263,13 +3263,23 @@ static int run(const options *opt)
                         fprintf(stdout,
                                 "race_branch pc=%08x taken=%llu fallthrough=%llu "
                                 "taken_transitions=%llu a=%08x b=%08x to=%08x "
-                                "ta=%08x tb=%08x t1=%08x tto=%08x\n",
+                                "ta=%08x tb=%08x t1=%08x tto=%08x "
+                                "period_mean=%llu period_min=%llu period_max=%llu\n",
                                 (unsigned)bs->pc, (unsigned long long)taken,
                                 (unsigned long long)fallthrough,
                                 (unsigned long long)taken_transitions, (unsigned)bs->last_a,
                                 (unsigned)bs->last_b, (unsigned)bs->last_target,
                                 (unsigned)bs->taken_a, (unsigned)bs->taken_b,
-                                (unsigned)bs->taken_timer1, (unsigned)bs->taken_target);
+                                (unsigned)bs->taken_timer1, (unsigned)bs->taken_target,
+                                (unsigned long long)(taken_transitions != 0u
+                                    ? (bs->taken_ticks_sum -
+                                       (same != 0u ? prev->taken_ticks_sum : 0u)) /
+                                      taken_transitions
+                                    : 0u),
+                                (unsigned long long)(bs->taken_ticks_min -
+                                    (same != 0u ? prev->taken_ticks_min : 0u)),
+                                (unsigned long long)(bs->taken_ticks_max -
+                                    (same != 0u ? prev->taken_ticks_max : 0u)));
                     }
                     {
                         uint64_t unslotted =

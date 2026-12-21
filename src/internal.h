@@ -145,6 +145,12 @@ struct schway__io_branch_slot {
     uint32_t last_a, last_b, last_target;
     uint64_t taken_transitions;
     uint32_t taken_a, taken_b, taken_timer1, taken_target;
+    /* The interval between successive taken transitions, accumulated at the
+       branch: the last sample in a window cannot recover it. A field wait shows
+       about one frame of ticks; a stalled loop shows a multiple. */
+    uint64_t taken_ticks_sum, taken_ticks_min, taken_ticks_max;
+    uint64_t last_taken_tick;
+    uint32_t last_taken_valid;
 };
 
 /* Observation counters for the test-hook runner. They are not machine state:

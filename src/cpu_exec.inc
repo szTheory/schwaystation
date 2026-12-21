@@ -1064,6 +1064,21 @@ static uint32_t cpu_step(schway *inst)
                 cpu_branch_operands(op, rs, rt, &bs->taken_a, &bs->taken_b);
                 bs->taken_timer1 = inst->io_stats.timer1_last_read;
                 bs->taken_target = br.target;
+                {
+                    uint64_t at = trace_now(inst);
+                    if (bs->last_taken_valid != 0u && at >= bs->last_taken_tick) {
+                        uint64_t gap = at - bs->last_taken_tick;
+                        bs->taken_ticks_sum += gap;
+                        if (bs->taken_ticks_min == 0u || gap < bs->taken_ticks_min) {
+                            bs->taken_ticks_min = gap;
+                        }
+                        if (gap > bs->taken_ticks_max) {
+                            bs->taken_ticks_max = gap;
+                        }
+                    }
+                    bs->last_taken_tick = at;
+                    bs->last_taken_valid = 1u;
+                }
             } else {
                 bs->fallthrough++;
             }
