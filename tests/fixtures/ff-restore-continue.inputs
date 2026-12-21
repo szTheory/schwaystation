@@ -1,0 +1,7 @@
+# A neutral digital pad on port 1 plus one Cross press on the Pause menu, for a
+# restored-state arm. Call numbers are relative to the resumed run: a state load
+# restarts the call counter at zero while the frame counter continues from the
+# saved frame, so the press lands a short way into the restored window.
+1 p1=digital:.:128,128,128,128 p2=.
+120 p1=digital:X:128,128,128,128 p2=.
+130 p1=digital:.:128,128,128,128 p2=.
