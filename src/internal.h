@@ -163,6 +163,10 @@ struct schway__io_stats {
     /* Transitions of bit 31, the interlace field bit a field wait masks on.
        This is that loop's exit count exactly. */
     uint64_t gpustat_b31_changes;
+    /* Per-bit transition counts between consecutive GPUSTAT reads. A loop's
+       exit count is the entry for the bit its mask selects, so the bit that
+       actually releases the guest is the one that moves about once per frame. */
+    uint64_t gpustat_bit_changes[32];
     /* A sampled register file from inside the loop, every 256th read, so the
        compare and the mask the branch uses are visible without copying the
        registers on every access. */

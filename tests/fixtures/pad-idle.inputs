@@ -1,0 +1,4 @@
+# A neutral digital pad on port 1 and nothing pressed. The standalone runner
+# presents no controller unless an input script names one, and a title that
+# checks for a pad reports the port as removed without it.
+1 p1=digital:.:128,128,128,128 p2=.

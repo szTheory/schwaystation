@@ -3217,6 +3217,19 @@ static int run(const options *opt)
                         fprintf(stdout, "sample=none");
                     }
                     fputc('\n', stdout);
+                    /* Which bit actually moves: the mask the loop uses is in
+                       its words and registers, and the entry here that moves
+                       about once per frame is the one that releases it. */
+                    fprintf(stdout, "race_bits");
+                    for (uint32_t bit = 0u; bit < 32u; bit++) {
+                        uint64_t moved = now.gpustat_bit_changes[bit] -
+                                         rt_prev.gpustat_bit_changes[bit];
+                        if (moved != 0u) {
+                            fprintf(stdout, " %u=%llu", (unsigned)bit,
+                                    (unsigned long long)moved);
+                        }
+                    }
+                    fputc('\n', stdout);
                 }
                 memcpy(&rt_prev, &now, sizeof rt_prev);
                 rt_disp_start_changes = 0u;

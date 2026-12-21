@@ -4,6 +4,7 @@ tests/fixtures/disc_boot.xml	schwaystation first-party fixture	-	MIT	f49dc2c9a8e
 tests/fixtures/disc_boot_pbp.xml	schwaystation first-party fixture	-	MIT	e9769434dbfb1858383980f665e7c6e194ca676e267356c6d7f9d28b1963df34	-
 tests/fixtures/disc_boot_playlist.xml	schwaystation first-party fixture	-	MIT	205f6f192c48b0b58ff08e37078582a53d87a3ef4c56304a4e7aa37e41acae36	-
 tests/fixtures/ff-cold-boot.inputs	schwaystation first-party fixture	-	MIT	a104064384e80aa42b60f3fde140940df85ed5a52702bf0d78c209f3620d5409	-
+tests/fixtures/pad-idle.inputs	schwaystation first-party fixture	-	MIT	d3788de2c5b8eb7c7b64c725b2aa935750bc1b4bf4609af6d7d2035e2750d646	-
 tests/fixtures/playable.inputs	schwaystation first-party fixture	-	MIT	d52e4c9bce35bde1093f9a3c9070b9dceec968b4b2f3bf53632407ae01ca4ef7	-
 tests/fixtures/playable.xml	schwaystation first-party fixture	-	MIT	01b700a5c98054b0749927c00385dea7a9e3060d3dcb3656cb7999abf778b9db	-
 tests/fixtures/race-entry.inputs	schwaystation first-party fixture	-	MIT	acb4d17a609f9eddaa5cc288593f327a3b583fdc53bad9b92ffed30927a3b440	-
