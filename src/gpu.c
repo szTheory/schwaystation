@@ -1543,7 +1543,7 @@ int schway__gpu_io(schway *inst, uint32_t wr, uint32_t addr, uint32_t width,
         if (schway__gpu_peek(inst, addr, width, value) != 0) {
             return 1;
         }
-        if (slot == 4u) {
+        if (slot == 4u && inst->io_stats.enabled != 0u) {
             gpu_stats_poll(inst, tick, *value);
         }
         gpu_read_consume(inst, addr, width);

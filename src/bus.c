@@ -520,9 +520,6 @@ static void memctl_access(schway *inst, uint32_t kind, uint32_t idx, uint32_t ad
    Nothing in the machine reads these counters (see schway__io_stats). */
 static void io_stats_note(schway *inst, uint32_t p, uint32_t wr, uint32_t cycles)
 {
-    if (inst->io_stats.enabled == 0u) {
-        return;
-    }
     uint32_t dev = schway__bus_device(p);
     if (dev >= (uint32_t)SCHWAY__DEV_COUNT) {
         return;
@@ -550,7 +547,9 @@ static int io_access(schway *inst, uint32_t kind, uint32_t addr, uint32_t p, uin
     uint32_t wr = kind == K_WRITE ? 1u : 0u;
     uint32_t v = wr != 0u ? *value : 0u;
     uint32_t port = SCHWAY__PORT_COUNT;
-    io_stats_note(inst, p, wr, *cycles);
+    if (inst->io_stats.enabled != 0u) {
+        io_stats_note(inst, p, wr, *cycles);
+    }
     switch (slot) {
     case 0x00u:
     case 0x01u:
