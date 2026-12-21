@@ -155,6 +155,14 @@ struct schway__io_stats {
     uint64_t gpustat_b26_set;
     uint64_t gpustat_b27_set;
     uint64_t gpustat_b28_set;
+    /* A read whose value differs from the previous read's is the moment a
+       wait-until-changed loop can leave, so this counts the loop's exits. A
+       field wait exits once per field: 60 exits per 60 calls is healthy, and a
+       handful is the fault. */
+    uint64_t gpustat_value_changes;
+    /* Transitions of bit 31, the interlace field bit a field wait masks on.
+       This is that loop's exit count exactly. */
+    uint64_t gpustat_b31_changes;
     /* A sampled register file from inside the loop, every 256th read, so the
        compare and the mask the branch uses are visible without copying the
        registers on every access. */

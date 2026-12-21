@@ -1476,6 +1476,13 @@ static void gpu_stats_poll(schway *inst, uint64_t tick, uint32_t value)
     }
     s->gpustat_last_tick = tick;
     s->gpustat_last_pc = inst->cpu.pc;
+    if (s->gpustat_last_valid != 0u && value != s->gpustat_last_value) {
+        s->gpustat_value_changes++;
+    }
+    if (s->gpustat_last_valid != 0u &&
+        (value & 0x80000000u) != (s->gpustat_last_value & 0x80000000u)) {
+        s->gpustat_b31_changes++;
+    }
     s->gpustat_last_valid = 1u;
     s->gpustat_last_value = value;
     s->gpustat_reads_total++;

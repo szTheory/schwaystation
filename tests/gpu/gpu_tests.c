@@ -417,6 +417,14 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.gpustat_poll_pc == 0x8004E844u);
     CHECK(inst->io_stats.gpustat_b26_set + inst->io_stats.gpustat_b28_set != 0u);
 
+    /* A field wait masks bit 31 and leaves when it toggles, so the transition
+       count is that loop's exit count. */
+    CHECK(inst->io_stats.gpustat_b31_changes == 0u);
+    write_port(inst, GP1, 0x08000020u);
+    inst->cpu.pc = 0x8004E844u;
+    (void)read_port(inst, GP1);
+    CHECK(inst->io_stats.gpustat_value_changes != 0u);
+
     CHECK(inst->io_stats.gp1_05_writes == 0u);
     write_port(inst, GP1, 0x05000000u);
     CHECK(inst->io_stats.gp1_05_writes == 1u);
