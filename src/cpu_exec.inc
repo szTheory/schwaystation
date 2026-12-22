@@ -162,44 +162,6 @@ static void cpu_branch_set(struct cpu_branch *b, uint32_t take, uint32_t target)
     b->target = target;
 }
 
-/* Whether a committed branch record is a conditional branch. The record alone
-   cannot say, because J, JAL, JR and JALR set one too and always go. The
-   compare forms are REGIMM (BLTZ, BGEZ and their link forms), BEQ, BNE, BLEZ
-   and BGTZ, and the coprocessor's BCzF and BCzT (rs 8 with bit 31 clear)
-   (docs/hardware/cpu.md, Branches and jumps). */
-static uint32_t cpu_cond_branch(uint32_t op)
-{
-    uint32_t opc = op >> 26;
-    if (opc == 0x01u || (opc >= 0x04u && opc <= 0x07u)) {
-        return 1u;
-    }
-    if (opc == 0x11u || opc == 0x13u || opc == 0x31u || opc == 0x33u ||
-        opc == 0x39u || opc == 0x3Bu) {
-        return ((op >> 21) & 31u) == 8u && (op >> 31) == 0u ? 1u : 0u;
-    }
-    return 0u;
-}
-
-/* The operands a conditional branch compares, as it commits them: the general
-   registers its rs and rt fields name. A REGIMM or BLEZ/BGTZ form compares
-   only rs, so the second operand reads zero; BCzF and BCzT compare the
-   coprocessor's condition line, not a general register, so both read zero
-   (docs/hardware/cpu.md, Branches and jumps). */
-static void cpu_branch_operands(uint32_t op, uint32_t rs, uint32_t rt, uint32_t *a, uint32_t *b)
-{
-    uint32_t opc = op >> 26;
-    if (opc == 0x04u || opc == 0x05u) { /* BEQ, BNE */
-        *a = rs;
-        *b = rt;
-    } else if (opc == 0x01u || opc == 0x06u || opc == 0x07u) { /* REGIMM, BLEZ, BGTZ */
-        *a = rs;
-        *b = 0u;
-    } else { /* BCzF, BCzT */
-        *a = 0u;
-        *b = 0u;
-    }
-}
-
 /* Whether an exception of this code, raised by the instruction at pc, ranks
    below an interrupt that is due on the same instruction. The order is data
    AdEL, AdES and DBE, overflow, interrupt, then SYSCALL, BREAK, RI and CpU,
@@ -1035,59 +997,6 @@ static uint32_t cpu_step(schway *inst)
        matched to its own slot by program counter, so two branches in the
        watched range never share a sum. One compare when no watch is set;
        nothing in the machine reads these counters (see schway__io_stats). */
-    if (br.slot != 0u && c->watch_lo != 0u && pc >= c->watch_lo &&
-        pc <= c->watch_hi && cpu_cond_branch(op) != 0u) {
-        struct schway__io_branch_slot *bs = NULL;
-        for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS && bs == NULL; i++) {
-            if (inst->io_stats.branch_slots[i].pc == pc) {
-                bs = &inst->io_stats.branch_slots[i];
-            }
-        }
-        if (bs == NULL) {
-            for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS; i++) {
-                if (inst->io_stats.branch_slots[i].pc == 0u) {
-                    bs = &inst->io_stats.branch_slots[i];
-                    bs->pc = pc;
-                    break;
-                }
-            }
-        }
-        if (bs != NULL) {
-            if (br.take != 0u) {
-                bs->taken++;
-                /* A taken commit is the loop's exit path: snapshot the operands,
-                   the raw Timer 1 count it had last read, and where it went, so
-                   the transition can be read without reconstructing it from a
-                   later fall-through's last-hit operands. */
-                bs->taken_transitions++;
-                cpu_branch_operands(op, rs, rt, &bs->taken_a, &bs->taken_b);
-                bs->taken_timer1 = inst->io_stats.timer1_last_read;
-                bs->taken_target = br.target;
-                {
-                    uint64_t at = trace_now(inst);
-                    if (bs->last_taken_valid != 0u && at >= bs->last_taken_tick) {
-                        uint64_t gap = at - bs->last_taken_tick;
-                        bs->taken_ticks_sum += gap;
-                        if (bs->taken_ticks_min == 0u || gap < bs->taken_ticks_min) {
-                            bs->taken_ticks_min = gap;
-                        }
-                        if (gap > bs->taken_ticks_max) {
-                            bs->taken_ticks_max = gap;
-                        }
-                    }
-                    bs->last_taken_tick = at;
-                    bs->last_taken_valid = 1u;
-                }
-            } else {
-                bs->fallthrough++;
-            }
-            cpu_branch_operands(op, rs, rt, &bs->last_a, &bs->last_b);
-            bs->last_target = br.take != 0u ? br.target : pc + 8u;
-        } else {
-            inst->io_stats.branch_unslotted++;
-        }
-        inst->io_stats.branch_watch_hits++;
-    }
     if (trapped == 0u) {
         c->pc = next;
     }
