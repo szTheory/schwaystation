@@ -991,6 +991,12 @@ static uint32_t cpu_step(schway *inst)
     c->branch_slot = br.slot;
     c->branch_take = br.take;
     c->branch_target = br.target;
+    /* Test-hook observation: count each watched conditional branch's outcomes
+       where the executor commits them, so the loop's exit is the branch's own
+       taken count rather than a later access's program counter. A branch is
+       matched to its own slot by program counter, so two branches in the
+       watched range never share a sum. One compare when no watch is set;
+       nothing in the machine reads these counters (see schway__io_stats). */
     if (trapped == 0u) {
         c->pc = next;
     }

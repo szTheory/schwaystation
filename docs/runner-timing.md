@@ -51,3 +51,30 @@ schwaystation-run --bios ./openbios.bin --disc ./game.cue --bench 600 --timing
 The same block is printed for a BIOS-disc run: the derivation path is the same one the built-in test card uses.
 The block is a measurement, not a contract on the guest: hashes are unchanged, and `--timing` changes nothing
 the core sees.
+
+## Segment measurement
+
+A `--bench` run of a disc starts at power-on and never presses a button, so it times the boot and attract
+window, not the race. To time a gameplay segment, drive the menu with an input script and time the same
+calls:
+
+```sh
+schwaystation-run --machine pu18 --region ntsc-u --bios /path/to/scph5501.bin \
+  --disc /path/to/RidgeRacerUSA.cue --bench 6000 --timing --inputs \
+  tests/fixtures/race-entry.inputs --png 6000:build/phase25/confirm.png
+```
+
+The script's frame numbers are one-based call indices, not guest frames: a budget stop advances one frame
+of ticks without completing a public frame, so the call index and the guest frame drift apart. Hold each
+press for several calls and repeat it across a window, then tune with `--frames` and `--png` until the
+last-frame picture shows the intended scene, and freeze the frames in the command.
+
+The nine-line report and the four-line timing block print on stdout. The
+`bench stops frame=... budget=... hook=... fault=...` histogram prints on stderr, and only when a call
+stops for a reason other than a completed frame; a missing histogram means no such stop, not a missing
+measurement.
+
+`speed_permille` decides attribution. A value below `1000` means emulated time advances slower than wall
+time, so the core is the shortfall; at or above `1000` the core keeps up and the gap is frontend pacing or
+presentation. `p99.9_us` above the 16,718 microsecond NTSC budget is a tail signal to explain alongside the
+average, never an attribution on its own.

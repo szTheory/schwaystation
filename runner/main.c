@@ -475,6 +475,7 @@ typedef struct options {
     int test_disc_identity_read_failure;
     int test_audio_failure;
     int test_patch_sector_zero;
+    int test_race_trace; /* --test-race-trace: I_STAT/I_MASK/beam per interval */
 #endif
 } options;
 
@@ -929,6 +930,11 @@ static int parse_options(int argc, char **argv, options *o)
                 return usage("give --test-patch-sector-zero once");
             }
             o->test_patch_sector_zero = 1;
+        } else if (strcmp(arg, "--test-race-trace") == 0) {
+            if (o->test_race_trace) {
+                return usage("give --test-race-trace once");
+            }
+            o->test_race_trace = 1;
 #endif
         } else if (strcmp(arg, "--png") == 0) {
             if (o->png_frame != 0u) {
@@ -2988,6 +2994,13 @@ static int run(const options *opt)
         (opt->import_pjm != NULL || opt->import_bk2 != NULL) ? &imported : &movie;
     size_t lag_index = 0u; /* the next recorded lag marker a replay must match */
     const char *stop_reason = "frame"; /* the closed movie vocabulary, set at each loop exit */
+    /* --bench stop-reason histogram: a budget stop advances one frame of guest
+       ticks without completing a public frame, so a nonzero budget count during
+       a run means the GPU frame boundary is not reached within that frame. */
+    uint32_t bench_frame_stops = 0u;
+    uint32_t bench_budget_stops = 0u;
+    uint32_t bench_hook_stops = 0u;
+    uint32_t bench_fault_stops = 0u;
     schway_input input_snapshot;
     memset(&input_snapshot, 0, sizeof input_snapshot);
     input_snapshot.size = (uint32_t)sizeof input_snapshot;
@@ -3086,11 +3099,154 @@ static int run(const options *opt)
             break;
         }
         uint64_t start_ns = opt->bench ? schway__clock_ns() : 0u;
+#ifdef SCHWAY_RUN_TEST_HOOKS
+        if (opt->test_race_trace) {
+            inst->io_stats.enabled = 1u;
+        }
+#endif
         schway_run_result res;
         memset(&res, 0, sizeof res);
         res.size = (uint32_t)sizeof res;
         st = (opt->exe != NULL || bios_disc_trace) ?
              schway_run(inst, &budget, &res) : schway_run_frame(inst, &res);
+#ifdef SCHWAY_RUN_TEST_HOOKS
+        /* Test-hook race trace: the guest's interrupt state and the GPU beam at
+           each interval, plus what the guest spends its time on. The counters
+           are taken at the access site in the core, not from the trace ring,
+           which keeps only a frame's tail and missed the polling loop entirely.
+           A missed vblank edge, an unserviced IRQ, a post-vblank stall and a
+           flip-path gate separate. */
+        if (opt->test_race_trace) {
+            /* Absolute core counters; the window reports the delta, so nothing
+               resets inside the core. */
+            static struct schway__io_stats rt_prev;
+            static int rt_prev_valid;
+            static uint32_t rt_disp_start_prev;
+            static int rt_disp_start_have;
+            static uint64_t rt_disp_start_changes;
+            /* The devices the guest can poll, in the order the line prints them. */
+            static const struct {
+                uint32_t dev;
+                const char *name;
+            } rt_devices[] = {
+                { SCHWAY__DEV_IRQ, "irq" },     { SCHWAY__DEV_DMA, "dma" },
+                { SCHWAY__DEV_TIMER, "timer" }, { SCHWAY__DEV_CDROM, "cdrom" },
+                { SCHWAY__DEV_GPU, "gpu" },     { SCHWAY__DEV_SPU, "spu" },
+                { SCHWAY__DEV_SIO, "sio" },     { SCHWAY__DEV_MDEC, "mdec" },
+            };
+            struct schway__io_stats now;
+            memcpy(&now, &inst->io_stats, sizeof now);
+            /* Watch the branch that ends the polling loop: the loop head is the
+               GPUSTAT read's program counter, and its back edge lies within the
+               window of instructions printed below. */
+            if (now.gpustat_poll_pc != 0u) {
+            }
+            /* The display start is a GPU field, not a trace record: the ring keeps
+               only a frame's tail, so counting flips from it undercounts. Sampling
+               the field every call counts every flip exactly. */
+            {
+                uint32_t disp_start = inst->gpu.display_start;
+                if (rt_disp_start_have != 0 && disp_start != rt_disp_start_prev) {
+                    rt_disp_start_changes++;
+                }
+                rt_disp_start_prev = disp_start;
+                rt_disp_start_have = 1;
+            }
+            if ((ran % 60u) == 0u) {
+                uint32_t disp_start = inst->gpu.display_start;
+                if (rt_prev_valid == 0) {
+                    memcpy(&rt_prev, &now, sizeof rt_prev);
+                    rt_prev_valid = 1;
+                }
+                fprintf(stdout,
+                        "race_trace call=%u frame=%llu ticks=%llu istat=%08x imask=%08x "
+                        "beam=%u disp=%u vrange=%06x disp_start=%08x disp_start_changes=%llu "
+                        "gpustat_reads=%llu poll_reads=%llu poll_ticks=%llu poll_pc=%08x "
+                        "gp1_05=%llu gp1_05_changes=%llu io=",
+                        ran, (unsigned long long)res.frame, (unsigned long long)res.ticks,
+                        (unsigned)inst->irq.stat, (unsigned)inst->irq.mask,
+                        (unsigned)inst->gpu.beam_line, (unsigned)inst->gpu.display_disabled,
+                        (unsigned)inst->gpu.vertical_range, (unsigned)disp_start,
+                        (unsigned long long)rt_disp_start_changes,
+                        (unsigned long long)(now.reads[SCHWAY__DEV_GPU] -
+                                             rt_prev.reads[SCHWAY__DEV_GPU]),
+                        (unsigned long long)(now.gpustat_poll_reads - rt_prev.gpustat_poll_reads),
+                        (unsigned long long)(now.gpustat_poll_ticks - rt_prev.gpustat_poll_ticks),
+                        (unsigned)now.gpustat_poll_pc,
+                        (unsigned long long)(now.gp1_05_writes - rt_prev.gp1_05_writes),
+                        (unsigned long long)(now.gp1_05_changes - rt_prev.gp1_05_changes));
+                /* Reads per device and the mean ticks between them: a register the
+                   guest polls every loop iteration shows many reads and a small
+                   mean, which names the loop the guest is spinning in. */
+                for (size_t d = 0u; d < sizeof rt_devices / sizeof rt_devices[0]; d++) {
+                    uint32_t dev = rt_devices[d].dev;
+                    uint64_t reads = now.reads[dev] - rt_prev.reads[dev];
+                    uint64_t gap = now.read_gap[dev] - rt_prev.read_gap[dev];
+                    fprintf(stdout, "%s%s=%llu/%llu", d == 0u ? "" : ",",
+                            rt_devices[d].name, (unsigned long long)reads,
+                            (unsigned long long)(reads != 0u ? gap / reads : 0u));
+                }
+                fputc('\n', stdout);
+                /* What the loop is waiting on: the value its last read returned,
+                   how often each ready bit was set, the sampled register file and
+                   the instructions at the loop head. The ticks include the rest of
+                   the loop body, so the condition has to be read from here. */
+                {
+                    uint64_t reads_total = now.gpustat_reads_total - rt_prev.gpustat_reads_total;
+                    uint32_t pc = now.gpustat_poll_pc;
+                    uint32_t phys = pc & 0x1FFFFFFFu;
+                    fprintf(stdout,
+                            "race_loop pc=%08x reads=%llu value=%08x b26=%llu b27=%llu b28=%llu "
+                            "changes=%llu field_toggles=%llu exits=%llu ",
+                            (unsigned)pc, (unsigned long long)reads_total,
+                            (unsigned)now.gpustat_last_value,
+                            (unsigned long long)(now.gpustat_b26_set - rt_prev.gpustat_b26_set),
+                            (unsigned long long)(now.gpustat_b27_set - rt_prev.gpustat_b27_set),
+                            (unsigned long long)(now.gpustat_b28_set - rt_prev.gpustat_b28_set),
+                            (unsigned long long)(now.gpustat_value_changes -
+                                                 rt_prev.gpustat_value_changes),
+                            (unsigned long long)(now.gpustat_b31_changes -
+                                                 rt_prev.gpustat_b31_changes),
+                            (unsigned long long)(now.gpustat_exits - rt_prev.gpustat_exits));
+                    if (phys + 96u <= (uint32_t)SCHWAY__RAM_SIZE) {
+                        fprintf(stdout, "words=");
+                        for (uint32_t w = 0u; w < 24u; w++) {
+                            uint32_t word = 0u;
+                            memcpy(&word, &inst->bus.ram[phys + w * 4u], sizeof word);
+                            fprintf(stdout, "%s%08x", w == 0u ? "" : ",", (unsigned)word);
+                        }
+                        fputc(' ', stdout);
+                    }
+                    if (now.gpustat_sample_valid != 0u) {
+                        fprintf(stdout, "sample_pc=%08x regs=",
+                                (unsigned)now.gpustat_sample_pc);
+                        for (uint32_t r = 1u; r < 32u; r++) {
+                            fprintf(stdout, "%s%08x", r == 1u ? "" : ",",
+                                    (unsigned)now.gpustat_sample_regs[r]);
+                        }
+                    } else {
+                        fprintf(stdout, "sample=none");
+                    }
+                    fputc('\n', stdout);
+                    /* Which bit actually moves: the mask the loop uses is in
+                       its words and registers, and the entry here that moves
+                       about once per frame is the one that releases it. */
+                    fprintf(stdout, "race_bits");
+                    for (uint32_t bit = 0u; bit < 32u; bit++) {
+                        uint64_t moved = now.gpustat_bit_changes[bit] -
+                                         rt_prev.gpustat_bit_changes[bit];
+                        if (moved != 0u) {
+                            fprintf(stdout, " %u=%llu", (unsigned)bit,
+                                    (unsigned long long)moved);
+                        }
+                    }
+                    fputc('\n', stdout);
+                }
+                memcpy(&rt_prev, &now, sizeof rt_prev);
+                rt_disp_start_changes = 0u;
+            }
+        }
+#endif
         /* Drain the ring once per consumed frame so the histogram is whole-run, not the tail. */
         if (cumulative != NULL && schway__trace_cumulative_drain(cumulative, inst) != 0) {
             fprintf(stderr, "schwaystation-run: cannot read the trace ring\n");
@@ -3102,6 +3258,13 @@ static int run(const options *opt)
             host_ns_total += elapsed_ns;
             ticks_total += res.ticks - ticks_prev;
             ticks_prev = res.ticks;
+            switch (res.stop) {
+            case SCHWAY_STOP_FRAME: bench_frame_stops++; break;
+            case SCHWAY_STOP_BUDGET: bench_budget_stops++; break;
+            case SCHWAY_STOP_HOOK: bench_hook_stops++; break;
+            case SCHWAY_STOP_FAULT: bench_fault_stops++; break;
+            default: break;
+            }
         }
         if (res.stop == SCHWAY_STOP_FAULT) {
             stop_reason = "fault";
@@ -3388,6 +3551,12 @@ static int run(const options *opt)
         size_t len = schway__bench_format(report, sizeof report, samples, ran,
                                           schway__rss_max_kib(), opt->timing ? &timing : NULL);
         (void)fwrite(report, 1u, len, stdout);
+        if (bench_budget_stops != 0u || bench_hook_stops != 0u || bench_fault_stops != 0u) {
+            fprintf(stderr,
+                    "schwaystation-run: bench stops frame=%u budget=%u hook=%u fault=%u\n",
+                    (unsigned)bench_frame_stops, (unsigned)bench_budget_stops,
+                    (unsigned)bench_hook_stops, (unsigned)bench_fault_stops);
+        }
     }
     status = runner_cards_flush(opt, inst, &card_files, status);
     runner_cards_release(&card_files);

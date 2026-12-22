@@ -60,6 +60,11 @@ static uint32_t read_port(schway *inst, uint32_t addr)
     return value;
 }
 
+/* Writes one word of RAM through the uncached segment, emptying the
+   instruction cache so a rewritten word is fetched again. */
+
+/* Runs the instruction at pc through the executor the run loop uses. */
+
 static void put_le32(uint8_t *p, uint32_t value)
 {
     p[0] = (uint8_t)value;
@@ -391,6 +396,62 @@ static void test_dma_ready_budget(void)
     schway_destroy(inst);
 }
 
+/* The test-hook observation counters are fed where the access happens. Two
+   GPUSTAT reads from one program counter are one polling-loop iteration, so the
+   loop time is the gap between them; a GP1 05h write that moves the display
+   start is a flip. None of it may reach the machine state. */
+static void test_io_stats(void)
+{
+    schway *inst = make_instance();
+    if (inst == NULL) {
+        return;
+    }
+    CHECK(inst->io_stats.gpustat_reads_total == 0u);
+    /* The counters are off until a test hook asks for them, so a production run
+       pays nothing; this case is that hook. */
+    inst->io_stats.enabled = 1u;
+
+    inst->cpu.pc = 0x8004E844u;
+    uint32_t first = read_port(inst, GP1);
+    CHECK(inst->io_stats.gpustat_reads_total == 1u);
+    CHECK(inst->io_stats.gpustat_poll_reads == 0u);
+    CHECK(inst->io_stats.gpustat_last_value == first);
+    CHECK(inst->io_stats.gpustat_poll_pc == 0u);
+
+    inst->cpu.pc = 0x8004E844u;
+    (void)read_port(inst, GP1);
+    CHECK(inst->io_stats.gpustat_reads_total == 2u);
+    CHECK(inst->io_stats.gpustat_poll_reads == 1u);
+    CHECK(inst->io_stats.gpustat_poll_pc == 0x8004E844u);
+    CHECK(inst->io_stats.gpustat_b26_set + inst->io_stats.gpustat_b28_set != 0u);
+
+    /* A field wait masks bit 31 and leaves when it toggles, so the transition
+       count is that loop's exit count. */
+    CHECK(inst->io_stats.gpustat_b31_changes == 0u);
+    write_port(inst, GP1, 0x08000020u);
+    inst->cpu.pc = 0x8004E844u;
+    (void)read_port(inst, GP1);
+    CHECK(inst->io_stats.gpustat_value_changes != 0u);
+
+    CHECK(inst->io_stats.gp1_05_writes == 0u);
+    write_port(inst, GP1, 0x05000000u);
+    CHECK(inst->io_stats.gp1_05_writes == 1u);
+    CHECK(inst->io_stats.gp1_05_changes == 1u);
+    write_port(inst, GP1, 0x05000000u);
+    CHECK(inst->io_stats.gp1_05_writes == 2u);
+    CHECK(inst->io_stats.gp1_05_changes == 1u);
+    write_port(inst, GP1, 0x05000800u);
+    CHECK(inst->io_stats.gp1_05_writes == 3u);
+    CHECK(inst->io_stats.gp1_05_changes == 2u);
+
+    /* Timer 1's COUNT is what a polling loop compares, so the counter keeps
+       the raw value the most recent read returned. */
+    uint32_t timer1 = read_port(inst, 0x1F801110u);
+    CHECK(inst->io_stats.timer1_last_read == timer1);
+
+    schway_destroy(inst);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) {
@@ -409,6 +470,8 @@ int main(int argc, char **argv)
         test_state_cache_roundtrip();
     } else if (strcmp(argv[1], "dma_ready_budget") == 0) {
         test_dma_ready_budget();
+    } else if (strcmp(argv[1], "io_stats") == 0) {
+        test_io_stats();
     } else {
         fprintf(stderr, "unknown GPU case: %s\n", argv[1]);
         return 2;

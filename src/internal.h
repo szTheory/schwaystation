@@ -126,6 +126,71 @@ struct schway__trace_ring {
     uint32_t head, count;
 };
 
+/* Observation counters for the test-hook runner. They are not machine state:
+   nothing serializes, hashes or branches on them, and a load rebuilds none.
+   The trace ring keeps only a frame's tail, so a register counted where the
+   access happens is the only exact count. read_gap sums the ticks between
+   consecutive reads of one device, which is the loop time of a guest polling
+   that device. */
+struct schway__io_stats {
+    /* 0 until a test hook asks for the counters. Every observer returns at
+       once while it is 0, so a production run pays one load and one branch
+       per access and the emulator's instruction count is unchanged. */
+    uint32_t enabled;
+    uint64_t reads[SCHWAY__DEV_COUNT];
+    uint64_t writes[SCHWAY__DEV_COUNT];
+    uint64_t read_gap[SCHWAY__DEV_COUNT];
+    uint64_t last_read_tick[SCHWAY__DEV_COUNT];
+    uint8_t last_read_valid[SCHWAY__DEV_COUNT];
+    uint64_t gpustat_poll_reads; /* GPUSTAT reads that repeat the previous read's program counter */
+    uint64_t gpustat_poll_ticks; /* the ticks between those repeats */
+    uint32_t gpustat_poll_pc;
+    uint64_t gpustat_last_tick;
+    uint32_t gpustat_last_pc;
+    uint32_t gpustat_last_valid;
+    uint64_t gp1_05_writes;
+    uint64_t gp1_05_changes;
+    uint32_t gp1_05_last;
+    /* What the polling loop is waiting on: the value the last read returned,
+       and how often each ready bit was set. A loop that spins with both ready
+       bits set is waiting on something other than GPU readiness. */
+    uint32_t gpustat_last_value;
+    uint64_t gpustat_reads_total;
+    uint64_t gpustat_b26_set;
+    uint64_t gpustat_b27_set;
+    uint64_t gpustat_b28_set;
+    /* A read whose value differs from the previous read's is the moment a
+       wait-until-changed loop can leave, so this counts the loop's exits. A
+       field wait exits once per field: 60 exits per 60 calls is healthy, and a
+       handful is the fault. */
+    uint64_t gpustat_value_changes;
+    /* Transitions of bit 31, the interlace field bit a field wait masks on.
+       This is that loop's exit count exactly. */
+    uint64_t gpustat_b31_changes;
+    /* Per-bit transition counts between consecutive GPUSTAT reads. A loop's
+       exit count is the entry for the bit its mask selects, so the bit that
+       actually releases the guest is the one that moves about once per frame. */
+    uint64_t gpustat_bit_changes[32];
+    /* Taken against fall-through, without needing the mask: a read that repeats
+       the previous read's program counter is the branch taken (the loop went
+       round again); a read from a different program counter straight after such
+       a repeat is the loop left. exits is the loop's own exit count. */
+    uint64_t gpustat_exits;
+    uint32_t gpustat_last_was_repeat;
+    /* A sampled register file from inside the loop, every 256th read, so the
+       compare and the mask the branch uses are visible without copying the
+       registers on every access. */
+    uint32_t gpustat_sample_regs[32];
+    uint32_t gpustat_sample_count;
+    uint32_t gpustat_sample_pc;
+    uint64_t gpustat_sample_tick;
+    uint32_t gpustat_sample_valid;
+    /* The raw count the most recent read of Timer 1's COUNT (1F801110h)
+       returned, so a branch snapshot can carry the value the loop tested
+       rather than a later proxy. */
+    uint32_t timer1_last_read;
+};
+
 /* Host callbacks and their checked TOC are not serialized device state. */
 struct schway__disc_host {
     schway_disc callbacks;
@@ -185,6 +250,9 @@ struct schway {
     uint32_t exit_pending;      /* the guest wrote the exit port */
     uint32_t exit_code;         /* the byte it wrote */
     struct schway__disc_host disc_host;
+    /* Not saved: observation counters, kept last so adding to them cannot move
+       a hot field and change the emulator's instruction count. */
+    struct schway__io_stats io_stats;
 };
 
 /* Frame cycles per region, numerator and denominator. */

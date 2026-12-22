@@ -521,6 +521,37 @@ print("PASS runner.patch.cli: PPF/BPS loading, provider reads and refusal bounda
 "
         "exit ${fault_hang_rc}, records ${fault_hang_trace_count}")
     endif()
+  elseif(CASE STREQUAL "race_trace")
+    foreach(var RUN_HOOKED BIOS FIXTURES)
+      if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
+        message(FATAL_ERROR "runner race trace case requires ${var}")
+      endif()
+    endforeach()
+    execute_process(COMMAND ${EMULATOR} "${RUN_HOOKED}" --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --frames 130 --test-race-trace
+      RESULT_VARIABLE rt_rc OUTPUT_VARIABLE rt_out ERROR_VARIABLE rt_err)
+    if(NOT rt_rc STREQUAL "0" OR
+       NOT rt_out MATCHES "race_trace call=60 frame=60 ticks=[0-9]+ istat=[0-9a-f]+ imask=[0-9a-f]+ beam=[0-9]+ disp=[01] vrange=[0-9a-f]+ disp_start=[0-9a-f]+ disp_start_changes=[0-9]+ gpustat_reads=[0-9]+ poll_reads=[0-9]+ poll_ticks=[0-9]+ poll_pc=[0-9a-f]+ gp1_05=[0-9]+ gp1_05_changes=[0-9]+ io=irq=[0-9]+/[0-9]+,dma=[0-9]+/[0-9]+,timer=[0-9]+/[0-9]+,cdrom=[0-9]+/[0-9]+,gpu=[0-9]+/[0-9]+,spu=[0-9]+/[0-9]+,sio=[0-9]+/[0-9]+,mdec=[0-9]+/[0-9]+" OR
+       NOT rt_out MATCHES "race_loop pc=[0-9a-f]+ reads=[0-9]+ value=[0-9a-f]+ b26=[0-9]+ b27=[0-9]+ b28=[0-9]+ changes=[0-9]+ field_toggles=[0-9]+ exits=[0-9]+")
+      message(FATAL_ERROR "runner race trace: expected the race_trace and race_loop lines, got exit ${rt_rc}\n${rt_out}${rt_err}")
+    endif()
+    if(rt_out MATCHES "branch_taken=")
+      message(FATAL_ERROR "runner race trace: the loop line still carries the summed branch fields:
+${rt_out}")
+    endif()
+    # A per-branch line carries the most recent taken commit's operands, raw
+    # Timer 1 count and destination, so the exit transition is not hidden by a
+    # later fall-through. The fixture run need not reach a watched branch, so
+    # every line that does appear must use the full shape.
+    string(REPLACE "\n" ";" rt_lines "${rt_out}")
+    foreach(line IN LISTS rt_lines)
+      if(line MATCHES "^race_branch pc=")
+        if(NOT line MATCHES "^race_branch pc=[0-9a-f]+ taken=[0-9]+ fallthrough=[0-9]+ taken_transitions=[0-9]+ a=[0-9a-f]+ b=[0-9a-f]+ to=[0-9a-f]+ ta=[0-9a-f]+ tb=[0-9a-f]+ t1=[0-9a-f]+ tto=[0-9a-f]+ period_mean=[0-9]+ period_min=[0-9]+ period_max=[0-9]+$")
+          message(FATAL_ERROR "runner race trace: the branch line lacks the taken-commit fields:
+${line}")
+        endif()
+      endif()
+    endforeach()
   elseif(CASE STREQUAL "disc_iohist")
     foreach(var RUN BIOS FIXTURES)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
@@ -1493,7 +1524,7 @@ Path(sys.argv[2]).write_bytes(data)
       message(FATAL_ERROR "--bench 1: expected exit 0 and seven equal times, got exit ${rc}\n${out}")
     endif()
     # A BIOS-disc run reports the same block from the same derivation path.
-    foreach(var BIOS FIXTURES)
+    foreach(var BIOS FIXTURES SCRIPT)
       if(NOT DEFINED ${var} OR "${${var}}" STREQUAL "")
         message(FATAL_ERROR "runner bench_format case requires ${var}")
       endif()
@@ -1506,6 +1537,22 @@ Path(sys.argv[2]).write_bytes(data)
        NOT disc_out MATCHES "speed_permille [0-9]+")
       message(FATAL_ERROR "BIOS-disc --bench 1 --timing: expected exit 0 and the timing block, got exit ${disc_rc}\n${disc_out}")
     endif()
+    # A run with a non-frame stop prints the stop-reason histogram on stderr, so
+    # a budget stop is distinguishable from a completed frame. The boot path
+    # stops a few times before the first completed frame; the count is tolerant
+    # because the fixture's exact boot length is not the contract.
+    execute_process(COMMAND ${EMULATOR} ${RUN} --bios "${BIOS}"
+        --disc "${FIXTURES}/disc_boot_runner.m3u" --bench 30 --timing
+      RESULT_VARIABLE hist_rc OUTPUT_VARIABLE hist_out ERROR_VARIABLE hist_err)
+    if(NOT hist_rc STREQUAL "0" OR NOT hist_out MATCHES "frames 30" OR
+       NOT hist_err MATCHES "bench stops frame=[0-9]+ budget=[0-9]+ hook=[0-9]+ fault=[0-9]+")
+      message(FATAL_ERROR "BIOS-disc --bench 30: expected the stop-reason histogram, got exit ${hist_rc}\n${hist_out}\n${hist_err}")
+    endif()
+    # The committed race-entry script exercises --bench, --timing and --inputs
+    # together: the lag line, the nine-line report and the four timing lines.
+    # expect_exit merges stderr, and a boot run prints the stop histogram there,
+    # so the pattern stops after the timing block instead of anchoring the end.
+    expect_exit(0 "^lag frames=[0-9]+\n${timed}" --bench 30 --timing --inputs "${SCRIPT}")
   elseif(CASE STREQUAL "bench_bytes")
     # The sample buffer is sized exactly up to the cap; a count that is zero,
     # negative, missing or above the command line's limit is refused before
@@ -4304,6 +4351,17 @@ schway_add_test(NAME runner.disc.trace
 set_tests_properties(runner.disc.trace PROPERTIES
   FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
 
+# Fault prevented: the test-hook race trace not exposing the guest interrupt state and GPU beam at
+# each interval, so a missed vblank edge cannot be told from an unserviced IRQ or a post-vblank stall.
+schway_add_test(NAME runner.disc.race_trace
+  COMMAND ${runner_check} -DCASE=race_trace -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DRUN_HOOKED=$<TARGET_FILE:schwaystation-run-test>
+    -P ${CMAKE_CURRENT_LIST_FILE}
+  LABELS portable runner TIMEOUT 180)
+set_tests_properties(runner.disc.race_trace PROPERTIES
+  FIXTURES_REQUIRED "disc_legacy_preflight;disc_legacy_parity")
+
 # Fault prevented: an aggregate-only device-register histogram that prints guest fields or bytes, is
 # non-deterministic, is accepted outside a bounded BIOS-disc run, or changes the frame/audio output.
 schway_add_test(NAME runner.disc.iohist
@@ -4494,7 +4552,9 @@ schway_add_test(NAME runner.tty_sanitize
 schway_add_test(NAME runner.bench.format
   COMMAND ${bench_check} -DCASE=bench_format
     -DBIOS=${PROJECT_BINARY_DIR}/openbios/openbios-fast.bin
-    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures -P ${CMAKE_CURRENT_LIST_FILE}
+    -DFIXTURES=${PROJECT_BINARY_DIR}/fixtures
+    -DSCRIPT=${PROJECT_SOURCE_DIR}/tests/fixtures/race-entry.inputs
+    -P ${CMAKE_CURRENT_LIST_FILE}
   LABELS bench portable runner TIMEOUT 30)
 
 # Fault prevented: a sample count whose buffer size wraps to a small

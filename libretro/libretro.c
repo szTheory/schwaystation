@@ -132,11 +132,29 @@ static uint32_t lr_frame_diagnostic_detail;
 /* The last frontend throttle mode seen, or UINT_MAX before the first
    observation so the first poll always logs. */
 static unsigned lr_throttle_mode = UINT_MAX;
+/* Per-interval live timing: guest frames and ticks advanced, distinct scanout
+   frames and queued audio pairs. The frontend's FPS overlay gives the presented
+   cadence; this line gives the guest's actual progress over the same calls, so a
+   slow guest can be told apart from a slow handoff or a distorted audio clock. */
+enum { LR_TIMING_INTERVAL = 60 };
+static uint32_t lr_timing_calls;
+static uint32_t lr_timing_distinct;
+static uint32_t lr_timing_audio_pairs;
+static uint32_t lr_timing_prev_hash;
+static int lr_timing_have_hash;
+static uint64_t lr_timing_prev_frame;
+static uint64_t lr_timing_prev_ticks;
 
 static void lr_reset_frame_diagnostic(void)
 {
     lr_frame_diagnostic_state = 0u;
     lr_frame_diagnostic_detail = 0u;
+    lr_timing_calls = 0u;
+    lr_timing_distinct = 0u;
+    lr_timing_audio_pairs = 0u;
+    lr_timing_have_hash = 0;
+    lr_timing_prev_frame = 0u;
+    lr_timing_prev_ticks = 0u;
 }
 
 static uint32_t lr_disc_read_sector(void *user, uint32_t lba, uint8_t raw[2352],
@@ -1825,6 +1843,56 @@ static void lr_log_frame_diagnostic(uint32_t state, uint32_t detail)
     lr_frame_diagnostic_detail = detail;
 }
 
+/* FNV-1a over the converted XRGB frame, used only to count distinct scanout
+   frames. It never enters the emulated state. */
+static uint32_t lr_pixels_hash(const uint32_t *p, size_t n)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0u; i < n; i++) {
+        h = (h ^ p[i]) * 16777619u;
+    }
+    return h;
+}
+
+/* One live-timing sample per interval: the guest frames and ticks the calls
+   advanced, the distinct scanout frames they delivered, and the audio pairs
+   they queued. The frontend's FPS overlay gives the presented cadence, so a
+   slow guest, a duplicate-frame handoff and an audio-clock fault separate. */
+static void lr_log_timing(const schway_run_result *result, const schway_video *video)
+{
+    struct retro_log_callback callback;
+    uint32_t h = 0u;
+
+    if (video_cb != NULL && video->width != 0u && video->height != 0u) {
+        h = lr_pixels_hash(pixels, (size_t)video->width * (size_t)video->height);
+        if (lr_timing_have_hash == 0 || h != lr_timing_prev_hash) {
+            lr_timing_distinct++;
+            lr_timing_prev_hash = h;
+            lr_timing_have_hash = 1;
+        }
+    }
+    lr_timing_calls++;
+    if (lr_timing_calls < LR_TIMING_INTERVAL) {
+        return;
+    }
+    memset(&callback, 0, sizeof callback);
+    if (env_cb != NULL && env_cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &callback) &&
+        callback.log != NULL) {
+        callback.log(RETRO_LOG_INFO,
+                     "schwaystation: timing calls=%u guest_frames=%llu guest_ticks=%llu "
+                     "distinct_frames=%u audio_pairs=%u\n",
+                     (unsigned)lr_timing_calls,
+                     (unsigned long long)(result->frame - lr_timing_prev_frame),
+                     (unsigned long long)(result->ticks - lr_timing_prev_ticks),
+                     (unsigned)lr_timing_distinct, (unsigned)lr_timing_audio_pairs);
+    }
+    lr_timing_prev_frame = result->frame;
+    lr_timing_prev_ticks = result->ticks;
+    lr_timing_calls = 0u;
+    lr_timing_distinct = 0u;
+    lr_timing_audio_pairs = 0u;
+}
+
 static const char *lr_throttle_name(unsigned mode)
 {
     switch (mode) {
@@ -2229,6 +2297,7 @@ static void lr_audio(void)
     if (schway_get_audio(inst, &io) != SCHWAY_STATUS_OK || io.written == 0u) {
         return;
     }
+    lr_timing_audio_pairs += io.written;
     if (audio_batch_cb != NULL) {
         (void)audio_batch_cb(samples, io.written);
     } else if (audio_cb != NULL) {
@@ -2374,6 +2443,7 @@ void retro_run(void)
         lr_log_frame_diagnostic(LR_DIAGNOSTIC_VIDEO_CALLBACK_MISSING, 0u);
     }
     lr_poll_throttle();
+    lr_log_timing(&result, &video);
 }
 
 static void lr_state_put_u16(uint8_t *bytes, uint16_t value)

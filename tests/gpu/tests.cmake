@@ -187,6 +187,12 @@ schway_add_test(NAME gpu.decoder.register_images
   COMMAND schwaystation-test-gpu register_images
   LABELS gpu portable TIMEOUT 10)
 
+# Fault prevented: the test-hook observation counters drifting from the access
+# they count, which would send a polling-loop diagnosis at the wrong register.
+schway_add_test(NAME gpu.decoder.io_stats
+  COMMAND schwaystation-test-gpu io_stats
+  LABELS gpu portable TIMEOUT 10)
+
 # Fault prevented: a saved partial fill packet that loses its parser state or
 # a corrupt GPU field that is applied before validation finishes.
 schway_add_test(NAME gpu.state.partial_fill

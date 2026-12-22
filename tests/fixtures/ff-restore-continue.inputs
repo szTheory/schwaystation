@@ -1,0 +1,9 @@
+# A neutral digital pad on port 1 plus one Cross press on the Pause menu, for a
+# restored-state arm. The input scheduler takes ABSOLUTE frame numbers, not
+# calls relative to the resume: a state load at frame N runs frame N+1 first, so
+# every event numbered at or below N is consumed before the first resumed frame
+# and leaves nothing pressed. These numbers are frozen for the save that resumes
+# at frame 14892; a different save needs its own schedule.
+14893 p1=digital:.:128,128,128,128 p2=.
+15012 p1=digital:X:128,128,128,128 p2=.
+15022 p1=digital:.:128,128,128,128 p2=.

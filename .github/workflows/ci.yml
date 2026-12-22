@@ -687,6 +687,14 @@ jobs:
           name: hashes-${{ matrix.os }}-${{ matrix.arch }}
           path: build/${{ matrix.preset }}/hashes.txt
           if-no-files-found: error
+      # The test-hook runner carries the debug-only `--test-race-trace` line; it is
+      # not a release artifact, so it is uploaded only from the Linux x64 CI leg.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.os == 'linux' && matrix.arch == 'x64' && matrix.preset == 'ci'
+        with:
+          name: test-hook-runner-${{ matrix.os }}-${{ matrix.arch }}
+          path: build/${{ matrix.preset }}/tests/schwaystation-run-test
+          if-no-files-found: error
       # Run the host suite on its package producer so it does not wait for the other matrix legs.
       - name: RetroArch host integration
         if: matrix.os == 'macos' && matrix.arch == 'arm64'

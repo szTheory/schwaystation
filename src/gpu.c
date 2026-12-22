@@ -1393,6 +1393,11 @@ static void gpu_gp1(schway *inst, uint32_t command, uint64_t tick)
         break;
     case 0x05u:
         g->display_start = value & 0x0007FFFFu;
+        inst->io_stats.gp1_05_writes++;
+        if (inst->io_stats.gp1_05_writes == 1u || g->display_start != inst->io_stats.gp1_05_last) {
+            inst->io_stats.gp1_05_changes++;
+        }
+        inst->io_stats.gp1_05_last = g->display_start;
         gpu_gun_retarget(inst);
         break;
     case 0x06u:
@@ -1454,6 +1459,69 @@ static void gpu_gp1(schway *inst, uint32_t command, uint64_t tick)
 }
 
 /* One GPU register access through the physical bus. */
+/* Records a GPUSTAT read for the test-hook runner. A read from the same
+   program counter as the previous one is a polling-loop iteration, so the
+   ticks between them are the loop's time. The value the read returned, the
+   ready bits it carried, and a sampled register file say what the loop is
+   waiting on. Nothing in the machine reads these counters (see
+   schway__io_stats). */
+static void gpu_stats_poll(schway *inst, uint64_t tick, uint32_t value)
+{
+    struct schway__io_stats *s = &inst->io_stats;
+    if (s->enabled == 0u) {
+        return;
+    }
+    if (s->gpustat_last_valid != 0u && inst->cpu.pc == s->gpustat_last_pc &&
+        tick >= s->gpustat_last_tick) {
+        s->gpustat_poll_ticks += tick - s->gpustat_last_tick;
+        s->gpustat_poll_reads++;
+        s->gpustat_poll_pc = inst->cpu.pc;
+        s->gpustat_last_was_repeat = 1u;
+    } else if (s->gpustat_last_valid != 0u) {
+        if (s->gpustat_last_was_repeat != 0u) {
+            s->gpustat_exits++;
+        }
+        s->gpustat_last_was_repeat = 0u;
+    }
+    s->gpustat_last_tick = tick;
+    s->gpustat_last_pc = inst->cpu.pc;
+    if (s->gpustat_last_valid != 0u && value != s->gpustat_last_value) {
+        s->gpustat_value_changes++;
+    }
+    if (s->gpustat_last_valid != 0u &&
+        (value & 0x80000000u) != (s->gpustat_last_value & 0x80000000u)) {
+        s->gpustat_b31_changes++;
+    }
+    if (s->gpustat_last_valid != 0u && value != s->gpustat_last_value) {
+        uint32_t moved = value ^ s->gpustat_last_value;
+        for (uint32_t b = 0u; b < 32u; b++) {
+            if (((moved >> b) & 1u) != 0u) {
+                s->gpustat_bit_changes[b]++;
+            }
+        }
+    }
+    s->gpustat_last_valid = 1u;
+    s->gpustat_last_value = value;
+    s->gpustat_reads_total++;
+    if ((value & (1u << 26)) != 0u) {
+        s->gpustat_b26_set++;
+    }
+    if ((value & (1u << 27)) != 0u) {
+        s->gpustat_b27_set++;
+    }
+    if ((value & (1u << 28)) != 0u) {
+        s->gpustat_b28_set++;
+    }
+    s->gpustat_sample_count++;
+    if (s->gpustat_sample_count == 256u) {
+        s->gpustat_sample_count = 0u;
+        memcpy(s->gpustat_sample_regs, inst->cpu.r, sizeof s->gpustat_sample_regs);
+        s->gpustat_sample_pc = inst->cpu.pc;
+        s->gpustat_sample_tick = tick;
+        s->gpustat_sample_valid = 1u;
+    }
+}
+
 int schway__gpu_io(schway *inst, uint32_t wr, uint32_t addr, uint32_t width,
                    uint32_t *value, uint32_t *cycles)
 {
@@ -1474,6 +1542,9 @@ int schway__gpu_io(schway *inst, uint32_t wr, uint32_t addr, uint32_t width,
     } else {
         if (schway__gpu_peek(inst, addr, width, value) != 0) {
             return 1;
+        }
+        if (slot == 4u && inst->io_stats.enabled != 0u) {
+            gpu_stats_poll(inst, tick, *value);
         }
         gpu_read_consume(inst, addr, width);
         gpu_update_dreq(inst);
