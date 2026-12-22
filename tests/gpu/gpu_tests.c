@@ -62,19 +62,8 @@ static uint32_t read_port(schway *inst, uint32_t addr)
 
 /* Writes one word of RAM through the uncached segment, emptying the
    instruction cache so a rewritten word is fetched again. */
-static void put_word(schway *inst, uint32_t addr, uint32_t word)
-{
-    uint32_t cycles = 0u;
-    memset(inst->cpu.icache_valid, 0, sizeof inst->cpu.icache_valid);
-    CHECK(schway__bus_write(inst, 0xA0000000u | (addr & 0x1FFFFFFFu), 4u, word, &cycles) == 0);
-}
 
 /* Runs the instruction at pc through the executor the run loop uses. */
-static void step_word(schway *inst, uint32_t pc)
-{
-    inst->cpu.pc = pc;
-    schway__cpu_step_one(inst, NULL);
-}
 
 static void put_le32(uint8_t *p, uint32_t value)
 {
@@ -455,89 +444,11 @@ static void test_io_stats(void)
     CHECK(inst->io_stats.gp1_05_writes == 3u);
     CHECK(inst->io_stats.gp1_05_changes == 2u);
 
-    /* Each watched branch keeps its own slot, so two conditional branches in
-       the range never share a sum: an always-taken BGEZ and an
-       always-falling-through BEQ, each with the operands it compared and where
-       control went (the target when taken, pc+8 when not). */
     /* Timer 1's COUNT is what a polling loop compares, so the counter keeps
-       the raw value the most recent read returned, and a taken branch
-       snapshots it. */
+       the raw value the most recent read returned. */
     uint32_t timer1 = read_port(inst, 0x1F801110u);
     CHECK(inst->io_stats.timer1_last_read == timer1);
-    inst->io_stats.branch_watch_lo = 0x80001000u;
-    inst->io_stats.branch_watch_hi = 0x80001000u + 96u;
-    inst->cpu.watch_lo = 0x80001000u;
-    inst->cpu.watch_hi = 0x80001000u + 96u;
-    inst->cpu.r[1] = 0x7FFFFFFFu;
-    put_word(inst, 0x80001000u, 0x04210001u); /* BGEZ r1, +1 */
-    step_word(inst, 0x80001000u);
-    CHECK(inst->io_stats.branch_watch_hits == 1u);
-    CHECK(inst->io_stats.branch_unslotted == 0u);
-    CHECK(inst->io_stats.branch_slots[0].pc == 0x80001000u);
-    CHECK(inst->io_stats.branch_slots[0].taken == 1u);
-    CHECK(inst->io_stats.branch_slots[0].fallthrough == 0u);
-    CHECK(inst->io_stats.branch_slots[0].last_a == 0x7FFFFFFFu);
-    CHECK(inst->io_stats.branch_slots[0].last_b == 0u);
-    CHECK(inst->io_stats.branch_slots[0].last_target == 0x80001008u);
-    /* The taken commit's own snapshot: operands, raw Timer 1 count and
-       destination. */
-    CHECK(inst->io_stats.branch_slots[0].taken_transitions == 1u);
-    CHECK(inst->io_stats.branch_slots[0].taken_a == 0x7FFFFFFFu);
-    CHECK(inst->io_stats.branch_slots[0].taken_b == 0u);
-    CHECK(inst->io_stats.branch_slots[0].taken_timer1 == timer1);
-    CHECK(inst->io_stats.branch_slots[0].taken_target == 0x80001008u);
 
-    inst->cpu.r[2] = 0x11111111u;
-    inst->cpu.r[3] = 0x22222222u;
-    inst->cpu.branch_take = 0u; /* a fresh fetch, not the previous branch's delay slot */
-    put_word(inst, 0x80001004u, 0x10430001u); /* BEQ r2, r3, +1 */
-    step_word(inst, 0x80001004u);
-    CHECK(inst->io_stats.branch_watch_hits == 2u);
-    CHECK(inst->io_stats.branch_slots[1].pc == 0x80001004u);
-    CHECK(inst->io_stats.branch_slots[1].taken == 0u);
-    CHECK(inst->io_stats.branch_slots[1].fallthrough == 1u);
-    CHECK(inst->io_stats.branch_slots[1].last_a == 0x11111111u);
-    CHECK(inst->io_stats.branch_slots[1].last_b == 0x22222222u);
-    CHECK(inst->io_stats.branch_slots[1].last_target == 0x8000100Cu);
-
-    /* A fall-through takes no taken snapshot: its own taken fields stay zero,
-       and the other slot's taken snapshot is untouched. */
-    CHECK(inst->io_stats.branch_slots[1].taken_transitions == 0u);
-    CHECK(inst->io_stats.branch_slots[1].taken_a == 0u);
-    CHECK(inst->io_stats.branch_slots[0].taken_transitions == 1u);
-    CHECK(inst->io_stats.branch_slots[0].taken_a == 0x7FFFFFFFu);
-    /* The two branches are separate slots, not one sum. */
-    CHECK(inst->io_stats.branch_slots[0].taken + inst->io_stats.branch_slots[1].taken == 1u);
-
-    /* A jump in the range always goes but is not conditional, so it counts as
-       neither and consumes no slot. */
-    put_word(inst, 0x80001008u, 0x08000410u); /* J 80001040h */
-    step_word(inst, 0x80001008u);
-    CHECK(inst->io_stats.branch_watch_hits == 2u);
-    CHECK(inst->io_stats.branch_slots[2].pc == 0u);
-    /* A conditional branch outside the range is not counted. */
-    inst->cpu.branch_take = 0u;
-    put_word(inst, 0x80001064u, 0x10000001u); /* BEQ r0, r0, +1 */
-    step_word(inst, 0x80001064u);
-    CHECK(inst->io_stats.branch_watch_hits == 2u);
-    CHECK(inst->io_stats.branch_unslotted == 0u);
-
-    /* The control the transition diagnosis depends on: the same branch, taken
-       once and then falling through. The taken snapshot must hold the values
-       from the taken commit while the last-hit fields move, otherwise a later
-       fall-through overwrites the very transition being read. */
-    inst->cpu.r[1] = 0x80000000u; /* negative, so BGEZ falls through */
-    inst->cpu.branch_take = 0u;
-    step_word(inst, 0x80001000u);
-    CHECK(inst->io_stats.branch_watch_hits == 3u);
-    CHECK(inst->io_stats.branch_slots[0].taken == 1u);
-    CHECK(inst->io_stats.branch_slots[0].fallthrough == 1u);
-    CHECK(inst->io_stats.branch_slots[0].taken_transitions == 1u);
-    CHECK(inst->io_stats.branch_slots[0].taken_a == 0x7FFFFFFFu);
-    CHECK(inst->io_stats.branch_slots[0].taken_b == 0u);
-    CHECK(inst->io_stats.branch_slots[0].taken_timer1 == timer1);
-    CHECK(inst->io_stats.branch_slots[0].taken_target == 0x80001008u);
-    CHECK(inst->io_stats.branch_slots[0].last_a == 0x80000000u);
     schway_destroy(inst);
 }
 

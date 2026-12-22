@@ -126,33 +126,6 @@ struct schway__trace_ring {
     uint32_t head, count;
 };
 
-/* The watched-branch table is small and fixed: a polling loop has a handful of
-   conditional branches, and a range wider than this is a sign the watch is not
-   aimed at one loop. */
-#define SCHWAY__IO_BRANCH_SLOTS 16u
-
-/* One watched conditional branch's own outcomes, keyed by its program counter.
-   last_a and last_b are the comparison operands it committed with (the
-   registers its rs and rt fields named; a zero where the form compares only rs
-   or the coprocessor condition line), and last_target is where control went:
-   the branch target when taken, pc+8 when it fell through. The taken_* fields
-   are a second snapshot written only when the branch commits taken, so the
-   operands, Timer 1 count and destination of the most recent taken commit stay
-   visible even after the last hit was a fall-through. */
-struct schway__io_branch_slot {
-    uint32_t pc; /* zero while the slot is free */
-    uint64_t taken, fallthrough;
-    uint32_t last_a, last_b, last_target;
-    uint64_t taken_transitions;
-    uint32_t taken_a, taken_b, taken_timer1, taken_target;
-    /* The interval between successive taken transitions, accumulated at the
-       branch: the last sample in a window cannot recover it. A field wait shows
-       about one frame of ticks; a stalled loop shows a multiple. */
-    uint64_t taken_ticks_sum, taken_ticks_min, taken_ticks_max;
-    uint64_t last_taken_tick;
-    uint32_t last_taken_valid;
-};
-
 /* Observation counters for the test-hook runner. They are not machine state:
    nothing serializes, hashes or branches on them, and a load rebuilds none.
    The trace ring keeps only a frame's tail, so a register counted where the
@@ -212,16 +185,6 @@ struct schway__io_stats {
     uint32_t gpustat_sample_pc;
     uint64_t gpustat_sample_tick;
     uint32_t gpustat_sample_valid;
-    /* A watched conditional branch's own outcomes, so a polling loop's exit is
-       read from the branch that makes it rather than from a later access's
-       program counter. The range is inclusive and zero until the runner sets
-       it; only a conditional branch in it is counted. A watched branch is
-       matched to its own slot by program counter, so each branch in the range
-       keeps separate counts instead of sharing one sum. */
-    uint32_t branch_watch_lo, branch_watch_hi;
-    struct schway__io_branch_slot branch_slots[SCHWAY__IO_BRANCH_SLOTS];
-    uint64_t branch_unslotted; /* watched branches that found every slot taken */
-    uint32_t branch_watch_hits; /* all watched conditional branches committed */
     /* The raw count the most recent read of Timer 1's COUNT (1F801110h)
        returned, so a branch snapshot can carry the value the loop tested
        rather than a later proxy. */

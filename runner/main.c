@@ -3140,10 +3140,6 @@ static int run(const options *opt)
                GPUSTAT read's program counter, and its back edge lies within the
                window of instructions printed below. */
             if (now.gpustat_poll_pc != 0u) {
-                inst->io_stats.branch_watch_lo = now.gpustat_poll_pc;
-                inst->io_stats.branch_watch_hi = now.gpustat_poll_pc + 96u;
-                inst->cpu.watch_lo = now.gpustat_poll_pc;
-                inst->cpu.watch_hi = now.gpustat_poll_pc + 96u;
             }
             /* The display start is a GPU field, not a trace record: the ring keeps
                only a frame's tail, so counting flips from it undercounts. Sampling
@@ -3245,57 +3241,6 @@ static int run(const options *opt)
                         }
                     }
                     fputc('\n', stdout);
-                    /* Each watched branch's own outcomes, keyed by its program
-                       counter: the operands it compared and where control went
-                       (the target when taken, pc+8 when not). The window delta
-                       is taken against the previous snapshot, so nothing resets
-                       inside the core. A slot is assigned the first time its
-                       branch commits and keeps that program counter for the
-                       run. The ta/tb/t1/tto fields are the most recent taken
-                       commit's operands, raw Timer 1 count and destination, so
-                       the exit transition is not hidden by later fall-throughs. */
-                    for (uint32_t i = 0u; i < SCHWAY__IO_BRANCH_SLOTS; i++) {
-                        const struct schway__io_branch_slot *bs = &now.branch_slots[i];
-                        const struct schway__io_branch_slot *prev = &rt_prev.branch_slots[i];
-                        uint32_t same = prev->pc == bs->pc ? 1u : 0u;
-                        uint64_t taken = bs->taken - (same != 0u ? prev->taken : 0u);
-                        uint64_t fallthrough =
-                            bs->fallthrough - (same != 0u ? prev->fallthrough : 0u);
-                        uint64_t taken_transitions =
-                            bs->taken_transitions -
-                            (same != 0u ? prev->taken_transitions : 0u);
-                        if (bs->pc == 0u || (taken == 0u && fallthrough == 0u)) {
-                            continue;
-                        }
-                        fprintf(stdout,
-                                "race_branch pc=%08x taken=%llu fallthrough=%llu "
-                                "taken_transitions=%llu a=%08x b=%08x to=%08x "
-                                "ta=%08x tb=%08x t1=%08x tto=%08x "
-                                "period_mean=%llu period_min=%llu period_max=%llu\n",
-                                (unsigned)bs->pc, (unsigned long long)taken,
-                                (unsigned long long)fallthrough,
-                                (unsigned long long)taken_transitions, (unsigned)bs->last_a,
-                                (unsigned)bs->last_b, (unsigned)bs->last_target,
-                                (unsigned)bs->taken_a, (unsigned)bs->taken_b,
-                                (unsigned)bs->taken_timer1, (unsigned)bs->taken_target,
-                                (unsigned long long)(taken_transitions != 0u
-                                    ? (bs->taken_ticks_sum -
-                                       (same != 0u ? prev->taken_ticks_sum : 0u)) /
-                                      taken_transitions
-                                    : 0u),
-                                (unsigned long long)(bs->taken_ticks_min -
-                                    (same != 0u ? prev->taken_ticks_min : 0u)),
-                                (unsigned long long)(bs->taken_ticks_max -
-                                    (same != 0u ? prev->taken_ticks_max : 0u)));
-                    }
-                    {
-                        uint64_t unslotted =
-                            now.branch_unslotted - rt_prev.branch_unslotted;
-                        if (unslotted != 0u) {
-                            fprintf(stdout, "race_branch_unslotted=%llu\n",
-                                    (unsigned long long)unslotted);
-                        }
-                    }
                 }
                 memcpy(&rt_prev, &now, sizeof rt_prev);
                 rt_disp_start_changes = 0u;

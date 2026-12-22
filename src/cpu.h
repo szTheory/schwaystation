@@ -159,10 +159,6 @@ struct schway__cpu {
     uint32_t icache_tag[SCHWAY__ICACHE_LINES];
     uint32_t icache_word[SCHWAY__ICACHE_LINES][4];
     uint8_t icache_valid[SCHWAY__ICACHE_LINES];
-    /* The branch watch, mirrored here so the commit point tests a field in the
-       same line as the branch record it already reads. A cold field there cost
-       4.9% instructions on every retirement. */
-    uint32_t watch_lo, watch_hi;
     uint32_t block_end;
     uint64_t blk_tick, blk_cycle;
     struct schway__cpu_log *log;
